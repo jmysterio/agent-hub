@@ -1,0 +1,61 @@
+# Build playbook
+
+Lessons from Kaizen (built 2026-11-23 to 2026-12-05), written for any app.
+Read it when starting a new app and at the end of each phase. A project's own CLAUDE.md and design file win if they disagree.
+
+## Docs from day one
+
+- `README.md` says what the app is and why it exists, nothing else. It is the portfolio page. Light and dark art can be swapped with `<picture>` and `prefers-color-scheme`.
+- `DEVELOPMENT.md` holds status, install and how to develop.
+- `DECISIONS.md` is newest first. Each entry separates **Decided (owner)** from **Assumed (change if wrong)**, and lists what was left out.
+- `ARCHITECTURE.md` and the design file stay current with each phase.
+
+## Scope
+
+- Run the v1 feature list past `llm-council`. Keep v1 small; everything else is backlog until real use asks for it.
+- Build one phase at a time and stop after each for a real-phone check.
+- Prove the riskiest assumption first, with a step that changes no data (Kaizen: "can the phone reach the laptop?" before sending anything).
+
+## Data
+
+- Every record has an id, `createdAt`, `updatedAt` and a soft-delete field (`deletedAt`). Recovery now, sync later.
+- Define all tables in the first schema version, so later features need no migration.
+- Each schema version gets a sample data file and a migration test. Never edit a published version.
+- Backup and restore: validate the file, import in one transaction, and test a restore into a fresh install.
+- Merge restores need a rule for records with no timestamps (settings, device keys). Kaizen's merge overwrote the device's settings until a test pinned it.
+- Personal content (journal, habits, goals, photos) is typed into the app, never put in code, docs, tests or commits.
+
+## Time and dates
+
+- One helper makes local `YYYY-MM-DD` keys. Never `toISOString()`, which is UTC.
+- One day boundary for the whole app. Kaizen had midnight in some places and 4 AM in others, and it confused both the code and the owner.
+- Pages read "today" when they open, so re-read it when the app returns to the front (`visibilitychange`). Otherwise yesterday's ticks show the next morning.
+- Test with a fake clock at the edges: 23:59, 00:30, and the start of each part of the day.
+
+## iPhone web apps (PWA)
+
+- iOS may not persist storage ("Storage persisted: No"). Plan an off-device copy from the start.
+- `crypto.randomUUID` exists only on https or localhost. Testing over Wi-Fi with plain http breaks it, so keep a fallback.
+- The installed Home Screen app and a browser tab have separate storage. Test in the installed app.
+- No Web Inspector without a Mac: build a Diagnostics page in Settings (storage, versions, recent errors).
+- Hash routing on GitHub Pages, so deep links and offline reloads work without server rewrites.
+
+## Resilience
+
+- An error boundary (a component that catches a crash) around each page, with a way to Settings and Reload. One broken page must not blank the app.
+- Unhandled failures (a refused save) show a visible notice, not silence.
+- A text box edits its own local copy while focused. Binding it to the stored copy jumps the cursor and drops fast typing.
+
+## Design
+
+- Named color roles (`bg-canvas`, `text-ink`, `bg-primary`) in components, never raw hex. Themes set the values. This made Kaizen's full restyle a small change.
+- Check every theme at 393 px wide.
+- Over a picture, text sits on a frosted panel. Typing areas stay solid.
+- Generated art: make it locally, check for fake signatures and stray text, record the source in a credits file, and keep the generation scripts outside the repo.
+
+## Process
+
+- Every change goes through a PR, then `/ponytail-review`, then the owner's iPhone check, then merge with the owner's OK.
+- `/ponytail-audit` at each phase end. Kaizen's two audits each found two real bugs the tests missed.
+- Side sessions open the PR and report back. Only the main session merges, after the owner's OK.
+- Merging two PRs back to back cancels the first deploy run. Check that the last run passed.
