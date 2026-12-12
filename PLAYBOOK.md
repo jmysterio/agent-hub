@@ -59,3 +59,11 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 - `/ponytail-audit` at each phase end. Kaizen's two audits each found two real bugs the tests missed.
 - Side sessions open the PR and report back. Only the main session merges, after the owner's OK.
 - Merging two PRs back to back cancels the first deploy run. Check that the last run passed.
+
+## Lessons (newest first)
+
+### 2026-12-12: The phone kept reloading during a check (XR Fieldbook)
+- **What happened:** during the owner's iPhone check, the login page reloaded halfway through typing the password, and the Next.js "N" badge kept blinking "Compiling" and "1 issue". The dev server printed "Compiled in 1ms" after every page load and reloaded every open page about 4 times a second.
+- **Root cause:** not found for certain. The log file, the branch's code and a build-then-dev sequence were each tested and ruled out. The likely cause is a bad state in the dev server's on-disk cache, which cleared when a branch switch changed the source files. The "1 issue" was a separate, harmless warning about Chrome's autofill attributes.
+- **Fix:** the owner's phone checks now run on the production build (`npm run build`, then `next start`), and the phone-check skill does this for Fieldbook.
+- **Takeaway:** the owner reviews the production build, never a dev server, because dev tooling can break the page in ways the real app never will.
