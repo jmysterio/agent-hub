@@ -55,13 +55,14 @@ Even mid-session, Claude explains what, why and the risk, then waits for my OK b
 
 Run locally before every push, and in CI (`.github/workflows/`):
 
-| Check | Where | Blocks? |
+| Check | Where | Blocks deploy? |
 |---|---|---|
 | Lint, type check, tests, build | `ci.yml` | Yes |
 | Secret scan (gitleaks) | `security.yml` + pre-commit if installed | Yes |
 | Dependency audit | `security.yml` | No, advisory: shows in the PR |
 | Dependabot alerts | GitHub settings (free) | No |
 
+- GitHub can't block merging a red PR on a free private repo. Don't merge until CI is green. If one slips through, `deploy.ps1` refuses to deploy it.
 - Never claim a test passed if it didn't run. List untested scenarios in the PR.
 - Don't delete or skip tests to get green.
 - Checks grow with the app. Add end-to-end, accessibility or performance tests only when the app needs them, and log the decision in `decisions.md`.
