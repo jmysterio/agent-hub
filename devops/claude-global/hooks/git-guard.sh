@@ -12,6 +12,10 @@ cmd="$(printf '%s' "$input" | tr -d '\n' \
   | sed -n 's/.*"command"[[:space:]]*:[[:space:]]*"\(\([^"\\]\|\\.\)*\)".*/\1/p')"
 [ -z "$cmd" ] && exit 0
 
+# Normalize so the checks below see plain "git push ...": a full path like "...\gh.exe" becomes gh,
+# "git -C <dir>" / "git -c <key=value>" lose the option, and multi-line commands (JSON \n) become one line.
+cmd="$(printf '%s' "$cmd" | sed -E 's/(git|gh)\.exe(\\")?/\1/g; s/git([[:space:]]+-[cC][[:space:]]+(\\"[^"]*\\"|[^[:space:]]+))+/git/g; s/\\[nrt]/ /g')"
+
 # Only care about git and gh commands.
 printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_-])(git|gh)[[:space:]]' || exit 0
 

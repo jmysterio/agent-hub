@@ -1,4 +1,4 @@
-# Lint, type check, tests and build. Blocks the release PR if anything fails.
+# Lint, type check, tests and build. A failure shows red on the PR, and deploy.ps1 won't deploy that commit.
 # Detects Node and Python projects. /adopt-devops trims this to what the repo actually uses.
 name: CI
 

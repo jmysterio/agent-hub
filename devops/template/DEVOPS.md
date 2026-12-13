@@ -23,7 +23,7 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 |---|---|---|---|
 | `main` | - | - | Live code. Changes only through a PR I merge. |
 | `release/YYYY-MM-DD` | `main` | `main` | Me, on GitHub |
-| `feature/<name>` (parallel agents only) | release branch | release branch | Claude, after checks |
+| `feature/<name>` (parallel agents only) | release branch | release branch | Claude, after checks and my OK |
 | `hotfix/<name>` | `main` | `main` | Me, on GitHub |
 
 - One release branch per work session. A session is a body of work, not a calendar day. Resume an unmerged release branch instead of making a new one because the date changed.
@@ -55,13 +55,14 @@ Even mid-session, Claude explains what, why and the risk, then waits for my OK b
 
 Run locally before every push, and in CI (`.github/workflows/`):
 
-| Check | Where | Blocks? |
+| Check | Where | Blocks deploy? |
 |---|---|---|
 | Lint, type check, tests, build | `ci.yml` | Yes |
 | Secret scan (gitleaks) | `security.yml` + pre-commit if installed | Yes |
 | Dependency audit | `security.yml` | No, advisory: shows in the PR |
 | Dependabot alerts | GitHub settings (free) | No |
 
+- GitHub can't block merging a red PR on a free private repo. Don't merge until CI is green. If one slips through, `deploy.ps1` refuses to deploy it.
 - Never claim a test passed if it didn't run. List untested scenarios in the PR.
 - Don't delete or skip tests to get green.
 - Checks grow with the app. Add end-to-end, accessibility or performance tests only when the app needs them, and log the decision in `decisions.md`.
@@ -70,7 +71,7 @@ Run locally before every push, and in CI (`.github/workflows/`):
 ## Releases and deploys
 
 - `/end-session` opens the PR from the release branch into `main`, runs `/ponytail-review`, and waits for CI. Claude never merges it.
-- Merge with "Create a merge commit" on GitHub. It keeps each feature's commits, so specs trace to code. Squash works too, just with less history.
+- Merge with "Create a merge commit" on GitHub, never squash. It keeps each feature's commits, so specs trace to code.
 - After I merge, `/deploy` runs `scripts/deploy.ps1`. It refuses to deploy a commit whose CI failed or is still running.
 - The live app runs from its own folder (a separate clone that only ever checks out `main` commits). Dev work never touches it. Settings: `scripts/deploy.config.ps1`.
 - Every deploy and rollback is logged in `<live folder>/.deploy/history.log`.
@@ -81,7 +82,7 @@ Run locally before every push, and in CI (`.github/workflows/`):
 They burn plan limits, so they're never the default.
 1. Each agent gets its own `feature/<name>` branch in its own git worktree, branched from the release branch (superpowers: using-git-worktrees).
 2. Before starting, list the files each agent expects to touch. If two agents need the same shared file (schema, routing, global styles, package files, config, CI), do that shared part first, alone, then start the others on top of it.
-3. Merge feature branches into the release branch one at a time. Update each branch from the release branch and re-run the tests before merging. Passing alone doesn't mean passing together.
+3. Merge feature branches into the release branch one at a time, each after my OK. Update each branch from the release branch and re-run the tests before merging. Passing alone doesn't mean passing together.
 4. Merge conflicts: never pick a side blindly. Simple conflicts: keep both intents, re-run the tests, explain it in the commit. Conflicts about behavior, data, or security: stop, explain the options, and ask me.
 
 ## Records

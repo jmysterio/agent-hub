@@ -44,9 +44,9 @@ Copy-Item "$kit\hooks\git-guard.sh" "$HOME\.claude\hooks\"
 **3. Wire up the hook and CLAUDE.md.** In Claude Code, in build-ideas:
 > Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/CLAUDE-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
 
-**4. Test the hook** (Git Bash). It should print `BLOCKED`:
+**4. Test the hook** (Git Bash, in build-ideas). It should print `All git-guard tests passed.`:
 ```bash
-echo '{"tool_input":{"command":"git push --force"}}' | bash ~/.claude/hooks/git-guard.sh
+bash devops/claude-global/hooks/test-git-guard.sh ~/.claude/hooks/git-guard.sh
 ```
 Then restart Claude Code so it loads the hook.
 

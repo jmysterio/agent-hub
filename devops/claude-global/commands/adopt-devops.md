@@ -34,7 +34,7 @@ Then show the plan and wait for my OK.
 3. Fill in `ARCHITECTURE.md` from what you found. Keep it short. Leave `TODO` where you don't know.
 4. Fill in `scripts/deploy.config.ps1` (repo URL, live folder, install, build, stop, start, health URL). Make the start command run the app in the background so the deploy script doesn't hang.
 5. Trim `.github/workflows/ci.yml` to the checks this stack actually has. Make sure `lint`, `test` and `build` scripts exist and pass locally. If tests don't exist yet, add one smoke test, not a test suite.
-6. Turn on the git hooks: `git config core.hooksPath .githooks`, then `git update-index --chmod=+x .githooks/pre-push .githooks/pre-commit` so they also run on Mac and Linux.
+6. Turn on the git hooks: `git config core.hooksPath .githooks`, then `git add --chmod=+x .githooks/pre-push .githooks/pre-commit` so they also run on Mac and Linux.
 7. Add this to the repo's `CLAUDE.md` (create it if missing):
    `## Process` / `Follow DEVOPS.md for branches, features, releases and deploys. Architecture: ARCHITECTURE.md. Feature specs: docs/requirements/features/.`
 8. Add an entry to `decisions.md`: "Adopted the DevOps baseline", with the date and the choices made in step 3.
