@@ -1,0 +1,39 @@
+---
+description: Start a feature with Gherkin acceptance criteria I approve before any code
+argument-hint: what the feature should do
+---
+
+Feature request: $ARGUMENTS
+
+## 0. Are we in a session?
+You should be on a `release/...` branch. If not, run the `/start-session` steps first.
+
+## 1. Feature or small fix?
+- **Small fix, tweak, copy or style change:** skip Gherkin. Just do it on the release branch and tell me in one line.
+- **New behavior or a new screen:** it's a feature. Continue.
+- Not sure? Ask me one yes/no question.
+
+## 2. Draft first, then ask
+Write the best draft you can from what I said and what's in the repo. Then ask only the questions that would change behavior, data or architecture. One at a time, three at most. When a question affects data or architecture, say why in one line. Don't run a questionnaire.
+
+## 3. Write the acceptance criteria
+Save to `docs/requirements/features/<short-name>.feature` using the format in `docs/requirements/README.md`:
+- First line: `# Status: draft`
+- One `Feature:` with a one-line "so that".
+- Scenarios: the happy path, plus empty, error or edge cases only when they really apply. Usually 2–5 scenarios.
+- Every `Then` is something I could see or check. No "works correctly." No made-up numbers. If a number matters (speed, size), ask me for it.
+
+## 4. Get my approval
+Show me the scenarios, your assumptions, and anything on the sensitive list in `DEVOPS.md` (schema, auth, secrets, CI, deploy, a new paid service). Wait for a clear yes. Silence or "hmm" is not approval.
+After I approve, change the first line to `# Status: approved YYYY-MM-DD`.
+
+## 5. Build
+- Work on the release branch. Use a `feature/<short-name>` branch and worktree only if I asked for parallel agents (see `DEVOPS.md`).
+- Follow the patterns already in the repo. No unrelated refactoring.
+- Write tests named after the scenarios. If a scenario can't be tested automatically, say so.
+- If building shows the spec is wrong or missing something, stop, explain it, and update the `.feature` only after I agree.
+- Run lint, tests and build locally. Review your own diff.
+- Commit as `feat(<short-name>): <what it does>`, then push.
+
+## 6. Report
+Two or three lines: what's done, which scenarios have tests, which don't, anything I need to look at. Don't open a PR. The session's PR comes at `/end-session`.

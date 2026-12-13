@@ -1,0 +1,241 @@
+<#
+.SYNOPSIS
+  Deploys the latest main to the live folder on this laptop, or rolls back.
+
+.DESCRIPTION
+  1. Refuses to deploy a commit whose CI failed or is still running.
+  2. Runs the optional pre-deploy step (e.g. a database backup).
+  3. Stops the app, checks out the commit, installs, builds, starts the app.
+  4. Checks the health URL. If it fails, rolls back to the previous version on its own.
+  5. Logs every deploy and rollback to <live folder>\.deploy\history.log.
+  Settings live in scripts\deploy.config.ps1.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Rollback
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Check
+#>
+param(
+  [switch]$Rollback,     # go back to the last good version
+  [switch]$Check,        # check settings and tools, change nothing
+  [switch]$SkipCiCheck,  # deploy even if CI status can't be confirmed (use rarely)
+  [switch]$Force         # deploy a version that was rolled back before (use rarely)
+)
+
+$ErrorActionPreference = 'Stop'
+
+# ---------------------------------------------------------------- settings
+$configPath = Join-Path $PSScriptRoot 'deploy.config.ps1'
+if (-not (Test-Path $configPath)) { throw "Missing $configPath" }
+. $configPath
+
+$logDir  = Join-Path $LiveDir '.deploy'
+$logFile = Join-Path $logDir 'history.log'
+
+# ---------------------------------------------------------------- helpers
+function Say([string]$Text) { Write-Host "[deploy] $Text" }
+
+# Runs a native command and returns its output as one string.
+# Windows PowerShell 5.1 turns stderr lines into errors when 'Stop' is set and 2>&1 is used,
+# so this relaxes that inside the function only and checks the exit code instead.
+function Invoke-Native([string]$Exe, [string[]]$Arguments) {
+  $ErrorActionPreference = 'Continue'
+  $out = (& $Exe @Arguments 2>&1) | ForEach-Object { "$_" }
+  $code = $LASTEXITCODE
+  $text = ($out -join "`n").Trim()
+  if ($code -ne 0) { throw "$Exe $($Arguments -join ' ') failed: $text" }
+  return $text
+}
+
+function Invoke-Git {
+  return (Invoke-Native 'git' (@('-C', $LiveDir) + $args))
+}
+
+function Invoke-Step([string]$Name, $Block) {
+  if ($null -eq $Block) { return }
+  Say $Name
+  Push-Location $LiveDir
+  try {
+    $global:LASTEXITCODE = 0
+    & $Block | Out-Host   # Out-Host keeps command output out of function return values
+    if ($LASTEXITCODE -ne 0) { throw "$Name failed (exit code $LASTEXITCODE)" }
+  } finally {
+    Pop-Location
+  }
+}
+
+function Test-Health {
+  for ($i = 1; $i -le $HealthTries; $i++) {
+    try {
+      $r = Invoke-WebRequest -Uri $HealthUrl -UseBasicParsing -TimeoutSec 5
+      if ($r.StatusCode -ge 200 -and $r.StatusCode -lt 400) { return $true }
+    } catch {
+      # not up yet
+    }
+    Start-Sleep -Seconds 3
+  }
+  return $false
+}
+
+function Write-Log([string]$Action, [string]$Sha, [string]$Result) {
+  if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
+  $line = '{0} | {1} | {2} | {3}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $Action, $Sha, $Result
+  Add-Content -Path $logFile -Value $line
+}
+
+# Replays the log as a stack: a good deploy pushes its commit, a good rollback pops one.
+# Returns the version a rollback should go to, plus the commits that were rolled back from.
+function Read-History {
+  $stack = New-Object System.Collections.ArrayList
+  $rolledBack = @()
+  if (Test-Path $logFile) {
+    foreach ($l in @(Get-Content $logFile)) {
+      $p = $l -split ' \| '
+      if ($p.Count -lt 4 -or $p[3] -ne 'ok') { continue }
+      if ($p[1] -eq 'deploy') { [void]$stack.Add($p[2]) }
+      elseif ($p[1] -eq 'rollback' -and $stack.Count -gt 0) {
+        $rolledBack += $stack[$stack.Count - 1]
+        $stack.RemoveAt($stack.Count - 1)
+      }
+    }
+  }
+  $previous = $null
+  if ($stack.Count -ge 2) { $previous = $stack[$stack.Count - 2] }
+  return @{ Previous = $previous; RolledBack = $rolledBack }
+}
+
+function Assert-CiPassed([string]$Sha) {
+  if ($SkipCiCheck) { Say 'Skipping CI check (-SkipCiCheck).'; return }
+  if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
+    throw "GitHub CLI (gh) not found, so CI can't be checked. Install it, or rerun with -SkipCiCheck."
+  }
+  Push-Location $LiveDir
+  try {
+    $json = Invoke-Native 'gh' @('run', 'list', '--commit', $Sha, '--json', 'name,status,conclusion')
+  } finally {
+    Pop-Location
+  }
+  # Windows PowerShell 5.1 returns a JSON array as one object, so unpack it by hand.
+  $parsed = $json | ConvertFrom-Json
+  $runs = @()
+  foreach ($x in $parsed) { $runs += $x }
+  if ($runs.Count -eq 0) {
+    throw "No CI runs found for $Sha yet. Wait a minute and try again, or rerun with -SkipCiCheck."
+  }
+  foreach ($r in $runs) {
+    if ($r.status -ne 'completed') { throw "CI '$($r.name)' is still running for $Sha. Try again when it finishes." }
+    if (@('success', 'skipped', 'neutral') -notcontains $r.conclusion) {
+      throw "CI '$($r.name)' ended '$($r.conclusion)' for $Sha. Not deploying. Fix it with /hotfix."
+    }
+  }
+  Say "CI passed for $Sha."
+}
+
+function Install-Version([string]$Sha) {
+  Invoke-Step 'Stopping app' $Stop
+  Say "Checking out $Sha"
+  Invoke-Git checkout -q --detach $Sha | Out-Null
+  Invoke-Step 'Installing' $Install
+  Invoke-Step 'Building' $Build
+  Invoke-Step 'Starting app' $Start
+  Say "Health check: $HealthUrl"
+  return (Test-Health)
+}
+
+# ---------------------------------------------------------------- check mode
+if ($Check) {
+  $problems = @()
+  if (-not $RepoUrl)   { $problems += 'RepoUrl is empty in deploy.config.ps1' }
+  if (-not $HealthUrl) { $problems += 'HealthUrl is empty' }
+  if ($null -eq $Start) { $problems += 'Start is not set, so the app would never start' }
+  if (-not (Get-Command git -ErrorAction SilentlyContinue)) { $problems += 'git not found' }
+  if (-not (Get-Command gh  -ErrorAction SilentlyContinue)) { $problems += 'gh (GitHub CLI) not found: the CI check needs it' }
+  if (Test-Path $LiveDir) { Say "Live folder exists: $LiveDir" } else { Say "Live folder will be created on first deploy: $LiveDir" }
+  if ($problems.Count -eq 0) { Say 'Check passed. Nothing was changed.'; exit 0 }
+  $problems | ForEach-Object { Write-Host "  - $_" }
+  exit 1
+}
+
+# ---------------------------------------------------------------- main
+if (-not $RepoUrl) { throw 'RepoUrl is empty in deploy.config.ps1. Run with -Check.' }
+if ($null -eq $Start) { throw 'Start is not set in deploy.config.ps1. Run with -Check.' }
+
+$fresh = $false
+if (-not (Test-Path (Join-Path $LiveDir '.git'))) {
+  Say "Creating live folder: $LiveDir"
+  Invoke-Native 'git' @('clone', '-q', $RepoUrl, $LiveDir) | Out-Null
+  Add-Content -Path (Join-Path $LiveDir '.git\info\exclude') -Value '.deploy/'
+  $fresh = $true
+}
+
+# Only tracked files count: build output and installed packages are fine.
+$dirty = Invoke-Git status --porcelain --untracked-files=no
+if ($dirty) {
+  throw "The live folder has local changes. Someone edited it by hand. See docs/recovery.md.`n$dirty"
+}
+
+$current = Invoke-Git rev-parse HEAD
+if ($fresh) { $current = '' }
+$history = Read-History
+
+if ($Rollback) {
+  $target = $history.Previous
+  if (-not $target) { throw 'No earlier good version in the deploy log to roll back to.' }
+  $action = 'rollback'
+} else {
+  Invoke-Git fetch -q origin main | Out-Null
+  $target = Invoke-Git rev-parse origin/main
+  $action = 'deploy'
+  if ($target -eq $current -and (Test-Health)) {
+    Say "Already live and healthy at $target. Nothing to do."
+    exit 0
+  }
+  if (($history.RolledBack -contains $target) -and -not $Force) {
+    throw "$target was rolled back before. Fix it first (/hotfix), or rerun with -Force."
+  }
+  Assert-CiPassed $target
+}
+
+$subject = Invoke-Git log -1 --format=%s $target
+Say "$action -> $target ($subject)"
+
+Invoke-Step 'Pre-deploy step' $PreDeploy
+
+$ok = $false
+try {
+  $ok = Install-Version $target
+} catch {
+  Say "Failed: $($_.Exception.Message)"
+}
+
+if ($ok) {
+  Write-Log $action $target 'ok'
+  Say "Done. Live is $target ($subject)."
+  exit 0
+}
+
+Write-Log $action $target 'failed'
+Say 'Health check failed.'
+
+if (-not $current) {
+  Say 'No previous version to roll back to (first deploy). Fix forward. See docs/recovery.md.'
+  exit 1
+}
+
+Say "Rolling back to $current"
+$back = $false
+try {
+  $back = Install-Version $current
+} catch {
+  Say "Rollback failed: $($_.Exception.Message)"
+}
+if ($back) {
+  Write-Log 'auto-rollback' $current 'ok'
+  Say "Rolled back. Live is $current again. Deploy of $target failed."
+} else {
+  Write-Log 'auto-rollback' $current 'failed'
+  Say 'Rollback also failed. The app may be down. See docs/recovery.md.'
+}
+exit 1
