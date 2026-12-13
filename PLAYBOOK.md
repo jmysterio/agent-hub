@@ -7,7 +7,7 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 - `README.md` says what the app is and why it exists, nothing else. It is the portfolio page. Light and dark art can be swapped with `<picture>` and `prefers-color-scheme`.
 - `DEVELOPMENT.md` holds status, install and how to develop.
-- `DECISIONS.md` is newest first. Each entry separates **Decided (owner)** from **Assumed (change if wrong)**, and lists what was left out.
+- `docs/decisions.md` is newest first. Each entry separates **Decided (owner)** from **Assumed (change if wrong)**, and lists what was left out.
 - `ARCHITECTURE.md` and the design file stay current with each phase.
 
 ## Scope
