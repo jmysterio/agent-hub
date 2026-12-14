@@ -2,11 +2,12 @@ name: Daily project check
 
 on:
   schedule:
-    # Cron here is UTC. 11:52 UTC = 6:52 AM Eastern Standard Time (November to March).
-    # In Daylight Time (March to November) it runs at 7:52 AM Eastern.
-    # Change to "52 10 * * *" in March to keep 6:52 AM through the summer.
+    # Cron here is UTC. 11:05 UTC = 6:05 AM Eastern Standard Time (November to March),
+    # so the post is ready by 6:30 AM, in time to listen to on the way to the gym.
+    # In Daylight Time (March to November) it runs at 7:05 AM Eastern.
+    # Change to "5 10 * * *" in March to keep 6:05 AM through the summer.
     # GitHub can start scheduled runs a few minutes late when it's busy.
-    - cron: "52 11 * * *"
+    - cron: "5 11 * * *"
   workflow_dispatch: # "Run workflow" button on the Actions tab, for testing by hand
 
 # GITHUB_TOKEN can read this repo's code and write issues here, nothing else.
