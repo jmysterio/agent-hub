@@ -12,7 +12,7 @@ This command is safe to run twice. Check the real repo state every time. Don't a
 4. Pick the session branch:
    - **One unmerged release branch:** resume it, even if its date is old. A session is a body of work, not a calendar day.
    - **More than one:** list them, with what's in each, and ask me which one is active.
-   - **None:** don't cut one yet. Release branches are cut to order: when a feature or fix needs building, cut `release/<today>` from `origin/main` and push it with `-u` (the release manager's job, `agents/release-manager.md` in Build Ideas).
+   - **None:** don't cut one yet. Release branches are cut to order: when a feature or fix needs building, cut `release/<today>` from `origin/main` and push it with `-u` (the release manager's job, `agents/release-manager.md` in Agent Hub).
 5. If `origin/main` has commits the session branch doesn't (a hotfix, say), merge `origin/main` into it, run the tests, and push.
 6. Report in five lines or fewer: the branch, the commits it has beyond main, open PRs, whether the live app is behind main (check the last line of `<live folder>/.deploy/history.log`; the folder is in `scripts/deploy.config.ps1`), and anything odd.
 

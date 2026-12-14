@@ -11,7 +11,7 @@ User stories, kept by the solution architect (`agents/solution-architect.md`) un
 | XR Fieldbook | `xr-fieldbook` |
 | Kaizen | `kaizen` |
 | Portfolio Producer | `portfolio-producer` |
-| Build Ideas | `build-ideas` |
+| Agent Hub | `agent-hub` |
 | Fitness tracker | `fitness-tracker` |
 
 To add a project, add a row here and in `agents/project-manager.md`, then an empty list and folder.

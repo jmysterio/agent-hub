@@ -2,7 +2,7 @@
 description: Add the DevOps baseline (branches, CI, deploy script, Gherkin) to the current repo
 ---
 
-Add the DevOps baseline to this repo. Template: `~/Documents/Repositories/build-ideas/devops/template`. If it's not there, ask me where it is.
+Add the DevOps baseline to this repo. Template: `~/Documents/Repositories/agent-hub/devops/template`. If it's not there, ask me where it is.
 
 This is the repo's first PR under the new process. Follow these steps in order. Don't change any files before step 4.
 

@@ -27,11 +27,11 @@ How the process works: `template/DEVOPS.md`.
 
 ## Install (one time)
 
-**1. Review it.** This folder arrives in build-ideas through a PR. Read it there and merge when happy.
+**1. Review it.** This folder arrives in agent-hub through a PR. Read it there and merge when happy.
 
 **2. Copy the global files** (PowerShell). Check for name clashes first:
 ```powershell
-$kit = "$HOME\Documents\Repositories\build-ideas\devops\claude-global"
+$kit = "$HOME\Documents\Repositories\agent-hub\devops\claude-global"
 Get-ChildItem "$kit\commands" | Where-Object { Test-Path "$HOME\.claude\commands\$($_.Name)" }
 ```
 If that prints anything, you already have a command with that name: rename one first. Then:
@@ -41,10 +41,10 @@ Copy-Item "$kit\commands\*.md" "$HOME\.claude\commands\"
 Copy-Item "$kit\hooks\git-guard.sh" "$HOME\.claude\hooks\"
 ```
 
-**3. Wire up the hook and CLAUDE.md.** In Claude Code, in build-ideas:
+**3. Wire up the hook and CLAUDE.md.** In Claude Code, in agent-hub:
 > Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/claude-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
 
-**4. Test the hook** (Git Bash, in build-ideas). It should print `All git-guard tests passed.`:
+**4. Test the hook** (Git Bash, in agent-hub). It should print `All git-guard tests passed.`:
 ```bash
 bash devops/claude-global/hooks/test-git-guard.sh ~/.claude/hooks/git-guard.sh
 ```
@@ -55,7 +55,7 @@ Then restart Claude Code so it loads the hook.
 **6. First project.** Open fieldnotes-ai in Claude Code and run `/adopt-devops`.
 
 ## Paths
-`/adopt-devops` looks for the template at `~/Documents/Repositories/build-ideas/devops/template`. If your Documents folder is under OneDrive, change that line in `~/.claude/commands/adopt-devops.md`.
+`/adopt-devops` looks for the template at `~/Documents/Repositories/agent-hub/devops/template`. If your Documents folder is under OneDrive, change that line in `~/.claude/commands/adopt-devops.md`.
 
 ## Updating the baseline
 Change files here through a PR. Repos that already adopted it don't update on their own: ask Claude in that repo to "compare with the DevOps template and bring over the changes".

@@ -36,7 +36,7 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 
 ## Features need approved acceptance criteria
 
-New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`. A story already approved in Build Ideas (`stories/<project>/`) is copied in by `/start-feature` instead of written again.
+New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`. A story already approved in Agent Hub (`stories/<project>/`) is copied in by `/start-feature` instead of written again.
 
 - Claude drafts from my request first, then asks only questions that change behavior, data or architecture. One at a time, three at most.
 - Scenarios are observable and testable. No invented numbers: ask me.
