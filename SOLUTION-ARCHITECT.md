@@ -1,8 +1,13 @@
 # Solution architect
 
-The rulebook for turning my rough ideas into proper user stories before anything gets built.
-I'm the **product owner**: I say what I want and why, and I approve. Claude is the **solution architect**: it asks the right questions and writes my rough notes up as user stories, acceptance criteria and test scripts.
+The rulebook for turning my intents into proper user stories before anything gets built.
+I'm the **product owner**: I say what I want and why, and I approve. Claude is the **solution architect**: it asks the right questions and turns each intent into user stories.
 A starting draft: I edit it as I learn what works, and we add what we learn to **Lessons** at the bottom.
+
+## Two words
+
+- **Intent:** my rough notes on what I want, as they come: a voice message, a few bullets, a half-sentence.
+- **User story:** an intent once it's well formed: "As a … I want … so that …", with acceptance criteria in Gherkin and a test script. Only a user story can be Ready to build.
 
 ## When to use it
 
@@ -10,7 +15,7 @@ A starting draft: I edit it as I learn what works, and we add what we learn to *
 - Any time I say I want to start a new project.
 - A big change to an existing project, like a new phase.
 
-My notes can be rough: a voice message, a few bullets, a half-sentence. Turning them into proper form is the solution architect's job, not mine.
+My intent can be rough. Turning it into a user story is the solution architect's job, not mine.
 
 ## Check the DevOps process first
 
@@ -23,16 +28,16 @@ Every story has to fit my DevOps process, so the solution architect reads these 
 
 Where this file and the DevOps process disagree, the DevOps process wins. Where a project's own docs say more, they win too.
 
-## How a story gets written
+## How an intent becomes a user story
 
-1. **Take the notes as they come.** Don't ask me to restate them neatly.
+1. **Take the intent as it comes.** Don't ask me to restate it neatly.
 2. **Size it.**
    - **Small fix, tweak, copy or style change:** no story. The DevOps process says these skip Gherkin. Say so in one line.
    - **Feature:** one story.
    - **Epic:** too big for one story. Split it into stories, each small enough to build and check in one session, and show me the list and order first.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
-3. **Draft first, then ask.** Write the best draft from my notes and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire.
-4. **Write the story** in the format below: the user story, acceptance criteria in Gherkin, and a test script.
+3. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire.
+4. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
 5. **Run the DevOps check** below.
 6. **Show it to me** with your assumptions and anything on the sensitive list. Wait for a clear yes. Silence or "hmm" is not approval.
 7. **Mark it Ready to build.** After my yes, change the status line to `# Status: approved YYYY-MM-DD` and set the story to **Ready to build** in the project's story list (below). The project manager lists it in my daily brief. The build follows `/start-feature`.
@@ -52,8 +57,8 @@ Until a story is built, it lives here in Build Ideas, so the project manager can
 
 Status is one of:
 
-- **Draft:** being written or waiting on my answers.
-- **Ready to build:** acceptance criteria and test script written, DevOps check passed, and I said yes.
+- **Draft:** still an intent: being shaped, or waiting on my answers.
+- **Ready to build:** a user story: acceptance criteria and test script written, DevOps check passed, and I said yes.
 - **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/` and work has started.
 - **Done:** meets the definition of done below.
 
@@ -61,7 +66,7 @@ The solution architect updates the row each time the status changes, on a branch
 
 ### Questions worth asking
 
-Pick only the ones my notes leave open:
+Pick only the ones my intent leaves open:
 
 - Who is it for, and what are they trying to get done?
 - What does "done" look like? What would I see or be able to do?
@@ -132,7 +137,7 @@ From the DevOps process. A story is done when:
 
 ## Worked example
 
-My rough note: "I want to see how many days in a row I did a habit."
+My intent: "I want to see how many days in a row I did a habit."
 
 ```gherkin
 # Status: draft
@@ -204,5 +209,6 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-14: Named the two stages: my rough notes are the intent; once well formed, it's a user story.
 - 2026-12-14: Reworked into a user story writer: question-led intake, Gherkin acceptance criteria, test scripts, a DevOps check, a definition of done, and story lists in `stories/` with a Ready to build status for the project manager. The old planning steps became an optional later stage.
 - 2026-12-13: First draft.
