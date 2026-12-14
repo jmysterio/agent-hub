@@ -118,7 +118,7 @@ for entry in "${REPOS[@]}"; do
   [ -n "$rel" ] && [ "$rel" != "$main_ref" ] && rel_rows=$(story_rows "$repo" "$rel")
   prs=$(gh api "repos/$repo/pulls?state=open&per_page=50" --jq '.[] | "\(.head.ref)\t\(.head.sha)"' 2>/dev/null)
   pr_rows=""
-  while IFS=$'\t' read -r head sha; do
+  while IFS=$'\t' read -r _ sha; do
     [ -n "$sha" ] && pr_rows+=$(story_rows "$repo" "$sha")$'\n'
   done <<< "$prs"
   heads=$(printf '%s\n' "$prs" | cut -f1)
