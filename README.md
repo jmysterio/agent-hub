@@ -1,4 +1,6 @@
-# Build Ideas
+# Agent Hub
+
+Renamed from Build Ideas (`jmysterio/build-ideas`) on 2026-12-14. GitHub sends old links here.
 
 The hub for my markdown, context and agent files: what I want to build, in what order, how I build it, and the agents that help me run it.
 Claude reads these files from other repos and sessions, so names and paths here stay stable.

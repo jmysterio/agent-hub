@@ -22,7 +22,7 @@ Order comes from `priorities.md`.
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
 | Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |
-| Build Ideas | `jmysterio/build-ideas` (private) | Hub for my markdown, context and agent files | None | `priorities.md`, `stories/build-ideas.md` |
+| Agent Hub | `jmysterio/agent-hub` (private) | Hub for my markdown, context and agent files | None | `priorities.md`, `stories/agent-hub.md` |
 | Fitness tracker | `jmysterio/fitness-tracker` (private) | My workout plan and fitness notes | None | `README.md` |
 
 To add or drop a project, edit this table and the `REPOS` list in `.github/scripts/project-check.sh`, so the two stay the same.
@@ -75,7 +75,7 @@ When I ask for the backlog, list every Draft story by project (oldest first), th
 
 ## Branching
 
-Changes to this file and the rest of Build Ideas follow `DEVOPS.md` at the repo root. The release manager (`agents/release-manager.md`) cuts release branches and opens the release pull request; the project manager doesn't.
+Changes to this file and the rest of Agent Hub follow `DEVOPS.md` at the repo root. The release manager (`agents/release-manager.md`) cuts release branches and opens the release pull request; the project manager doesn't.
 
 ## Lessons (newest first)
 
@@ -87,6 +87,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Added Build Ideas and Fitness tracker, Backlog and Done lines, and backlog and completed reports on request. Branching now points to `DEVOPS.md`; release branches belong to the release manager.
 - 2026-12-14: Noted that this file covers scrum master duties, and linked the release manager.
 - 2026-12-14: File names in Build Ideas are lowercase now; links updated.

@@ -14,4 +14,4 @@ Start with a diagram, then a plain explanation, then a short quiz if I want one.
 
 ## Grading
 
-Show the question, my exact answer and the right answer together. Log misses in the project's `docs/learning/QUIZ-ANSWERS.md` if it has one. If not, log them in `build-ideas/weak-spots.md`.
+Show the question, my exact answer and the right answer together. Log misses in the project's `docs/learning/QUIZ-ANSWERS.md` if it has one. If not, log them in `agent-hub/weak-spots.md`.

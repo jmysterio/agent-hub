@@ -7,7 +7,7 @@ I edit it when a release goes wrong, and we add what we learn to **Lessons** at 
 ## Where the rules live
 
 - **An app repo:** its own `DEVOPS.md`. A repo without one yet: `devops/template/DEVOPS.md`.
-- **Build Ideas:** `DEVOPS.md` at the repo root.
+- **Agent Hub:** `DEVOPS.md` at the repo root.
 
 Those files win over this one. Link to them; never copy their rules in here, so a change in one place changes everywhere.
 
@@ -17,7 +17,7 @@ Those files win over this one. Link to them; never copy their rules in here, so 
 2. **Check the pull requests into it.** For each open one: right base branch, CI result, merge conflicts, `/ponytail-review` run, and for a feature, a link to its approved `.feature` file. Report what's wrong; don't fix someone else's branch without asking.
 3. **Open the release pull request and write its notes.** Open the pull request from the release branch into `main` as soon as the first feature merges into the release branch, and keep its notes current as more merge. Plain-English bullets of what changed first, then the pull requests merged into it, features with links to their `.feature` files, tests that ran and scenarios with no test, risks and deploy notes. In an app repo, follow its `.github/PULL_REQUEST_TEMPLATE.md`.
 4. **Flag what's ready for `main`.** A release branch is ready when every pull request into it is merged or left out on purpose, CI is green, no spec is still `# Status: draft`, and the notes are written. Then tell me it's ready for me to merge, with the link.
-5. **Close out the stories.** After I merge a release into `main`, set each story it built to **Done** in Build Ideas' `stories/<project>.md`, on a branch as Build Ideas' `DEVOPS.md` says.
+5. **Close out the stories.** After I merge a release into `main`, set each story it built to **Done** in Agent Hub's `stories/<project>.md`, on a branch as Agent Hub's `DEVOPS.md` says.
 
 ## Rules
 
@@ -43,5 +43,6 @@ Add a dated entry when a release goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Release branches are cut to order, not daily. Opens the release pull request after the first feature merges, marks stories Done, and merges a feature into the release branch only when asked. Rules for Build Ideas now come from its `DEVOPS.md`.
 - 2026-12-14: First version: a thin agent that points to the DevOps rules instead of copying them.

@@ -9,8 +9,8 @@ Feature request: $ARGUMENTS
 You should be on a `release/...` branch. If not, run the `/start-session` steps first. If no release branch is open, cut `release/<today>` from `origin/main` and push it with `-u`.
 
 ## 0b. Is there an approved story?
-Look in Build Ideas (`~/Documents/Repositories/build-ideas/stories/<project>/`) for a story that matches, with status **Ready to build** in `stories/<project>.md`.
-- **Found:** copy its `.feature` file into this repo's `docs/requirements/features/`, keep its `# Status: approved` line, and skip to step 5. Then set its row in `stories/<project>.md` to **Building**, on a branch in Build Ideas as its `DEVOPS.md` says.
+Look in Agent Hub (`~/Documents/Repositories/agent-hub/stories/<project>/`) for a story that matches, with status **Ready to build** in `stories/<project>.md`.
+- **Found:** copy its `.feature` file into this repo's `docs/requirements/features/`, keep its `# Status: approved` line, and skip to step 5. Then set its row in `stories/<project>.md` to **Building**, on a branch in Agent Hub as its `DEVOPS.md` says.
 - **Not found:** carry on from step 1.
 
 ## 1. Feature or small fix?
