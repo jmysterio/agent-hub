@@ -7,7 +7,9 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 | `template/` | Files copied into each app repo by `/adopt-devops` | Stays here. It's the master copy. |
 | `claude-global/commands/` | `/adopt-devops`, `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
-| `claude-global/claude-md-addition.md` | Short section for the global CLAUDE.md | Merged into `~/.claude/CLAUDE.md` |
+| `claude-global/claude-md-addition.md` | Two short sections for the global CLAUDE.md: DevOps baseline and Tools | Merged into `~/.claude/CLAUDE.md` |
+| `claude-global/skills/` | Skills kept here as the master copy (`update-tools-list`) | `~/.claude/skills/` |
+| `../tools.md` | Which tools load on their own, and when to use each | Read by Claude from Agent Hub |
 
 How the process works: `template/DEVOPS.md`.
 
@@ -53,6 +55,16 @@ Then restart Claude Code so it loads the hook.
 **5. Optional, free:** install gitleaks for local secret scanning (`winget search gitleaks`, then install it). CI scans either way. Check `gh --version` works: `/deploy` uses it to check CI.
 
 **6. First project.** Open fieldnotes-ai in Claude Code and run `/adopt-devops`.
+
+**7. Install the tools** (once, and again when `tools.md` gets a new Global tool). Claude Code never looks in the Repositories folder, so a tool there doesn't load until it's installed.
+
+First, a read-only check. In Claude Code on the laptop:
+> List every folder in `C:\Users\jorda\Documents\Repositories`. For each, say whether it has SKILL.md files, a `.claude-plugin` folder or a `commands` folder. Then list what's in `~/.claude/skills`, `~/.claude/commands` and my installed plugins. Change nothing.
+
+Then, in Claude Code in agent-hub:
+> Install every tool that `tools.md` marks Global and isn't installed yet. If the repo ships a plugin, use `/plugin marketplace add` with its folder, then `/plugin install`. Otherwise link the folder that holds its `SKILL.md` into `~/.claude/skills/<name>` with a directory junction (`New-Item -ItemType Junction`), so a `git pull` in the repo updates it. Copy `devops/claude-global/skills/*` the same way. Show me the plan before changing anything, then update the Status column in `tools.md` on a branch.
+
+Then restart Claude Code and ask it which skills it has. Kaizen keeps its own pinned copies of impeccable and ui-ux-pro-max in `.claude/skills`; leave them.
 
 ## Paths
 `/adopt-devops` looks for the template at `~/Documents/Repositories/agent-hub/devops/template`. If your Documents folder is under OneDrive, change that line in `~/.claude/commands/adopt-devops.md`.

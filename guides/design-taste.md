@@ -17,5 +17,5 @@ My default look. The project's own design file wins if it disagrees.
 - Simple must not mean generic. When the direction is unclear, show me 2 or 3 directions before building.
 - I think in photography terms: negative space, focal point, hierarchy, contrast, a restrained color grade. Use them when explaining a design choice.
 - My recurring notes: nothing runs off the screen; saving visibly confirms; add buttons go at the top; long lists collapse; related records link both ways; no clutter a single user doesn't need.
-- When they help, use `ui-ux-pro-max` (its pre-delivery checklist), `hallmark` or `impeccable`.
+- For any screen work, use the `impeccable` skill without asking (`tools.md`). Use `hallmark` or `ui-ux-pro-max` only when I name them.
 - Review every screen change yourself and fix what you find before you show me. Tell me what you fixed.

@@ -7,3 +7,13 @@
 - New features get short Gherkin acceptance criteria that I approve before you write code. Small fixes, tweaks and copy changes don't.
 - Parallel agents only when I ask for them. They burn my plan limits.
 - No separate ADR folder. `docs/decisions.md` stays the one decision log.
+
+## Tools (all coding projects)
+
+- My tools and when to use each: `~/Documents/Repositories/agent-hub/tools.md`. Read it when a build session starts. A project's own CLAUDE.md wins if it disagrees.
+- Screen work (a new screen, a redesign, polish, a design review): use the `impeccable` skill without asking. The project's design file still wins on the look.
+- Coding: follow `ponytail` (smallest complete change). Run `/ponytail-review` on every pull request and push its fixes before you ask me to merge. Run `/ponytail-audit` at a phase end.
+- Parallel agents: superpowers `using-git-worktrees`. A real fork with tradeoffs (database, AI provider, hosting): `llm-council`. Not for small calls.
+- "Teach me": search `~/Documents/Repositories/the-book-of-secret-knowledge/README.md` first.
+- Use `hallmark`, `ui-ux-pro-max` or `rtk` only when I name them or the project's CLAUDE.md does.
+- If a tool that `tools.md` marks Global isn't installed, tell me in one line. Don't skip it quietly.
