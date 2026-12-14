@@ -3,7 +3,7 @@
 # Out of scope: logging cardio and stretching, the weekend catch-up day, changing the plan by voice
 # Sensitive (DEVOPS.md list): reads my workout Google Sheet through the Google Sheets connector (connector access to personal data)
 # Branch: feature/todays-workout off the open release branch (fitness-tracker DEVOPS.md)
-# Definition of done: see "Definition of done" in agents/solution-architect.md
+# Definition of done: see "Definition of done" in agents/solution-architect.md. Until fitness-tracker adopts the app baseline (its DEVOPS.md), there is no CI or /deploy, so the CI and deploy lines are skipped.
 
 Feature: Today's workout
   As the person following my weekly lifting plan
@@ -12,7 +12,7 @@ Feature: Today's workout
 
   Scenario: Next workout follows the last one I did
     Given the Plan tab lists the workouts "Chest and arms", "Back, triceps and shoulders" and "Legs" in that order
-    And my last logged workout was "Chest and arms"
+    And the newest row on the Log tab is from the workout "Chest and arms"
     When I ask the trainer "What's my workout today?"
     Then the trainer says today is "Back, triceps and shoulders"
     And it names the first exercise of that workout from the Plan tab
@@ -35,7 +35,10 @@ Feature: Today's workout
 
 # Test script
 # 1. Next workout follows the last one I did: automated test of that name (sample Plan and Log data).
-#    Manual: on my phone in Claude Duet, ask "What's my workout today?" -> expect the workout after my last logged one.
+#    Phone check: in Claude Duet, ask "What's my workout today?" -> expect the workout after my last logged one, and its first exercise.
 # 2. A skipped day doesn't skip a workout: automated test of that name (fixed test dates).
+#    Manual: in a test copy of the sheet, log "Back, triceps and shoulders" two days back and nothing since, then ask -> expect "Legs".
 # 3. After the last workout the rotation starts over: automated test of that name.
+#    Manual: in the test sheet, make "Legs" the last logged workout, then ask -> expect "Chest and arms".
 # 4. Nothing logged yet: automated test of that name (empty Log tab).
+#    Manual: point the trainer at a test sheet with an empty Log tab, then ask -> expect "Chest and arms".
