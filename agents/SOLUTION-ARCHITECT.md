@@ -24,7 +24,7 @@ Every story has to fit my DevOps process, so the solution architect reads these 
 - The project's own `DEVOPS.md`. If the project has none yet, use `devops/template/DEVOPS.md`.
 - The spec format: `devops/template/docs/requirements/README.md`, with the example in `devops/template/docs/requirements/features/_example.feature`.
 - The `/start-feature` command (`devops/claude-global/commands/start-feature.md`), which builds from the approved story.
-- For Build Ideas itself, the Branching section of `PROJECT-MANAGER.md`.
+- For Build Ideas itself, the Branching section of `agents/PROJECT-MANAGER.md`.
 
 Where this file and the DevOps process disagree, the DevOps process wins. Where a project's own docs say more, they win too.
 
@@ -62,7 +62,7 @@ Status is one of:
 - **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/` and work has started.
 - **Done:** meets the definition of done below.
 
-The solution architect updates the row each time the status changes, on a branch as `PROJECT-MANAGER.md` (Branching) says.
+The solution architect updates the row each time the status changes, on a branch as `agents/PROJECT-MANAGER.md` (Branching) says.
 
 ### Questions worth asking
 
@@ -85,7 +85,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
 # Branch: <from the project's DEVOPS.md; see the DevOps check>
-# Definition of done: see "Definition of done" in SOLUTION-ARCHITECT.md
+# Definition of done: see "Definition of done" in agents/SOLUTION-ARCHITECT.md
 
 Feature: <short name>
   As a <who>
@@ -145,7 +145,7 @@ My intent: "I want to see how many days in a row I did a habit."
 # Out of scope: reminders, charts
 # Sensitive (DEVOPS.md list): none (reads existing check-ins, stores nothing new)
 # Branch: straight on the open release branch (project DEVOPS.md)
-# Definition of done: see "Definition of done" in SOLUTION-ARCHITECT.md
+# Definition of done: see "Definition of done" in agents/SOLUTION-ARCHITECT.md
 
 Feature: Habit streak
   As the person tracking my habits
@@ -209,6 +209,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
 - 2026-12-14: Named the two stages: my rough notes are the intent; once well formed, it's a user story.
 - 2026-12-14: Reworked into a user story writer: question-led intake, Gherkin acceptance criteria, test scripts, a DevOps check, a definition of done, and story lists in `stories/` with a Ready to build status for the project manager. The old planning steps became an optional later stage.
 - 2026-12-13: First draft.
