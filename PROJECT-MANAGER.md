@@ -58,6 +58,17 @@ Example:
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
 
+## Branching
+
+How changes to this file (and the rest of Build Ideas) reach `main`.
+
+- **Release branch:** one per day of changes, `release/YYYY-MM-DD`, cut from `main`. Use the date in Eastern time.
+- **Feature branches:** each change goes on `feature/<short-name>`, cut from that day's release branch.
+- **Feature pull requests** target the release branch, never `main`.
+- **Release pull request:** the release branch into `main`, opened once the release branch has a merged feature in it.
+- **I review and merge every pull request,** feature and release alike.
+- **Claude never merges and never pushes to `main`.**
+
 ## Lessons (newest first)
 
 Add a dated entry when the post gets something wrong or I change how I want it.
@@ -68,5 +79,6 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Added the Branching section (daily release branch, feature branches off it).
 - 2026-12-14: Named the resume site Portfolio Producer, its laptop name.
 - 2026-12-14: First version, from the daily check set up on Dec 13.
