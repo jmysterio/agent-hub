@@ -184,7 +184,7 @@ For a new project or a big change, once the stories are approved:
 1. **Options:** two or three ways to build it, each with its cost (money and my time) and its biggest risk.
 2. **Choice:** I pick one. It goes in the project's `docs/decisions.md`, newest first.
 3. **Architecture:** the project's `ARCHITECTURE.md` (template: `devops/template/ARCHITECTURE.md`) covers the main parts, where data enters, is stored and leaves, and what depends on something outside my control.
-4. **Riskiest first:** test the riskiest part first, with a step that changes no data (see `playbook.md`, Scope).
+4. **Riskiest first:** test the riskiest part first, with a step that changes no data (see `guides/playbook.md`, Scope).
 5. **Build order:** the approved stories, in order, each built and checked on its own. See `guides/build-standards.md`.
 
 Skip this stage for a normal feature in an existing project.
