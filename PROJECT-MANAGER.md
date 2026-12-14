@@ -27,24 +27,27 @@ To add or drop a project, edit this table.
 - Open pull requests in every repo above.
 - Each repo's status file (last column above), open issues, and the last few commits.
 - `PRIORITIES.md` in this repo.
+- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `SOLUTION-ARCHITECT.md`). Read `main` and the newest open `release/YYYY-MM-DD` branch, since a story can be marked before its release merges.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## What the post contains
 
 1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
-2. **One line per project,** in priority order: where it stands, then the next task.
-3. Under about 120 words in total. No headings, no tables.
+2. **Ready to build:** each story marked Ready to build, with its project and name, oldest first. If none, leave this line out.
+3. **One line per project,** in priority order: where it stands, then the next task.
+4. Under about 120 words in total. No headings, no tables.
 
 Example:
 
 > No open pull requests.
+> Ready to build: Kaizen, habit streak (since Dec 14).
 > - **XR Fieldbook:** April core, C1, C3, C6 done. Next: test the app on cell data with Wi-Fi off (C4).
 > - **Kaizen:** v1 in daily use, nothing open. Next: none unless your notes have a fix.
 > - **Portfolio Producer:** last change Dec 12. Next: decide if it's still on the list.
 
 ## How to pick the next task
 
-- Take it from the project's own plan first (status file or checklist), then open issues, then recent commits.
+- A Ready to build story for that project can be the next task. Otherwise take it from the project's own plan first (status file or checklist), then open issues, then recent commits.
 - Small enough for one sitting, about an hour.
 - Favor the project with a deadline when the days are getting short.
 - A step only I can do (a phone check, a manual setup) counts. Say it's mine.
@@ -80,6 +83,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Added the Ready to build line, read from the solution architect's story lists in `stories/`.
 - 2026-12-14: Added the Branching section (daily release branch; small changes on it, Claude Duet changes on feature branches).
 - 2026-12-14: Named the resume site Portfolio Producer, its laptop name.
 - 2026-12-14: First version, from the daily check set up on Dec 13.
