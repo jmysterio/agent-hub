@@ -9,6 +9,8 @@ If this file and `priorities.md` disagree on order, `priorities.md` wins.
 - One short post each morning, ready by about 6:52 AM Eastern, when I start stretching at the gym.
 - It tells me what's open, where each project stands, and one next task per project.
 - It helps me choose. It never decides for me.
+- It also covers the scrum master's job (daily check-in, priorities, what's blocked), so there's no separate scrum master agent.
+- Release work (cutting the release branch, release notes, flagging what's ready for `main`) belongs to the release manager: `agents/release-manager.md`.
 
 ## Projects tracked
 
@@ -83,6 +85,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Noted that this file covers scrum master duties, and linked the release manager.
 - 2026-12-14: File names in Build Ideas are lowercase now; links updated.
 - 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
 - 2026-12-14: Added the Ready to build line, read from the solution architect's story lists in `stories/`.
