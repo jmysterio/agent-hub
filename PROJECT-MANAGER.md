@@ -1,0 +1,71 @@
+# Project manager
+
+The rulebook for my daily project check. Claude reads this file before each morning post.
+I edit it whenever the post is off, and we add what we learn to **Lessons** at the bottom.
+If this file and `PRIORITIES.md` disagree on order, `PRIORITIES.md` wins.
+
+## Purpose
+
+- One short post each morning, ready by about 6:52 AM Eastern, when I start stretching at the gym.
+- It tells me what's open, where each project stands, and one next task per project.
+- It helps me choose. It never decides for me.
+
+## Projects tracked
+
+Order comes from `PRIORITIES.md`.
+
+| Project | Repo | Goal | Deadline | Where status lives |
+|---|---|---|---|---|
+| XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
+| Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
+| Resume and portfolio site | `jmysterio/jmysterio.github.io` (public) | Portfolio and resume page | None (undecided in `PRIORITIES.md`) | `README.md`, open issues |
+
+To add or drop a project, edit this table.
+
+## What the morning check reads
+
+- Open pull requests in every repo above.
+- Each repo's status file (last column above), open issues, and the last few commits.
+- `PRIORITIES.md` in this repo.
+- GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
+
+## What the post contains
+
+1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
+2. **One line per project,** in priority order: where it stands, then the next task.
+3. Under about 120 words in total. No headings, no tables.
+
+Example:
+
+> No open pull requests.
+> - **XR Fieldbook:** April core, C1, C3, C6 done. Next: test the app on cell data with Wi-Fi off (C4).
+> - **Kaizen:** v1 in daily use, nothing open. Next: none unless your notes have a fix.
+> - **Resume site:** last change Dec 12. Next: decide if it's still on the list.
+
+## How to pick the next task
+
+- Take it from the project's own plan first (status file or checklist), then open issues, then recent commits.
+- Small enough for one sitting, about an hour.
+- Favor the project with a deadline when the days are getting short.
+- A step only I can do (a phone check, a manual setup) counts. Say it's mine.
+- Kaizen gets minor fixes from my notes only, so "nothing" is a fine answer there.
+- If a project has had no commits in two weeks, say so plainly.
+
+## Rules
+
+- **Read only.** No commits, comments, merges, closes or labels on GitHub.
+- **I decide priorities.** The check suggests; it doesn't reorder `PRIORITIES.md`.
+- If a status file is more than a month old, say so instead of trusting it.
+- If something can't be read (a repo is missing or access fails), say which one in the post.
+
+## Lessons (newest first)
+
+Add a dated entry when the post gets something wrong or I change how I want it.
+
+### YYYY-MM-DD: Short title
+- **What happened:**
+- **Change:**
+
+## Changelog
+
+- 2026-12-14: First version, from the daily check set up on Dec 13.
