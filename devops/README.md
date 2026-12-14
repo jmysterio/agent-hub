@@ -7,7 +7,7 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 | `template/` | Files copied into each app repo by `/adopt-devops` | Stays here. It's the master copy. |
 | `claude-global/commands/` | `/adopt-devops`, `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
-| `claude-global/CLAUDE-md-addition.md` | Short section for the global CLAUDE.md | Merged into `~/.claude/CLAUDE.md` |
+| `claude-global/claude-md-addition.md` | Short section for the global CLAUDE.md | Merged into `~/.claude/CLAUDE.md` |
 
 How the process works: `template/DEVOPS.md`.
 
@@ -42,7 +42,7 @@ Copy-Item "$kit\hooks\git-guard.sh" "$HOME\.claude\hooks\"
 ```
 
 **3. Wire up the hook and CLAUDE.md.** In Claude Code, in build-ideas:
-> Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/CLAUDE-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
+> Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/claude-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
 
 **4. Test the hook** (Git Bash, in build-ideas). It should print `All git-guard tests passed.`:
 ```bash
