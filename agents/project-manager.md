@@ -8,7 +8,8 @@ If this file and `priorities.md` disagree on order, `priorities.md` wins.
 
 - One short post each morning, ready by 6:30 AM Eastern, so I can listen to it on the way to the gym.
 - It tells me what's open, where each project stands, and one next task per project.
-- When I ask, it also reports the backlog (what's waiting to be built) and what we've built (completed work).
+- It tells me the status of every story in every project below (see **Story status**). Backlog gets a count only.
+- When I ask, it also reports the backlog in full and what we've built (completed work).
 - It helps me choose. It never decides for me.
 - It also covers the scrum master's job (daily check-in, priorities, what's blocked), so there's no separate scrum master agent.
 - Release work (cutting release branches, opening the release pull request, release notes, flagging what's ready for `main`) belongs to the release manager: `agents/release-manager.md`. The project manager never makes branches.
@@ -27,6 +28,8 @@ Order comes from `priorities.md`.
 
 To add or drop a project, edit this table and the `REPOS` list in `.github/scripts/project-check.sh`, so the two stay the same.
 
+I add or drop projects here as my priorities change; the post covers whatever this table lists.
+
 Every repo in this table is also where that project's user stories live: `docs/requirements/stories.md` in the repo. So this table is the list of repos the project manager reports stories from. A markdown file can't grant access: the daily check reads them with the `PROJECT_CHECK_TOKEN` secret, which needs read access to every repo here.
 
 ## What the morning check reads
@@ -35,29 +38,48 @@ Every repo in this table is also where that project's user stories live: `docs/r
 - Each repo's status file (last column above), open issues, and the last few commits.
 - `priorities.md` in this repo.
 - `ideas.md` in this repo: ideas not yet turned into stories.
-- Each repo's story list, `docs/requirements/stories.md` in that repo (kept by the solution architect; see `agents/solution-architect.md`). A repo without one has no stories yet. Draft is backlog, Ready to build is next, Building is in progress, Done is completed. In each repo, read its newest open `release/YYYY-MM-DD` branch, or `main` if none is open, since a story can be marked before its release merges. Files starting with `_` are examples: skip them.
+- Each repo's story list, `docs/requirements/stories.md` in that repo (kept by the solution architect; see `agents/solution-architect.md`), on `main`, on its open release branch, and in open pull requests. A repo without one has no stories yet. Files starting with `_` are examples: skip them. How each story gets its status is below.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
+
+## Story status
+
+A story's status comes from where it lives, not from a word I have to change by hand. Merging is my approval.
+
+| Status | Where the story is |
+|---|---|
+| **Planning** | Its `.feature` file isn't on `main` yet: it's on a feature branch, in an open pull request, or on a release branch waiting for my release review. |
+| **Backlog** | It's on `main` and its row in `stories.md` says `Backlog`. |
+| **Ready to build** | It's on `main` and its row doesn't say `Backlog`, `Building` or `Done`. Merging the story into `main` is what makes it ready. |
+| **Review ready** | Claude has built it and the build waits for my review: an open pull request from `feature/<short-name>` (the `.feature` file's name), or the build is merged into the open release branch (its row there says `Building` or `Done`) but not into `main` yet. |
+| **Done** | Its row on `main` says `Done` (the release manager sets it when the release goes to `main`). |
+
+- **Backlog is the one mark I set by hand.** To park a story, I ask for its row's Status to say `Backlog`, in the same pull request as the story or in a later one. To bring it back, I ask for the word to be taken out.
+- Any other word in the Status column (`Draft`, `Ready to build`, an old value) means nothing on its own: a merged story without `Backlog`, `Building` or `Done` is Ready to build.
+- A repo with no `main` yet uses its newest release branch in place of `main`.
+- When the post shows a story by name, it uses the Story column.
 
 ## What the post contains
 
 1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
-2. **Ready to build:** each story marked Ready to build, with its project and name, oldest first. If none, leave this line out.
+2. **Stories,** for every project in the table, in this order: **Review ready**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
 3. **One line per project,** in priority order: where it stands, then the next task.
-4. **Backlog:** one line: how many Draft stories per project and how many ideas in `ideas.md`. Leave it out if both are zero.
+4. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
 5. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
-6. Under about 150 words in total. No headings, no tables.
+6. Under about 200 words in total. No headings, no tables.
 
 Example:
 
 > No open pull requests.
-> Ready to build: Kaizen, habit streak (since Dec 14).
+> Review ready: Kaizen, habit streak (PR #12).
+> Ready to build: Fitness tracker, 5 stories; next is Today's workout.
+> Planning: Agent Hub, design agent.
 > - **XR Fieldbook:** April core, C1, C3, C6 done. Next: test the app on cell data with Wi-Fi off (C4).
 > - **Kaizen:** v1 in daily use, nothing open. Next: none unless your notes have a fix.
 > - **Portfolio Producer:** last change Dec 12. Next: decide if it's still on the list.
-> Backlog: Kaizen 2 draft stories; 5 ideas in ideas.md.
+> Backlog: Kaizen 2 stories; 5 ideas in ideas.md.
 > Done this week: Kaizen, habit streak.
 
-When I ask for the backlog, list every Draft story by project (oldest first), then the ideas in `ideas.md` by title. When I ask what we've built, list Done stories by project (newest first), then merged release pull requests into `main` for the period I name (default: the last 30 days).
+When I ask for the backlog, list every Backlog story by project (oldest first), then the ideas in `ideas.md` by title. When I ask what we've built, list Done stories by project (newest first), then merged release pull requests into `main` for the period I name (default: the last 30 days).
 
 ## How to pick the next task
 
@@ -89,6 +111,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Story status now comes from where the story lives: Planning (not on `main`), Backlog (on `main`, marked `Backlog`), Ready to build (on `main`, no mark: merging is approval), Review ready (built, waiting for my review), Done. The post lists Review ready, Ready to build and Planning for every project; backlog is a count.
 - 2026-12-14: The post is ready by 6:30 AM Eastern (was 6:52), to listen to on the way to the gym. The Actions check now runs at 11:05 UTC.
 - 2026-12-14: Story lists are read from each repo's `docs/requirements/stories.md`, not Agent Hub's `stories/`.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
