@@ -5,7 +5,7 @@
 # Every call here is a GET. Posting the brief happens in the workflow, not here.
 set -uo pipefail
 
-# Repo, then the file where that project's status or plan lives (from PROJECT-MANAGER.md).
+# Repo, then the file where that project's status or plan lives (from agents/PROJECT-MANAGER.md).
 REPOS=(
   "jmysterio/fieldnotes-ai|docs/learning/STATUS.md"
   "jmysterio/kaizen|DEVELOPMENT.md"

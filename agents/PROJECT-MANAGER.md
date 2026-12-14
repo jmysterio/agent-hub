@@ -27,7 +27,7 @@ To add or drop a project, edit this table.
 - Open pull requests in every repo above.
 - Each repo's status file (last column above), open issues, and the last few commits.
 - `PRIORITIES.md` in this repo.
-- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `SOLUTION-ARCHITECT.md`). Read `main` and the newest open `release/YYYY-MM-DD` branch, since a story can be marked before its release merges.
+- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `agents/SOLUTION-ARCHITECT.md`). Read `main` and the newest open `release/YYYY-MM-DD` branch, since a story can be marked before its release merges.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## What the post contains
@@ -83,6 +83,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
 - 2026-12-14: Added the Ready to build line, read from the solution architect's story lists in `stories/`.
 - 2026-12-14: Added the Branching section (daily release branch; small changes on it, Claude Duet changes on feature branches).
 - 2026-12-14: Named the resume site Portfolio Producer, its laptop name.
