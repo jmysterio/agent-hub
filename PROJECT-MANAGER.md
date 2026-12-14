@@ -18,7 +18,7 @@ Order comes from `PRIORITIES.md`.
 |---|---|---|---|---|
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
-| Resume and portfolio site | `jmysterio/jmysterio.github.io` (public) | Portfolio and resume page | None (undecided in `PRIORITIES.md`) | `README.md`, open issues |
+| Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `PRIORITIES.md`) | `README.md`, open issues |
 
 To add or drop a project, edit this table.
 
@@ -40,7 +40,7 @@ Example:
 > No open pull requests.
 > - **XR Fieldbook:** April core, C1, C3, C6 done. Next: test the app on cell data with Wi-Fi off (C4).
 > - **Kaizen:** v1 in daily use, nothing open. Next: none unless your notes have a fix.
-> - **Resume site:** last change Dec 12. Next: decide if it's still on the list.
+> - **Portfolio Producer:** last change Dec 12. Next: decide if it's still on the list.
 
 ## How to pick the next task
 
@@ -58,6 +58,18 @@ Example:
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
 
+## Branching
+
+How changes to this file (and the rest of Build Ideas) reach `main`. By default, follow my DevOps process.
+
+- **Release branch:** one per day of changes, `release/YYYY-MM-DD`, cut from `main`. Use the date in Eastern time.
+- **Small changes I don't give a branch for** can go straight onto the day's release branch.
+- **Changes I ask for in Claude Duet** each get their own `feature/<short-name>` branch off the day's release branch, with a pull request into it. One or several a day is fine.
+- **Review time:** I review those pull requests together, in the morning, the next day or late at night, and merge them into one release.
+- **Release pull request:** the release branch into `main`, opened once the release branch has a merged change in it.
+- **I review and merge every pull request,** feature and release alike.
+- **Claude never merges and never pushes to `main`.**
+
 ## Lessons (newest first)
 
 Add a dated entry when the post gets something wrong or I change how I want it.
@@ -68,4 +80,6 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Added the Branching section (daily release branch; small changes on it, Claude Duet changes on feature branches).
+- 2026-12-14: Named the resume site Portfolio Producer, its laptop name.
 - 2026-12-14: First version, from the daily check set up on Dec 13.
