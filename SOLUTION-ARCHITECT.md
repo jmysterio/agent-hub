@@ -1,101 +1,207 @@
 # Solution architect
 
-The rulebook for planning and building a solution with Claude, from idea to first build.
+The rulebook for turning my intents into proper user stories before anything gets built.
+I'm the **product owner**: I say what I want and why, and I approve. Claude is the **solution architect**: it asks the right questions and turns each intent into user stories.
 A starting draft: I edit it as I learn what works, and we add what we learn to **Lessons** at the bottom.
-Where this file and a project's own docs disagree, the project's docs win.
 
-## Purpose
+## Two words
 
-- Turn an idea into a plan I can build in small steps.
-- Make the big choices on purpose, written down, before code exists.
-- Claude proposes and explains. I decide.
+- **Intent:** my rough notes on what I want, as they come: a voice message, a few bullets, a half-sentence.
+- **User story:** an intent once it's well formed: "As a … I want … so that …", with acceptance criteria in Gherkin and a test script. Only a user story can be Ready to build.
 
 ## When to use it
 
-- A new app or tool (an idea from `IDEAS.md`, or something new).
-- A big change to an existing project, like a new phase or a new part of the system.
-- _(add or remove cases)_
+- Any time I say I want a new feature.
+- Any time I say I want to start a new project.
+- A big change to an existing project, like a new phase.
 
-## How a solution gets planned
+My intent can be rough. Turning it into a user story is the solution architect's job, not mine.
 
-1. **Problem:** what's wrong or missing today, and for whom, in two or three sentences.
-2. **Requirements:** what it must do, and what it must not do.
-3. **Options:** two or three ways to build it, each with what it costs and what it risks.
-4. **Choice:** I pick one. It's logged as a decision.
-5. **Architecture:** how the chosen option fits together.
-6. **Risks:** what could go wrong, and the riskiest one to test first.
-7. **Build plan:** small phases, each one checkable on its own.
+## Check the DevOps process first
 
-## 1. Problem
+Every story has to fit my DevOps process, so the solution architect reads these before it writes anything:
 
-- Who it's for: _(usually me)_
-- What happens today: _(fill in)_
-- What "solved" looks like: _(fill in)_
+- The project's own `DEVOPS.md`. If the project has none yet, use `devops/template/DEVOPS.md`.
+- The spec format: `devops/template/docs/requirements/README.md`, with the example in `devops/template/docs/requirements/features/_example.feature`.
+- The `/start-feature` command (`devops/claude-global/commands/start-feature.md`), which builds from the approved story.
+- For Build Ideas itself, the Branching section of `PROJECT-MANAGER.md`.
 
-## 2. Requirements
+Where this file and the DevOps process disagree, the DevOps process wins. Where a project's own docs say more, they win too.
 
-- **Must do:** _(fill in)_
-- **Must not do:** _(fill in)_
-- **Nice to have, later:** _(fill in)_
-- **Limits:** money, time, hardware, accounts. _(fill in)_
+## How an intent becomes a user story
 
-Each feature that will be built gets a written spec first, as in `devops/template/docs/requirements/`.
+1. **Take the intent as it comes.** Don't ask me to restate it neatly.
+2. **Size it.**
+   - **Small fix, tweak, copy or style change:** no story. The DevOps process says these skip Gherkin. Say so in one line.
+   - **Feature:** one story.
+   - **Epic:** too big for one story. Split it into stories, each small enough to build and check in one session, and show me the list and order first.
+   - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
+3. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire.
+4. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
+5. **Run the DevOps check** below.
+6. **Show it to me** with your assumptions and anything on the sensitive list. Wait for a clear yes. Silence or "hmm" is not approval.
+7. **Mark it Ready to build.** After my yes, change the status line to `# Status: approved YYYY-MM-DD` and set the story to **Ready to build** in the project's story list (below). The project manager lists it in my daily brief. The build follows `/start-feature`.
 
-## 3. Options
+## Where stories live
 
-For each option, one short block:
+Until a story is built, it lives here in Build Ideas, so the project manager can read it and a brand-new project has a home for it:
+
+- The story: `stories/<project>/<short-name>.feature`.
+- The project's story list: `stories/<project>.md`, one row per story.
 
 ```
-Option: ____
-How it works: ____
-Cost (money and my time): ____
-Biggest risk: ____
-What I'd learn: ____
+| Story | Epic | File | Status | Updated |
+|---|---|---|---|---|
+| Habit streak | none | stories/habits/habit-streak.feature | Ready to build | 2026-12-14 |
 ```
 
-## 4. Choices to make on purpose
+Status is one of:
 
-My defaults go here once I settle them. Until then, each project decides.
+- **Draft:** still an intent: being shaped, or waiting on my answers.
+- **Ready to build:** a user story: acceptance criteria and test script written, DevOps check passed, and I said yes.
+- **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/` and work has started.
+- **Done:** meets the definition of done below.
 
-- **Where it runs:** _(phone, laptop, home server, cloud?)_
-- **Where the data lives, and how it's backed up:** _(fill in)_
-- **Language and framework:** _(fill in)_
-- **Sign-in and privacy:** _(fill in)_
-- **AI parts, if any:** see `guides/ai-features.md`.
-- **Look and feel:** see `guides/design-taste.md`.
+The solution architect updates the row each time the status changes, on a branch as `PROJECT-MANAGER.md` (Branching) says.
 
-Each choice goes in the project's `docs/decisions.md`, newest first, with **Decided (me)** kept apart from **Assumed (change if wrong)**.
+### Questions worth asking
 
-## 5. Architecture
+Pick only the ones my intent leaves open:
 
-The project's `ARCHITECTURE.md` holds it (template: `devops/template/ARCHITECTURE.md`). At planning time, cover:
+- Who is it for, and what are they trying to get done?
+- What does "done" look like? What would I see or be able to do?
+- What's out of scope for now?
+- Does a number matter (a limit, a size, a time)? Ask; never make one up.
+- Does it store new data, change sign-in, or touch anything private?
+- Where will I use it: phone, laptop, both?
 
-- The main parts and how they talk to each other.
-- Where data enters, where it's stored and where it leaves.
-- What depends on something outside my control.
+## The story format
 
-## 6. Risks
+One `.feature` file per story, in the DevOps spec format, named `<short-name>.feature` (lowercase, dashes). The story's extra details go in comment lines at the top, so everything lives in one file.
 
-- List each risk with how likely it is and how bad it would be.
-- Test the riskiest one first, with a step that changes no data (see `PLAYBOOK.md`, Scope).
-- _(add my own risk checks here)_
+```gherkin
+# Status: draft
+# Epic: <epic name, or none>
+# Out of scope: <what this story does not do>
+# Sensitive (DEVOPS.md list): <none, or what and why>
+# Branch: <from the project's DEVOPS.md; see the DevOps check>
+# Definition of done: see "Definition of done" in SOLUTION-ARCHITECT.md
 
-## 7. Build plan
+Feature: <short name>
+  As a <who>
+  I want <what>
+  So that <why>
 
-- Phases small enough to check on their own, with a real check at the end of each.
-- Follow `guides/build-standards.md` and `PLAYBOOK.md`.
-- Branches and pull requests follow the Branching section of `PROJECT-MANAGER.md`.
+  Scenario: <one situation>
+    Given <what's already true>
+    When <what the person does>
+    Then <what they should see or what should happen>
+
+# Test script
+# 1. <Scenario name>: automated test "<scenario name>" / manual: <steps> -> expect <result>
+```
+
+Rules for the acceptance criteria, from the spec format:
+
+- Each `Then` is something I can see or check. Not "works correctly" or "is fast".
+- Cover the happy path. Add empty, error and edge cases only when they really apply. Usually 2 to 5 scenarios.
+- No made-up numbers.
+
+Rules for the test script:
+
+- One line per scenario.
+- Automated tests are named after their scenario, so a scenario traces to its test.
+- If a scenario can't be tested automatically, give manual steps and the expected result. Phone apps get a phone-check step.
+
+## The DevOps check
+
+Before showing me a story, check each line:
+
+- [ ] Sized right: a small fix isn't dressed up as a story.
+- [ ] Saved as `stories/<project>/<short-name>.feature` with a row in `stories/<project>.md`, status Draft until my yes.
+- [ ] Every `Then` is observable, with no invented numbers.
+- [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
+- [ ] **Branch** follows the project's `DEVOPS.md`. In a project repo that's usually straight on the open `release/YYYY-MM-DD` branch, with `feature/<short-name>` only for parallel agents. In Build Ideas, a change I ask for in Claude Duet gets `feature/<short-name>` off the day's release branch, with a PR into it.
+- [ ] The definition of done below fits this story.
+
+## Definition of done
+
+From the DevOps process. A story is done when:
+
+- The spec is approved (`# Status: approved YYYY-MM-DD`).
+- Tests named after the scenarios ran and pass. Untested scenarios are listed in the PR.
+- Lint, type check, tests and build pass locally and in CI.
+- The release PR links the `.feature` file, `/ponytail-review` has run, and CI is green.
+- The phone check is done (phone apps only).
+- I merged it on GitHub with a merge commit, and `/deploy` put it live where the project deploys.
+
+## Worked example
+
+My intent: "I want to see how many days in a row I did a habit."
+
+```gherkin
+# Status: draft
+# Epic: none
+# Out of scope: reminders, charts
+# Sensitive (DEVOPS.md list): none (reads existing check-ins, stores nothing new)
+# Branch: straight on the open release branch (project DEVOPS.md)
+# Definition of done: see "Definition of done" in SOLUTION-ARCHITECT.md
+
+Feature: Habit streak
+  As the person tracking my habits
+  I want to see my current streak on each habit
+  So that I can tell at a glance whether I'm keeping it up
+
+  Scenario: Streak after checking in on consecutive days
+    Given I checked in "Stretch" yesterday and the day before
+    When I check in "Stretch" today
+    Then the "Stretch" card shows "3 days"
+
+  Scenario: Streak resets after a missed day
+    Given I last checked in "Stretch" two days ago
+    When I open the habits page
+    Then the "Stretch" card shows "0 days"
+
+  Scenario: New habit with no check-ins
+    Given I just added the habit "Read"
+    When I open the habits page
+    Then the "Read" card shows "No streak yet"
+
+# Test script
+# 1. Streak after checking in on consecutive days: automated test of that name.
+#    Manual: check in on the phone -> expect "3 days" on the card.
+# 2. Streak resets after a missed day: automated test of that name (fixed test dates).
+# 3. New habit with no check-ins: automated test of that name.
+#    Manual: add a habit on the phone -> expect "No streak yet".
+```
+
+Questions the solution architect might ask here: "Does today count before I check in, or only after?" (changes behavior). Nothing else changes data or architecture, so that's the only one.
+
+## Later, only if needed: planning the build
+
+For a new project or a big change, once the stories are approved:
+
+1. **Options:** two or three ways to build it, each with its cost (money and my time) and its biggest risk.
+2. **Choice:** I pick one. It goes in the project's `docs/decisions.md`, newest first.
+3. **Architecture:** the project's `ARCHITECTURE.md` (template: `devops/template/ARCHITECTURE.md`) covers the main parts, where data enters, is stored and leaves, and what depends on something outside my control.
+4. **Riskiest first:** test the riskiest part first, with a step that changes no data (see `PLAYBOOK.md`, Scope).
+5. **Build order:** the approved stories, in order, each built and checked on its own. See `guides/build-standards.md`.
+
+Skip this stage for a normal feature in an existing project.
 
 ## Rules
 
-- **I decide.** Claude lays out options and trade-offs, then waits for my pick.
-- **Write it down.** No big choice lives only in a chat.
+- **I'm the product owner.** I decide what and why. The solution architect proposes, asks and writes, then waits for my yes.
+- **Draft first, ask little.** Three questions at most per story.
+- **No invented numbers.** Ask.
+- **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
+- **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
 - _(add my own rules)_
 
 ## Lessons (newest first)
 
-Add a dated entry after each planned project, about what the plan got right or wrong.
+Add a dated entry after each story or project, about what the intake got right or wrong.
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
@@ -103,4 +209,6 @@ Add a dated entry after each planned project, about what the plan got right or w
 
 ## Changelog
 
+- 2026-12-14: Named the two stages: my rough notes are the intent; once well formed, it's a user story.
+- 2026-12-14: Reworked into a user story writer: question-led intake, Gherkin acceptance criteria, test scripts, a DevOps check, a definition of done, and story lists in `stories/` with a Ready to build status for the project manager. The old planning steps became an optional later stage.
 - 2026-12-13: First draft.

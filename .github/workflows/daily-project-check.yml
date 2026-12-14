@@ -1,0 +1,50 @@
+name: Daily project check
+
+on:
+  schedule:
+    # Cron here is UTC. 11:52 UTC = 6:52 AM Eastern Standard Time (November to March).
+    # In Daylight Time (March to November) it runs at 7:52 AM Eastern.
+    # Change to "52 10 * * *" in March to keep 6:52 AM through the summer.
+    # GitHub can start scheduled runs a few minutes late when it's busy.
+    - cron: "52 11 * * *"
+  workflow_dispatch: # "Run workflow" button on the Actions tab, for testing by hand
+
+# GITHUB_TOKEN can read this repo's code and write issues here, nothing else.
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: daily-project-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the repos
+        env:
+          # Fine-grained, read-only token for the private repos (see PR / devops notes).
+          # Falls back to GITHUB_TOKEN, which can still read the public repos.
+          GH_TOKEN: ${{ secrets.PROJECT_CHECK_TOKEN || github.token }}
+        run: bash .github/scripts/project-check.sh > report.md
+
+      - name: Show the report on the run page
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post the report to the "Daily project check" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          number=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+            --jq '[.[] | select(.title == "Daily project check" and (.pull_request | not))][0].number // empty')
+          if [ -z "$number" ]; then
+            number=$(gh api "repos/$REPO/issues" -f title="Daily project check" \
+              -f body="Each morning's project check is posted here as a comment, so GitHub emails it. To stop the emails, unsubscribe from this issue." \
+              --jq .number)
+          fi
+          gh api "repos/$REPO/issues/$number/comments" -F body=@report.md --jq .html_url
