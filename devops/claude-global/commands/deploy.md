@@ -10,7 +10,7 @@ Deploy what's on `main` to the live copy of the app on this laptop.
 3. If the script stops before changing anything (CI still running, CI failed, live folder edited by hand), tell me why. Don't work around it.
 4. On success:
    - Report the deployed commit, its message and the health check result in two lines.
-   - Delete the local release branch. Use `git branch -d`; if that refuses because the PR was squash-merged, confirm the PR shows as merged on GitHub, then use `-D`. GitHub deletes the remote branch if "auto-delete head branches" is on.
+   - Delete the local release branch with `git branch -d`. If it refuses, the branch has commits that aren't in `main`: stop and tell me instead of forcing it. GitHub deletes the remote branch if "auto-delete head branches" is on.
    - Switch back to `main` and pull, ready for the next `/start-session`.
 5. If it's a phone app: follow the phone check rule in my global CLAUDE.md against the live URL.
 6. On failure: show the last 20 lines of output and what the rollback did. Then run the steps in `docs/recovery.md`. Don't retry the deploy in a loop.

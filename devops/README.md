@@ -7,7 +7,7 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 | `template/` | Files copied into each app repo by `/adopt-devops` | Stays here. It's the master copy. |
 | `claude-global/commands/` | `/adopt-devops`, `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
-| `claude-global/CLAUDE-md-addition.md` | Short section for the global CLAUDE.md | Merged into `~/.claude/CLAUDE.md` |
+| `claude-global/claude-md-addition.md` | Short section for the global CLAUDE.md | Merged into `~/.claude/CLAUDE.md` |
 
 How the process works: `template/DEVOPS.md`.
 
@@ -17,9 +17,9 @@ How the process works: `template/DEVOPS.md`.
 |---|---|---|
 | GitHub branch protection | `git-guard.sh` hook + `.githooks/pre-push` | Protection is paid on private repos. Soft enforcement, free. |
 | GitHub secret scanning | gitleaks in CI + pre-commit | GitHub's version is paid on private repos |
-| Feature branch per feature | Commits go straight to the release branch. Feature branches only for parallel agents | Solo, one agent at a time by default |
+| Feature branch per feature | Feature branches for features I discuss with Claude and for parallel agents. Small fixes go straight on the release branch | Features get their own review; small stuff stays quick |
 | Gherkin for everything | Gherkin for features. Small fixes skip it | Keeps "just build" for small stuff |
-| Claude merges routine PRs | One release PR per session. You merge it | One approval, no busywork |
+| Claude merges routine PRs | Claude merges a feature PR into the release branch only when you ask. You always merge the release PR into main | You review every release |
 | `deploy.yml` in GitHub Actions | `scripts/deploy.ps1`, run by `/deploy` on the laptop | The live app runs on the laptop, not in the cloud |
 | `docs/decisions/` ADRs | `decisions.md` | Already in use. One log, not two. |
 | Multi-agent by default | Only when asked | Plan limits |
@@ -42,7 +42,7 @@ Copy-Item "$kit\hooks\git-guard.sh" "$HOME\.claude\hooks\"
 ```
 
 **3. Wire up the hook and CLAUDE.md.** In Claude Code, in build-ideas:
-> Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/CLAUDE-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
+> Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/claude-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
 
 **4. Test the hook** (Git Bash, in build-ideas). It should print `All git-guard tests passed.`:
 ```bash

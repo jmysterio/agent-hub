@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Daily project check: reads the repos below (read-only) and prints a Markdown brief:
-# open pull requests, what was done yesterday, and what's planned today.
+# open pull requests, what was done yesterday, what's planned today, and the stories
+# (Ready to build, backlog and done).
 # Used by .github/workflows/daily-project-check.yml. Needs GH_TOKEN set for the reads.
 # Every call here is a GET. Posting the brief happens in the workflow, not here.
 set -uo pipefail
 
-# Repo, then the file where that project's status or plan lives (from PROJECT-MANAGER.md).
+# Repo, then the file where that project's status or plan lives (from agents/project-manager.md).
 REPOS=(
   "jmysterio/fieldnotes-ai|docs/learning/STATUS.md"
   "jmysterio/kaizen|DEVELOPMENT.md"
   "jmysterio/jmysterio.github.io|README.md"
-  "jmysterio/build-ideas|PRIORITIES.md"
+  "jmysterio/build-ideas|priorities.md"
+  "jmysterio/fitness-tracker|README.md"
 )
 
 # "Yesterday" = from midnight Eastern yesterday until now, so late-night work counts.
@@ -66,7 +68,7 @@ done
 # 3. Planned today: open issues, plus the project's status or plan file.
 echo "### Planned today"
 echo
-echo "Order comes from [PRIORITIES.md](https://github.com/jmysterio/build-ideas/blob/main/PRIORITIES.md)."
+echo "Order comes from [priorities.md](https://github.com/jmysterio/build-ideas/blob/main/priorities.md)."
 echo
 for entry in "${REPOS[@]}"; do
   repo=${entry%%|*}; plan=${entry#*|}; name=${repo#*/}
@@ -82,5 +84,36 @@ for entry in "${REPOS[@]}"; do
   echo "$issues"
   echo
 done
+
+# 4. Stories (agents/solution-architect.md): Ready to build, backlog and done, read from the
+# newest open release branch of build-ideas, or main if none. Files starting with _ are examples.
+HUB="jmysterio/build-ideas"
+ref=$(gh api "repos/$HUB/branches?per_page=100" \
+  --jq '[.[].name | select(startswith("release/"))] | sort | last // "main"' 2>/dev/null)
+[ -n "$ref" ] || ref=main
+rows=""
+for list in $(gh api "repos/$HUB/contents/stories?ref=$ref" \
+    --jq '.[] | select(.type == "file" and (.name | endswith(".md")) and .name != "README.md" and (.name | startswith("_") | not)) | .name' 2>/dev/null); do
+  project=${list%.md}
+  # Table rows: | Story | Epic | File | Status | Updated |  (skip the header and the separator).
+  rows+=$(gh api "repos/$HUB/contents/stories/$list?ref=$ref" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
+    | awk -F'|' -v p="$project" 'NF >= 6 && $2 !~ /^ *Story *$/ && $2 !~ /^ *-+ *$/ && $4 !~ /\/_/ {
+        gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $5); gsub(/^ +| +$/, "", $6); print $6 "\t" p "\t" $2 "\t" $5 }')
+  rows+=$'\n'
+done
+week_ago=$(TZ=America/New_York date -d '7 days ago' +%Y-%m-%d)
+ready=$(printf '%s\n' "$rows" | awk -F'\t' '$4 == "Ready to build"' | sort | awk -F'\t' '{ print "- " $2 ", " $3 " (since " $1 ")" }')
+drafts=$(printf '%s\n' "$rows" | awk -F'\t' '$4 == "Draft" { n[$2]++ } END { for (p in n) printf "%s%s %d", (c++ ? ", " : ""), p, n[p] }')
+done_week=$(printf '%s\n' "$rows" | awk -F'\t' -v w="$week_ago" '$4 == "Done" && $1 >= w' | sort -r | awk -F'\t' '{ print "- " $2 ", " $3 " (" $1 ")" }')
+ideas=$(gh api "repos/$HUB/contents/ideas.md?ref=$ref" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -c '^## ')
+
+echo "### Stories"
+echo
+echo "From \`stories/\` on \`$ref\`."
+echo
+if [ -n "$ready" ]; then echo "**Ready to build**"; echo; echo "$ready"; echo; fi
+echo "**Backlog:** draft stories: ${drafts:-none}. Ideas in ideas.md: ${ideas:-0}."
+echo
+if [ -n "$done_week" ]; then echo "**Done in the last 7 days**"; echo; echo "$done_week"; echo; fi
 
 echo "_Read-only check from GitHub. Work not pushed from the laptop, and plans made only in chat, don't show here._"

@@ -24,7 +24,7 @@ Every story has to fit my DevOps process, so the solution architect reads these 
 - The project's own `DEVOPS.md`. If the project has none yet, use `devops/template/DEVOPS.md`.
 - The spec format: `devops/template/docs/requirements/README.md`, with the example in `devops/template/docs/requirements/features/_example.feature`.
 - The `/start-feature` command (`devops/claude-global/commands/start-feature.md`), which builds from the approved story.
-- For Build Ideas itself, the Branching section of `PROJECT-MANAGER.md`.
+- For Build Ideas itself, `DEVOPS.md` at the repo root.
 
 Where this file and the DevOps process disagree, the DevOps process wins. Where a project's own docs say more, they win too.
 
@@ -52,17 +52,17 @@ Until a story is built, it lives here in Build Ideas, so the project manager can
 ```
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
-| Habit streak | none | stories/habits/habit-streak.feature | Ready to build | 2026-12-14 |
+| Habit streak | none | stories/kaizen/habit-streak.feature | Ready to build | 2026-12-14 |
 ```
 
 Status is one of:
 
 - **Draft:** still an intent: being shaped, or waiting on my answers.
 - **Ready to build:** a user story: acceptance criteria and test script written, DevOps check passed, and I said yes.
-- **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/` and work has started.
-- **Done:** meets the definition of done below.
+- **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/`, set this row to Building, and work has started.
+- **Done:** meets the definition of done below. The release manager sets it once the release is merged into `main`.
 
-The solution architect updates the row each time the status changes, on a branch as `PROJECT-MANAGER.md` (Branching) says.
+The solution architect keeps the row up to date (with `/start-feature` setting Building and the release manager setting Done), on a branch as Build Ideas' `DEVOPS.md` says. Folder and list names for each project are in `stories/README.md` (for example `kaizen`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 
@@ -85,7 +85,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
 # Branch: <from the project's DEVOPS.md; see the DevOps check>
-# Definition of done: see "Definition of done" in SOLUTION-ARCHITECT.md
+# Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: <short name>
   As a <who>
@@ -121,7 +121,7 @@ Before showing me a story, check each line:
 - [ ] Saved as `stories/<project>/<short-name>.feature` with a row in `stories/<project>.md`, status Draft until my yes.
 - [ ] Every `Then` is observable, with no invented numbers.
 - [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
-- [ ] **Branch** follows the project's `DEVOPS.md`. In a project repo that's usually straight on the open `release/YYYY-MM-DD` branch, with `feature/<short-name>` only for parallel agents. In Build Ideas, a change I ask for in Claude Duet gets `feature/<short-name>` off the day's release branch, with a PR into it.
+- [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it.
 - [ ] The definition of done below fits this story.
 
 ## Definition of done
@@ -144,8 +144,8 @@ My intent: "I want to see how many days in a row I did a habit."
 # Epic: none
 # Out of scope: reminders, charts
 # Sensitive (DEVOPS.md list): none (reads existing check-ins, stores nothing new)
-# Branch: straight on the open release branch (project DEVOPS.md)
-# Definition of done: see "Definition of done" in SOLUTION-ARCHITECT.md
+# Branch: feature/habit-streak off the open release branch (project DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Habit streak
   As the person tracking my habits
@@ -184,7 +184,7 @@ For a new project or a big change, once the stories are approved:
 1. **Options:** two or three ways to build it, each with its cost (money and my time) and its biggest risk.
 2. **Choice:** I pick one. It goes in the project's `docs/decisions.md`, newest first.
 3. **Architecture:** the project's `ARCHITECTURE.md` (template: `devops/template/ARCHITECTURE.md`) covers the main parts, where data enters, is stored and leaves, and what depends on something outside my control.
-4. **Riskiest first:** test the riskiest part first, with a step that changes no data (see `PLAYBOOK.md`, Scope).
+4. **Riskiest first:** test the riskiest part first, with a step that changes no data (see `guides/playbook.md`, Scope).
 5. **Build order:** the approved stories, in order, each built and checked on its own. See `guides/build-standards.md`.
 
 Skip this stage for a normal feature in an existing project.
@@ -209,6 +209,9 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-14: Branch rules now point to `DEVOPS.md` (features get their own branch); example stories live under `stories/kaizen/`; `/start-feature` sets Building and the release manager sets Done.
+- 2026-12-14: File names in Build Ideas are lowercase now; links updated.
+- 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
 - 2026-12-14: Named the two stages: my rough notes are the intent; once well formed, it's a user story.
 - 2026-12-14: Reworked into a user story writer: question-led intake, Gherkin acceptance criteria, test scripts, a DevOps check, a definition of done, and story lists in `stories/` with a Ready to build status for the project manager. The old planning steps became an optional later stage.
 - 2026-12-13: First draft.

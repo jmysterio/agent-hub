@@ -2,32 +2,38 @@
 
 The rulebook for my daily project check. Claude reads this file before each morning post.
 I edit it whenever the post is off, and we add what we learn to **Lessons** at the bottom.
-If this file and `PRIORITIES.md` disagree on order, `PRIORITIES.md` wins.
+If this file and `priorities.md` disagree on order, `priorities.md` wins.
 
 ## Purpose
 
 - One short post each morning, ready by about 6:52 AM Eastern, when I start stretching at the gym.
 - It tells me what's open, where each project stands, and one next task per project.
+- When I ask, it also reports the backlog (what's waiting to be built) and what we've built (completed work).
 - It helps me choose. It never decides for me.
+- It also covers the scrum master's job (daily check-in, priorities, what's blocked), so there's no separate scrum master agent.
+- Release work (cutting release branches, opening the release pull request, release notes, flagging what's ready for `main`) belongs to the release manager: `agents/release-manager.md`. The project manager never makes branches.
 
 ## Projects tracked
 
-Order comes from `PRIORITIES.md`.
+Order comes from `priorities.md`.
 
 | Project | Repo | Goal | Deadline | Where status lives |
 |---|---|---|---|---|
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
-| Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `PRIORITIES.md`) | `README.md`, open issues |
+| Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |
+| Build Ideas | `jmysterio/build-ideas` (private) | Hub for my markdown, context and agent files | None | `priorities.md`, `stories/build-ideas.md` |
+| Fitness tracker | `jmysterio/fitness-tracker` (private) | My workout plan and fitness notes | None | `README.md` |
 
-To add or drop a project, edit this table.
+To add or drop a project, edit this table and the `REPOS` list in `.github/scripts/project-check.sh`, so the two stay the same.
 
 ## What the morning check reads
 
 - Open pull requests in every repo above.
 - Each repo's status file (last column above), open issues, and the last few commits.
-- `PRIORITIES.md` in this repo.
-- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `SOLUTION-ARCHITECT.md`). Read `main` and the newest open `release/YYYY-MM-DD` branch, since a story can be marked before its release merges.
+- `priorities.md` in this repo.
+- `ideas.md` in this repo: ideas not yet turned into stories.
+- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `agents/solution-architect.md`): Draft is backlog, Ready to build is next, Building is in progress, Done is completed. Read the newest open `release/YYYY-MM-DD` branch, or `main` if none is open, since a story can be marked before its release merges. Files starting with `_` are examples: skip them.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## What the post contains
@@ -35,7 +41,9 @@ To add or drop a project, edit this table.
 1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
 2. **Ready to build:** each story marked Ready to build, with its project and name, oldest first. If none, leave this line out.
 3. **One line per project,** in priority order: where it stands, then the next task.
-4. Under about 120 words in total. No headings, no tables.
+4. **Backlog:** one line: how many Draft stories per project and how many ideas in `ideas.md`. Leave it out if both are zero.
+5. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
+6. Under about 150 words in total. No headings, no tables.
 
 Example:
 
@@ -44,6 +52,10 @@ Example:
 > - **XR Fieldbook:** April core, C1, C3, C6 done. Next: test the app on cell data with Wi-Fi off (C4).
 > - **Kaizen:** v1 in daily use, nothing open. Next: none unless your notes have a fix.
 > - **Portfolio Producer:** last change Dec 12. Next: decide if it's still on the list.
+> Backlog: Kaizen 2 draft stories; 5 ideas in ideas.md.
+> Done this week: Kaizen, habit streak.
+
+When I ask for the backlog, list every Draft story by project (oldest first), then the ideas in `ideas.md` by title. When I ask what we've built, list Done stories by project (newest first), then merged release pull requests into `main` for the period I name (default: the last 30 days).
 
 ## How to pick the next task
 
@@ -57,21 +69,13 @@ Example:
 ## Rules
 
 - **Read only.** No commits, comments, merges, closes or labels on GitHub.
-- **I decide priorities.** The check suggests; it doesn't reorder `PRIORITIES.md`.
+- **I decide priorities.** The check suggests; it doesn't reorder `priorities.md`.
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
 
 ## Branching
 
-How changes to this file (and the rest of Build Ideas) reach `main`. By default, follow my DevOps process.
-
-- **Release branch:** one per day of changes, `release/YYYY-MM-DD`, cut from `main`. Use the date in Eastern time.
-- **Small changes I don't give a branch for** can go straight onto the day's release branch.
-- **Changes I ask for in Claude Duet** each get their own `feature/<short-name>` branch off the day's release branch, with a pull request into it. One or several a day is fine.
-- **Review time:** I review those pull requests together, in the morning, the next day or late at night, and merge them into one release.
-- **Release pull request:** the release branch into `main`, opened once the release branch has a merged change in it.
-- **I review and merge every pull request,** feature and release alike.
-- **Claude never merges and never pushes to `main`.**
+Changes to this file and the rest of Build Ideas follow `DEVOPS.md` at the repo root. The release manager (`agents/release-manager.md`) cuts release branches and opens the release pull request; the project manager doesn't.
 
 ## Lessons (newest first)
 
@@ -83,6 +87,10 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Added Build Ideas and Fitness tracker, Backlog and Done lines, and backlog and completed reports on request. Branching now points to `DEVOPS.md`; release branches belong to the release manager.
+- 2026-12-14: Noted that this file covers scrum master duties, and linked the release manager.
+- 2026-12-14: File names in Build Ideas are lowercase now; links updated.
+- 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
 - 2026-12-14: Added the Ready to build line, read from the solution architect's story lists in `stories/`.
 - 2026-12-14: Added the Branching section (daily release branch; small changes on it, Claude Duet changes on feature branches).
 - 2026-12-14: Named the resume site Portfolio Producer, its laptop name.

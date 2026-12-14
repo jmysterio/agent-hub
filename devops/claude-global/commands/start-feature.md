@@ -6,7 +6,12 @@ argument-hint: what the feature should do
 Feature request: $ARGUMENTS
 
 ## 0. Are we in a session?
-You should be on a `release/...` branch. If not, run the `/start-session` steps first.
+You should be on a `release/...` branch. If not, run the `/start-session` steps first. If no release branch is open, cut `release/<today>` from `origin/main` and push it with `-u`.
+
+## 0b. Is there an approved story?
+Look in Build Ideas (`~/Documents/Repositories/build-ideas/stories/<project>/`) for a story that matches, with status **Ready to build** in `stories/<project>.md`.
+- **Found:** copy its `.feature` file into this repo's `docs/requirements/features/`, keep its `# Status: approved` line, and skip to step 5. Then set its row in `stories/<project>.md` to **Building**, on a branch in Build Ideas as its `DEVOPS.md` says.
+- **Not found:** carry on from step 1.
 
 ## 1. Feature or small fix?
 - **Small fix, tweak, copy or style change:** skip Gherkin. Just do it on the release branch and tell me in one line.
@@ -28,7 +33,7 @@ Show me the scenarios, your assumptions, and anything on the sensitive list in `
 After I approve, change the first line to `# Status: approved YYYY-MM-DD`.
 
 ## 5. Build
-- Work on the release branch. Use a `feature/<short-name>` branch and worktree only if I asked for parallel agents (see `DEVOPS.md`).
+- Create `feature/<short-name>` from the release branch and work there. For parallel agents, give each its own branch and worktree (see `DEVOPS.md`).
 - Follow the patterns already in the repo. No unrelated refactoring.
 - Write tests named after the scenarios. If a scenario can't be tested automatically, say so.
 - If building shows the spec is wrong or missing something, stop, explain it, and update the `.feature` only after I agree.
@@ -36,4 +41,4 @@ After I approve, change the first line to `# Status: approved YYYY-MM-DD`.
 - Commit as `feat(<short-name>): <what it does>`, then push.
 
 ## 6. Report
-Two or three lines: what's done, which scenarios have tests, which don't, anything I need to look at. Don't open a PR. The session's PR comes at `/end-session`.
+Open a PR from `feature/<short-name>` into the release branch, with the `.feature` file linked. Then two or three lines: what's done, which scenarios have tests, which don't, anything I need to look at. Don't merge it unless I ask.
