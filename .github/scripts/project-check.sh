@@ -85,22 +85,28 @@ for entry in "${REPOS[@]}"; do
   echo
 done
 
-# 4. Stories (agents/solution-architect.md): Ready to build, backlog and done, read from the
-# newest open release branch of agent-hub, or main if none. Files starting with _ are examples.
+# 4. Stories (agents/solution-architect.md): Ready to build, backlog and done, read from each
+# repo's docs/requirements/stories.md on its newest open release branch, or main if none.
+# Files starting with _ are examples.
 HUB="jmysterio/agent-hub"
-ref=$(gh api "repos/$HUB/branches?per_page=100" \
-  --jq '[.[].name | select(startswith("release/"))] | sort | last // "main"' 2>/dev/null)
-[ -n "$ref" ] || ref=main
+newest_ref() {
+  local r
+  r=$(gh api "repos/$1/branches?per_page=100" \
+    --jq '[.[].name | select(startswith("release/"))] | sort | last // "main"' 2>/dev/null)
+  echo "${r:-main}"
+}
 rows=""
-for list in $(gh api "repos/$HUB/contents/stories?ref=$ref" \
-    --jq '.[] | select(.type == "file" and (.name | endswith(".md")) and .name != "README.md" and (.name | startswith("_") | not)) | .name' 2>/dev/null); do
-  project=${list%.md}
+for entry in "${REPOS[@]}"; do
+  repo=${entry%%|*}
+  project=${repo#*/}
+  rref=$(newest_ref "$repo")
   # Table rows: | Story | Epic | File | Status | Updated |  (skip the header and the separator).
-  rows+=$(gh api "repos/$HUB/contents/stories/$list?ref=$ref" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
+  rows+=$(gh api "repos/$repo/contents/docs/requirements/stories.md?ref=$rref" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
     | awk -F'|' -v p="$project" 'NF >= 6 && $2 !~ /^ *Story *$/ && $2 !~ /^ *-+ *$/ && $4 !~ /\/_/ {
         gsub(/^ +| +$/, "", $2); gsub(/^ +| +$/, "", $5); gsub(/^ +| +$/, "", $6); print $6 "\t" p "\t" $2 "\t" $5 }')
   rows+=$'\n'
 done
+ref=$(newest_ref "$HUB")
 week_ago=$(TZ=America/New_York date -d '7 days ago' +%Y-%m-%d)
 ready=$(printf '%s\n' "$rows" | awk -F'\t' '$4 == "Ready to build"' | sort | awk -F'\t' '{ print "- " $2 ", " $3 " (since " $1 ")" }')
 drafts=$(printf '%s\n' "$rows" | awk -F'\t' '$4 == "Draft" { n[$2]++ } END { for (p in n) printf "%s%s %d", (c++ ? ", " : ""), p, n[p] }')
@@ -109,7 +115,7 @@ ideas=$(gh api "repos/$HUB/contents/ideas.md?ref=$ref" --jq .content 2>/dev/null
 
 echo "### Stories"
 echo
-echo "From \`stories/\` on \`$ref\`."
+echo "From each repo's \`docs/requirements/stories.md\`."
 echo
 if [ -n "$ready" ]; then echo "**Ready to build**"; echo; echo "$ready"; echo; fi
 echo "**Backlog:** draft stories: ${drafts:-none}. Ideas in ideas.md: ${ideas:-0}."

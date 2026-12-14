@@ -44,25 +44,27 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 
 ## Where stories live
 
-Until a story is built, it lives here in Agent Hub, so the project manager can read it and a brand-new project has a home for it:
+Each project's stories live in that project's own repo, next to the code they describe:
 
-- The story: `stories/<project>/<short-name>.feature`.
-- The project's story list: `stories/<project>.md`, one row per story.
+- The story: `docs/requirements/features/<short-name>.feature`.
+- The project's story list: `docs/requirements/stories.md`, one row per story.
+
+Agent Hub's own stories live in the same place in this repo. If a project has no `docs/requirements/` yet, create it with the list (template: `devops/template/docs/requirements/stories.md`).
 
 ```
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
-| Habit streak | none | stories/kaizen/habit-streak.feature | Ready to build | 2026-12-14 |
+| Habit streak | none | docs/requirements/features/habit-streak.feature | Ready to build | 2026-12-14 |
 ```
 
 Status is one of:
 
 - **Draft:** still an intent: being shaped, or waiting on my answers.
 - **Ready to build:** a user story: acceptance criteria and test script written, DevOps check passed, and I said yes.
-- **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/`, set this row to Building, and work has started.
-- **Done:** meets the definition of done below. The release manager sets it once the release is merged into `main`.
+- **Building:** `/start-feature` has found the story in this list, set its row to Building, and work has started.
+- **Done:** meets the definition of done below. The release manager sets it on the release branch, so the change lands in `main` with the release.
 
-The solution architect keeps the row up to date (with `/start-feature` setting Building and the release manager setting Done), on a branch as Agent Hub's `DEVOPS.md` says. Folder and list names for each project are in `stories/README.md` (for example `kaizen`). Files starting with `_` are examples, never real stories.
+The solution architect keeps the row up to date (with `/start-feature` setting Building and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 
@@ -118,7 +120,7 @@ Rules for the test script:
 Before showing me a story, check each line:
 
 - [ ] Sized right: a small fix isn't dressed up as a story.
-- [ ] Saved as `stories/<project>/<short-name>.feature` with a row in `stories/<project>.md`, status Draft until my yes.
+- [ ] Saved in the project's repo as `docs/requirements/features/<short-name>.feature` with a row in `docs/requirements/stories.md`, status Draft until my yes.
 - [ ] Every `Then` is observable, with no invented numbers.
 - [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
 - [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it.
@@ -209,6 +211,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-14: Stories now live in each project's own repo (`docs/requirements/features/` and `docs/requirements/stories.md`), not in Agent Hub's `stories/`. `/start-feature` builds from the list in the same repo; the release manager marks Done on the release branch.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Branch rules now point to `DEVOPS.md` (features get their own branch); example stories live under `stories/kaizen/`; `/start-feature` sets Building and the release manager sets Done.
 - 2026-12-14: File names in Build Ideas are lowercase now; links updated.

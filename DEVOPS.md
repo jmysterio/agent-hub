@@ -18,5 +18,5 @@ If this summary and the template disagree, the template wins; fix this summary.
 ## What's different here
 
 - No app, so no CI checks, `/deploy`, `ARCHITECTURE.md` or `scripts/`. A merge into `main` is the release.
-- Stories live in `stories/`, not `docs/requirements/features/` (see `agents/solution-architect.md`).
+- Agent Hub's own stories live in `docs/requirements/`, like every other repo (see `agents/solution-architect.md`). It keeps no other project's stories.
 - Ask me before changing `.github/` (the daily project check) or this file, as the template's sensitive list says.
