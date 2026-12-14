@@ -7,11 +7,12 @@ Everything here is free. GitHub branch protection costs money on private repos, 
 ## The flow
 
 ```
-/start-session  ->  release/YYYY-MM-DD from main
-/start-feature  ->  Gherkin spec -> my approval -> code + tests on the release branch
-   (repeat)
-/end-session    ->  checks -> PR into main -> /ponytail-review -> CI
-I merge on GitHub
+/start-session  ->  find the open release branch, or cut release/YYYY-MM-DD from main when work needs one
+/start-feature  ->  Gherkin spec -> my approval -> feature/<name> off the release branch -> PR into the release branch
+   (repeat; small fixes go straight on the release branch)
+release manager ->  opens the release PR into main after the first feature merges, keeps its notes current
+/end-session    ->  checks -> release PR up to date -> /ponytail-review -> CI
+I merge the release PR on GitHub
 /deploy         ->  scripts/deploy.ps1 -> live app updated, health checked, auto-rollback on failure
 ```
 
@@ -22,18 +23,20 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 | Branch | Comes from | Merges into | Who merges |
 |---|---|---|---|
 | `main` | - | - | Live code. Changes only through a PR I merge. |
-| `release/YYYY-MM-DD` | `main` | `main` | Me, on GitHub |
-| `feature/<name>` (parallel agents only) | release branch | release branch | Claude, after checks and my OK |
+| `release/YYYY-MM-DD` | `main` | `main` | Me, on GitHub. Never Claude. |
+| `feature/<name>` | release branch | release branch | Me, or Claude when I ask it to |
 | `hotfix/<name>` | `main` | `main` | Me, on GitHub |
 
-- One release branch per work session. A session is a body of work, not a calendar day. Resume an unmerged release branch instead of making a new one because the date changed.
+- Release branches are cut to order: when a feature or fix needs building and no release branch is open. The release manager cuts it from `main`, named for the day it was cut. Don't cut one on a schedule, and resume an open unmerged one instead of making a new one because the date changed.
 - More than one unmerged release branch: ask me which one is active.
-- Small work goes straight onto the release branch as small commits. No feature branches unless agents run in parallel.
+- Small fixes, tweaks and copy changes go straight onto the release branch as small commits.
+- A new feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a PR into it.
+- Claude merges a feature PR into the release branch only when I ask. A release PR into `main` is always mine to review and merge.
 - Never push to `main`, force-push, or use `--no-verify`. The hooks block these. Never work around a hook.
 
 ## Features need approved acceptance criteria
 
-New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`.
+New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`. A story already approved in Build Ideas (`stories/<project>/`) is copied in by `/start-feature` instead of written again.
 
 - Claude drafts from my request first, then asks only questions that change behavior, data or architecture. One at a time, three at most.
 - Scenarios are observable and testable. No invented numbers: ask me.
@@ -70,8 +73,8 @@ Run locally before every push, and in CI (`.github/workflows/`):
 
 ## Releases and deploys
 
-- `/end-session` opens the PR from the release branch into `main`, runs `/ponytail-review`, and waits for CI. Claude never merges it.
-- Merge with "Create a merge commit" on GitHub, never squash. It keeps each feature's commits, so specs trace to code.
+- The release manager opens the PR from the release branch into `main` as soon as the first feature merges into it, and keeps its notes current. `/end-session` brings it up to date, runs `/ponytail-review`, and waits for CI. Claude never merges it.
+- Merge with "Create a merge commit" on GitHub. Never squash unless I say so for that PR: the full history stays, so specs trace to code.
 - After I merge, `/deploy` runs `scripts/deploy.ps1`. It refuses to deploy a commit whose CI failed or is still running.
 - The live app runs from its own folder (a separate clone that only ever checks out `main` commits). Dev work never touches it. Settings: `scripts/deploy.config.ps1`.
 - Every deploy and rollback is logged in `<live folder>/.deploy/history.log`.
@@ -82,7 +85,7 @@ Run locally before every push, and in CI (`.github/workflows/`):
 They burn plan limits, so they're never the default.
 1. Each agent gets its own `feature/<name>` branch in its own git worktree, branched from the release branch (superpowers: using-git-worktrees).
 2. Before starting, list the files each agent expects to touch. If two agents need the same shared file (schema, routing, global styles, package files, config, CI), do that shared part first, alone, then start the others on top of it.
-3. Merge feature branches into the release branch one at a time, each after my OK. Update each branch from the release branch and re-run the tests before merging. Passing alone doesn't mean passing together.
+3. Merge feature branches into the release branch one at a time, only when I ask. Update each branch from the release branch and re-run the tests before merging. Passing alone doesn't mean passing together.
 4. Merge conflicts: never pick a side blindly. Simple conflicts: keep both intents, re-run the tests, explain it in the commit. Conflicts about behavior, data, or security: stop, explain the options, and ask me.
 
 ## Records
