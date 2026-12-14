@@ -8,7 +8,7 @@ End the current work session. You're on a `release/...` branch.
 2. If `origin/main` has commits this branch lacks, merge `origin/main` in.
 3. Run the full local checks, the same ones CI runs: lint, type check, tests, build. Fix failures. Don't skip or delete tests to make them pass.
 4. List every `.feature` file changed this session. Any still marked `draft` means code was built without approval: flag it.
-5. Open the PR from this branch into `main`, or update it if it exists. Use `.github/PULL_REQUEST_TEMPLATE.md`:
+5. Update the release PR from this branch into `main`. The release manager normally opened it when the first feature merged; if it doesn't exist yet, open it. Use `.github/PULL_REQUEST_TEMPLATE.md`:
    - Plain-English bullets of what changed, first.
    - Features, with links to their `.feature` files.
    - Tests that actually ran, and scenarios with no test. Never claim a test passed if it didn't run.
@@ -17,4 +17,4 @@ End the current work session. You're on a `release/...` branch.
 7. Wait for CI (`gh pr checks --watch`). If it fails, fix it and push again.
 8. Tell me: the PR link, CI status, and anything I should look at before merging. End with: "Review and merge on GitHub, then run /deploy."
 
-Don't merge the PR. I do that on GitHub.
+Don't merge the release PR. I do that on GitHub, with a merge commit.
