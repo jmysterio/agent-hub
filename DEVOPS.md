@@ -1,6 +1,6 @@
 # DEVOPS.md
 
-How changes to Build Ideas reach `main`. Claude follows this file. Having it at the root also turns on the git-guard hook here, which blocks pushes to `main`, force-pushes and `--no-verify`.
+How changes to Agent Hub reach `main`. Claude follows this file. Having it at the root also turns on the git-guard hook here, which blocks pushes to `main`, force-pushes and `--no-verify`.
 
 ## Same rules as every app
 

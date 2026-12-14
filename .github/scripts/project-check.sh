@@ -11,7 +11,7 @@ REPOS=(
   "jmysterio/fieldnotes-ai|docs/learning/STATUS.md"
   "jmysterio/kaizen|DEVELOPMENT.md"
   "jmysterio/jmysterio.github.io|README.md"
-  "jmysterio/build-ideas|priorities.md"
+  "jmysterio/agent-hub|priorities.md"
   "jmysterio/fitness-tracker|README.md"
 )
 
@@ -68,7 +68,7 @@ done
 # 3. Planned today: open issues, plus the project's status or plan file.
 echo "### Planned today"
 echo
-echo "Order comes from [priorities.md](https://github.com/jmysterio/build-ideas/blob/main/priorities.md)."
+echo "Order comes from [priorities.md](https://github.com/jmysterio/agent-hub/blob/main/priorities.md)."
 echo
 for entry in "${REPOS[@]}"; do
   repo=${entry%%|*}; plan=${entry#*|}; name=${repo#*/}
@@ -86,8 +86,8 @@ for entry in "${REPOS[@]}"; do
 done
 
 # 4. Stories (agents/solution-architect.md): Ready to build, backlog and done, read from the
-# newest open release branch of build-ideas, or main if none. Files starting with _ are examples.
-HUB="jmysterio/build-ideas"
+# newest open release branch of agent-hub, or main if none. Files starting with _ are examples.
+HUB="jmysterio/agent-hub"
 ref=$(gh api "repos/$HUB/branches?per_page=100" \
   --jq '[.[].name | select(startswith("release/"))] | sort | last // "main"' 2>/dev/null)
 [ -n "$ref" ] || ref=main

@@ -1,4 +1,4 @@
-# Build Ideas Backlog
+# Agent Hub Backlog
 
 Ideas to build later. Captured 2026-11-24.
 

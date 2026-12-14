@@ -24,7 +24,7 @@ Every story has to fit my DevOps process, so the solution architect reads these 
 - The project's own `DEVOPS.md`. If the project has none yet, use `devops/template/DEVOPS.md`.
 - The spec format: `devops/template/docs/requirements/README.md`, with the example in `devops/template/docs/requirements/features/_example.feature`.
 - The `/start-feature` command (`devops/claude-global/commands/start-feature.md`), which builds from the approved story.
-- For Build Ideas itself, `DEVOPS.md` at the repo root.
+- For Agent Hub itself, `DEVOPS.md` at the repo root.
 
 Where this file and the DevOps process disagree, the DevOps process wins. Where a project's own docs say more, they win too.
 
@@ -44,7 +44,7 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 
 ## Where stories live
 
-Until a story is built, it lives here in Build Ideas, so the project manager can read it and a brand-new project has a home for it:
+Until a story is built, it lives here in Agent Hub, so the project manager can read it and a brand-new project has a home for it:
 
 - The story: `stories/<project>/<short-name>.feature`.
 - The project's story list: `stories/<project>.md`, one row per story.
@@ -62,7 +62,7 @@ Status is one of:
 - **Building:** `/start-feature` has copied the `.feature` file into the project repo's `docs/requirements/features/`, set this row to Building, and work has started.
 - **Done:** meets the definition of done below. The release manager sets it once the release is merged into `main`.
 
-The solution architect keeps the row up to date (with `/start-feature` setting Building and the release manager setting Done), on a branch as Build Ideas' `DEVOPS.md` says. Folder and list names for each project are in `stories/README.md` (for example `kaizen`). Files starting with `_` are examples, never real stories.
+The solution architect keeps the row up to date (with `/start-feature` setting Building and the release manager setting Done), on a branch as Agent Hub's `DEVOPS.md` says. Folder and list names for each project are in `stories/README.md` (for example `kaizen`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 
@@ -209,6 +209,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Branch rules now point to `DEVOPS.md` (features get their own branch); example stories live under `stories/kaizen/`; `/start-feature` sets Building and the release manager sets Done.
 - 2026-12-14: File names in Build Ideas are lowercase now; links updated.
 - 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
