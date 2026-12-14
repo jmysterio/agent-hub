@@ -17,6 +17,7 @@ If this summary and the template disagree, the template wins; fix this summary.
 
 ## What's different here
 
-- No app, so no CI checks, `/deploy`, `ARCHITECTURE.md` or `scripts/`. A merge into `main` is the release.
+- No app, so no `/deploy`, `ARCHITECTURE.md` or `scripts/`. A merge into `main` is the release.
+- CI checks what Agent Hub does hold, on every pull request into a release branch or `main`: shellcheck on scripts and hooks, the git-guard tests and valid JSON (`.github/workflows/ci.yml`), and a gitleaks secret scan (`security.yml`). Don't merge until it's green.
 - Agent Hub's own stories live in `docs/requirements/`, like every other repo (see `agents/solution-architect.md`). It keeps no other project's stories.
 - Ask me before changing `.github/` (the daily project check) or this file, as the template's sensitive list says.
