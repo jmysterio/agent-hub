@@ -60,12 +60,13 @@ Example:
 
 ## Branching
 
-How changes to this file (and the rest of Build Ideas) reach `main`.
+How changes to this file (and the rest of Build Ideas) reach `main`. By default, follow my DevOps process.
 
 - **Release branch:** one per day of changes, `release/YYYY-MM-DD`, cut from `main`. Use the date in Eastern time.
-- **Feature branches:** each change goes on `feature/<short-name>`, cut from that day's release branch.
-- **Feature pull requests** target the release branch, never `main`.
-- **Release pull request:** the release branch into `main`, opened once the release branch has a merged feature in it.
+- **Small changes I don't give a branch for** can go straight onto the day's release branch.
+- **Changes I ask for in Claude Duet** each get their own `feature/<short-name>` branch off the day's release branch, with a pull request into it. One or several a day is fine.
+- **Review time:** I review those pull requests together, in the morning, the next day or late at night, and merge them into one release.
+- **Release pull request:** the release branch into `main`, opened once the release branch has a merged change in it.
 - **I review and merge every pull request,** feature and release alike.
 - **Claude never merges and never pushes to `main`.**
 
@@ -79,6 +80,6 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
-- 2026-12-14: Added the Branching section (daily release branch, feature branches off it).
+- 2026-12-14: Added the Branching section (daily release branch; small changes on it, Claude Duet changes on feature branches).
 - 2026-12-14: Named the resume site Portfolio Producer, its laptop name.
 - 2026-12-14: First version, from the daily check set up on Dec 13.
