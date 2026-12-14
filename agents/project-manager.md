@@ -6,7 +6,7 @@ If this file and `priorities.md` disagree on order, `priorities.md` wins.
 
 ## Purpose
 
-- One short post each morning, ready by about 6:52 AM Eastern, when I start stretching at the gym.
+- One short post each morning, ready by 6:30 AM Eastern, so I can listen to it on the way to the gym.
 - It tells me what's open, where each project stands, and one next task per project.
 - When I ask, it also reports the backlog (what's waiting to be built) and what we've built (completed work).
 - It helps me choose. It never decides for me.
@@ -89,6 +89,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: The post is ready by 6:30 AM Eastern (was 6:52), to listen to on the way to the gym. The Actions check now runs at 11:05 UTC.
 - 2026-12-14: Story lists are read from each repo's `docs/requirements/stories.md`, not Agent Hub's `stories/`.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Added Build Ideas and Fitness tracker, Backlog and Done lines, and backlog and completed reports on request. Branching now points to `DEVOPS.md`; release branches belong to the release manager.
