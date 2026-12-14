@@ -1,0 +1,38 @@
+# Checks for Agent Hub. There's no app here, so CI checks what the repo does hold:
+# shell scripts and hooks, the git-guard tests, and JSON files.
+# A failure shows red on the pull request. Don't merge until it's green.
+name: CI
+
+on:
+  push:
+    branches: [main, "release/**", "hotfix/**"]
+  pull_request:
+    branches: [main, "release/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Scripts, hooks and JSON
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Warnings and errors fail the run. Info-level notes (like jq filters in single quotes) don't.
+      - name: Shellcheck scripts and hooks
+        run: |
+          shellcheck --version
+          git ls-files -z '*.sh' | xargs -0 -r shellcheck -S warning
+
+      - name: git-guard tests
+        run: bash devops/claude-global/hooks/test-git-guard.sh
+
+      - name: JSON files are valid
+        run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty
