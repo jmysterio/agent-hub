@@ -22,10 +22,12 @@ Order comes from `priorities.md`.
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
 | Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |
-| Agent Hub | `jmysterio/agent-hub` (private) | Hub for my markdown, context and agent files | None | `priorities.md`, `stories/agent-hub.md` |
+| Agent Hub | `jmysterio/agent-hub` (private) | Hub for my markdown, context and agent files | None | `priorities.md` |
 | Fitness tracker | `jmysterio/fitness-tracker` (private) | My workout plan and fitness notes | None | `README.md` |
 
 To add or drop a project, edit this table and the `REPOS` list in `.github/scripts/project-check.sh`, so the two stay the same.
+
+Every repo in this table is also where that project's user stories live: `docs/requirements/stories.md` in the repo. So this table is the list of repos the project manager reports stories from. A markdown file can't grant access: the daily check reads them with the `PROJECT_CHECK_TOKEN` secret, which needs read access to every repo here.
 
 ## What the morning check reads
 
@@ -33,7 +35,7 @@ To add or drop a project, edit this table and the `REPOS` list in `.github/scrip
 - Each repo's status file (last column above), open issues, and the last few commits.
 - `priorities.md` in this repo.
 - `ideas.md` in this repo: ideas not yet turned into stories.
-- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `agents/solution-architect.md`): Draft is backlog, Ready to build is next, Building is in progress, Done is completed. Read the newest open `release/YYYY-MM-DD` branch, or `main` if none is open, since a story can be marked before its release merges. Files starting with `_` are examples: skip them.
+- Each repo's story list, `docs/requirements/stories.md` in that repo (kept by the solution architect; see `agents/solution-architect.md`). A repo without one has no stories yet. Draft is backlog, Ready to build is next, Building is in progress, Done is completed. In each repo, read its newest open `release/YYYY-MM-DD` branch, or `main` if none is open, since a story can be marked before its release merges. Files starting with `_` are examples: skip them.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## What the post contains
@@ -87,6 +89,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: Story lists are read from each repo's `docs/requirements/stories.md`, not Agent Hub's `stories/`.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Added Build Ideas and Fitness tracker, Backlog and Done lines, and backlog and completed reports on request. Branching now points to `DEVOPS.md`; release branches belong to the release manager.
 - 2026-12-14: Noted that this file covers scrum master duties, and linked the release manager.

@@ -36,7 +36,7 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 
 ## Features need approved acceptance criteria
 
-New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`. A story already approved in Agent Hub (`stories/<project>/`) is copied in by `/start-feature` instead of written again.
+New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`. The solution architect (Agent Hub `agents/solution-architect.md`) writes stories straight into this folder and lists them in `docs/requirements/stories.md`; `/start-feature` builds an approved one from there instead of writing it again.
 
 - Claude drafts from my request first, then asks only questions that change behavior, data or architecture. One at a time, three at most.
 - Scenarios are observable and testable. No invented numbers: ask me.
@@ -92,4 +92,4 @@ They burn plan limits, so they're never the default.
 
 - `ARCHITECTURE.md`: what the app is and how it's built. Update it when the architecture changes.
 - `decisions.md`: the one decision log. Add an entry for anything I'd forget or didn't see coming.
-- `docs/requirements/features/`: approved specs, linked from the PRs that build them.
+- `docs/requirements/features/`: the stories (specs), linked from the PRs that build them. Their status list: `docs/requirements/stories.md`.
