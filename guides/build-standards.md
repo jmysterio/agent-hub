@@ -46,7 +46,7 @@ Read this for any non-trivial build. These are defaults, not laws. If a design n
 - Every project gets a README covering what it does, how to run it, one example, and how to troubleshoot.
 - Write operational steps down (run, verify, roll back) so I don't have to remember them.
 - Comments explain why, not what. Mark known shortcuts as `shortcut: <limit>, <when to upgrade>`.
-- After something breaks, add a lessons entry to `IDEAS\PLAYBOOK.md`: what happened, the root cause, the fix, and a one-line takeaway. Newest goes on top.
+- After something breaks, add a lessons entry to `build-ideas/playbook.md`: what happened, the root cause, the fix, and a one-line takeaway. Newest goes on top.
 - Write for someone who skims. Lead with the answer, then the reasoning. Never cut a warning, open question or flagged risk.
 
 ## Habits

@@ -5,12 +5,13 @@
 # Every call here is a GET. Posting the brief happens in the workflow, not here.
 set -uo pipefail
 
-# Repo, then the file where that project's status or plan lives (from agents/PROJECT-MANAGER.md).
+# Repo, then the file where that project's status or plan lives (from agents/project-manager.md).
 REPOS=(
   "jmysterio/fieldnotes-ai|docs/learning/STATUS.md"
   "jmysterio/kaizen|DEVELOPMENT.md"
   "jmysterio/jmysterio.github.io|README.md"
-  "jmysterio/build-ideas|PRIORITIES.md"
+  "jmysterio/build-ideas|priorities.md"
+  "jmysterio/fitness-tracker|README.md"
 )
 
 # "Yesterday" = from midnight Eastern yesterday until now, so late-night work counts.
@@ -66,7 +67,7 @@ done
 # 3. Planned today: open issues, plus the project's status or plan file.
 echo "### Planned today"
 echo
-echo "Order comes from [PRIORITIES.md](https://github.com/jmysterio/build-ideas/blob/main/PRIORITIES.md)."
+echo "Order comes from [priorities.md](https://github.com/jmysterio/build-ideas/blob/main/priorities.md)."
 echo
 for entry in "${REPOS[@]}"; do
   repo=${entry%%|*}; plan=${entry#*|}; name=${repo#*/}

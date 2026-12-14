@@ -2,7 +2,7 @@
 
 The rulebook for my daily project check. Claude reads this file before each morning post.
 I edit it whenever the post is off, and we add what we learn to **Lessons** at the bottom.
-If this file and `PRIORITIES.md` disagree on order, `PRIORITIES.md` wins.
+If this file and `priorities.md` disagree on order, `priorities.md` wins.
 
 ## Purpose
 
@@ -12,13 +12,13 @@ If this file and `PRIORITIES.md` disagree on order, `PRIORITIES.md` wins.
 
 ## Projects tracked
 
-Order comes from `PRIORITIES.md`.
+Order comes from `priorities.md`.
 
 | Project | Repo | Goal | Deadline | Where status lives |
 |---|---|---|---|---|
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
-| Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `PRIORITIES.md`) | `README.md`, open issues |
+| Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |
 
 To add or drop a project, edit this table.
 
@@ -26,8 +26,8 @@ To add or drop a project, edit this table.
 
 - Open pull requests in every repo above.
 - Each repo's status file (last column above), open issues, and the last few commits.
-- `PRIORITIES.md` in this repo.
-- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `agents/SOLUTION-ARCHITECT.md`). Read `main` and the newest open `release/YYYY-MM-DD` branch, since a story can be marked before its release merges.
+- `priorities.md` in this repo.
+- The story lists in `stories/` in this repo (one `stories/<project>.md` per project, kept by the solution architect; see `agents/solution-architect.md`). Read `main` and the newest open `release/YYYY-MM-DD` branch, since a story can be marked before its release merges.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## What the post contains
@@ -57,7 +57,7 @@ Example:
 ## Rules
 
 - **Read only.** No commits, comments, merges, closes or labels on GitHub.
-- **I decide priorities.** The check suggests; it doesn't reorder `PRIORITIES.md`.
+- **I decide priorities.** The check suggests; it doesn't reorder `priorities.md`.
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
 
@@ -83,6 +83,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-14: File names in Build Ideas are lowercase now; links updated.
 - 2026-12-14: Moved into `agents/`. Paths in this file are from the repo root.
 - 2026-12-14: Added the Ready to build line, read from the solution architect's story lists in `stories/`.
 - 2026-12-14: Added the Branching section (daily release branch; small changes on it, Claude Duet changes on feature branches).
