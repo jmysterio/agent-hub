@@ -11,6 +11,7 @@ REPOS=(
   "jmysterio/kaizen|DEVELOPMENT.md"
   "jmysterio/jmysterio.github.io|README.md"
   "jmysterio/build-ideas|priorities.md"
+  "jmysterio/fitness-tracker|README.md"
 )
 
 # "Yesterday" = from midnight Eastern yesterday until now, so late-night work counts.
