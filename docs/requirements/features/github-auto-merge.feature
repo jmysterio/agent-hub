@@ -1,12 +1,14 @@
 # Status: draft
+# Replaced (my call, Dec 15, issue #62): I won't pay for GitHub's auto-merge, so Justin merges checked feature PRs instead
+#   (merge-checks.feature, agents/release-manager.md job 7). Its row waits for me to move it to Backlog.
 # Epic: Release gate
 # Visual: no (Agent Hub has no screens)
 # Out of scope: anything into main (always mine); changing Okufre's duties; the gate's individual checks (merge-checks.feature)
 # Sensitive (DEVOPS.md list): yes. The release gate script and workflow (CI), DEVOPS.md, devops/template/DEVOPS.md and /start-feature.
 # Branch: feature/github-auto-merge off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
-# Assumptions (my yes, Dec 15, to try): GitHub's auto-merge merges feature PRs into the release branch, not Jordan and not the gate script.
-#   Jordan keeps the release PR into main and rollback summaries, and may get other jobs later.
+# Assumptions (my yes, Dec 15, to try): GitHub's auto-merge merges feature PRs into the release branch, not Justin and not the gate script.
+#   Justin keeps the release PR into main and rollback summaries, and may get other jobs later.
 #   Jesse switches on auto-merge with the merge-commit method when /start-feature opens the PR.
 #   The release gate becomes a required check that passes or fails; its own merge step goes away. It runs again when a label changes.
 #   needs-approval holds the gate red. Only I take that label off (or Claude, on my word); the gate checks who took it off.
@@ -52,10 +54,10 @@ Feature: GitHub auto-merges checked feature PRs into the release branch
     When a feature PR opens
     Then auto-merge is not switched on, and the gate's comment says which GitHub setting is missing
 
-  Scenario: Jordan's jobs
+  Scenario: Justin's jobs
     Given this change is merged
     When I read agents/release-manager.md and AGILE-PROCESS.md
-    Then Jordan opens the release PR into main and writes rollback summaries, and merges no feature PRs
+    Then Justin opens the release PR into main and writes rollback summaries, and merges no feature PRs
 
 # Test script
 # 1. Auto-merge is on for every feature PR: manual on a test repo: run /start-feature -> expect auto-merge on, merge commit.

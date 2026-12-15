@@ -38,7 +38,7 @@ Feature: Developer agent
   Scenario: Every agent file carries its name
     Given the six agent files in agents/
     When I read each one's first lines
-    Then each has a "Name:" line (Okufre, Jesse, Hyma, Marie, Jordan, Dan) and every file name still says the role
+    Then each has a "Name:" line (Okufre, Jesse, Hyma, Marie, Justin, Dan) and every file name still says the role
 
 # Test script
 # 1. Manual: on a test repo, start a merged story -> expect its row to say "In progress" and a feature/<name> branch off the release branch.

@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens)
 # Out of scope: diagrams in the app repos
@@ -15,7 +15,7 @@ Feature: Process diagram in the README
   Scenario: Diagram shows the whole flow
     Given the Agent Hub README on GitHub
     When I open it
-    Then I see a drawn diagram from intent to main, with Okufre (solution architect), Marie (design), Jesse (developer), Hyma (QA), Jordan (release manager) and Dan (project manager)
+    Then I see a drawn diagram from intent to main, with Okufre (solution architect), Marie (design), Jesse (developer), Hyma (QA), Justin (release manager) and Dan (project manager)
 
   Scenario: Diagram shows the loops and limits
     Given the diagram

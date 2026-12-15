@@ -6,9 +6,9 @@ name: Release gate
 
 on:
   pull_request:
-    # Looks once, first_look_minutes after the PR opens. To restart the wait on
-    # every push instead, add "synchronize" to this list.
-    types: [opened, reopened]
+    # Looks first_look_minutes after the PR opens, then again on every push
+    # ("synchronize"), so fixes pushed after a failed look get checked.
+    types: [opened, reopened, synchronize]
     branches: ["release/**"]
   workflow_dispatch:
     inputs:

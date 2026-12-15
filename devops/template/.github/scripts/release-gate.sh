@@ -9,7 +9,7 @@ MARKER='<!-- release-gate -->'
 
 # Every gate check, in the order they run. A check counts as built once a function
 # named check_<name> exists. Until every one is built, the gate only reports.
-ALL_CHECKS=(no_ci ci reviews screenshots current sensitive)
+ALL_CHECKS=(no_ci ci reviews qa screenshots current sensitive)
 
 problems=()
 after_notes=()
@@ -127,7 +127,9 @@ tests_section() {
 }
 
 # Reviews: a "Ponytail review:" comment by the repo owner that names the PR's
-# latest commit, and a real "Tests that actually ran" section.
+# latest commit (or "Code review:" from a session without Ponytail), and a real
+# "Tests that actually ran" section. The review line may follow an agent's name line.
+# Agents post from the owner's account, so this is proof a review ran, not of who ran it.
 check_reviews() {
   local sha owner found
   sha="$(pr_field .head.sha)"
@@ -135,15 +137,38 @@ check_reviews() {
   found="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
       [.[] | select(.user.login == $owner)
-           | select(.body | test("^\\s*Ponytail review:"))
+           | select(.body | test("(^|\\n)\\s*(Ponytail|Code) review:"))
            | select((.body | contains($sha)) or (.body | test("\\b" + $short + "\\b")))]
       | length')"
   if [ "$found" = 0 ]; then
-    problems+=("Reviews: no \`Ponytail review:\` comment names commit ${sha:0:7}. Run \`/ponytail-review\` on the latest commit and post its comment.")
+    problems+=("Reviews: no \`Ponytail review:\` or \`Code review:\` comment names commit ${sha:0:7}. Run \`/ponytail-review\` (or \`/code-review\` where Ponytail isn't installed) on the latest commit and post its comment.")
   fi
   if [ -z "$(tests_section)" ]; then
     problems+=("Reviews: the \"Tests that actually ran\" section is empty. List the commands that ran and their results.")
   fi
+}
+
+# QA: Hyma's report on the PR's latest commit, a comment by the repo owner's
+# account with a "QA result: pass" or "QA result: fail" line. The newest report
+# that names the commit decides.
+check_qa() {
+  local sha owner result
+  sha="$(pr_field .head.sha)"
+  owner="${REPO%%/*}"
+  result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
+      [.[] | select(.user.login == $owner)
+           | select(.body | test("(^|\\n)\\s*QA result:"))
+           | select((.body | contains($sha)) or (.body | test("\\b" + $short + "\\b")))]
+      | last
+      | if . == null then "none"
+        elif (.body | test("(^|\\n)\\s*QA result:\\s*pass\\b")) then "pass"
+        else "fail" end')"
+  case "$result" in
+    pass) ;;
+    none) problems+=("QA: no report from Hyma names commit ${sha:0:7}. She checks the latest commit, and her report (\`QA result: pass\`) is posted on the pull request.") ;;
+    *) problems+=("QA: Hyma's newest report on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
+  esac
 }
 
 # changed_files: every file the PR changes, one per line.
@@ -350,7 +375,7 @@ report() {
   if (( ${#problems[@]} > 0 )); then
     local list="" p
     for p in "${problems[@]}"; do list+="- $p"$'\n'; done
-    post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push, then re-run the **Release gate** workflow for this PR, or merge it yourself."
+    post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so re-run the **Release gate** workflow for this PR after one, or merge it yourself."
     log "Not merged: ${#problems[@]} problem(s)."
     return 0
   fi

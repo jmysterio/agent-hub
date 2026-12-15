@@ -18,13 +18,13 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
   So that nothing found by an agent gets lost and every issue ends in a fix or a decision
 
   Scenario: An agent opens a labeled issue
-    Given Hyma (QA), Jesse (developer), Marie (design) or Jordan (release manager) finds a bug, a gap or an update that won't be fixed in the current work
+    Given Hyma (QA), Jesse (developer), Marie (design) or Justin (release manager) finds a bug, a gap or an update that won't be fixed in the current work
     When the agent records it
     Then a GitHub issue opens in that repo with one of the labels "bug", "process" or "design", naming the agent and linking where it was found
 
   Scenario: Unresolved story becomes a bug
     Given a story that came back to me after the two-fix cap, or a rejected PR that was never reworked
-    When Jordan (release manager) closes out the release
+    When Justin (release manager) closes out the release
     Then a "bug" issue opens that links the story's .feature file
 
   Scenario: Dan keeps issues on the backlog

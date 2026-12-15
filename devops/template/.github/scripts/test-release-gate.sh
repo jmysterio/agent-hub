@@ -45,7 +45,8 @@ new_case() {
   export FIXTURES="$work/$1/fixtures" GH_LOG="$work/$1/gh.log" GATE_CONFIG="$work/$1/release-gate.json"
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
   echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": ["*migrations/*", ".github/*", "DEVOPS.md"], "dry_run": true}' >"$GATE_CONFIG"
-  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}'
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}' \
+    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
   pr_body='## What changed\n<!-- Simple bullets. -->\n- Adds x to the home screen.\n-\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
   files_fixture README.md
@@ -142,7 +143,7 @@ new_case report-only
 pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
 run_gate "unset -f check_current"
-if grep -q '^body=Release gate: would merge.*(5 of 6 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
+if grep -q '^body=Release gate: would merge.*(6 of 7 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
@@ -229,9 +230,50 @@ for comment in '' \
   pr_fixture feature/x release/2026-01-01
   comments_fixture "$comment"
   run_gate
-  grep -q '^- Reviews: no `Ponytail review:` comment names commit abc123. Run `/ponytail-review`' "$GH_LOG" || { ok=0; break; }
+  grep -q '^- Reviews: no `Ponytail review:` or `Code review:` comment names commit abc123. Run `/ponytail-review`' "$GH_LOG" || { ok=0; break; }
 done
 if (( ok )); then pass "$t"; else fail "$t" "passed with: ${comment:-no comment}"; fi
+
+t="A Code review comment after an agent's name line counts"
+new_case code-review-ok
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nCode review: found 0. Reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Hyma passes it first
+t="Hyma's pass names the latest commit"
+new_case qa-ok
+pr_fixture feature/x release/2026-01-01
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No Hyma pass on the latest commit"
+ok=1
+for comment in '' \
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked 999fff0."}' \
+  '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
+  new_case no-qa
+  pr_fixture feature/x release/2026-01-01
+  review='{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}'
+  if [ -n "$comment" ]; then comments_fixture "$review" "$comment"; else comments_fixture "$review"; fi
+  run_gate
+  grep -q '^- QA: no report from Hyma names commit abc123.' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with: ${comment:-no QA comment}"; fi
+
+t="Hyma's newest report on the latest commit is a fail"
+new_case qa-fail
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}' \
+  '{"id": 3, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: fail\nChecked abc123. Scenario 2 failed."}'
+run_gate
+if grep -q "^- QA: Hyma's newest report on commit abc123 isn't a pass." "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="Tests section is blank or a placeholder"
 ok=1

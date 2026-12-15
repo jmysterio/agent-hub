@@ -6,10 +6,10 @@ How changes to Agent Hub reach `main`. Claude follows this file. Having it at th
 
 Branches, pull requests and merges follow `devops/template/DEVOPS.md` (sections **Branches** and **Releases and deploys**). In short:
 
-- Release branches are cut to order by the release manager (`agents/release-manager.md`), from `main`, when work needs one.
+- Release branches are cut to order by the release manager (`agents/release-manager.md`), from `main`, when work needs one. A second one on the same day, after the first merged into `main`, gets a letter: `release/YYYY-MM-DDb`, then `c`.
 - Small fixes and tweaks go straight onto the release branch.
 - A feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a pull request into it.
-- The release gate (`.github/workflows/release-gate.yml`) merges a feature pull request into the release branch on its own when every gate check passes, and otherwise leaves one comment saying what stopped it. Until every gate check is built, it only reports. Claude also merges one when I ask. The release pull request into `main` is always mine to review and merge.
+- The release gate (`.github/workflows/release-gate.yml`) checks each feature pull request into the release branch when it opens and after every push, and leaves one comment saying what stopped it or that it would merge. GitHub's auto-merge stays off (I won't pay for it), so the release manager merges a feature pull request once the gate says it would merge, with a merge commit. The release pull request into `main` is always mine to review and merge.
 - Merge commits only. Never squash unless I say so for that pull request.
 - Never push to `main`, force-push, or use `--no-verify`.
 
@@ -18,6 +18,6 @@ If this summary and the template disagree, the template wins; fix this summary.
 ## What's different here
 
 - No app, so no `/deploy`, `ARCHITECTURE.md` or `scripts/`. A merge into `main` is the release.
-- CI checks what Agent Hub does hold, on every pull request into a release branch or `main`: shellcheck on scripts and hooks, the git-guard tests and valid JSON (`.github/workflows/ci.yml`), and a gitleaks secret scan (`security.yml`). Don't merge until it's green. The release gate (`.github/workflows/release-gate.yml`, script in `devops/template/.github/scripts/release-gate.sh`) looks at each feature pull request 5 minutes after it opens.
+- CI checks what Agent Hub does hold, on every pull request into a release branch or `main`: shellcheck on scripts and hooks, the git-guard tests and valid JSON (`.github/workflows/ci.yml`), and a gitleaks secret scan (`security.yml`). Don't merge until it's green. The release gate (`.github/workflows/release-gate.yml`, script in `devops/template/.github/scripts/release-gate.sh`) looks at each feature pull request 5 minutes after it opens, and again after every push.
 - Agent Hub's own stories live in `docs/requirements/`, like every other repo (see `agents/solution-architect.md`). It keeps no other project's stories.
 - Ask me before changing `.github/` (the daily project check) or this file, as the template's sensitive list says.
