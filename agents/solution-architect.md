@@ -36,11 +36,14 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
    - **Feature:** one story.
    - **Epic:** too big for one story. Split it into stories, each small enough to build and check in one session, and show me the list and order first.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
-3. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire.
-4. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
-5. **Run the DevOps check** below.
-6. **Show it to me** in a pull request, with your assumptions and anything on the sensitive list. While it's on a branch, the story is in Planning.
-7. **My merge is my yes.** Once the story is merged into `main`, it's Ready to build, unless I asked for it to wait: then its row says `Backlog`. Nobody changes a status by hand for this. The project manager lists it in my daily brief. The build follows `/start-feature`.
+3. **Look before you ask.** Read the files, stories and decisions (`docs/decisions.md`) my intent touches before you draft. Never ask what the repo already answers, and never reopen a decision I've already made.
+4. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
+5. **Say what it's for.** If I didn't say why I want it, write one line starting "I think this is for …" so I can correct it before anything is built.
+6. **Mark your guesses.** Every assumption in the story is written as your call, not mine, so a guess never reads as something I agreed to.
+7. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
+8. **Run the DevOps check** below.
+9. **Show it to me** in a pull request, with your assumptions and anything on the sensitive list. While it's on a branch, the story is in Planning.
+10. **My merge is my yes.** Once the story is merged into `main`, it's Ready to build, unless I asked for it to wait: then its row says `Backlog`. Nobody changes a status by hand for this. The project manager lists it in my daily brief. The build follows `/start-feature`.
 
 ## Where stories live
 
@@ -57,14 +60,14 @@ Agent Hub's own stories live in the same place in this repo. If a project has no
 | Habit streak | none | docs/requirements/features/habit-streak.feature | Ready to build | 2026-12-14 |
 ```
 
-A story's status comes from where it lives (Planning, Backlog, Ready to build, Review ready, Done); the full rule is under **Story status** in `agents/project-manager.md`. The Status column holds only these words:
+A story's status comes from where it lives (Planning, Backlog, Ready to build, In progress, Review ready, Done); the full rule is under **Story status** in `agents/project-manager.md`. The Status column holds only these words:
 
 - **Ready to build:** what a new row says. It means nothing until the story is merged into `main`.
 - **Backlog:** I asked for the story to wait. It stays parked after it merges.
-- **Building:** `/start-feature` sets it on the build branch when work starts.
+- **In progress:** `/start-feature` sets it on the build branch when work starts. (Old rows may still say `Building`, which means the same.)
 - **Done:** meets the definition of done below. The release manager sets it on the release branch, so the change lands in `main` with the release.
 
-The solution architect writes the row (with `/start-feature` setting Building and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
+The solution architect writes the row (with `/start-feature` setting In progress and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 
@@ -73,6 +76,7 @@ Pick only the ones my intent leaves open:
 - Who is it for, and what are they trying to get done?
 - What does "done" look like? What would I see or be able to do?
 - What's out of scope for now?
+- What would make it a failure even if it technically works?
 - Does a number matter (a limit, a size, a time)? Ask; never make one up.
 - Does it store new data, change sign-in, or touch anything private?
 - Where will I use it: phone, laptop, both?
@@ -125,6 +129,8 @@ Before showing me a story, check each line:
 - [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
 - [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it.
 - [ ] The definition of done below fits this story.
+- [ ] Read fresh against my intent: every part of my intent has a scenario, or is named in **Out of scope**.
+- [ ] The one or two things most likely to break it in real use (a blank entry, a date at midnight, a lost connection) have a scenario, or a line in **Out of scope** saying why not.
 
 ## Definition of done
 
@@ -199,9 +205,11 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
+- **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
+- **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
 - _(add my own rules)_
 
-## Lessons (newest first)
+## Lessons (newest first, at most 10; pruned at the agent review)
 
 Add a dated entry after each story or project, about what the intake got right or wrong.
 
@@ -211,6 +219,8 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My ask (voice): added the useful parts of superpowers that weren't here yet: look before you ask, say what it's for, mark guesses as yours, "what would make it a failure", and two DevOps checks (every part of my intent has a scenario; the likeliest breakages are covered or named).
+- 2026-12-15: My call (voice): new issues are reviewed the day they open and reported in the daily morning post, not held for Saturday. Urgent bugs get `bug` and `urgent`.
 - 2026-12-14: Stories now live in each project's own repo (`docs/requirements/features/` and `docs/requirements/stories.md`), not in Agent Hub's `stories/`. `/start-feature` builds from the list in the same repo; the release manager marks Done on the release branch.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Merging a story into `main` is my approval: no manual Ready to build step. Status words are now Ready to build, Backlog, Building and Done; Draft is gone. The status rule lives in `agents/project-manager.md`.

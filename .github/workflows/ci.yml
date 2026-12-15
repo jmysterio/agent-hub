@@ -37,5 +37,8 @@ jobs:
       - name: Release gate tests
         run: bash devops/template/.github/scripts/test-release-gate.sh
 
+      - name: Merge conflict check tests
+        run: bash .github/scripts/test-merge-conflict-check.sh
+
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty

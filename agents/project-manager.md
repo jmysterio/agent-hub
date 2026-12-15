@@ -43,29 +43,48 @@ Every repo in this table is also where that project's user stories live: `docs/r
 
 ## Story status
 
+**One home** _(planned)_: once the "Agent Hub stories" board exists and the board sync is built, status lives only on the board. The sync works out each status with the rules below and writes it there; the post reads it from the board, and `stories.md` drops its Status column. Until then, status comes from `stories.md` as below.
+
 A story's status comes from where it lives, not from a word I have to change by hand. Merging is my approval.
 
 | Status | Where the story is |
 |---|---|
 | **Planning** | Its `.feature` file isn't on `main` yet: it's on a feature branch, in an open pull request, or on a release branch waiting for my release review. |
 | **Backlog** | It's on `main` and its row in `stories.md` says `Backlog`. |
-| **Ready to build** | It's on `main` and its row doesn't say `Backlog`, `Building` or `Done`. Merging the story into `main` is what makes it ready. |
-| **Review ready** | Claude has built it and the build waits for my review: an open pull request from `feature/<short-name>` (the `.feature` file's name), or the build is merged into the open release branch (its row there says `Building` or `Done`) but not into `main` yet. |
-| **Done** | Its row on `main` says `Done` (the release manager sets it when the release goes to `main`). |
+| **Ready to build** | It's on `main` and its row doesn't say `Backlog`, `In progress` or `Done`. Merging the story into `main` is what makes it ready. |
+| **In progress** | It's being built right now on `feature/<short-name>`: its row says `In progress` and no pull request from that branch is open yet. Not ready for my review. |
+| **Review ready** | Claude has built it and the build waits for my review: an open pull request from `feature/<short-name>` (the `.feature` file's name), or the build is merged into the open release branch (its row there says `In progress` or `Done`) but not into `main` yet. |
+| **Done** | Released: its row on `main` says `Done` (the release manager sets it when the release goes to `main`). |
+
+These six are the only statuses. There is no `In review`; a build waiting for me is Review ready.
 
 - **Backlog is the one mark I set by hand.** To park a story, I ask for its row's Status to say `Backlog`, in the same pull request as the story or in a later one. To bring it back, I ask for the word to be taken out.
-- Any other word in the Status column (`Draft`, `Ready to build`, an old value) means nothing on its own: a merged story without `Backlog`, `Building` or `Done` is Ready to build.
+- Any other word in the Status column (`Draft`, `Ready to build`, an old value) means nothing on its own: a merged story without `Backlog`, `In progress` or `Done` is Ready to build. An old row that still says `Building` counts as `In progress`.
 - A repo with no `main` yet uses its newest release branch in place of `main`.
 - When the post shows a story by name, it uses the Story column.
 
+## Project board
+
+One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows every story and open pull request in the repos above, so I can see it instead of holding the spoken brief in my head. I create the board on github.com; Claude sessions can't create or edit GitHub Projects. Built by the story `docs/requirements/features/project-board.feature`; until it is built and the board exists, this section only describes the target.
+
+- **Columns (Status field):** Planning, Backlog, Ready to build, In progress, Review ready, Done. These are the six story statuses in `AGILE-PROCESS.md`; there is no In review.
+- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists and no pull request is open yet (a row that still says `Building` counts as In progress). **Review ready:** built and waiting for my review.
+- **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in Review ready, so their labels (`needs-approval`, `visual-change`, `sensitive-change`, `urgent`) show on the card. Merged or closed ones go to Done.
+- **Who moves the cards:** the board sync in GitHub Actions, run before the daily check, applying the rules in this file. It never deletes a card: a card whose story is gone is listed as missing for me to remove.
+- **In the post:** once the board exists, the stories part (item 4 below) lists only what moved or is new since yesterday, plus what's Review ready, and links to the board. Backlog and Done stay counts.
+
 ## What the post contains
 
-1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
-2. **Stories,** for every project in the table, in this order: **Review ready**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
-3. **One line per project,** in priority order: where it stands, then the next task.
-4. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
-5. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
-6. Under about 200 words in total. No headings, no tables.
+1. **Urgent** first: every open story, issue or pull request labeled `urgent`, with its project and where it stands. Leave this out if there are none.
+2. **New issues:** every `bug` and `process` issue opened since the last post, with its project, one line on what it is, and what the solution architect did about it (a fix story, or `needs-decision` and its question). Leave this out if there are none. These never wait for the Saturday review.
+3. **Open pull requests** next, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
+4. **Stories,** for every project in the table, in this order: **Review ready**, then **In progress**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
+5. **One line per project,** in priority order: where it stands, then the next task.
+6. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
+7. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
+8. **Waiting on me:** anything that has waited on me a day or more (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap), with how many days. Never treat my silence as a yes. At three days, say it's going back to Backlog. Leave this out if nothing waits.
+9. **Metrics, last 7 days, one line:** stories finished, retries, failed checks, and the average time from Ready to build to Done. No cost yet.
+10. Under about 200 words in total. No headings, no tables.
 
 Example:
 
@@ -92,8 +111,8 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 
 ## Rules
 
-- **Read only.** No commits, comments, merges, closes or labels on GitHub.
-- **I decide priorities.** The check suggests; it doesn't reorder `priorities.md`.
+- **Read only.** No commits, comments, merges, closes or labels on GitHub. The one exception is the project board: the board sync moves and adds its cards (see **Project board**).
+- **I decide priorities.** `priorities.md` is the source of truth for order, of projects and of stories. The check reads it, reports and publishes that order, and never reorders it; any change it would make is labeled as a suggestion. My own word overrides the file until I update it, and the post notes that override. An `urgent` story always comes before the `priorities.md` order and doesn't count against the daily cap (AGILE-PROCESS.md, section 8).
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
 
@@ -101,7 +120,7 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 
 Changes to this file and the rest of Agent Hub follow `DEVOPS.md` at the repo root. The release manager (`agents/release-manager.md`) cuts release branches and opens the release pull request; the project manager doesn't.
 
-## Lessons (newest first)
+## Lessons (newest first, at most 10; pruned at the agent review)
 
 Add a dated entry when the post gets something wrong or I change how I want it.
 
@@ -111,6 +130,12 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: Added **Project board**: one GitHub Projects board with every story and open pull request, cards moved by the board sync; the post then reports only changes and what waits on me (story `project-board.feature`).
+- 2026-12-15: My yes (voice): the two-week metrics are reviewed at the every-other-Saturday agent review.
+- 2026-12-15: My yes (voice): status will live only on the board once it's built; the post adds a waiting-on-me line (flagged after a day, back to Backlog after three, never a silent yes) and a small 7-day metrics line; lessons capped at 10 and pruned at the agent review.
+- 2026-12-15: My call (voice): new bug and process issues are in the morning post every day, not held for the Saturday review.
+- 2026-12-15: Urgent fixes, my yes: the post lists every open `urgent` story, issue or pull request first. An `urgent` story comes before the `priorities.md` order and outside the daily cap.
+- 2026-12-15: Six statuses, my yes: Planning, Backlog, Ready to build, In progress (new, replaces the row word `Building`), Review ready, Done (released). No `In review`.
 - 2026-12-14: Story status now comes from where the story lives: Planning (not on `main`), Backlog (on `main`, marked `Backlog`), Ready to build (on `main`, no mark: merging is approval), Review ready (built, waiting for my review), Done. The post lists Review ready, Ready to build and Planning for every project; backlog is a count.
 - 2026-12-14: The post is ready by 6:30 AM Eastern (was 6:52), to listen to on the way to the gym. The Actions check now runs at 11:05 UTC.
 - 2026-12-14: Story lists are read from each repo's `docs/requirements/stories.md`, not Agent Hub's `stories/`.

@@ -1,0 +1,142 @@
+# Merge conflict check (the release manager's job 6, agents/release-manager.md).
+# When an open pull request has a merge conflict, it leaves one comment tagging @claude,
+# then Claude resolves the conflict on that pull request's own branch with a merge commit
+# and pushes. After two tries, or with no Claude secret set, the comment tags the owner.
+# Script: .github/scripts/merge-conflict-check.sh (tests: test-merge-conflict-check.sh).
+name: Merge conflict check
+
+on:
+  # A merge into a release branch or main can leave other open pull requests in conflict.
+  push:
+    branches: [main, "release/**"]
+  # A push to a pull request's own branch can bring a conflict too. GitHub doesn't start
+  # "pull_request" runs for a pull request with a conflict, so this uses
+  # "pull_request_target", which runs this file as it is on the base branch.
+  # The check job reads and comments only; it never runs the pull request's code.
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    branches: [main, "release/**"]
+  workflow_dispatch: # "Run workflow" on the Actions tab checks every open pull request now
+
+permissions: {}
+
+jobs:
+  check:
+    name: Find conflicts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    # One check at a time. Each one looks at every open pull request, so a run that
+    # waits in line and gets replaced misses nothing.
+    concurrency:
+      group: merge-conflict-check
+      cancel-in-progress: false
+    outputs:
+      fix: ${{ steps.check.outputs.fix }}
+    steps:
+      # The base branch (pull_request_target) or the pushed branch, never a pull request's own code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for conflicts and comment
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_LOGIN: ${{ github.repository_owner }}
+          FIXER_READY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+          # After a merge, GitHub needs a moment before it knows which pull requests now conflict.
+          FIRST_WAIT_SECONDS: ${{ github.event_name == 'push' && '20' || '0' }}
+        run: bash .github/scripts/merge-conflict-check.sh
+
+  fix:
+    name: Claude fixes the conflict on #${{ matrix.pr.number }}
+    needs: check
+    if: needs.check.outputs.fix != '' && needs.check.outputs.fix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read # Claude pushes as the Claude GitHub app, not with this token
+      pull-requests: write
+      issues: write
+      id-token: write # lets the Claude action sign in as the Claude GitHub app
+      actions: read
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        pr: ${{ fromJSON(needs.check.outputs.fix) }}
+    concurrency:
+      group: merge-conflict-fix-${{ matrix.pr.number }}
+      cancel-in-progress: false
+    steps:
+      # The pull request's branch with full history. No saved credentials, so the
+      # push below goes out as the Claude GitHub app and the checks run on it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.pr.head }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Start the merge, leaving the conflicts for Claude
+        id: merge
+        env:
+          BASE: ${{ matrix.pr.base }}
+        run: |
+          git config user.name "claude[bot]"
+          git config user.email "41898282+claude[bot]@users.noreply.github.com"
+          git merge --no-ff --no-commit "origin/$BASE" || true
+          files="$(git diff --name-only --diff-filter=U)"
+          if [ -z "$files" ]; then
+            echo "No conflicted files any more (someone may have fixed it). Nothing to do."
+            git merge --abort 2>/dev/null || true
+            echo "conflicts=false" >>"$GITHUB_OUTPUT"
+          else
+            echo "Conflicted files:"; echo "$files"
+            echo "conflicts=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Claude resolves the conflict
+        if: steps.merge.outputs.conflicts == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          # Uses the owner's Claude subscription (from `claude setup-token`), not a paid API key.
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Merges done by the Claude app (the release manager) start this workflow too.
+          allowed_bots: "claude,claude[bot]"
+          prompt: |
+            You're fixing a merge conflict on pull request #${{ matrix.pr.number }} in this repo.
+            Its branch `${{ matrix.pr.head }}` is checked out, and `origin/${{ matrix.pr.base }}` has
+            already been merged into it without a commit, so the conflicted files hold conflict markers.
+
+            1. Run `git status` and `git diff` to see the conflicted files.
+            2. For each one, read both sides and edit it so it keeps what both sides meant.
+               Remove every conflict marker. Change only the conflicted files.
+            3. If you can't tell what's right for any file, stop: don't commit or push anything.
+            4. `git add` the fixed files, then `git commit --no-edit` to finish the merge commit.
+            5. `git push origin HEAD:${{ matrix.pr.head }}`.
+
+            Never rebase, squash, reset, force-push, or push to `main` or `${{ matrix.pr.base }}`.
+            Follow CLAUDE.md and DEVOPS.md if the repo has them.
+          claude_args: |
+            --model sonnet
+            --max-turns 30
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*)"
+            --disallowedTools "Bash(git push --force:*),Bash(git push -f:*),Bash(git push --force-with-lease:*),Bash(git rebase:*),Bash(git reset:*)"
+
+      - name: Say on the pull request whether it worked
+        if: always() && steps.merge.outputs.conflicts == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER_LOGIN: ${{ github.repository_owner }}
+          FIRST_WAIT_SECONDS: "20"
+          NUMBER: ${{ matrix.pr.number }}
+          BASE: ${{ matrix.pr.base }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          # The script as it is on the base branch, never the pull request's own copy.
+          git show "origin/$BASE:.github/scripts/merge-conflict-check.sh" >"$RUNNER_TEMP/check.sh"
+          bash "$RUNNER_TEMP/check.sh" after-fix "$NUMBER" "$BASE" "$RUN"
