@@ -254,6 +254,21 @@ check_sensitive() {
   alert_problems
 }
 
+# merge_pr: merge with a merge commit, only if the PR's head is still the commit
+# every check ran on. GitHub refuses the merge if anyone pushed since.
+merge_pr() {
+  local sha out
+  sha="$(pr_field .head.sha)"
+  if ! out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then
+    post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
+    log "Merge refused: $out"
+    return 0
+  fi
+  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha."
+  log "Merged."
+  if declare -F after_merge >/dev/null; then after_merge; fi
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do

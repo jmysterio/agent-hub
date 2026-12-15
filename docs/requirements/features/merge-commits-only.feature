@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-14
 # Epic: Release gate (auto-merge feature PRs into the release branch)
 # Out of scope: changing repo settings for you
 # Sensitive (DEVOPS.md list): yes. The release gate workflow (CI); DEVOPS.md wording. No git-guard change: the merge runs in GitHub Actions, not Claude Code.

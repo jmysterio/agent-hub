@@ -66,6 +66,14 @@ Then, in Claude Code in agent-hub:
 
 Then restart Claude Code and ask it which skills it has. Kaizen keeps its own pinned copies of impeccable and ui-ux-pro-max in `.claude/skills`; leave them.
 
+## Release gate settings (once per repo, on GitHub)
+
+The release gate (`template/.github/workflows/release-gate.yml`) merges feature PRs into the release branch with a merge commit. Three settings help it, and only you can change them:
+
+1. **Merge commits only.** Repo → **Settings** → **General** → **Pull Requests**: keep **Allow merge commits** ticked, and untick **Allow squash merging** and **Allow rebase merging**. Then nobody, Claude or you, can squash by mistake.
+2. **Let it open the release PR.** Repo → **Settings** → **Actions** → **General** → **Workflow permissions**: tick **Allow GitHub Actions to create and approve pull requests**. The gate only creates and edits the release PR into `main`. It never approves or merges it.
+3. **Let it read security alerts** (only if the gate says it can't). Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for this repo only, with **Dependabot alerts: Read-only** and nothing else. Save it as the repo secret `RELEASE_GATE_ALERTS_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the gate never merges, because it can't rule out an open alert.
+
 ## Paths
 `/adopt-devops` looks for the template at `~/Documents/Repositories/agent-hub/devops/template`. If your Documents folder is under OneDrive, change that line in `~/.claude/commands/adopt-devops.md`.
 
