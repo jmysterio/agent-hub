@@ -7,6 +7,8 @@
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Assumptions: Jesse is a thin rulebook, agents/developer.md, that owns /start-feature's build steps and links to DEVOPS.md instead of
 #   copying it. Its row word "In progress" takes the place of the old "Building" (see agents/project-manager.md).
+#   How Jesse builds (my ask, Dec 15, from superpowers): /start-feature step 5 holds his rules for test first, finding a bug's cause
+#   before fixing it, and taking fixes sent back. agents/developer.md links to them instead of copying them.
 
 Feature: Developer agent
   As the product owner
