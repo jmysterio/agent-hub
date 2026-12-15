@@ -40,6 +40,8 @@ After I approve, change the first line to `# Status: approved YYYY-MM-DD`.
 - If building shows the spec is wrong or missing something, stop, explain it, and update the `.feature` only after I agree.
 - Run lint, tests and build locally. Review your own diff.
 - Commit as `feat(<short-name>): <what it does>`, then push.
+- Run `/ponytail-review` on the branch now, before the PR opens, and push its fixes. The release gate looks 5 minutes after the PR opens, so the review has to be done first.
+- Use superpowers `verification-before-completion` before you write "Tests that actually ran": list only commands you ran in this session, with their results.
 
 ## 6. Report
-Open a PR from `feature/<short-name>` into the release branch, with the `.feature` file linked. Use the `.feature` file's name for `<short-name>`, so the project manager shows the story as Review ready. Then two or three lines: what's done, which scenarios have tests, which don't, anything I need to look at. Don't merge it unless I ask.
+Open a PR from `feature/<short-name>` into the release branch, with the `.feature` file linked and a real "Tests that actually ran" section. Right after it opens, post a comment on the PR that starts `Ponytail review:` with what it found, what it fixed (each fix's commit linked), what it declined and why, and the full SHA of the commit it reviewed. The release gate won't merge without both. A session without Ponytail posts no `Ponytail review:` comment: say so in the PR, and the gate leaves the merge to me. Use the `.feature` file's name for `<short-name>`, so the project manager shows the story as Review ready. Then two or three lines: what's done, which scenarios have tests, which don't, anything I need to look at. The release gate merges it when every gate check passes; otherwise don't merge it unless I ask.

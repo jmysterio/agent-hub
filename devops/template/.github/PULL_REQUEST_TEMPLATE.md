@@ -10,7 +10,7 @@
 -
 
 ## Tests that actually ran
-<!-- Commands and results. Never list a test that didn't run. -->
+<!-- Commands and results. Never list a test that didn't run. The release gate won't merge while this is empty. -->
 -
 
 ## Sensitive changes
@@ -22,7 +22,7 @@
 -
 
 ## Checklist
-- [ ] `/ponytail-review` run, fixes pushed
+- [ ] `/ponytail-review` run, fixes pushed, `Ponytail review:` comment posted naming the latest commit
 - [ ] CI green
 - [ ] Feature specs approved (no `# Status: draft`)
 - [ ] Phone check done (phone apps only)
