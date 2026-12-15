@@ -34,7 +34,7 @@ Those files win over this one. Link to them; never copy their rules in here, so 
 - **Solution architect** (`agents/solution-architect.md`): its approved stories become the features the release notes link to, and the release manager marks them Done.
 - **`/start-feature`** (`devops/claude-global/commands/start-feature.md`): builds each feature on its own branch, with a PR into the release branch.
 
-## Lessons (newest first)
+## Lessons (newest first, at most 10; pruned at the agent review)
 
 Add a dated entry when a release goes wrong or I change how I want it.
 

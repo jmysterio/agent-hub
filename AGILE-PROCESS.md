@@ -39,7 +39,9 @@ Issue (no decision needed) → Okufre writes fix story ──┴→ ordered by p
 → release gate checks, then GitHub auto-merges it → Jordan's release pull request → I merge into main → Done
 ```
 
-A story's status lives in its repo's `docs/requirements/stories.md`:
+**One home for status** _(planned)_: once the "Agent Hub stories" board exists and Dan's board sync is built, the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped. A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays.
+
+Until then, a story's status lives in its repo's `docs/requirements/stories.md`:
 
 | Status | Meaning | Who sets it |
 |---|---|---|
@@ -117,11 +119,13 @@ These six are the only statuses. There is no "In review".
 - **Work in progress:** up to three open stories may touch the same file. From the fourth, Okufre gives each a merge order so they merge one after another.
 - **Daily cap:** at most ten stories started per day across all projects. The eleventh waits for my yes. `urgent` stories don't count toward the ten (section 8).
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
+- **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, its story goes back to Backlog and its pull request stays open but out of the build line; I bring it back whenever I like.
+- **Lessons:** each agent's rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11).
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; new `bug` and `process` issues since the last brief, each with what Okufre did about it; open pull requests; Hyma's and the release gate's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
-- **Agent review (every other Saturday):** looks back over the last two weeks (everything in it was already reported in the daily briefs): issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
+- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; new `bug` and `process` issues since the last brief, each with what Okufre did about it; open pull requests; Hyma's and the release gate's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; anything waiting on me for a day or more, with how long; what finished; and one metrics line for the last 7 days: stories finished, retries, failed checks, and the average time from Ready to build to Done (cost can come later). It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Agent review (every other Saturday):** looks back over the last two weeks (everything in it was already reported in the daily briefs): issues opened by label, the two-week metrics, what the agents got wrong, and changes to their rulebooks. It also prunes each rulebook's Lessons: duplicates merged, stale ones dropped, a lesson that became a rule moved into the rules, and no more than 10 left. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
 ## 12. What always needs me
@@ -134,5 +138,7 @@ These six are the only statuses. There is no "In review".
 - Issues marked `needs-decision`.
 - Visual and sensitive changes into the release branch (labeled `needs-approval` plus `visual-change` or `sensitive-change`), after they pass every check.
 - Anything that spends money.
+
+Nothing on this list is ever approved for me by waiting: after three days it goes back to Backlog (section 10).
 
 What doesn't wait for me: auto-merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and fix stories from issues that need no decision.

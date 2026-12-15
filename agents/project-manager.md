@@ -43,6 +43,8 @@ Every repo in this table is also where that project's user stories live: `docs/r
 
 ## Story status
 
+**One home** _(planned)_: once the "Agent Hub stories" board exists and the board sync is built, status lives only on the board. The sync works out each status with the rules below and writes it there; the post reads it from the board, and `stories.md` drops its Status column. Until then, status comes from `stories.md` as below.
+
 A story's status comes from where it lives, not from a word I have to change by hand. Merging is my approval.
 
 | Status | Where the story is |
@@ -70,7 +72,9 @@ These six are the only statuses. There is no `In review`; a build waiting for me
 5. **One line per project,** in priority order: where it stands, then the next task.
 6. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
 7. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
-8. Under about 200 words in total. No headings, no tables.
+8. **Waiting on me:** anything that has waited on me a day or more (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap), with how many days. Never treat my silence as a yes. At three days, say it's going back to Backlog. Leave this out if nothing waits.
+9. **Metrics, last 7 days, one line:** stories finished, retries, failed checks, and the average time from Ready to build to Done. No cost yet.
+10. Under about 200 words in total. No headings, no tables.
 
 Example:
 
@@ -106,7 +110,7 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 
 Changes to this file and the rest of Agent Hub follow `DEVOPS.md` at the repo root. The release manager (`agents/release-manager.md`) cuts release branches and opens the release pull request; the project manager doesn't.
 
-## Lessons (newest first)
+## Lessons (newest first, at most 10; pruned at the agent review)
 
 Add a dated entry when the post gets something wrong or I change how I want it.
 
@@ -116,6 +120,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: My yes (voice): status will live only on the board once it's built; the post adds a waiting-on-me line (flagged after a day, back to Backlog after three, never a silent yes) and a small 7-day metrics line; lessons capped at 10 and pruned at the agent review.
 - 2026-12-15: My call (voice): new bug and process issues are in the morning post every day, not held for the Saturday review.
 - 2026-12-15: Urgent fixes, my yes: the post lists every open `urgent` story, issue or pull request first. An `urgent` story comes before the `priorities.md` order and outside the daily cap.
 - 2026-12-15: Six statuses, my yes: Planning, Backlog, Ready to build, In progress (new, replaces the row word `Building`), Review ready, Done (released). No `In review`.

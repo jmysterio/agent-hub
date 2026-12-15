@@ -39,5 +39,6 @@ Claude reads these files from other repos and sessions, so names and paths here 
 
 - File names are lowercase with dashes. Exceptions: `README.md`, and files in `devops/template/` whose names app repos and GitHub expect (`DEVOPS.md`, `ARCHITECTURE.md`, `PULL_REQUEST_TEMPLATE.md`).
 - Paths in every file are written from the repo root.
-- Each agent file ends with **Lessons** (newest first) and a **Changelog**.
+- Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog**.
+- Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
 - Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. GitHub's auto-merge merges a feature pull request into the release branch once every required check is green; visual and sensitive changes still wait for my approval.

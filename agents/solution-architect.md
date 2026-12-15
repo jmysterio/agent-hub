@@ -202,7 +202,7 @@ Skip this stage for a normal feature in an existing project.
 - **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - _(add my own rules)_
 
-## Lessons (newest first)
+## Lessons (newest first, at most 10; pruned at the agent review)
 
 Add a dated entry after each story or project, about what the intake got right or wrong.
 

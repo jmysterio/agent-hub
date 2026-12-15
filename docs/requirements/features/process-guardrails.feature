@@ -70,6 +70,28 @@ Feature: Process guardrails
     When an urgent story is ready
     Then Jesse (developer) starts it without asking me, and it isn't counted toward the ten
 
+  Scenario: Status has one home
+    Given the "Agent Hub stories" board and Dan's board sync exist
+    When a story's status changes
+    Then it changes on the board only, and the brief, README and rulebooks read it from there
+    And stories.md lists the story and its file with no Status column
+
+  Scenario: Waiting on me is never a yes
+    Given a pull request labeled "needs-approval" that has waited on me for a day
+    When Dan writes the morning brief
+    Then it's listed again under waiting on me, with how many days
+    And after three days with no word from me, its story goes back to Backlog and nothing merges
+
+  Scenario: Small metrics in the brief
+    Given stories finished, retries and failed checks in the last 7 days
+    When Dan writes the morning brief
+    Then one line gives stories finished, retries, failed checks and the average time from Ready to build to Done
+
+  Scenario: Lessons are pruned
+    Given an agent rulebook with more than 10 lessons, or duplicate or stale ones
+    When the every-other-Saturday agent review runs
+    Then it suggests merging duplicates, dropping stale ones and moving settled ones into the rules, leaving at most 10
+
 # Test script
 # 1. Manual: read the next morning brief -> expect stories in priorities.md order, a source and a reason per story, and work starting in that order with no reply from me.
 # 1b. Manual: tell Claude to move a story up -> expect it built next and the override in the next brief.
@@ -77,3 +99,7 @@ Feature: Process guardrails
 # 4. Manual: on a test repo, ask Jordan for a rollback -> expect a revert PR with the four-part summary, not merged.
 # 5-6. Automated test "Each agent uses its set model": a CI check reads each agent file's model and fails on a wrong model or on "fable".
 # 7. Manual: on a test day, start ten stories -> expect the eleventh to wait with a question to me.
+# 8. Manual: with the board built, change a test story's status -> expect it on the board only.
+# 9. Manual: leave a test needs-approval PR for one day, then three -> expect it flagged, then back in Backlog and unmerged.
+# 10. Manual: read a brief after a test week -> expect the metrics line.
+# 11. Manual: give a test rulebook 12 lessons, run the review -> expect a pruning suggestion down to 10.
