@@ -34,7 +34,6 @@ Status says what's been checked on the laptop. "Not checked" means the name come
 | **OpenJarvis** | AI assistant framework that runs on my own machine. | Only when I name it. | By name | No `jarvis` command found (checked 2026-12-14) |
 | **onyx** | Search and chat over your own documents. | Only when I name it. | By name | No `docker` command found, which it likely needs (checked 2026-12-14) |
 | **rea** | Reverse engineering: how a piece of software works inside. | Suggest it when needed; it stays off. | By name (plugin) | Installed, switched off (checked 2026-12-14) |
-| **icraft** | Editor for drawing 3D architecture diagrams, with templates and 2D/3D views. | Only when I name it, for a system diagram in a plan or a presentation. | Reference (no skill files found) | Not checked on the laptop |
 
 ## Reference
 
@@ -59,4 +58,4 @@ Repos that aren't tools, so they aren't proposed again. My own projects go here.
 - 2026-12-14: First version. Names from my docs and repos on GitHub; the laptop list still needs checking. Impeccable chosen as the one design tool.
 - 2026-12-14: Checked on the laptop: filled in statuses and added Claude-BugHunter, last30days, opcode, OpenJarvis, onyx and rea.
 - 2026-12-15: Removed rtk; I deleted it from the laptop.
-- 2026-12-15: Added icraft.
+- 2026-12-15: Added icraft, then removed it: it costs money for clean exports and diagrams have to be drawn by hand.
