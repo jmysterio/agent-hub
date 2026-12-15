@@ -26,7 +26,7 @@ Feature: Project board kept current by Dan
     Given an open pull request in any tracked repo
     When the board sync runs
     Then the pull request is on the board in Review ready
-    And its labels, including needs-approval, visual-change and sensitive-change, show on the card
+    And its labels, including needs-approval, visual-change, sensitive-change and urgent, show on the card
 
   Scenario: Labels on story cards
     Given a story file with a "# Labels:" header line
