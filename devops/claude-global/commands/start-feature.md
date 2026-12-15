@@ -36,12 +36,16 @@ After I approve, change the first line to `# Status: approved YYYY-MM-DD`.
 ## 5. Build
 - Create `feature/<short-name>` from the release branch and work there. For parallel agents, give each its own branch and worktree (see `DEVOPS.md`).
 - Follow the patterns already in the repo. No unrelated refactoring.
-- Write tests named after the scenarios. If a scenario can't be tested automatically, say so.
+- **Test first.** For each scenario, write its test (named after the scenario) before the code. Run it and watch it fail for the right reason (the feature is missing, not a typo). A test that passes before the code exists tests nothing: fix the test. Then write the least code that makes it pass. If a scenario can't be tested automatically, say so.
+- Tests check the real code, not a stand-in (a "mock"), unless there's no other way. Say why when there isn't.
+- **Bugs and failed checks: find the cause before changing code.** Read the whole error, make it happen again on purpose, and look at what changed recently. Write a test that fails because of the bug, then make one fix at a time. Never stack a second guess on a fix that didn't work.
+- **Fixes sent back** (by QA, design, the release gate or a review): read all of it first. Check each point against the code before changing anything. If a point is unclear, ask before fixing any of them. If one looks wrong for this code, say why in a comment on the pull request instead of applying it. Fix what blocks the merge first, and test each fix. After two failed fixes, stop (the retry cap) and say what you tried and what you think is wrong with the approach, not just the symptom.
 - If building shows the spec is wrong or missing something, stop, explain it, and update the `.feature` only after I agree.
-- Run lint, tests and build locally. Review your own diff.
+- Run lint, the whole test suite (not only your new tests) and build locally. Name every failure in the PR, even one you didn't cause. Review your own diff.
 - Commit as `feat(<short-name>): <what it does>`, then push.
 - Run `/ponytail-review` on the branch now, before the PR opens, and push its fixes. The release gate looks 5 minutes after the PR opens, so the review has to be done first.
 - Use superpowers `verification-before-completion` before you write "Tests that actually ran": list only commands you ran in this session, with their results.
+- The test-first, bug-hunting and sent-back-fix rules above come from superpowers `test-driven-development`, `systematic-debugging` and `receiving-code-review`. These lines are the rule; you don't need to load those skills to follow them.
 
 ## 6. Report
 Open a PR from `feature/<short-name>` into the release branch, with the `.feature` file linked and a real "Tests that actually ran" section. Right after it opens, post a comment on the PR that starts `Ponytail review:` with what it found, what it fixed (each fix's commit linked), what it declined and why, and the full SHA of the commit it reviewed. The release gate won't merge without both. A session without Ponytail posts no `Ponytail review:` comment: say so in the PR, and the gate leaves the merge to me. Use the `.feature` file's name for `<short-name>`, so the project manager shows the story as Review ready. Then two or three lines: what's done, which scenarios have tests, which don't, anything I need to look at. The release gate merges it when every gate check passes; otherwise don't merge it unless I ask.
