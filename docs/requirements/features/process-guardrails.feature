@@ -87,6 +87,12 @@ Feature: Process guardrails
     When Dan writes the morning brief
     Then one line gives stories finished, retries, failed checks and the average time from Ready to build to Done
 
+  Scenario: Metrics are reviewed on Saturdays
+    Given the every-other-Saturday agent review runs
+    When it looks back over the last two weeks
+    Then it shows stories finished, retries, failed checks and the average time from Ready to build to Done, next to the two weeks before
+    And any agent change it suggests from them is a draft for my yes
+
   Scenario: Lessons are pruned
     Given an agent rulebook with more than 10 lessons, or duplicate or stale ones
     When the every-other-Saturday agent review runs
@@ -102,4 +108,5 @@ Feature: Process guardrails
 # 8. Manual: with the board built, change a test story's status -> expect it on the board only.
 # 9. Manual: leave a test needs-approval PR for one day, then three -> expect it flagged, then back in Backlog and unmerged.
 # 10. Manual: read a brief after a test week -> expect the metrics line.
+# 10b. Manual: run a test agent review -> expect the two-week metrics next to the two weeks before.
 # 11. Manual: give a test rulebook 12 lessons, run the review -> expect a pruning suggestion down to 10.

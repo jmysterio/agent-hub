@@ -120,6 +120,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: My yes (voice): the two-week metrics are reviewed at the every-other-Saturday agent review.
 - 2026-12-15: My yes (voice): status will live only on the board once it's built; the post adds a waiting-on-me line (flagged after a day, back to Backlog after three, never a silent yes) and a small 7-day metrics line; lessons capped at 10 and pruned at the agent review.
 - 2026-12-15: My call (voice): new bug and process issues are in the morning post every day, not held for the Saturday review.
 - 2026-12-15: Urgent fixes, my yes: the post lists every open `urgent` story, issue or pull request first. An `urgent` story comes before the `priorities.md` order and outside the daily cap.
