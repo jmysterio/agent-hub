@@ -6,10 +6,12 @@
 # Branch: feature/qa-agent off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Assumptions: Hyma's rulebook is agents/qa.md. Jesse (developer) opens the pull request; Hyma checks it there and never opens a pull
-#   request it checks, so the author and the checker are never the same agent. The release gate's checks run after Hyma, then GitHub auto-merges.
+#   request it checks, so the author and the checker are never the same agent. The release gate's checks run after Hyma, then Jordan merges.
 #   Fresh context (my call, Dec 15): Jesse and Hyma use the same model, so they share blind spots. Hyma starts every check in a new
 #   session with only the story file, its scenarios, the code diff and the results of the GitHub checks (run by GitHub, not reported by
 #   Jesse). She never sees Jesse's session, reasoning or notes, and never takes the pull request description's claims as evidence.
+#   Posting (issue #67): Hyma has no GitHub account, so the session that started her posts her report on the pull request word for word.
+#   A docs-only story is tested by a script too (for example drawing each Mermaid diagram with mmdc); reading the file doesn't count.
 #   Real tests (my yes, Dec 15): a scenario passes only from a run, Hyma's own run of its test or the GitHub check that runs it.
 #   Reading the code never counts as a pass. A scenario with no test she can run is marked "not verified", never passed.
 #   From superpowers (my ask, Dec 15, from verification-before-completion and test-driven-development): a pass needs a fresh run on
@@ -25,7 +27,7 @@ Feature: QA agent
     Given a pull request Jesse (developer) opened into the release branch
     When Hyma checks it
     Then each scenario in the story shows passed, with the test or GitHub check that ran it
-    And Hyma posts that list as a comment on the pull request
+    And that list is posted on the pull request word for word, starting "**Hyma (QA)**" and "QA result: pass", with the full SHA of the commit she checked
 
   Scenario: Hyma checks in a fresh context
     Given a pull request Jesse (developer) opened
