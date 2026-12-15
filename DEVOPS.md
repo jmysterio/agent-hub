@@ -6,10 +6,10 @@ How changes to Agent Hub reach `main`. Claude follows this file. Having it at th
 
 Branches, pull requests and merges follow `devops/template/DEVOPS.md` (sections **Branches** and **Releases and deploys**). In short:
 
-- Release branches are cut to order by the release manager (`agents/release-manager.md`), from `main`, when work needs one.
+- Release branches are cut to order by the release manager (`agents/release-manager.md`), from `main`, when work needs one. A second one on the same day, after the first merged into `main`, gets a letter: `release/YYYY-MM-DDb`, then `c`.
 - Small fixes and tweaks go straight onto the release branch.
 - A feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a pull request into it.
-- The release gate (`.github/workflows/release-gate.yml`) merges a feature pull request into the release branch on its own when every gate check passes, and otherwise leaves one comment saying what stopped it. Until every gate check is built, it only reports. Claude also merges one when I ask. The release pull request into `main` is always mine to review and merge.
+- The release gate (`.github/workflows/release-gate.yml`) checks each feature pull request into the release branch when it opens and after every push, and leaves one comment saying what stopped it or that it would merge. GitHub's auto-merge stays off (I won't pay for it), so the release manager merges a feature pull request once the gate says it would merge, with a merge commit. The release pull request into `main` is always mine to review and merge.
 - Merge commits only. Never squash unless I say so for that pull request.
 - Never push to `main`, force-push, or use `--no-verify`.
 
