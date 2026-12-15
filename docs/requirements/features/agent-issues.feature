@@ -8,7 +8,7 @@
 # Assumptions: three labels in each repo, to check: "bug" (a defect, or a story that never got resolved), "process" (a gap in how the agents
 #   work) and "design" (a design finding left for later). The issue body names the agent that opened it and links the story, PR or check.
 #   The bi-weekly agent review is the every-other-Saturday review starting 2026-12-19.
-#   An issue story that needs no decision ships with its fix in one release PR, so my release review covers both.
+#   A story written from an issue waits for my review like any story (my call, 2026-12-15): Dan reads it to me in the morning brief, I merge it, and it's Ready to build once on main.
 #   Okufre adds a fourth label, "needs-decision", when an issue waits on me, and "urgent" with "bug" when a bug needs the fast lane (build-loops.feature). ("needs-approval", "visual-change" and "sensitive-change" are story and pull request labels, in merge-checks.feature.) A story written from an issue starts with "# From issue: #<n>";
 #   Okufre comments the story's PR link on the issue, and the release PR that builds it says "Closes #<n>", so the issue closes when it reaches main.
 
@@ -46,8 +46,8 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
   Scenario: Okufre turns an issue into a story
     Given a new labeled issue that needs no decision from me
     When Okufre (solution architect) reviews it, the day it opens
-    Then a story with a proposed solution is written, starting "# From issue: #<n>", with its row set to Ready to build
-    And Jesse (developer) builds it without waiting for my approval of the story
+    Then a story with a proposed solution is written, starting "# From issue: #<n>"
+    And it waits for my review like any story, and Jesse builds it once it reaches main
     And the issue gets a comment linking the story
 
   Scenario: An issue that needs my decision
@@ -62,8 +62,14 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
     Then Okufre writes its story first, with no code, on its own feature/issue-<n> branch
     And a pull request into the open release branch says "Story for #<n>", is labeled "needs-approval" and waits for me to merge it
     And the issue gets its link
-    And the morning brief lists that pull request
+    And Dan reads me its story and every scenario word for word in the morning brief
     And an issue opened by anyone else is listed in the brief and not written up
+
+  Scenario: Jesse starts once a story reaches main
+    Given a story became Ready to build since the last morning check
+    When the next morning check has posted the brief
+    Then Jesse is handed the story to build on its own feature branch, in priorities.md order, within the daily cap
+    And if I say "build it" in the chat, he starts right away instead
 
   Scenario: The issue closes when its fix reaches main
     Given a story written from issue #<n> has been built
@@ -78,4 +84,5 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
 # 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story built by Jesse and linked from the first, and the
 #      "needs-decision" label with a question on the second.
 # 6b. Manual: open a test issue the evening before -> expect a story pull request on feature/issue-<n> in the next morning brief, and none for an issue opened by another account.
+# 6c. Manual: merge a test story into main, run the next morning check -> expect Jesse handed it after the brief, on its own feature branch.
 # 7. Manual: merge a test release PR that says "Closes #<n>" -> expect the issue closed.

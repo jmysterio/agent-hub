@@ -54,6 +54,15 @@ The one part of the morning check that writes to GitHub. Okufre (solution archit
 7. **Signed.** Every comment and pull request description starts with `**Okufre (solution architect)**`.
 8. **If something fails** (no access, a push refused), leave that issue as it is and say so in the post.
 
+## Handing stories to Jesse (after the post)
+
+Once the post is written, the morning check hands Jesse (developer) every story that became Ready to build since the last check, so a story I approved by merging the release into `main` gets built the next morning. If I say "build it" in the chat, Jesse starts right away instead of waiting.
+
+- **Which stories:** Ready to build per **Story status**, newly so since the last check, in `priorities.md` order, `urgent` first.
+- **How:** the post ends with a line per story, `For Jesse: <project>, <story>, <.feature path>`. The main chat starts one build session per story with `/start-feature`. Each builds on its own `feature/<story-name>` branch off the open release branch and opens a pull request into it; Hyma, the release gate and Justin then work as usual (AGILE-PROCESS.md, section 5).
+- **Caps:** at most 10 stories started a day (AGILE-PROCESS.md, section 10; `urgent` ones don't count). The eleventh waits for my yes and the post says so. The two-retry cap applies to every build.
+- Nothing runs Claude inside GitHub Actions. This is the free version (my call, 2026-12-15).
+
 ## Story status
 
 **One home** _(planned)_: once the "Agent Hub stories" board exists and the board sync is built, status lives only on the board. The sync works out each status with the rules below and writes it there; the post reads it from the board, and `stories.md` drops its Status column. Until then, status comes from `stories.md` as below.
@@ -90,6 +99,7 @@ One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows ever
 
 1. **Urgent** first: every open story, issue or pull request labeled `urgent`, with its project and where it stands. Leave this out if there are none.
 2. **New issues:** every `bug` and `process` issue opened since the last post, with its project, one line on what it is, and what Okufre did about it in this morning's issue step (the story pull request he opened, or `needs-decision` and its question). Also any issue opened by someone else, which he left for me, and how many waited past the daily cap. Leave this out if there are none. These never wait for the Saturday review.
+2b. **Okufre's new stories:** for each story pull request Okufre opened this morning, read me its title, the As a / I want / So that lines, and every scenario's Given, When, Then and And lines word for word, in `priorities.md` order (`urgent` first). Full read for the first 3 (about a minute each, proposed number: my call); past that, the title and one line each, and say the rest are in their pull requests. A story pull request I've already heard and haven't merged gets one line under **Waiting on me**. This part doesn't count toward the word limit in item 10, but the whole brief stays under 10 minutes.
 3. **Open pull requests** next, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
 4. **Stories,** for every project in the table, in this order: **Review ready**, then **In progress**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
 5. **One line per project,** in priority order: where it stands, then the next task.
@@ -97,7 +107,7 @@ One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows ever
 7. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
 8. **Waiting on me:** anything that has waited on me a day or more (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap), with how many days. Never treat my silence as a yes. At three days, say it's going back to Backlog. Leave this out if nothing waits.
 9. **Metrics, last 7 days, one line:** stories finished, retries, failed checks, and the average time from Ready to build to Done. No cost yet.
-10. Under about 200 words in total. No headings, no tables.
+10. Under about 200 words in total, not counting item 2b. No headings, no tables.
 
 Example:
 
@@ -124,7 +134,7 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 
 ## Rules
 
-- **Read only.** No commits, comments, merges, closes or labels on GitHub. Two exceptions: Okufre's issue step (story branches, story pull requests, a comment on each issue and the `needs-decision` label; see **Okufre's issue step**), and the project board: the board sync moves and adds its cards (see **Project board**).
+- **Read only.** No commits, comments, merges, closes or labels on GitHub. Jesse's builds after the post are his own sessions, not the check's. Two exceptions: Okufre's issue step (story branches, story pull requests, a comment on each issue and the `needs-decision` label; see **Okufre's issue step**), and the project board: the board sync moves and adds its cards (see **Project board**).
 - **I decide priorities.** `priorities.md` is the source of truth for order, of projects and of stories. The check reads it, reports and publishes that order, and never reorders it; any change it would make is labeled as a suggestion. My own word overrides the file until I update it, and the post notes that override. An `urgent` story always comes before the `priorities.md` order and doesn't count against the daily cap (AGILE-PROCESS.md, section 8).
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
@@ -143,6 +153,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: My call (voice): Dan reads me each new story Okufre wrote from an issue, Gherkin word for word; I merge the story PRs; stories from issues wait for my approval like any other; after the post, the morning check hands newly Ready to build stories to Jesse, or I say "build it" to start him at once.
 - 2026-12-15: My call (voice), the free version: Okufre's issue step runs first in the morning check. New issues I opened become story-only pull requests on their own feature branches, listed in the same post. Nothing runs Claude inside GitHub Actions.
 - 2026-12-15: Added **Project board**: one GitHub Projects board with every story and open pull request, cards moved by the board sync; the post then reports only changes and what waits on me (story `project-board.feature`).
 - 2026-12-15: My yes (voice): the two-week metrics are reviewed at the every-other-Saturday agent review.
