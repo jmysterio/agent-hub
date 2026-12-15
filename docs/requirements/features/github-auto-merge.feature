@@ -1,4 +1,6 @@
 # Status: draft
+# Replaced (my call, Dec 15, issue #62): I won't pay for GitHub's auto-merge, so Jordan merges checked feature PRs instead
+#   (merge-checks.feature, agents/release-manager.md job 7). Its row waits for me to move it to Backlog.
 # Epic: Release gate
 # Visual: no (Agent Hub has no screens)
 # Out of scope: anything into main (always mine); changing Okufre's duties; the gate's individual checks (merge-checks.feature)
