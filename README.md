@@ -27,7 +27,7 @@ flowchart LR
   M --> H["Hyma · QA checks<br/>(fresh session, real test runs)"]
   PR -. "not visual" .-> H
   H --> G["Release gate green:<br/>GitHub auto-merges it<br/>(merge commit)"]
-  G --> RP["Jordan · release manager<br/>opens the release pull request"]
+  G --> RP["Justin · release manager<br/>opens the release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
   H -. "fail: back to Jesse" .-> J
@@ -45,12 +45,12 @@ Where work lives, who merges it, and where I review.
 ```mermaid
 flowchart TB
   MAIN[("main")]
-  REL["release/YYYY-MM-DD<br/>(cut from main to order by Jordan)"]
+  REL["release/YYYY-MM-DD<br/>(cut from main to order by Justin)"]
   FEAT["feature/story-name<br/>(one per story; Jesse builds it<br/>and opens the pull request)"]
   HOT["hotfix/name<br/>(off main)"]
-  REV["Revert pull request<br/>(Jordan suggests a rollback,<br/>with a summary)"]
+  REV["Revert pull request<br/>(Justin suggests a rollback,<br/>with a summary)"]
 
-  MAIN -- "Jordan cuts" --> REL
+  MAIN -- "Justin cuts" --> REL
   REL -- "branch off" --> FEAT
   FEAT -- "Hyma's pass and release gate green:<br/>GitHub auto-merges (merge commit)" --> REL
   FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval<br/>(I take the label off)"]
@@ -128,7 +128,7 @@ flowchart TB
   JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
   HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
-  JO["🚀 Jordan · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes,<br/>gets merge conflicts fixed (by Claude), rollbacks"]
+  JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes,<br/>gets merge conflicts fixed (by Claude), rollbacks"]
   GATE{{"⚙️ Release gate + GitHub auto-merge<br/>merges a feature once every check is green"}}
 
   ME -- "intents" --> OK
@@ -144,10 +144,10 @@ flowchart TB
   HY -- "failures" --> JE
   HY -- "screenshot check red on a screen<br/>meant to change" --> MA
   HY -- "QA pass" --> GATE
-  GATE -- "features merged" --> JO
-  JO -- "release pull request" --> ME
+  GATE -- "features merged" --> JU
+  JU -- "release pull request" --> ME
   GATE -- "passes, fails, merges" --> PM
-  HY & JE & MA & JO & GATE -. "GitHub issues" .-> OK
+  HY & JE & MA & JU & GATE -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef planned stroke-dasharray: 5 5
@@ -170,7 +170,7 @@ Dashed boxes are agents not built yet.
 | `agents/` | Rulebooks for the agents. One file per agent. |
 | `agents/project-manager.md` | Dan. Daily project check and scrum master: what's open, where each project stands, one next task each, plus backlog and completed work. |
 | `agents/solution-architect.md` | Okufre. Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
-| `agents/release-manager.md` | Jordan. Cuts release branches to order, checks pull requests into them, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
+| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
 | `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md. |

@@ -43,9 +43,9 @@ Feature: Process guardrails
     When Okufre writes a fourth that names it
     Then each of the four stories gets a "# Merge after:" line, so they merge one after another in a set order
 
-  Scenario: Jordan suggests a rollback
+  Scenario: Justin suggests a rollback
     Given a release on main that broke something
-    When Jordan (release manager) suggests a rollback
+    When Justin (release manager) suggests a rollback
     Then a revert pull request into main opens for me to merge
     And its description says what happened, what broke, why the rollback is needed and what the rollback will do
 
@@ -53,7 +53,7 @@ Feature: Process guardrails
     Given the six agent files in agents/
     When I read each one's front matter
     Then Okufre uses Opus; Jesse uses Sonnet, or Opus only on a story Okufre marked "# Hard: yes"; Hyma and Marie use Sonnet;
-      Jordan uses Haiku, or Sonnet only to write a rollback summary; and Dan uses Sonnet or higher
+      Justin uses Haiku, or Sonnet only to write a rollback summary; and Dan uses Sonnet or higher
 
   Scenario: Fable is never used
     Given any agent file or session in the build process
@@ -102,7 +102,7 @@ Feature: Process guardrails
 # 1. Manual: read the next morning brief -> expect stories in priorities.md order, a source and a reason per story, and work starting in that order with no reply from me.
 # 1b. Manual: tell Claude to move a story up -> expect it built next and the override in the next brief.
 # 2-3. Manual: draft test stories naming one file three and then four times -> expect no change, then "# Merge after:" lines on all four.
-# 4. Manual: on a test repo, ask Jordan for a rollback -> expect a revert PR with the four-part summary, not merged.
+# 4. Manual: on a test repo, ask Justin for a rollback -> expect a revert PR with the four-part summary, not merged.
 # 5-6. Automated test "Each agent uses its set model": a CI check reads each agent file's model and fails on a wrong model or on "fable".
 # 7. Manual: on a test day, start ten stories -> expect the eleventh to wait with a question to me.
 # 8. Manual: with the board built, change a test story's status -> expect it on the board only.
