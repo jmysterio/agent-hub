@@ -1,5 +1,5 @@
 # Checks for Agent Hub. There's no app here, so CI checks what the repo does hold:
-# shell scripts and hooks, the git-guard tests, and JSON files.
+# shell scripts and hooks, the git-guard and release gate tests, and JSON files.
 # A failure shows red on the pull request. Don't merge until it's green.
 name: CI
 
@@ -33,6 +33,9 @@ jobs:
 
       - name: git-guard tests
         run: bash devops/claude-global/hooks/test-git-guard.sh
+
+      - name: Release gate tests
+        run: bash devops/template/.github/scripts/test-release-gate.sh
 
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty

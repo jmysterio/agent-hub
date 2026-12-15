@@ -1,0 +1,26 @@
+{
+  "first_look_minutes": 5,
+  "max_wait_minutes": 20,
+  "poll_seconds": 30,
+  "required_checks": [
+    "Scripts, hooks and JSON",
+    "Secret scan (blocking)"
+  ],
+  "visual_paths": [],
+  "sensitive_paths": [
+    "*.env*",
+    "*secret*",
+    ".github/*",
+    "DEVOPS.md",
+    "devops/template/DEVOPS.md",
+    "devops/template/.github/*",
+    "devops/template/.githooks/*",
+    "devops/template/scripts/deploy*",
+    "devops/claude-global/hooks/*"
+  ],
+  "dispatch_workflows": [
+    "ci.yml",
+    "security.yml"
+  ],
+  "dry_run": true
+}

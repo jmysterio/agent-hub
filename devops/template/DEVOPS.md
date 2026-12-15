@@ -24,14 +24,15 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 |---|---|---|---|
 | `main` | - | - | Live code. Changes only through a PR I merge. |
 | `release/YYYY-MM-DD` | `main` | `main` | Me, on GitHub. Never Claude. |
-| `feature/<name>` | release branch | release branch | Me, or Claude when I ask it to |
+| `feature/<name>` | release branch | release branch | The release gate when every gate check passes, me, or Claude when I ask it to |
 | `hotfix/<name>` | `main` | `main` | Me, on GitHub |
 
 - Release branches are cut to order: when a feature or fix needs building and no release branch is open. The release manager cuts it from `main`, named for the day it was cut. Don't cut one on a schedule, and resume an open unmerged one instead of making a new one because the date changed.
 - More than one unmerged release branch: ask me which one is active.
 - Small fixes, tweaks and copy changes go straight onto the release branch as small commits.
 - A new feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a PR into it.
-- Claude merges a feature PR into the release branch only when I ask. A release PR into `main` is always mine to review and merge.
+- The release gate (`.github/workflows/release-gate.yml`) merges a feature PR into the release branch on its own when every gate check passes, and otherwise leaves one comment saying what stopped it. Until every gate check is built, it only reports. Claude also merges one when I ask. A release PR into `main` is always mine to review and merge.
+- A repo with no CI gets no release gate: no checks means no auto-merge, so its feature PRs are merged by hand. The gate also refuses to merge when `.github/release-gate.json` lists no required checks, or a commit shows no checks at all.
 - Never push to `main`, force-push, or use `--no-verify`. The hooks block these. Never work around a hook.
 
 ## Features need approved acceptance criteria
@@ -53,6 +54,8 @@ Even mid-session, Claude explains what, why and the risk, then waits for my OK b
 - CI workflows, git hooks, `scripts/deploy*`, or this file.
 - Adding a paid service, or anything that could cost money.
 - Adding a big new dependency. Small ones are fine: list them in the PR.
+
+The release gate never merges a PR that touches this list (by the paths under `sensitive_paths` in `.github/release-gate.json`), links no approved `.feature` file, or meets an open critical or high Dependabot alert. Those wait for me. A new dependency can't be spotted by path, so the gate leaves that one to the PR's Sensitive changes section.
 
 ## Checks
 
@@ -85,7 +88,7 @@ Run locally before every push, and in CI (`.github/workflows/`):
 They burn plan limits, so they're never the default.
 1. Each agent gets its own `feature/<name>` branch in its own git worktree, branched from the release branch (superpowers: using-git-worktrees).
 2. Before starting, list the files each agent expects to touch. If two agents need the same shared file (schema, routing, global styles, package files, config, CI), do that shared part first, alone, then start the others on top of it.
-3. Merge feature branches into the release branch one at a time, only when I ask. Update each branch from the release branch and re-run the tests before merging. Passing alone doesn't mean passing together.
+3. Merge feature branches into the release branch one at a time: the release gate does it when every gate check passes, and otherwise only when I ask. Update each branch from the release branch and re-run the tests before merging. Passing alone doesn't mean passing together.
 4. Merge conflicts: never pick a side blindly. Simple conflicts: keep both intents, re-run the tests, explain it in the commit. Conflicts about behavior, data, or security: stop, explain the options, and ask me.
 
 ## Records

@@ -1,0 +1,27 @@
+{
+  "first_look_minutes": 5,
+  "max_wait_minutes": 20,
+  "poll_seconds": 30,
+  "required_checks": [
+    "checks",
+    "Secret scan (blocking)"
+  ],
+  "visual_paths": [],
+  "sensitive_paths": [
+    "*migrations/*",
+    "*schema*",
+    "*.sql",
+    "*auth*",
+    "*.env*",
+    "*secret*",
+    ".github/*",
+    ".githooks/*",
+    "scripts/deploy*",
+    "DEVOPS.md"
+  ],
+  "dispatch_workflows": [
+    "ci.yml",
+    "security.yml"
+  ],
+  "dry_run": true
+}

@@ -1,0 +1,391 @@
+#!/usr/bin/env bash
+# Tests for release-gate.sh. Runs with a fake gh that answers from fixture files
+# and logs every write, so nothing reaches GitHub. Usage: bash test-release-gate.sh
+set -euo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+gate="$here/release-gate.sh"
+work="$(mktemp -d)"
+trap '[ -n "${KEEP:-}" ] || rm -rf -- "$work"' EXIT
+failures=0
+
+mkdir -p "$work/bin"
+cat >"$work/bin/gh" <<'FAKE'
+#!/usr/bin/env bash
+# Fake gh: GETs read $FIXTURES/<path with / ? & = as _>.json; writes go to $GH_LOG.
+[ "${1:-}" = api ] || { echo "fake gh: only 'api' is supported" >&2; exit 2; }
+shift
+method=GET; path=""; fields=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    -f|-F) fields+=("$2"); shift 2 ;;
+    *) path="$1"; shift ;;
+  esac
+done
+if [ "$method" = GET ]; then
+  # <key>.1.json, <key>.2.json ... answer successive calls; <key>.json answers the rest.
+  key="$(printf '%s' "$path" | sed 's#[/?&=]#_#g')"
+  n=$(( $(cat "$FIXTURES/.calls_$key" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" >"$FIXTURES/.calls_$key"
+  file="$FIXTURES/$key.$n.json"
+  [ -f "$file" ] || file="$FIXTURES/$key.json"
+  if [ -f "$file" ]; then cat "$file"; else echo "fake gh: no fixture for $path" >&2; exit 1; fi
+else
+  printf '%s %s\n' "$method" "$path" >>"$GH_LOG"
+  for f in "${fields[@]}"; do printf '%s\n' "$f" >>"$GH_LOG"; done
+  echo '{}'
+fi
+FAKE
+chmod +x "$work/bin/gh"
+
+# new_case <name>: fresh fixtures, log and settings for one test.
+new_case() {
+  case_name="$1"
+  export FIXTURES="$work/$1/fixtures" GH_LOG="$work/$1/gh.log" GATE_CONFIG="$work/$1/release-gate.json"
+  mkdir -p "$FIXTURES"; : >"$GH_LOG"
+  echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": ["*migrations/*", ".github/*", "DEVOPS.md"], "dry_run": true}' >"$GATE_CONFIG"
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}'
+  pr_body='## What changed\n<!-- Simple bullets. -->\n- Adds x to the home screen.\n-\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
+  runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
+  files_fixture README.md
+  echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"
+  echo '[]' >"$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+  echo '[]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+  spec_fixture main "# Status: draft"
+  spec_fixture abc123 "# Status: approved 2026-01-01"
+}
+
+# spec_fixture <ref> <first line>: docs/requirements/features/x.feature at that ref.
+spec_fixture() {
+  echo "{\"content\": \"$(printf '%s\nFeature: x\n' "$2" | base64 -w0)\"}" \
+    >"$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_$1.json"
+}
+
+# files_fixture <path>...: the files the PR changes.
+files_fixture() {
+  local f list=""
+  for f in "$@"; do list+="${list:+,}{\"filename\": \"$f\"}"; done
+  echo "[$list]" >"$FIXTURES/repos_me_app_pulls_7_files_per_page_100.json"
+}
+
+# comments_fixture <comment JSON>...: the PR's comments.
+comments_fixture() {
+  local IFS=,
+  echo "[$*]" >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"
+}
+
+# pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped)
+pr_fixture() {
+  cat >"$FIXTURES/repos_me_app_pulls_7.json" <<JSON
+{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true},
+ "head": {"ref": "$1", "sha": "abc123", "repo": {"full_name": "me/app"}},
+ "base": {"ref": "$2"}}
+JSON
+}
+
+# run_gate [extra bash to run first, like test-only checks]
+run_gate() {
+  PATH="$work/bin:$PATH" GITHUB_REPOSITORY=me/app GATE_EVENT=workflow_dispatch \
+    bash -c "source '$gate'; ${1:-:}; main 7" >"$work/$case_name/out.txt" 2>&1 ||
+    echo "gate exited with an error: $(tail -1 "$work/$case_name/out.txt")" >>"$GH_LOG"
+}
+
+# runs_fixture <file suffix> <name:status:conclusion>... : check runs on commit abc123.
+runs_fixture() {
+  local suffix="$1" item name status conclusion list="" id=0; shift
+  for item in "$@"; do
+    IFS=: read -r name status conclusion <<<"$item"; id=$((id + 1))
+    if [ -n "$conclusion" ]; then conclusion="\"$conclusion\""; else conclusion=null; fi
+    list+="${list:+,}{\"id\": $id, \"name\": \"$name\", \"status\": \"$status\", \"conclusion\": $conclusion}"
+  done
+  echo "{\"check_runs\": [$list]}" >"$FIXTURES/repos_me_app_commits_abc123_check-runs_per_page_100$suffix.json"
+}
+
+pass() { printf 'ok   %s\n' "$1"; }
+fail() { printf 'FAIL %s: %s\n' "$1" "$2"; failures=$((failures + 1)); }
+
+# --- Scenario: Only feature PRs into a release branch are ever looked at
+t="Only feature PRs into a release branch are ever looked at"
+ok=1
+for refs in "hotfix/x release/2026-01-01" "feature/x main" "feature/x release/2026-01-01 closed"; do
+  new_case only-feature
+  # shellcheck disable=SC2086
+  pr_fixture $refs
+  run_gate
+  if [ -s "$GH_LOG" ]; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "the gate wrote to GitHub for '$refs'"; fi
+
+# --- Scenario: One comment when a check stops the merge
+t="One comment when a check stops the merge"
+new_case one-comment
+pr_fixture feature/x release/2026-01-01
+stop='check_ci() { problems+=("CI: the test job failed. Fix it and push."); }'
+run_gate "$stop"
+if [ "$(grep -c '^POST repos/me/app/issues/7/comments$' "$GH_LOG")" = 1 ] &&
+  grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^- CI: the test job failed' "$GH_LOG" &&
+  ! grep -q 'merges$' "$GH_LOG"; then
+  # A second run edits the gate's earlier comment instead of adding another.
+  comments_fixture '{"id": 55, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged.\n\n<!-- release-gate -->"}' \
+    '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' 
+  : >"$GH_LOG"
+  run_gate "$stop"
+  if grep -q '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" && ! grep -q '^POST' "$GH_LOG"; then
+    pass "$t"
+  else fail "$t" "second run didn't edit the first comment: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "expected one 'Release gate: not merged' comment: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Scenario: Reports only until every check is built
+t="Reports only until every check is built"
+new_case report-only
+pr_fixture feature/x release/2026-01-01
+echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
+run_gate "unset -f check_current"
+if grep -q '^body=Release gate: would merge.*(5 of 6 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
+t="Gate looks once, 5 minutes after a feature PR opens"
+# shellcheck source=/dev/null
+source "$gate"
+opened=2026-01-01T00:00:00Z
+start="$(date -u -d "$opened" +%s)"
+if [ "$(seconds_until_first_look "$opened" "$((start + 120))" 5)" = 180 ] &&
+  [ "$(seconds_until_first_look "$opened" "$((start + 600))" 5)" = 0 ]; then pass "$t"
+else fail "$t" "wrong wait time"; fi
+
+# --- A PR number that isn't a number is refused
+t="A PR number that isn't a number is refused"
+if ! PATH="$work/bin:$PATH" GITHUB_REPOSITORY=me/app bash "$gate" "7/merge" 2>/dev/null; then pass "$t"
+else fail "$t" "accepted '7/merge'"; fi
+
+# --- Story: CI runs on feature PRs before the merge
+t="Every required check green on the latest commit"
+new_case all-green
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "lint:completed:failure"
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A required check failed"
+new_case one-failed
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"
+run_gate
+if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^- CI: `test` ended as failure on this commit. Fix it and push.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Checks still running"
+new_case still-running
+pr_fixture feature/x release/2026-01-01
+echo '{"first_look_minutes": 5, "max_wait_minutes": 1, "poll_seconds": 0, "required_checks": ["test"], "dry_run": true}' >"$GATE_CONFIG"
+runs_fixture ".1" "test:in_progress:"
+runs_fixture ".2" "test:queued:"
+runs_fixture "" "test:completed:success"
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && [ "$(cat "$FIXTURES/.calls_repos_me_app_commits_abc123_check-runs_per_page_100")" = 3 ]; then
+  new_case gave-up
+  pr_fixture feature/x release/2026-01-01
+  runs_fixture "" "test:in_progress:" "Secret scan (blocking):completed:success"
+  run_gate
+  if grep -q '^- CI: stopped waiting after 0 minutes. `test` was still running.' "$GH_LOG"; then pass "$t"
+  else fail "$t" "didn't say it stopped waiting: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "didn't wait and look again: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: No CI, no auto-merge
+t="PR shows zero checks"
+new_case zero-checks
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "Release gate:in_progress:"
+run_gate
+if grep -q '^- No CI here, merge by hand: no checks ran on this commit.' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Repo has no gate settings"
+new_case no-settings
+pr_fixture feature/x release/2026-01-01
+rm -f "$GATE_CONFIG"
+run_gate
+if grep -q "^- No CI here, merge by hand: the required checks aren't listed in" "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Proof of reviews
+t="Ponytail comment names the latest commit"
+new_case ponytail-ok
+pr_fixture feature/x release/2026-01-01
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No Ponytail comment, or it names an older commit"
+ok=1
+for comment in '' \
+  '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed 999fff0."}' \
+  '{"id": 1, "user": {"login": "someone-else"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 1, "user": {"login": "me"}, "body": "Code review (not Ponytail). Reviewed abc123."}'; do
+  new_case no-ponytail
+  pr_fixture feature/x release/2026-01-01
+  comments_fixture "$comment"
+  run_gate
+  grep -q '^- Reviews: no `Ponytail review:` comment names commit abc123. Run `/ponytail-review`' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with: ${comment:-no comment}"; fi
+
+t="Tests section is blank or a placeholder"
+ok=1
+for body in '## Tests that actually ran\n<!-- Commands and results. Never list a test that didn'"'"'t run. -->\n-\n\n## Risks\n- x' \
+  '## What changed\n- x' '## Tests that actually ran\n\n## Risks\n- tests are fine'; do
+  new_case no-tests
+  pr_body="$body"
+  pr_fixture feature/x release/2026-01-01
+  run_gate
+  grep -q '^- Reviews: the "Tests that actually ran" section is empty.' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with body: $body"; fi
+
+# --- Story: Screenshot checks on visual PRs (the gate's part)
+t="Visual PR waits for my phone check"
+ok=1
+for f in src/app/page.tsx src/styles/site.css; do
+  new_case visual
+  pr_fixture feature/x release/2026-01-01
+  files_fixture README.md "$f"
+  run_gate
+  grep -q "^- Visual PR: it changes \`$f\`, so it waits for your phone check." "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "no wait for $f: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Non-visual PR skips the screenshot wait"
+new_case not-visual
+pr_fixture feature/x release/2026-01-01
+files_fixture README.md src/lib/db.ts
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Current with the release branch
+t="Branch is behind the release branch"
+new_case behind
+pr_fixture feature/x release/2026-01-01
+echo '{"behind_by": 3}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"
+run_gate
+if grep -q '^- Behind the release branch by 3 commit(s). Merge `release/2026-01-01` into this branch and push.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Merge conflict"
+new_case conflict
+mergeable=false pr_fixture feature/x release/2026-01-01
+run_gate
+if grep -q '^- Merge conflict with `release/2026-01-01`. Resolve the conflict and push.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="CI didn't run on the latest commit"
+new_case ci-not-run
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "Secret scan (blocking):completed:success"
+run_gate
+if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet." "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Sensitive changes always wait for me
+t="PR touches a sensitive file"
+ok=1
+for f in db/migrations/001_add.sql .github/workflows/ci.yml DEVOPS.md; do
+  new_case sensitive
+  pr_fixture feature/x release/2026-01-01
+  files_fixture src/lib/a.ts "$f"
+  run_gate
+  grep -q "^- Sensitive change: it changes \`$f\`, which is on the stop-and-ask list" "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "no wait for $f: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Spec is a draft or missing"
+new_case no-spec
+pr_body='## Tests that actually ran\n- npm test: passed'
+pr_fixture feature/x release/2026-01-01
+run_gate
+if grep -q '^- Spec: the PR links no `.feature` file.' "$GH_LOG"; then
+  new_case draft-spec
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: draft"
+  run_gate
+  if grep -q '^- Spec: `docs/requirements/features/x.feature` still says `# Status: draft`' "$GH_LOG"; then
+    new_case spec-not-on-main
+    pr_fixture feature/x release/2026-01-01
+    rm "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"
+    run_gate
+    if grep -q "^- Spec: \`docs/requirements/features/x.feature\` isn't on \`main\` yet" "$GH_LOG"; then pass "$t"
+    else fail "$t" "a spec not on main passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  else fail "$t" "a draft spec passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "no spec link passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Open security alert"
+new_case alert
+pr_fixture feature/x release/2026-01-01
+echo '[{"security_advisory": {"severity": "critical"}}, {"security_advisory": {"severity": "high"}}, {"security_advisory": {"severity": "low"}}]' \
+  >"$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+run_gate
+if grep -q '^- Security: 2 open critical or high Dependabot alert(s) in this repo.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Alerts can't be read"
+new_case alerts-unreadable
+pr_fixture feature/x release/2026-01-01
+rm "$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+run_gate
+if grep -q "^- Security: the gate couldn't read this repo's Dependabot alerts" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Merge commits only
+t="Gate merges with a merge commit"
+new_case merges
+pr_fixture feature/x release/2026-01-01
+echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
+run_gate
+if grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG" | grep -q '^merge_method=merge$' &&
+  grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG" | grep -q '^sha=abc123$' &&
+  grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Dry run never merges"
+new_case dry-run
+pr_fixture feature/x release/2026-01-01
+run_gate
+if ! grep -q '/merge$' "$GH_LOG" && grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Release notes after the merge
+live='{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dispatch_workflows": ["ci.yml", "security.yml"], "dry_run": false}'
+
+t="First feature merged opens the release PR"
+new_case open-release-pr
+pr_fixture feature/x release/2026-01-01
+echo "$live" >"$GATE_CONFIG"
+run_gate
+if grep -q '^POST repos/me/app/pulls$' "$GH_LOG" && grep -q '^head=release/2026-01-01$' "$GH_LOG" && grep -q '^base=main$' "$GH_LOG" &&
+  grep -q '^### Add x (\[#7\](https://github.com/me/app/pull/7))$' "$GH_LOG" &&
+  grep -q '^- Spec: \[x.feature\](https://github.com/me/app/blob/release/2026-01-01/docs/requirements/features/x.feature)$' "$GH_LOG" &&
+  grep -q '^- Adds x to the home screen.$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Later feature merged updates the release PR"
+new_case update-release-pr
+pr_fixture feature/x release/2026-01-01
+echo "$live" >"$GATE_CONFIG"
+echo '[{"number": 9, "body": "Notes.\n\n## Features merged by the release gate\n<!-- release-gate:start -->\n### Add w ([#5](https://github.com/me/app/pull/5))\n- Adds w.\n<!-- release-gate:end -->\n\n## Risks\n- none"}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if grep -q '^PATCH repos/me/app/pulls/9$' "$GH_LOG" &&
+  awk '/^PATCH repos\/me\/app\/pulls\/9$/ { on = 1 } on' "$GH_LOG" | tr '\n' '~' |
+  grep -q '### Add w (\[#5\].*- Adds w\.~### Add x (\[#7\].*- Adds x to the home screen\.~<!-- release-gate:end -->~~## Risks'; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Release branch CI runs on the merge"
+if grep -A1 '^POST repos/me/app/actions/workflows/ci.yml/dispatches$' "$GH_LOG" | grep -q '^ref=release/2026-01-01$' &&
+  grep -A1 '^POST repos/me/app/actions/workflows/security.yml/dispatches$' "$GH_LOG" | grep -q '^ref=release/2026-01-01$'; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
+echo "All release gate tests passed."
