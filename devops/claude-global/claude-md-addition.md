@@ -15,5 +15,5 @@
 - Coding: follow `ponytail` (smallest complete change). Run `/ponytail-review` on every pull request and push its fixes before you ask me to merge. Run `/ponytail-audit` at a phase end.
 - Parallel agents: superpowers `using-git-worktrees`. A real fork with tradeoffs (database, AI provider, hosting): `llm-council`. Not for small calls.
 - "Teach me": search `~/Documents/Repositories/the-book-of-secret-knowledge/README.md` first.
-- Use `hallmark`, `ui-ux-pro-max` or `rtk` only when I name them or the project's CLAUDE.md does.
+- Use `hallmark` or `ui-ux-pro-max` only when I name them or the project's CLAUDE.md does.
 - If a tool that `tools.md` marks Global isn't installed, tell me in one line. Don't skip it quietly.
