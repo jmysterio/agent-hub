@@ -1,0 +1,34 @@
+# Status: draft
+# Epic: Agile build process
+# Visual: no (Agent Hub has no screens)
+# Out of scope: writing Jesse's tests; phone checks (those stay mine)
+# Sensitive (DEVOPS.md list): none (a new markdown rulebook)
+# Branch: feature/qa-agent off the open release branch (DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+# Assumptions: Hyma's rulebook is agents/qa.md. Hyma runs before the pull request opens; the release gate still runs after.
+
+Feature: QA agent
+  As the product owner
+  I want Hyma (QA) to check a build against its story before it reaches the release branch
+  So that a broken feature comes back to Jesse (developer), not to me
+
+  Scenario: Every scenario passes
+    Given a feature branch Jesse (developer) handed over
+    When Hyma checks it
+    Then each scenario in the story shows passed, with its test name or manual steps
+    And Hyma opens the pull request into the release branch with that list
+
+  Scenario: A check fails
+    Given a feature branch where one scenario's test fails
+    When Hyma checks it
+    Then the branch goes back to Jesse (developer) with the failing scenario named
+    And no pull request opens
+
+  Scenario: A scenario has no test
+    Given a story scenario with no test of its name and no manual steps
+    When Hyma checks it
+    Then that scenario is listed as untested and the branch goes back to Jesse (developer)
+
+# Test script
+# 1-3. Manual: on a test repo, hand Hyma a passing branch, a branch with one failing test, and one with a scenario that has no test
+#      -> expect a PR with the pass list, then a hand-back naming the failure, then a hand-back naming the untested scenario.
