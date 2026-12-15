@@ -128,7 +128,7 @@ flowchart TB
   JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
   HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
-  JO["🚀 Jordan · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes, merge-conflict fixes, rollbacks"]
+  JO["🚀 Jordan · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes,<br/>gets merge conflicts fixed (by Claude), rollbacks"]
   GATE{{"⚙️ Release gate + GitHub auto-merge<br/>merges a feature once every check is green"}}
 
   ME -- "intents" --> OK
@@ -147,7 +147,7 @@ flowchart TB
   GATE -- "features merged" --> JO
   JO -- "release pull request" --> ME
   GATE -- "passes, fails, merges" --> PM
-  HY & JE & MA & GATE -. "GitHub issues" .-> OK
+  HY & JE & MA & JO & GATE -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef planned stroke-dasharray: 5 5
