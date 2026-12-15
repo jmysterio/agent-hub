@@ -139,8 +139,9 @@ else fail "$t" "expected one 'Release gate: not merged' comment: $(tr '\n' ' ' <
 t="Reports only until every check is built"
 new_case report-only
 pr_fixture feature/x release/2026-01-01
-run_gate
-if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q 'merges$' "$GH_LOG"; then pass "$t"
+echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
+run_gate "unset -f check_current"
+if grep -q '^body=Release gate: would merge.*(5 of 6 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
@@ -334,6 +335,24 @@ pr_fixture feature/x release/2026-01-01
 rm "$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
 run_gate
 if grep -q "^- Security: the gate couldn't read this repo's Dependabot alerts" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Merge commits only
+t="Gate merges with a merge commit"
+new_case merges
+pr_fixture feature/x release/2026-01-01
+echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
+run_gate
+if grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG" | grep -q '^merge_method=merge$' &&
+  grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG" | grep -q '^sha=abc123$' &&
+  grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Dry run never merges"
+new_case dry-run
+pr_fixture feature/x release/2026-01-01
+run_gate
+if ! grep -q '/merge$' "$GH_LOG" && grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
