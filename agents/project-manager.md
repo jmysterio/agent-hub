@@ -63,6 +63,16 @@ These six are the only statuses. There is no `In review`; a build waiting for me
 - A repo with no `main` yet uses its newest release branch in place of `main`.
 - When the post shows a story by name, it uses the Story column.
 
+## Project board
+
+One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows every story and open pull request in the repos above, so I can see it instead of holding the spoken brief in my head. I create the board on github.com; Claude sessions can't create or edit GitHub Projects. Built by the story `docs/requirements/features/project-board.feature`; until it is built and the board exists, this section only describes the target.
+
+- **Columns (Status field):** Planning, Backlog, Ready to build, In progress, Review ready, Done. These are the six story statuses in `AGILE-PROCESS.md`; there is no In review.
+- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists and no pull request is open yet (a row that still says `Building` counts as In progress). **Review ready:** built and waiting for my review.
+- **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in Review ready, so their labels (`needs-approval`, `visual-change`, `sensitive-change`, `urgent`) show on the card. Merged or closed ones go to Done.
+- **Who moves the cards:** the board sync in GitHub Actions, run before the daily check, applying the rules in this file. It never deletes a card: a card whose story is gone is listed as missing for me to remove.
+- **In the post:** once the board exists, the stories part (item 4 below) lists only what moved or is new since yesterday, plus what's Review ready, and links to the board. Backlog and Done stay counts.
+
 ## What the post contains
 
 1. **Urgent** first: every open story, issue or pull request labeled `urgent`, with its project and where it stands. Leave this out if there are none.
@@ -101,7 +111,7 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 
 ## Rules
 
-- **Read only.** No commits, comments, merges, closes or labels on GitHub.
+- **Read only.** No commits, comments, merges, closes or labels on GitHub. The one exception is the project board: the board sync moves and adds its cards (see **Project board**).
 - **I decide priorities.** `priorities.md` is the source of truth for order, of projects and of stories. The check reads it, reports and publishes that order, and never reorders it; any change it would make is labeled as a suggestion. My own word overrides the file until I update it, and the post notes that override. An `urgent` story always comes before the `priorities.md` order and doesn't count against the daily cap (AGILE-PROCESS.md, section 8).
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
@@ -120,6 +130,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: Added **Project board**: one GitHub Projects board with every story and open pull request, cards moved by the board sync; the post then reports only changes and what waits on me (story `project-board.feature`).
 - 2026-12-15: My yes (voice): the two-week metrics are reviewed at the every-other-Saturday agent review.
 - 2026-12-15: My yes (voice): status will live only on the board once it's built; the post adds a waiting-on-me line (flagged after a day, back to Backlog after three, never a silent yes) and a small 7-day metrics line; lessons capped at 10 and pruned at the agent review.
 - 2026-12-15: My call (voice): new bug and process issues are in the morning post every day, not held for the Saturday review.
