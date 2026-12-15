@@ -66,9 +66,11 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 1. Jesse picks the next approved story in priority order, sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
 2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
-3. Hyma checks every scenario: passed (with its test or manual steps), failed, or untested. Only when all pass does Hyma open the pull request into the release branch.
-4. Once Hyma's checks and the release gate pass, Jordan merges it into the release branch with a merge commit, without waiting for me. Visual and sensitive changes still wait for me.
-5. Phone apps still get my own phone check on visual changes.
+3. **Hyma's checks:** every scenario passes (with its test or manual steps), and the repo's automated GitHub checks on the pull request are green. Hyma opens the pull request into the release branch; any failure sends the work back to Jesse.
+4. **Jordan's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, Jordan opens a labeled issue, and the work goes back through the loops.
+5. **Merge:** only when all of Hyma's and Jordan's checks are green does Jordan merge the feature into the release branch, without waiting for me. Visual and sensitive changes still wait for me.
+6. **Dan** is told every time Hyma or Jordan passes or fails a story and every time a feature merges, and lists them in the morning brief.
+7. Phone apps still get my own phone check on visual changes.
 
 ## 6. The two loops and the retry cap _(planned)_
 
@@ -78,7 +80,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 ## 7. Release and versioning
 
-- **Release gate:** an automated check on each feature pull request into the release branch: CI green, a code review posted for the latest commit, tests listed, approved story, branch current, no sensitive files, merge commits only. It merges when every check passes (for now it only reports) and otherwise comments what stopped it. Visual and sensitive changes always wait for me.
+- **Release gate:** the automated part of Jordan's checks (section 5) on each feature pull request into the release branch. It merges when every check passes (for now it only reports) and otherwise comments what stopped it. Visual and sensitive changes always wait for me.
 - **Release pull request:** Jordan opens it from the release branch into `main` once the first feature merges, keeps the notes current, and tells me when it's ready. **Only I merge into `main`.** Claude never pushes to `main`.
 - **Merge commits only;** no squash unless I say so for that pull request.
 - **Versions** _(planned)_: every release or hotfix merged into `main` gets a dated version tag (for example `v2026.12.15`, then `v2026.12.15b`).
@@ -104,7 +106,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** open pull requests; stories by status; Dan's priorities with one line each on where the story came from and why it's needed (Dan's order stands unless I change it, so work never waits on my reply); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Morning brief (daily, Dan):** open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; stories by status; Dan's priorities with one line each on where the story came from and why it's needed (Dan's order stands unless I change it, so work never waits on my reply); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
 - **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
