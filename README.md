@@ -18,14 +18,14 @@ flowchart LR
   I["💡 Intent<br/>(my idea)"] --> OK["Solution architect<br/>writes the story"]
   OK --> AP["⏸ I merge it<br/>(approval)"]
   IS["🐞 Issue with<br/>no decision needed"] --> FX["Solution architect<br/>writes a fix story"]
-  AP --> D["Project manager prioritises<br/>(I can change it)"]
+  AP --> D["Order from priorities.md<br/>(project manager reports it)"]
   FX --> D
   D --> J["Developer builds"]
-  J --> M["Designer reviews<br/>(visual only)"]
+  J --> PR["Developer opens a pull request<br/>into the release branch"]
+  PR --> M["Designer reviews<br/>(visual only)"]
   M --> H["QA checks"]
-  J -. "not visual" .-> H
-  H --> PR["Pull request into<br/>the release branch"]
-  PR --> G["Release gate +<br/>release manager merges it"]
+  PR -. "not visual" .-> H
+  H --> G["Release gate +<br/>release manager merges it"]
   G --> RP["Release manager's<br/>release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
@@ -44,7 +44,7 @@ Where work lives, who merges it, and where I review.
 flowchart TB
   MAIN[("main")]
   REL["release/YYYY-MM-DD<br/>(cut from main to order by the release manager)"]
-  FEAT["feature/story-name<br/>(one per story, developer builds)"]
+  FEAT["feature/story-name<br/>(one per story; developer builds it<br/>and opens the pull request)"]
   HOT["hotfix/name<br/>(off main)"]
   REV["Revert pull request<br/>(release manager suggests a rollback)"]
 
@@ -82,17 +82,17 @@ flowchart TD
   AP --> RB["<b>Ready to build</b>"]
   AP -. "I park it" .-> BL["<b>Backlog</b>"]
   BL -. "I bring it back" .-> RB
-  RB --> D["Project manager sets priority<br/>(I can change it)"]
+  RB --> D["Order from priorities.md<br/>(project manager reports it)"]
   FX --> D
   D --> J["Developer builds on feature/story-name<br/><b>In progress</b>"]
-  J --> V{"Visual story?"}
+  J --> PR["Developer opens a pull request<br/>into the release branch<br/><b>In review</b>"]
+  PR --> V{"Visual story?"}
   V -- "yes" --> M["Designer reviews with Impeccable"]
   V -- "no" --> H["QA checks every scenario<br/>and the GitHub checks"]
   M --> H
   M -- "findings" --> J
   H -- "fail" --> J
-  H -- "pass" --> PR["QA opens a pull request<br/>into the release branch<br/><b>In review</b>"]
-  PR --> G{"Release gate and<br/>release manager's checks"}
+  H -- "pass" --> G{"Release gate and<br/>release manager's checks"}
   G -- "fail: release manager opens a labeled issue" --> J
   G -- "pass" --> L{"label: needs-approval?<br/>(visual-change / sensitive-change)"}
   L -- "no" --> JM["Release manager merges into the release branch"]
@@ -116,27 +116,30 @@ Who owns what, who hands work to whom, and which model each agent runs on. No ag
 
 ```mermaid
 flowchart TB
-  ME(["👤 Me · product owner<br/>approve stories · merge into main · make decisions"])
+  ME(["👤 Me · product owner<br/>approve stories · set the order · merge into main · make decisions"])
+  PRI[("priorities.md<br/>the order of work")]
 
   OK["🧭 Solution architect<br/><i>Opus</i><br/>stories, issue review, merge order"]
-  DAN["📋 Project manager<br/><i>Sonnet or higher</i><br/>priorities, morning brief"]
-  JE["🛠️ Developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time"]
+  PM["📋 Project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
+  JE["🛠️ Developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories"]
   HY["🧪 QA (planned)<br/><i>Sonnet</i><br/>checks every scenario"]
-  JO["🚀 Release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges, release notes"]
+  JO["🚀 Release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges once checks pass, release notes"]
 
   ME -- "intents" --> OK
   OK -- "stories for approval" --> ME
-  OK -- "approved stories" --> DAN
-  DAN -- "morning brief" --> ME
-  DAN -- "priority order" --> JE
+  ME -- "sets the order" --> PRI
+  PRI -- "order of work" --> JE
+  PRI -. "reads" .-> PM
+  OK -- "approved stories" --> JE
+  PM -- "morning brief" --> ME
   JE -- "visual work" --> MA
   MA -- "findings" --> JE
-  JE -- "finished work" --> HY
+  JE -- "pull request to check" --> HY
   HY -- "failures" --> JE
-  HY -- "pull request" --> JO
+  HY -- "QA pass" --> JO
   JO -- "release pull request" --> ME
-  JO -- "passes, fails, merges" --> DAN
+  JO -- "passes, fails, merges" --> PM
   HY & JE & MA & JO -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
