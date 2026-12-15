@@ -56,7 +56,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 2. Draft first, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no` _(planned)_: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
-   - `# Label: needs-approval` _(planned)_: on any visual story or one that names something on the sensitive list.
+   - `# Labels: needs-approval, visual-change` _(planned)_: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Hard: yes` _(planned)_: lets Jesse use Opus.
    - `# Files:` _(planned)_: files the story expects to touch.
    - `# From:` and `# Why:` _(planned)_: where it came from and why it's needed.
@@ -70,8 +70,8 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 3. **Hyma's checks:** every scenario passes (with its test or manual steps), and the repo's automated GitHub checks on the pull request are green. Hyma opens the pull request into the release branch; any failure sends the work back to Jesse.
 4. **Jordan's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, Jordan opens a labeled issue, and the work goes back through the loops.
 5. **Merge:** only when all of Hyma's and Jordan's checks are green does Jordan merge the feature into the release branch, without waiting for me.
-   - **Except `needs-approval`:** visual and sensitive changes go through all the same checks, then wait for my approval (my word, or my own merge). Okufre puts `# Label: needs-approval` on the story; Jordan puts the GitHub label `needs-approval` on its pull request, and on any pull request whose changed files touch the visual or sensitive list even if the story didn't say so.
-6. **Dan** is told every time Hyma or Jordan passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request.
+   - **Except `needs-approval`:** visual and sensitive changes go through all the same checks, then wait for my approval (my word, or my own merge). Every such change carries two kinds of label: `needs-approval`, plus a type label, `visual-change` or `sensitive-change` (both if it's both). Okufre puts them on the story's `# Labels:` line; Jordan puts the same GitHub labels on its pull request, and on any pull request whose changed files touch the visual or sensitive list even if the story didn't say so.
+6. **Dan** is told every time Hyma or Jordan passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
 7. Phone apps still get my own phone check on visual changes.
 
 ## 6. The two loops and the retry cap _(planned)_
@@ -97,7 +97,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 - Hyma, Jesse, Marie and Jordan open a GitHub issue for any bug, gap or loose end that won't be fixed in the current work, naming themselves and linking where it was found.
 - Issue labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
-- Pull request and story label: `needs-approval` (visual or sensitive change that waits for my approval; see section 5).
+- Pull request and story labels: `needs-approval` (waits for my approval), plus `visual-change` or `sensitive-change` for what kind of change it is (both if it's both; see section 5).
 - Okufre reviews every new issue: either writes a fix story with a proposed solution, links it on the issue and hands it straight to Jesse as Ready to build, or labels it `needs-decision` with the question and options and brings it to me.
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
 
@@ -109,7 +109,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests; stories by status; Dan's priorities with one line each on where the story came from and why it's needed (Dan's order stands unless I change it, so work never waits on my reply); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Morning brief (daily, Dan):** open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; Dan's priorities with one line each on where the story came from and why it's needed (Dan's order stands unless I change it, so work never waits on my reply); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
 - **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
@@ -121,7 +121,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 - Work that failed two fixes.
 - The reason when I reject a pull request.
 - Issues marked `needs-decision`.
-- Visual and sensitive changes into the release branch (labeled `needs-approval`), after they pass every check.
+- Visual and sensitive changes into the release branch (labeled `needs-approval` plus `visual-change` or `sensitive-change`), after they pass every check.
 - Anything that spends money.
 
 What doesn't wait for me: Jordan's merges of checked feature pull requests into the release branch, Dan's priority order, and fix stories from issues that need no decision.

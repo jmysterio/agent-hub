@@ -17,7 +17,7 @@ Feature: Design agent
     Given a new story from Okufre (solution architect)
     When I read its header
     Then it has a "# Visual: yes" or "# Visual: no" line
-    And a "# Visual: yes" story also has "# Label: needs-approval"
+    And a "# Visual: yes" story also has "# Labels: needs-approval, visual-change"
 
   Scenario: Visual story goes to Marie
     Given a story tagged "# Visual: yes"
