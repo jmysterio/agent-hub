@@ -199,6 +199,7 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
+- **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - _(add my own rules)_
 
 ## Lessons (newest first)
@@ -211,6 +212,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): new issues are reviewed the day they open and reported in the daily morning post, not held for Saturday. Urgent bugs get `bug` and `urgent`.
 - 2026-12-14: Stories now live in each project's own repo (`docs/requirements/features/` and `docs/requirements/stories.md`), not in Agent Hub's `stories/`. `/start-feature` builds from the list in the same repo; the release manager marks Done on the release branch.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Merging a story into `main` is my approval: no manual Ready to build step. Status words are now Ready to build, Backlog, Building and Done; Draft is gone. The status rule lives in `agents/project-manager.md`.

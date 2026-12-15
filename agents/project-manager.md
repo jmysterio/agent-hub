@@ -64,12 +64,13 @@ These six are the only statuses. There is no `In review`; a build waiting for me
 ## What the post contains
 
 1. **Urgent** first: every open story, issue or pull request labeled `urgent`, with its project and where it stands. Leave this out if there are none.
-2. **Open pull requests** next, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
-3. **Stories,** for every project in the table, in this order: **Review ready**, then **In progress**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
-4. **One line per project,** in priority order: where it stands, then the next task.
-5. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
-6. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
-7. Under about 200 words in total. No headings, no tables.
+2. **New issues:** every `bug` and `process` issue opened since the last post, with its project, one line on what it is, and what the solution architect did about it (a fix story, or `needs-decision` and its question). Leave this out if there are none. These never wait for the Saturday review.
+3. **Open pull requests** next, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
+4. **Stories,** for every project in the table, in this order: **Review ready**, then **In progress**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
+5. **One line per project,** in priority order: where it stands, then the next task.
+6. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
+7. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
+8. Under about 200 words in total. No headings, no tables.
 
 Example:
 
@@ -115,6 +116,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: My call (voice): new bug and process issues are in the morning post every day, not held for the Saturday review.
 - 2026-12-15: Urgent fixes, my yes: the post lists every open `urgent` story, issue or pull request first. An `urgent` story comes before the `priorities.md` order and outside the daily cap.
 - 2026-12-15: Six statuses, my yes: Planning, Backlog, Ready to build, In progress (new, replaces the row word `Building`), Review ready, Done (released). No `In review`.
 - 2026-12-14: Story status now comes from where the story lives: Planning (not on `main`), Backlog (on `main`, marked `Backlog`), Ready to build (on `main`, no mark: merging is approval), Review ready (built, waiting for my review), Done. The post lists Review ready, Ready to build and Planning for every project; backlog is a count.

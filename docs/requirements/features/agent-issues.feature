@@ -32,14 +32,20 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
     When Dan (project manager) writes the morning post
     Then the backlog line counts open issues per project and label
 
+  Scenario: New bugs and process issues are in the next morning brief
+    Given a "bug" or "process" issue opened since the last brief
+    When Dan (project manager) writes the morning post
+    Then it lists the issue with its project, one line on what it is, and what Okufre did about it
+    And it doesn't wait for the Saturday agent review
+
   Scenario: Bi-weekly agent review pulls the issues
     Given issues labeled "bug", "process" or "design" opened in the last two weeks
     When the every-other-Saturday agent review runs
-    Then it lists each one with its repo, label and the agent that opened it
+    Then it looks back over each one (already reported in the daily briefs) with its repo, label and the agent that opened it, to suggest agent changes
 
   Scenario: Okufre turns an issue into a story
     Given a new labeled issue that needs no decision from me
-    When Okufre (solution architect) reviews it
+    When Okufre (solution architect) reviews it, the day it opens
     Then a story with a proposed solution is written, starting "# From issue: #<n>", with its row set to Ready to build
     And Jesse (developer) builds it without waiting for my approval of the story
     And the issue gets a comment linking the story
@@ -58,6 +64,7 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
 # Test script
 # 1-2. Manual: in a test repo, have an agent record a gap, and leave a story stuck past the cap -> expect labeled issues naming the agent and linking the source.
 # 3. Manual: run the morning check with open labeled issues -> expect the backlog counts.
+# 3b. Manual: open a test "bug" and a test "process" issue, run the next morning check -> expect both listed with what Okufre did, no Saturday wait.
 # 4. Manual: run the agent review -> expect the two-week list.
 # 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story built by Jesse and linked from the first, and the
 #      "needs-decision" label with a question on the second.

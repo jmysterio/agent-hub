@@ -107,8 +107,9 @@ These six are the only statuses. There is no "In review".
 - Issue labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
 - Pull request and story labels: `needs-approval` (waits for my approval), plus `visual-change` or `sensitive-change` for what kind of change it is (both if it's both; see section 5).
 - `urgent` (on an issue, story and pull request): a bug that takes the fast lane (section 8). Okufre adds it when he writes the fix story, or I do. It goes with `bug`.
-- Okufre reviews every new issue: either writes a fix story with a proposed solution, links it on the issue and hands it straight to Jesse as Ready to build, or labels it `needs-decision` with the question and options and brings it to me.
+- Okufre reviews every new issue the day it opens: either writes a fix story with a proposed solution, links it on the issue and hands it straight to Jesse as Ready to build, or labels it `needs-decision` with the question and options and brings it to me.
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
+- **Reported daily, not on Saturday:** every `bug` and `process` issue opened since the last brief is in the next morning brief, with what Okufre did about it (a fix story, or `needs-decision` with its question). Nothing waits for the Saturday review to be reported; that review only looks back over them to improve the agents.
 
 ## 10. Limits _(planned)_
 
@@ -118,8 +119,8 @@ These six are the only statuses. There is no "In review".
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
-- **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
+- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; new `bug` and `process` issues since the last brief, each with what Okufre did about it; open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Agent review (every other Saturday):** looks back over the last two weeks (everything in it was already reported in the daily briefs): issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
 ## 12. What always needs me
