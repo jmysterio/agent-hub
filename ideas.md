@@ -1,5 +1,7 @@
 # Agent Hub Backlog
 
+**Everything in this file is Backlog.** Nothing here gets built until I move it into a project as a story myself.
+
 Ideas to build later. Captured 2026-11-24.
 
 > Numbering kept from the source list. **#1 (Creator Studio) is missing.** #6 below says it should fold into #1, so add #1 here when you have it.
@@ -7,6 +9,8 @@ Ideas to build later. Captured 2026-11-24.
 ---
 
 ## 2. AI DevOps Release Intelligence Platform
+**Status: Backlog**
+
 **Best career alignment.** Personal usefulness: High · Portfolio value: Extremely high · Learning: Very high
 
 An AI release manager that looks at repos, PRs, deployments, risks and release readiness. Draws on 8 years of Salesforce DevOps experience.
@@ -33,6 +37,8 @@ An AI release manager that looks at repos, PRs, deployments, risks and release r
 ---
 
 ## 3. AI Guitar Coach and Practice Studio
+**Status: Backlog**
+
 Personal usefulness: Very high · Portfolio value: High · Learning: Very high
 
 An interactive guitar-learning app that listens to you play, tracks progress and builds personalized practice routines.
@@ -56,6 +62,8 @@ An interactive guitar-learning app that listens to you play, tracks progress and
 ---
 
 ## 4. AI Photography Portfolio and Asset Manager
+**Status: Backlog**
+
 Personal usefulness: Very high · Portfolio value: High · Learning: Medium–high
 
 A photography website combined with an intelligent digital asset manager.
@@ -77,6 +85,8 @@ A photography website combined with an intelligent digital asset manager.
 ---
 
 ## 5. Personal AI Chief of Staff
+**Status: Backlog**
+
 Personal usefulness: Extremely high · Portfolio value: Very high · Learning: Extremely high
 
 An assistant that connects Google Calendar, documents, notes, projects and personal workflows.
@@ -95,6 +105,8 @@ An assistant that connects Google Calendar, documents, notes, projects and perso
 ---
 
 ## 6. Multi-Platform Social Media Publishing Engine
+**Status: Backlog**
+
 Personal usefulness: Extremely high · Portfolio value: High · Learning: High
 
 Manage Instagram, TikTok, YouTube and other channels from one place.
@@ -109,3 +121,145 @@ Manage Instagram, TikTok, YouTube and other channels from one place.
 - Show analytics across accounts.
 
 **Note:** Overlaps with the creator studio idea (#1). Build it as a major module of #1, not a separate competing app. Also pairs naturally with #4 (photo captions).
+
+---
+
+## 7. VHS Tracker (a gift for my brother-in-law)
+**Status: Backlog**
+
+Personal usefulness: Low (it's a gift) · Portfolio value: Low–medium · Learning: Medium
+
+A very simple phone app for my brother-in-law to track the VHS movies he owns and the VHS movies he wants to find or buy. It doesn't have to look fancy.
+
+**What it would do**
+- Keep two lists: movies he owns, and movies he wants to find or buy.
+- About two pages, one per list.
+- A very easy screen to add a movie: title, year, and maybe a few other simple details.
+- Keep all the data on his phone.
+- Export the data so he can move it to a new phone.
+- Be extremely simple for him to receive, install and use.
+
+### Solution architect write-up (added 2026-12-15)
+
+Run through `agents/solution-architect.md`. Every story below is **Backlog**: none of them is Ready to build. When this becomes a real project, the stories move into its own repo (`docs/requirements/`), and they still wait for my yes.
+
+**Size:** a new project, so one small v1 epic of three stories, built in this order:
+
+1. **Add a movie:** title, year and which list it goes on.
+2. **See the two lists:** an Owned page and a Want page.
+3. **Move my list to a new phone:** export the data as one file, then load that file on the new phone.
+
+**Out of scope for v1:** sign-in, accounts, syncing between phones, sharing, cover pictures and prices.
+
+**Sensitive (DevOps list):** a new on-phone database. No sign-in, no paid services. Export is the only way data leaves the phone, and only when he chooses.
+
+**Open questions for me (they change how it's built):**
+1. Does he have an iPhone or an Android phone? That decides how he gets and installs it.
+2. Besides title and year, which other details should he type in?
+3. How should the export reach his new phone: emailed to himself, or saved to his cloud storage?
+
+**Draft stories**
+
+```gherkin
+# Status: Backlog
+# Epic: VHS Tracker v1
+# Out of scope: sign-in, syncing, sharing, cover pictures, prices
+# Sensitive (DEVOPS.md list): new on-phone database
+# Branch: feature/add-a-movie off the open release branch (project DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+
+Feature: Add a movie
+  As my brother-in-law
+  I want to add a VHS movie with its title and year
+  So that I can keep track of what I own and what I want
+
+  Scenario: Add a movie I own
+    Given I am on the add screen
+    When I type the title and year and choose "I own it"
+    Then the movie shows on my Owned page
+
+  Scenario: Add a movie I want
+    Given I am on the add screen
+    When I type the title and year and choose "I want it"
+    Then the movie shows on my Want page
+
+  Scenario: Title left empty
+    Given I am on the add screen
+    When I try to save without a title
+    Then I see a message asking for the title and nothing is saved
+
+# Test script
+# 1. Add a movie I own: automated test of that name. Phone check: add one -> expect it on Owned.
+# 2. Add a movie I want: automated test of that name. Phone check: add one -> expect it on Want.
+# 3. Title left empty: automated test of that name.
+```
+
+```gherkin
+# Status: Backlog
+# Epic: VHS Tracker v1
+# Out of scope: sorting and search (not asked for yet)
+# Sensitive (DEVOPS.md list): none (reads the movies already saved)
+# Branch: feature/two-lists off the open release branch (project DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+
+Feature: See the two lists
+  As my brother-in-law
+  I want one page for movies I own and one for movies I want
+  So that I can check my collection or my shopping list quickly
+
+  Scenario: Switch between the lists
+    Given I have movies on both lists
+    When I tap "Want"
+    Then I see only the movies I want, each with its title and year
+
+  Scenario: Empty list
+    Given I haven't added any movies I want
+    When I open the Want page
+    Then I see a short note and a button to add a movie
+
+  Scenario: Movies stay after closing the app
+    Given I added a movie
+    When I close the app and open it again
+    Then the movie is still on its list
+
+# Test script
+# 1. Switch between the lists: automated test of that name.
+# 2. Empty list: automated test of that name.
+# 3. Movies stay after closing the app: automated test of that name. Phone check: close and reopen -> expect the movie still there.
+```
+
+```gherkin
+# Status: Backlog
+# Epic: VHS Tracker v1
+# Out of scope: automatic backups, syncing
+# Sensitive (DEVOPS.md list): data leaves the phone (only when he exports it)
+# Branch: feature/export-import off the open release branch (project DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+
+Feature: Move my list to a new phone
+  As my brother-in-law
+  I want to export my movies and load them on a new phone
+  So that I don't lose my list when I change phones
+
+  Scenario: Export the list
+    Given I have movies on my lists
+    When I tap "Export"
+    Then I get one file holding every movie on both lists
+
+  Scenario: Import on a new phone
+    Given I have an exported file on my new phone
+    When I tap "Import" and pick the file
+    Then every movie shows on the same list it was on before
+
+  Scenario: Wrong file
+    Given I pick a file that isn't an export from this app
+    When I tap "Import"
+    Then I see a message saying the file can't be used and my lists don't change
+
+# Test script
+# 1. Export the list: automated test of that name.
+# 2. Import on a new phone: automated test of that name. Phone check: export, delete the app, reinstall, import -> expect both lists back.
+# 3. Wrong file: automated test of that name.
+```
+
+**Not written as a story yet:** how he receives and installs it. That waits on open question 1.
