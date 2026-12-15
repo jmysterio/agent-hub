@@ -9,6 +9,7 @@ Claude reads these files from other repos and sessions, so names and paths here 
 
 | Path | What it is |
 |---|---|
+| `AGILE-PROCESS.md` | The whole agile build process in one file: the agents, story flow, loops, limits and rhythm. Start here. |
 | `DEVOPS.md` | How changes to this repo reach `main`: branches, pull requests, merges. |
 | `priorities.md` | What I'm working on, in order. Wins over every other file on order. |
 | `ideas.md` | The backlog of things to build later. |

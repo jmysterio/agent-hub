@@ -1,0 +1,63 @@
+# Status: draft
+# Epic: Agile build process
+# Visual: no (Agent Hub has no screens)
+# Out of scope: changing the two-fix cap (stays); sprints (none: the every-other-Saturday review is the only fixed meeting)
+# Sensitive (DEVOPS.md list): yes. A paid service setting (which model each agent uses), and rollback pull requests into main.
+# Branch: feature/process-guardrails off the open release branch (DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+# Assumptions:
+#   - Priority is a new "Priority" column in each stories.md, set by Dan. Each story file carries "# From:" and "# Why:" lines, which are
+#     the full write-up; the brief reads one line per story so it stays inside my 10-minute limit.
+#   - Okufre lists the files a story will touch in a "# Files:" line, which is how the three-per-file limit is counted.
+#   - The daily cap counts stories set In progress on one day (Eastern time) across all my repos together.
+#   - Models are set by family name in each agent file's front matter, with no version number.
+
+Feature: Process guardrails
+  As the product owner
+  I want limits on priority, overlap, rollbacks, model cost and daily volume
+  So that the agents work in the right order, stay cheap and never surprise me
+
+  Scenario: Dan sets priority and I can change it
+    Given stories that are Ready to build
+    When Dan (project manager) writes the morning brief
+    Then each story has a priority from Dan, with one line on where it came from and why it's needed
+    And Dan's order stands unless I change it, so work doesn't wait for my reply
+
+  Scenario: Three stories may share a file
+    Given two open stories whose "# Files:" lines name the same file
+    When Okufre (solution architect) writes a third story that names it
+    Then the story is written as usual
+
+  Scenario: A fourth story on the same file gets a merge order
+    Given three open stories whose "# Files:" lines name the same file
+    When Okufre writes a fourth that names it
+    Then each of the four stories gets a "# Merge after:" line, so they merge one after another in a set order
+
+  Scenario: Jordan suggests a rollback
+    Given a release on main that broke something
+    When Jordan (release manager) suggests a rollback
+    Then a revert pull request into main opens for me to merge
+    And its description says what happened, what broke, why the rollback is needed and what the rollback will do
+
+  Scenario: Each agent uses its set model
+    Given the six agent files in agents/
+    When I read each one's front matter
+    Then Okufre uses Opus; Jesse uses Sonnet, or Opus only on a story Okufre marked "# Hard: yes"; Hyma and Marie use Sonnet;
+      Jordan uses Haiku, or Sonnet only to write a rollback summary; and Dan uses Sonnet or higher
+
+  Scenario: Fable is never used
+    Given any agent file or session in the build process
+    When a model is chosen
+    Then it is never Fable
+
+  Scenario: Daily cap of ten stories
+    Given ten stories were set In progress today
+    When an eleventh is ready to start
+    Then it waits, and I get a message asking whether to go past ten today
+
+# Test script
+# 1. Manual: read the next morning brief -> expect a priority, a source and a reason per story, and work starting in Dan's order with no reply from me.
+# 2-3. Manual: draft test stories naming one file three and then four times -> expect no change, then "# Merge after:" lines on all four.
+# 4. Manual: on a test repo, ask Jordan for a rollback -> expect a revert PR with the four-part summary, not merged.
+# 5-6. Automated test "Each agent uses its set model": a CI check reads each agent file's model and fails on a wrong model or on "fable".
+# 7. Manual: on a test day, start ten stories -> expect the eleventh to wait with a question to me.

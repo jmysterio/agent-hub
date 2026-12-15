@@ -1,0 +1,64 @@
+# Status: draft
+# Epic: Agile build process
+# Visual: no (Agent Hub has no screens)
+# Out of scope: fixing the issues (each fix becomes a story or a small fix as usual); GitHub Projects boards
+# Sensitive (DEVOPS.md list): none (agents use gh with the access they already have; three new labels per repo)
+# Branch: feature/agent-issues off the open release branch (DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+# Assumptions: three labels in each repo, to check: "bug" (a defect, or a story that never got resolved), "process" (a gap in how the agents
+#   work) and "design" (a design finding left for later). The issue body names the agent that opened it and links the story, PR or check.
+#   The bi-weekly agent review is the every-other-Saturday review starting 2026-12-19.
+#   An issue story that needs no decision ships with its fix in one release PR, so my release review covers both.
+#   Okufre adds a fourth label, "needs-decision", when an issue waits on me. ("needs-approval", "visual-change" and "sensitive-change" are story and pull request labels, in merge-checks.feature.) A story written from an issue starts with "# From issue: #<n>";
+#   Okufre comments the story's PR link on the issue, and the release PR that builds it says "Closes #<n>", so the issue closes when it reaches main.
+
+Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
+  As the product owner
+  I want gaps, bugs and loose ends found during the build week to become GitHub issues, each answered with a story
+  So that nothing found by an agent gets lost and every issue ends in a fix or a decision
+
+  Scenario: An agent opens a labeled issue
+    Given Hyma (QA), Jesse (developer), Marie (design) or Jordan (release manager) finds a bug, a gap or an update that won't be fixed in the current work
+    When the agent records it
+    Then a GitHub issue opens in that repo with one of the labels "bug", "process" or "design", naming the agent and linking where it was found
+
+  Scenario: Unresolved story becomes a bug
+    Given a story that came back to me after the two-fix cap, or a rejected PR that was never reworked
+    When Jordan (release manager) closes out the release
+    Then a "bug" issue opens that links the story's .feature file
+
+  Scenario: Dan keeps issues on the backlog
+    Given open issues with any of the three labels
+    When Dan (project manager) writes the morning post
+    Then the backlog line counts open issues per project and label
+
+  Scenario: Bi-weekly agent review pulls the issues
+    Given issues labeled "bug", "process" or "design" opened in the last two weeks
+    When the every-other-Saturday agent review runs
+    Then it lists each one with its repo, label and the agent that opened it
+
+  Scenario: Okufre turns an issue into a story
+    Given a new labeled issue that needs no decision from me
+    When Okufre (solution architect) reviews it
+    Then a story with a proposed solution is written, starting "# From issue: #<n>", with its row set to Ready to build
+    And Jesse (developer) builds it without waiting for my approval of the story
+    And the issue gets a comment linking the story
+
+  Scenario: An issue that needs my decision
+    Given a new issue where the fix depends on a choice only I can make
+    When Okufre reviews it
+    Then the issue gets the "needs-decision" label and a comment with the question and the options
+    And it comes to me instead of becoming a story
+
+  Scenario: The issue closes when its fix reaches main
+    Given a story written from issue #<n> has been built
+    When I merge the release PR into main
+    Then issue #<n> closes, because the release PR says "Closes #<n>"
+
+# Test script
+# 1-2. Manual: in a test repo, have an agent record a gap, and leave a story stuck past the cap -> expect labeled issues naming the agent and linking the source.
+# 3. Manual: run the morning check with open labeled issues -> expect the backlog counts.
+# 4. Manual: run the agent review -> expect the two-week list.
+# 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story built by Jesse and linked from the first, and the
+#      "needs-decision" label with a question on the second.
+# 7. Manual: merge a test release PR that says "Closes #<n>" -> expect the issue closed.
