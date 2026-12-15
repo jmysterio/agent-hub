@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-14
 # Epic: Release gate (auto-merge feature PRs into the release branch)
 # Out of scope: changing what CI checks in each repo; repos with no CI (story 3)
 # Sensitive (DEVOPS.md list): yes. CI workflows: devops/template/.github/workflows/ci.yml and security.yml, fieldnotes-ai/.github/workflows/security.yml

@@ -1,4 +1,10 @@
 {
   "first_look_minutes": 5,
+  "max_wait_minutes": 20,
+  "poll_seconds": 30,
+  "required_checks": [
+    "Scripts, hooks and JSON",
+    "Secret scan (blocking)"
+  ],
   "dry_run": true
 }

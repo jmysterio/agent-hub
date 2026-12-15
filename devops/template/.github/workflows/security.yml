@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, "release/**", "hotfix/**"]
   pull_request:
-    branches: [main]
+    branches: [main, "release/**"]
   schedule:
     - cron: "17 9 * * 1" # Mondays, catches newly found vulnerabilities
   workflow_dispatch:

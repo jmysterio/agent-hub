@@ -9,10 +9,11 @@ MARKER='<!-- release-gate -->'
 
 # Every gate check, in the order they run. A check counts as built once a function
 # named check_<name> exists. Until every one is built, the gate only reports.
-ALL_CHECKS=(ci no_ci reviews screenshots current sensitive)
+ALL_CHECKS=(no_ci ci reviews screenshots current sensitive)
 
 problems=()
 pr_json=""
+no_ci=0
 
 log() { printf '%s\n' "$*" >&2; }
 
@@ -53,6 +54,50 @@ post_comment() {
   else
     gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null
   fi
+}
+
+# required_checks: the names of the checks that must pass, from the settings file.
+required_checks() {
+  if [ -f "$CONFIG" ]; then jq -r '.required_checks // [] | .[]' "$CONFIG"; fi
+}
+
+# check_runs_for <sha>: every check run on a commit, as JSON.
+check_runs_for() { gh api "repos/$REPO/commits/$1/check-runs?per_page=100"; }
+
+# CI: every required check passed on the PR's latest commit. Waits while any is
+# still running or hasn't started, up to max_wait_minutes, then says which.
+check_ci() {
+  local sha deadline runs run name minutes
+  local -a required pending failed missing
+  if (( no_ci )); then return 0; fi
+  mapfile -t required < <(required_checks)
+  sha="$(pr_field .head.sha)"
+  minutes="$(setting max_wait_minutes 20)"
+  deadline=$(( $(date -u +%s) + minutes * 60 ))
+  while :; do
+    runs="$(check_runs_for "$sha")"
+    pending=(); failed=(); missing=()
+    for name in "${required[@]}"; do
+      run="$(jq -c --arg n "$name" '[.check_runs[] | select(.name == $n)] | sort_by(.id) | last // empty' <<<"$runs")"
+      if [ -z "$run" ]; then missing+=("$name")
+      elif [ "$(jq -r .status <<<"$run")" != completed ]; then pending+=("$name")
+      elif [ "$(jq -r .conclusion <<<"$run")" != success ]; then failed+=("$name|$(jq -r .conclusion <<<"$run")")
+      fi
+    done
+    if (( ${#failed[@]} > 0 )) || (( ${#pending[@]} + ${#missing[@]} == 0 )) || (( $(date -u +%s) >= deadline )); then break; fi
+    log "Waiting for: ${pending[*]} ${missing[*]}"
+    sleep "$(setting poll_seconds 30)"
+  done
+  for name in "${failed[@]}"; do
+    problems+=("CI: \`${name%%|*}\` ended as ${name#*|} on this commit. Fix it and push.")
+  done
+  if (( ${#failed[@]} > 0 )); then return 0; fi
+  for name in "${pending[@]}"; do
+    problems+=("CI: stopped waiting after $minutes minutes. \`$name\` was still running. Re-run the gate once it finishes.")
+  done
+  for name in "${missing[@]}"; do
+    problems+=("CI hasn't run on the latest commit: no \`$name\` check yet. Re-run the gate once it has run.")
+  done
 }
 
 count_built() {
