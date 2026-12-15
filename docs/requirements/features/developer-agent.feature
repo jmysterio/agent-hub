@@ -19,10 +19,11 @@ Feature: Developer agent
     Then the story's row in docs/requirements/stories.md says "In progress"
     And the work happens on feature/<story's file name> off the open release branch
 
-  Scenario: Developer hands finished work to QA
-    Given Jesse has built every scenario in the story
+  Scenario: Developer opens the pull request and QA checks it
+    Given Jesse has built every scenario in the story and his own tests pass
     When Jesse finishes
-    Then Jesse hands the branch to Hyma (QA) before any pull request opens
+    Then Jesse opens the pull request into the release branch with the .feature file linked
+    And Hyma (QA) checks that pull request; she never opens it
 
   Scenario: Every agent file carries its name
     Given the six agent files in agents/
@@ -31,5 +32,5 @@ Feature: Developer agent
 
 # Test script
 # 1. Manual: on a test repo, start a merged story -> expect its row to say "In progress" and a feature/<name> branch off the release branch.
-# 2. Manual: finish that build -> expect the hand-off to QA in the session, with no PR yet.
+# 2. Manual: finish that build -> expect a PR into the release branch opened by Jesse, then Hyma's check on it.
 # 3. Manual: read the six agent files -> expect a "Name:" line in each and no renamed files.

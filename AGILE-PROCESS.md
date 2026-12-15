@@ -13,10 +13,10 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 | Agent | Role | What it does | Model |
 |---|---|---|---|
 | **Okufre** | Solution architect | Turns my rough ideas and every new GitHub issue into user stories with a solution. Tags each story visual or not, marks hard stories, sets merge order when stories overlap. | Opus |
-| **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch. Fixes what QA, design or checks send back. | Sonnet; Opus only on a story Okufre marked hard |
-| **Hyma** _(planned)_ | QA | Checks every scenario of a story before a pull request opens. Sends failures back to Jesse. | Sonnet |
+| **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch and opens its pull request into the release branch. Fixes what QA, design or checks send back. | Sonnet; Opus only on a story Okufre marked hard |
+| **Hyma** _(planned)_ | QA | Checks every scenario of a story on Jesse's pull request, plus its GitHub checks, and posts the result there. Never opens a pull request it checks. Sends failures back to Jesse. | Sonnet |
 | **Marie** _(planned)_ | Design | Reviews visual stories with the Impeccable design tool against the project's design file. | Sonnet |
-| **Jordan** | Release manager | Cuts release branches, checks pull requests into them, writes release notes, tells me when a release is ready, suggests rollbacks. | Haiku; Sonnet only to write a rollback summary |
+| **Jordan** | Release manager | Cuts release branches, checks pull requests into them, merges a feature pull request into the release branch when every check passes, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks. | Haiku; Sonnet only to write a rollback summary |
 | **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
 No agent ever uses the Fable model (cost).
@@ -35,8 +35,8 @@ No agent ever uses the Fable model (cost).
 ```
 Intent → Okufre writes story → I merge it (approval) ─┐
 Issue (no decision needed) → Okufre writes fix story ──┴→ ordered by priorities.md (Dan reports it)
-→ Jesse builds → Marie reviews (visual only) → Hyma checks → pull request into release branch
-→ release gate + Jordan merges it → Jordan's release pull request → I merge into main → Done
+→ Jesse builds and opens a pull request into the release branch → Marie reviews (visual only) → Hyma checks it
+→ release gate + Jordan's checks, then Jordan merges it → Jordan's release pull request → I merge into main → Done
 ```
 
 A story's status lives in its repo's `docs/requirements/stories.md`:
@@ -67,12 +67,13 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 1. Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
 2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
-3. **Hyma's checks:** every scenario passes (with its test or manual steps), and the repo's automated GitHub checks on the pull request are green. Hyma opens the pull request into the release branch; any failure sends the work back to Jesse.
-4. **Jordan's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, Jordan opens a labeled issue, and the work goes back through the loops.
-5. **Merge:** only when all of Hyma's and Jordan's checks are green does Jordan merge the feature into the release branch, without waiting for me.
+3. **Jesse opens the pull request** into the release branch once his own tests pass, with the `.feature` file linked (as `/start-feature` already does). The author is always Jesse, so no agent checks its own pull request.
+4. **Hyma's checks:** every scenario passes (with its test or manual steps), and the repo's automated GitHub checks on the pull request are green. Hyma posts the pass list as a comment on the pull request; any failure sends the work back to Jesse.
+5. **Jordan's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, Jordan opens a labeled issue, and the work goes back through the loops.
+6. **Merge:** only when all of Hyma's and Jordan's checks are green does Jordan merge the feature into the release branch, without waiting for me.
    - **Except `needs-approval`:** visual and sensitive changes go through all the same checks, then wait for my approval (my word, or my own merge). Every such change carries two kinds of label: `needs-approval`, plus a type label, `visual-change` or `sensitive-change` (both if it's both). Okufre puts them on the story's `# Labels:` line; Jordan puts the same GitHub labels on its pull request, and on any pull request whose changed files touch the visual or sensitive list even if the story didn't say so.
-6. **Dan** is told every time Hyma or Jordan passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
-7. Phone apps still get my own phone check on visual changes.
+7. **Dan** is told every time Hyma or Jordan passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
+8. Phone apps still get my own phone check on visual changes.
 
 ## 6. The two loops and the retry cap _(planned)_
 

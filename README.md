@@ -40,4 +40,4 @@ Claude reads these files from other repos and sessions, so names and paths here 
 - File names are lowercase with dashes. Exceptions: `README.md`, and files in `devops/template/` whose names app repos and GitHub expect (`DEVOPS.md`, `ARCHITECTURE.md`, `PULL_REQUEST_TEMPLATE.md`).
 - Paths in every file are written from the repo root.
 - Each agent file ends with **Lessons** (newest first) and a **Changelog**.
-- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main` and merges a feature into a release branch only when I ask.
+- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. The release manager (Jordan) merges a feature pull request into the release branch when every check passes; visual and sensitive changes still wait for my approval.

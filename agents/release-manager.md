@@ -43,6 +43,7 @@ Add a dated entry when a release goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: My call (voice): the release manager merges feature pull requests into the release branch as long as every check passes. This replaces "only when asked" below. Visual and sensitive changes still wait for me; release into `main` stays mine.
 - 2026-12-14: Merges a feature pull request into the release branch on its own when every release gate check passes (report only until every check is built). A release pull request into `main` stays mine, always.
 - 2026-12-14: Stories live in each project's repo; Done is set in its `docs/requirements/stories.md` on the release branch.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
