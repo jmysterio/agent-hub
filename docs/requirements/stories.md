@@ -4,7 +4,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
-| Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | Ready to build | 2026-12-14 |
+| Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | Building | 2026-12-14 |
 | CI runs on feature PRs before the merge | Release gate | docs/requirements/features/ci-on-feature-prs.feature | Ready to build | 2026-12-14 |
 | No CI, no auto-merge | Release gate | docs/requirements/features/no-ci-no-auto-merge.feature | Ready to build | 2026-12-14 |
 | Proof of reviews | Release gate | docs/requirements/features/proof-of-reviews.feature | Ready to build | 2026-12-14 |
