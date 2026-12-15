@@ -26,7 +26,7 @@ flowchart LR
   PR --> M["Marie · designer reviews<br/>(visual only)"]
   M --> H["Hyma · QA checks<br/>(fresh session, real test runs)"]
   PR -. "not visual" .-> H
-  H --> G["Release gate green:<br/>GitHub auto-merges it<br/>(merge commit)"]
+  H --> G["Release gate green:<br/>Justin merges it<br/>(merge commit)"]
   G --> RP["Justin · release manager<br/>opens the release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
@@ -52,7 +52,7 @@ flowchart TB
 
   MAIN -- "Justin cuts" --> REL
   REL -- "branch off" --> FEAT
-  FEAT -- "Hyma's pass and release gate green:<br/>GitHub auto-merges (merge commit)" --> REL
+  FEAT -- "Hyma's pass and release gate green:<br/>Justin merges (merge commit)" --> REL
   FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval<br/>(I take the label off)"]
   WAIT --> REL
   REL -- "⏸ release pull request:<br/>I review and merge" --> MAIN
@@ -98,7 +98,7 @@ flowchart TD
   H -- "pass" --> G{"Release gate checks"}
   G -- "fail: the gate opens a labeled issue" --> J
   G -- "pass" --> L{"label: needs-approval?<br/>(visual-change / sensitive-change)"}
-  L -- "no" --> JM["GitHub auto-merges into the release branch<br/>(merge commit)"]
+  L -- "no" --> JM["Justin merges it into the release branch<br/>(merge commit)"]
   L -- "yes" --> MA["⏸ waits for my approval<br/>(I take the label off)"]
   MA --> JM
   JM --> REL["⏸ I merge the release pull request into main"]
@@ -128,8 +128,8 @@ flowchart TB
   JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
   HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
-  JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes,<br/>gets merge conflicts fixed (by Claude), rollbacks"]
-  GATE{{"⚙️ Release gate + GitHub auto-merge<br/>merges a feature once every check is green"}}
+  JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges checked features, release pull request,<br/>release notes, gets merge conflicts fixed (by Claude), rollbacks"]
+  GATE{{"⚙️ Release gate<br/>says when every check is green"}}
 
   ME -- "intents" --> OK
   OK -- "stories for approval" --> ME
@@ -144,7 +144,7 @@ flowchart TB
   HY -- "failures" --> JE
   HY -- "screenshot check red on a screen<br/>meant to change" --> MA
   HY -- "QA pass" --> GATE
-  GATE -- "features merged" --> JU
+  GATE -- "ready to merge" --> JU
   JU -- "release pull request" --> ME
   GATE -- "passes, fails, merges" --> PM
   HY & JE & MA & JU & GATE -. "GitHub issues" .-> OK
@@ -170,7 +170,7 @@ Dashed boxes are agents not built yet.
 | `agents/` | Rulebooks for the agents. One file per agent. |
 | `agents/project-manager.md` | Dan. Daily project check and scrum master: what's open, where each project stands, one next task each, plus backlog and completed work. |
 | `agents/solution-architect.md` | Okufre. Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
-| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
+| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
 | `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md. |
@@ -193,4 +193,4 @@ Dashed boxes are agents not built yet.
 - Paths in every file are written from the repo root.
 - Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog**.
 - Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
-- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. GitHub's auto-merge merges a feature pull request into the release branch once every required check is green; visual and sensitive changes still wait for my approval.
+- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass, every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.
