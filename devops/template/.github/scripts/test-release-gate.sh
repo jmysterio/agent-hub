@@ -44,10 +44,18 @@ new_case() {
   case_name="$1"
   export FIXTURES="$work/$1/fixtures" GH_LOG="$work/$1/gh.log" GATE_CONFIG="$work/$1/release-gate.json"
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
-  echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "dry_run": true}' >"$GATE_CONFIG"
+  echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "dry_run": true}' >"$GATE_CONFIG"
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}'
   pr_body='## What changed\n- x\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
+  files_fixture README.md
+}
+
+# files_fixture <path>...: the files the PR changes.
+files_fixture() {
+  local f list=""
+  for f in "$@"; do list+="${list:+,}{\"filename\": \"$f\"}"; done
+  echo "[$list]" >"$FIXTURES/repos_me_app_pulls_7_files_per_page_100.json"
 }
 
 # comments_fixture <comment JSON>...: the PR's comments.
@@ -224,6 +232,26 @@ for body in '## Tests that actually ran\n<!-- Commands and results. Never list a
   grep -q '^- Reviews: the "Tests that actually ran" section is empty.' "$GH_LOG" || { ok=0; break; }
 done
 if (( ok )); then pass "$t"; else fail "$t" "passed with body: $body"; fi
+
+# --- Story: Screenshot checks on visual PRs (the gate's part)
+t="Visual PR waits for my phone check"
+ok=1
+for f in src/app/page.tsx src/styles/site.css; do
+  new_case visual
+  pr_fixture feature/x release/2026-01-01
+  files_fixture README.md "$f"
+  run_gate
+  grep -q "^- Visual PR: it changes \`$f\`, so it waits for your phone check." "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "no wait for $f: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Non-visual PR skips the screenshot wait"
+new_case not-visual
+pr_fixture feature/x release/2026-01-01
+files_fixture README.md src/lib/db.ts
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

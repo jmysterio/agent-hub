@@ -6,5 +6,6 @@
     "Scripts, hooks and JSON",
     "Secret scan (blocking)"
   ],
+  "visual_paths": [],
   "dry_run": true
 }

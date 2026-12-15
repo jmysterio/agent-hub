@@ -145,6 +145,41 @@ check_reviews() {
   fi
 }
 
+# changed_files: every file the PR changes, one per line.
+changed_files() {
+  if [ -z "${changed_cache:-}" ]; then
+    changed_cache="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" | jq -r '.[].filename')"
+  fi
+  printf '%s\n' "$changed_cache"
+}
+
+# matching_files <settings key>: changed files that match any pattern listed under
+# that key. A pattern is a shell pattern where * also crosses folders.
+matching_files() {
+  local -a patterns
+  local file pattern
+  [ -f "$CONFIG" ] || return 0
+  mapfile -t patterns < <(jq -r --arg k "$1" '.[$k] // [] | .[]' "$CONFIG")
+  (( ${#patterns[@]} )) || return 0
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    for pattern in "${patterns[@]}"; do
+      # shellcheck disable=SC2053 # the pattern is meant to match as a glob
+      if [[ "$file" == $pattern ]]; then printf '%s\n' "$file"; break; fi
+    done
+  done < <(changed_files)
+}
+
+# Screenshots: a PR that changes a file on the visual list waits for my phone check.
+# The screenshot tests themselves run in the repo's CI as a required check.
+check_screenshots() {
+  local first
+  first="$(matching_files visual_paths | head -1)"
+  if [ -n "$first" ]; then
+    problems+=("Visual PR: it changes \`$first\`, so it waits for your phone check. Merge it yourself once the screens look right.")
+  fi
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do
