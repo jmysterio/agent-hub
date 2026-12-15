@@ -12,7 +12,7 @@
 #   - Each story file carries "# From:" and "# Why:" lines, which are the full write-up; the brief reads one line per story so it stays
 #     inside my 10-minute limit.
 #   - Okufre lists the files a story will touch in a "# Files:" line, which is how the three-per-file limit is counted.
-#   - The daily cap counts stories set In progress on one day (Eastern time) across all my repos together.
+#   - The daily cap counts stories set In progress on one day (Eastern time) across all my repos together. Stories labeled "urgent" don't count (build-loops.feature).
 #   - Models are set by family name in each agent file's front matter, with no version number.
 
 Feature: Process guardrails
@@ -64,6 +64,11 @@ Feature: Process guardrails
     Given ten stories were set In progress today
     When an eleventh is ready to start
     Then it waits, and I get a message asking whether to go past ten today
+
+  Scenario: Urgent stories are outside the cap
+    Given ten stories were set In progress today
+    When an urgent story is ready
+    Then Jesse (developer) starts it without asking me, and it isn't counted toward the ten
 
 # Test script
 # 1. Manual: read the next morning brief -> expect stories in priorities.md order, a source and a reason per story, and work starting in that order with no reply from me.

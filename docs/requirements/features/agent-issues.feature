@@ -9,7 +9,7 @@
 #   work) and "design" (a design finding left for later). The issue body names the agent that opened it and links the story, PR or check.
 #   The bi-weekly agent review is the every-other-Saturday review starting 2026-12-19.
 #   An issue story that needs no decision ships with its fix in one release PR, so my release review covers both.
-#   Okufre adds a fourth label, "needs-decision", when an issue waits on me. ("needs-approval", "visual-change" and "sensitive-change" are story and pull request labels, in merge-checks.feature.) A story written from an issue starts with "# From issue: #<n>";
+#   Okufre adds a fourth label, "needs-decision", when an issue waits on me, and "urgent" with "bug" when a bug needs the fast lane (build-loops.feature). ("needs-approval", "visual-change" and "sensitive-change" are story and pull request labels, in merge-checks.feature.) A story written from an issue starts with "# From issue: #<n>";
 #   Okufre comments the story's PR link on the issue, and the release PR that builds it says "Closes #<n>", so the issue closes when it reaches main.
 
 Feature: Agents file labeled GitHub issues, and Okufre turns them into stories

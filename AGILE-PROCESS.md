@@ -67,7 +67,7 @@ These six are the only statuses. There is no "In review".
 
 ## 5. Building (Jesse, Marie, Hyma) _(planned)_
 
-1. Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
+1. Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
 2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
 3. **Jesse opens the pull request** into the release branch once his own tests pass, with the `.feature` file linked (as `/start-feature` already does). The author is always Jesse, so no agent checks its own pull request.
 4. **Hyma starts fresh.** Jesse and Hyma use the same model, so they share blind spots. Hyma checks each pull request in a new session and is given only the story file, its scenarios, the code diff and the GitHub check results. She never sees Jesse's session, reasoning or notes, and the pull request description's claims are not evidence.
@@ -95,7 +95,10 @@ These six are the only statuses. There is no "In review".
 
 ## 8. Hotfixes and rollbacks
 
-- **Hotfix:** a bug on `main` is fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review. After it merges, `main` is merged into the open release branch so the fix isn't lost.
+- **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next) and doesn't count against the daily cap of ten. Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and Jordan's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Jordan merges it when every check passes, like any feature.
+- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Jordan never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
 - **Rollback** _(planned)_: Jordan can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
 
 ## 9. Issues _(planned)_
@@ -103,18 +106,19 @@ These six are the only statuses. There is no "In review".
 - Hyma, Jesse, Marie and Jordan open a GitHub issue for any bug, gap or loose end that won't be fixed in the current work, naming themselves and linking where it was found.
 - Issue labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
 - Pull request and story labels: `needs-approval` (waits for my approval), plus `visual-change` or `sensitive-change` for what kind of change it is (both if it's both; see section 5).
+- `urgent` (on an issue, story and pull request): a bug that takes the fast lane (section 8). Okufre adds it when he writes the fix story, or I do. It goes with `bug`.
 - Okufre reviews every new issue: either writes a fix story with a proposed solution, links it on the issue and hands it straight to Jesse as Ready to build, or labels it `needs-decision` with the question and options and brings it to me.
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
 
 ## 10. Limits _(planned)_
 
 - **Work in progress:** up to three open stories may touch the same file. From the fourth, Okufre gives each a merge order so they merge one after another.
-- **Daily cap:** at most ten stories started per day across all projects. The eleventh waits for my yes.
+- **Daily cap:** at most ten stories started per day across all projects. The eleventh waits for my yes. `urgent` stories don't count toward the ten (section 8).
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
 - **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
