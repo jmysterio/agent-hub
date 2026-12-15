@@ -23,7 +23,8 @@ Feature: Developer agent
     Given Jesse has built every scenario in the story and his own tests pass
     When Jesse finishes
     Then Jesse opens the pull request into the release branch with the .feature file linked
-    And Hyma (QA) checks that pull request; she never opens it
+    And Hyma (QA) checks that pull request in a fresh session; she never opens it
+    And Jesse's session, reasoning and notes are not handed to Hyma
 
   Scenario: Every agent file carries its name
     Given the six agent files in agents/
