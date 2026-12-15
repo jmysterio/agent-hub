@@ -24,7 +24,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 if [ "$method" = GET ]; then
-  file="$FIXTURES/$(printf '%s' "$path" | sed 's#[/?&=]#_#g').json"
+  # <key>.1.json, <key>.2.json ... answer successive calls; <key>.json answers the rest.
+  key="$(printf '%s' "$path" | sed 's#[/?&=]#_#g')"
+  n=$(( $(cat "$FIXTURES/.calls_$key" 2>/dev/null || echo 0) + 1 ))
+  echo "$n" >"$FIXTURES/.calls_$key"
+  file="$FIXTURES/$key.$n.json"
+  [ -f "$file" ] || file="$FIXTURES/$key.json"
   if [ -f "$file" ]; then cat "$file"; else echo "fake gh: no fixture for $path" >&2; exit 1; fi
 else
   printf '%s %s\n' "$method" "$path" >>"$GH_LOG"
@@ -39,8 +44,9 @@ new_case() {
   case_name="$1"
   export FIXTURES="$work/$1/fixtures" GH_LOG="$work/$1/gh.log" GATE_CONFIG="$work/$1/release-gate.json"
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
-  echo '{"first_look_minutes": 5, "dry_run": true}' >"$GATE_CONFIG"
+  echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "dry_run": true}' >"$GATE_CONFIG"
   echo '[]' >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"
+  runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
 }
 
 # pr_fixture <head ref> <base ref> [state]
@@ -55,7 +61,19 @@ JSON
 # run_gate [extra bash to run first, like test-only checks]
 run_gate() {
   PATH="$work/bin:$PATH" GITHUB_REPOSITORY=me/app GATE_EVENT=workflow_dispatch \
-    bash -c "source '$gate'; ${1:-:}; main 7" >"$work/$case_name/out.txt" 2>&1
+    bash -c "source '$gate'; ${1:-:}; main 7" >"$work/$case_name/out.txt" 2>&1 ||
+    echo "gate exited with an error: $(tail -1 "$work/$case_name/out.txt")" >>"$GH_LOG"
+}
+
+# runs_fixture <file suffix> <name:status:conclusion>... : check runs on commit abc123.
+runs_fixture() {
+  local suffix="$1" item name status conclusion list="" id=0; shift
+  for item in "$@"; do
+    IFS=: read -r name status conclusion <<<"$item"; id=$((id + 1))
+    if [ -n "$conclusion" ]; then conclusion="\"$conclusion\""; else conclusion=null; fi
+    list+="${list:+,}{\"id\": $id, \"name\": \"$name\", \"status\": \"$status\", \"conclusion\": $conclusion}"
+  done
+  echo "{\"check_runs\": [$list]}" >"$FIXTURES/repos_me_app_commits_abc123_check-runs_per_page_100$suffix.json"
 }
 
 pass() { printf 'ok   %s\n' "$1"; }
@@ -68,7 +86,7 @@ for refs in "hotfix/x release/2026-01-01" "feature/x main" "feature/x release/20
   new_case only-feature
   # shellcheck disable=SC2086
   pr_fixture $refs
-  run_gate || { ok=0; break; }
+  run_gate
   if [ -s "$GH_LOG" ]; then ok=0; break; fi
 done
 if (( ok )); then pass "$t"; else fail "$t" "the gate wrote to GitHub for '$refs'"; fi
@@ -114,6 +132,40 @@ else fail "$t" "wrong wait time"; fi
 t="A PR number that isn't a number is refused"
 if ! PATH="$work/bin:$PATH" GITHUB_REPOSITORY=me/app bash "$gate" "7/merge" 2>/dev/null; then pass "$t"
 else fail "$t" "accepted '7/merge'"; fi
+
+# --- Story: CI runs on feature PRs before the merge
+t="Every required check green on the latest commit"
+new_case all-green
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "lint:completed:failure"
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A required check failed"
+new_case one-failed
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"
+run_gate
+if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^- CI: `test` ended as failure on this commit. Fix it and push.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Checks still running"
+new_case still-running
+pr_fixture feature/x release/2026-01-01
+echo '{"first_look_minutes": 5, "max_wait_minutes": 1, "poll_seconds": 0, "required_checks": ["test"], "dry_run": true}' >"$GATE_CONFIG"
+runs_fixture ".1" "test:in_progress:"
+runs_fixture ".2" "test:queued:"
+runs_fixture "" "test:completed:success"
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && [ "$(cat "$FIXTURES/.calls_repos_me_app_commits_abc123_check-runs_per_page_100")" = 3 ]; then
+  new_case gave-up
+  pr_fixture feature/x release/2026-01-01
+  runs_fixture "" "test:in_progress:" "Secret scan (blocking):completed:success"
+  run_gate
+  if grep -q '^- CI: stopped waiting after 0 minutes. `test` was still running.' "$GH_LOG"; then pass "$t"
+  else fail "$t" "didn't say it stopped waiting: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "didn't wait and look again: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."
