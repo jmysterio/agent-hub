@@ -1,0 +1,111 @@
+# Agile build process
+
+How an idea becomes working software in my projects: who does what, in what order, and what stops the work.
+This file stands alone. It is written for me (the product owner) and for the AI agents that do the work, and can be shared for review.
+
+**Status:** this is the target process. The agents and rules marked _(planned)_ are written as user stories and not built yet.
+Branch and release mechanics are summarised here; each repo's `DEVOPS.md` holds the exact rules and wins if the two disagree.
+
+## 1. The team
+
+One person (me) and six AI agents. Each agent has a rulebook file named after its role, so a name can change without renaming files.
+
+| Agent | Role | What it does | Model |
+|---|---|---|---|
+| **Okufre** | Solution architect | Turns my rough ideas and every new GitHub issue into user stories with a solution. Tags each story visual or not, marks hard stories, sets merge order when stories overlap. | Opus |
+| **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch. Fixes what QA, design or checks send back. | Sonnet; Opus only on a story Okufre marked hard |
+| **Hyma** _(planned)_ | QA | Checks every scenario of a story before a pull request opens. Sends failures back to Jesse. | Sonnet |
+| **Marie** _(planned)_ | Design | Reviews visual stories with the Impeccable design tool against the project's design file. | Sonnet |
+| **Jordan** | Release manager | Cuts release branches, checks pull requests into them, writes release notes, tells me when a release is ready, suggests rollbacks. | Haiku; Sonnet only to write a rollback summary |
+| **Dan** | Project manager | Writes my morning brief: priorities, story status, backlog, issues. Never makes branches or decides for me. | Sonnet or higher |
+
+No agent ever uses the Fable model (cost).
+
+**Me (product owner):** I say what I want and why, approve stories by merging them, confirm priorities, review every release into `main`, and make the decisions agents flag for me.
+
+## 2. Words
+
+- **Intent:** my rough idea, in any form (a voice note, a few bullets).
+- **User story:** an intent made precise: "As a … I want … so that …", acceptance criteria in Gherkin (Given / When / Then), and a test script with one line per scenario.
+- **Release branch:** `release/YYYY-MM-DD`, cut from `main` when work needs one. All feature work merges into it first.
+- **Feature branch:** `feature/<story-name>`, off the release branch, one per story.
+
+## 3. Story flow and status
+
+```
+Intent or issue → Okufre writes story → I merge it (approval) → Dan prioritises, I confirm
+→ Jesse builds → Marie reviews (visual only) → Hyma checks → pull request into release branch
+→ release gate → Jordan's release pull request → I merge into main → Done
+```
+
+A story's status lives in its repo's `docs/requirements/stories.md`:
+
+| Status | Meaning | Who sets it |
+|---|---|---|
+| Planning | Story written, not yet on `main` (waiting for my approval). | Comes from where the file is |
+| Backlog | Approved but parked by me. | Me (the only manual status) |
+| Ready to build | Approved (merged into `main`), not started. | Comes from the merge |
+| In progress _(planned; today "Building")_ | Jesse is building it. | Jesse, when work starts |
+| In review _(planned; today "Review ready")_ | Its pull request is open. | Jordan, when the pull request opens |
+| Done | The release with it reached `main`. | Jordan |
+
+## 4. Writing stories (Okufre)
+
+1. Take the intent as it comes. Size it: a small fix needs no story; a feature is one story; an epic is split into stories small enough to build and check in one session.
+2. Draft first, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
+3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
+   - `# Visual: yes/no` _(planned)_: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
+   - `# Hard: yes` _(planned)_: lets Jesse use Opus.
+   - `# Files:` _(planned)_: files the story expects to touch.
+   - `# From:` and `# Why:` _(planned)_: where it came from and why it's needed.
+   - `# From issue: #<n>` _(planned)_: when written from a GitHub issue.
+4. Okufre opens a pull request with the story. **My merge into `main` is my approval.**
+
+## 5. Building (Jesse, Marie, Hyma) _(planned)_
+
+1. Jesse picks the next approved story in priority order, sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
+2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
+3. Hyma checks every scenario: passed (with its test or manual steps), failed, or untested. Only when all pass does Hyma open the pull request into the release branch.
+4. Phone apps still get my own phone check on visual changes.
+
+## 6. The two loops and the retry cap _(planned)_
+
+- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch.
+- **Retry cap:** after two failed fixes, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
+- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment), the reason goes to Okufre, who updates the story. If I give no reason, Claude asks me why first.
+
+## 7. Release and versioning
+
+- **Release gate:** an automated check on each feature pull request into the release branch: CI green, a code review posted for the latest commit, tests listed, approved story, branch current, no sensitive files, merge commits only. It merges when every check passes (for now it only reports) and otherwise comments what stopped it. Visual and sensitive changes always wait for me.
+- **Release pull request:** Jordan opens it from the release branch into `main` once the first feature merges, keeps the notes current, and tells me when it's ready. **Only I merge into `main`.** Claude never pushes to `main`.
+- **Merge commits only;** no squash unless I say so for that pull request.
+- **Versions** _(planned)_: every release or hotfix merged into `main` gets a dated version tag (for example `v2026.12.15`, then `v2026.12.15b`).
+- **Shared process** _(planned)_: each project repo follows Agent Hub through a two-file shim that names the Agent Hub version it uses. When Agent Hub tags a new version, each project gets a one-line update pull request for me to review. Small per-project tweaks live in that project; shared changes go into Agent Hub. No long-running branches.
+
+## 8. Hotfixes and rollbacks
+
+- **Hotfix:** a bug on `main` is fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review. After it merges, `main` is merged into the open release branch so the fix isn't lost.
+- **Rollback** _(planned)_: Jordan can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
+
+## 9. Issues _(planned)_
+
+- Hyma, Jesse, Marie and Jordan open a GitHub issue for any bug, gap or loose end that won't be fixed in the current work, naming themselves and linking where it was found.
+- Labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
+- Okufre reviews every new issue: either writes a story with a proposed solution and links it on the issue, or labels it `needs-decision` with the question and options and brings it to me.
+- The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
+
+## 10. Limits _(planned)_
+
+- **Work in progress:** up to three open stories may touch the same file. From the fourth, Okufre gives each a merge order so they merge one after another.
+- **Daily cap:** at most ten stories started per day across all projects. The eleventh waits for my yes.
+- **Retry cap:** two failed fixes, then it comes to me (section 6).
+
+## 11. Rhythm
+
+- **Morning brief (daily, Dan):** open pull requests; stories by status; Dan's proposed priorities with one line each on where the story came from and why it's needed, for me to confirm or change; one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
+- **Release:** whenever a release branch is ready, Jordan tells me and I review it.
+
+## 12. What always needs me
+
+Approving stories, confirming priorities, merging anything into `main` (releases, hotfixes, rollbacks, version updates), decisions on `needs-decision` issues, work past the retry or daily cap, visual and sensitive changes, and anything that spends money.
