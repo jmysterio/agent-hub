@@ -258,7 +258,8 @@ for comment in '' \
   '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
   new_case no-qa
   pr_fixture feature/x release/2026-01-01
-  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' ${comment:+"$comment"}
+  review='{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}'
+  if [ -n "$comment" ]; then comments_fixture "$review" "$comment"; else comments_fixture "$review"; fi
   run_gate
   grep -q '^- QA: no report from Hyma names commit abc123.' "$GH_LOG" || { ok=0; break; }
 done
