@@ -12,6 +12,7 @@ MARKER='<!-- release-gate -->'
 ALL_CHECKS=(no_ci ci reviews screenshots current sensitive)
 
 problems=()
+after_notes=()
 pr_json=""
 no_ci=0
 
@@ -264,9 +265,73 @@ merge_pr() {
     log "Merge refused: $out"
     return 0
   fi
-  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha."
-  log "Merged."
+  after_notes=()
   if declare -F after_merge >/dev/null; then after_merge; fi
+  local notes="" n
+  for n in "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
+  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha.${notes:+$'\n'$notes}"
+  log "Merged."
+}
+
+# what_changed: the bullets under the PR's "What changed" heading.
+what_changed() {
+  pr_field '.body // ""' | tr -d '\r' | awk '
+    /^## / { in_section = ($0 ~ /^## What changed/); next }
+    in_section && /^[[:space:]]*- [^[:space:]]/ { print }'
+}
+
+# release_entry: this feature's lines for the release PR's notes.
+release_entry() {
+  local base spec
+  base="$(pr_field .base.ref)"
+  spec="$(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | head -1 || true)"
+  printf '### %s ([#%s](%s))\n' "$(pr_field .title)" "$PR" "$(pr_field .html_url)"
+  if [ -n "$spec" ]; then printf -- '- Spec: [%s](https://github.com/%s/blob/%s/%s)\n' "${spec##*/}" "$REPO" "$base" "$spec"; fi
+  what_changed
+}
+
+# After a merge: add the feature to the release PR into main (opening it if needed),
+# then start CI on the release branch. A merge made with the built-in token doesn't
+# start other workflows by itself, but a workflow_dispatch does.
+after_merge() {
+  local base owner release entry body start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
+  base="$(pr_field .base.ref)"
+  owner="${REPO%%/*}"
+  entry="$(release_entry)"
+  release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"
+  if [ -z "$release" ]; then
+    body="Opened by the release gate when the first feature merged. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -f body="$body" >/dev/null 2>&1; then
+      after_notes+=("Opened the release PR into \`main\` with this feature in its notes.")
+    else
+      after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).")
+    fi
+  else
+    body="$(jq -r '.body // ""' <<<"$release")"
+    if grep -qF "([#$PR](" <<<"$body"; then
+      after_notes+=("The release PR into \`main\` already lists this feature.")
+    else
+      if grep -qF "$end" <<<"$body"; then
+        body="$(awk -v entry="$entry" -v end="$end" '$0 == end { print entry } { print }' <<<"$body")"
+      else
+        body+=$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+      fi
+      if gh api -X PATCH "repos/$REPO/pulls/$(jq -r .number <<<"$release")" -f body="$body" >/dev/null 2>&1; then
+        after_notes+=("Added this feature to the release PR into \`main\`.")
+      else
+        after_notes+=("Couldn't update the release PR's notes. Add this feature by hand.")
+      fi
+    fi
+  fi
+  [ -f "$CONFIG" ] || return 0
+  while IFS= read -r wf; do
+    [ -n "$wf" ] || continue
+    if gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref="$base" >/dev/null 2>&1; then
+      after_notes+=("Started \`$wf\` on \`$base\`.")
+    else
+      after_notes+=("Couldn't start \`$wf\` on \`$base\`. Run it by hand from the Actions tab.")
+    fi
+  done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
 }
 
 count_built() {

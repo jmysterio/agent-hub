@@ -18,5 +18,9 @@
     "devops/template/scripts/deploy*",
     "devops/claude-global/hooks/*"
   ],
+  "dispatch_workflows": [
+    "ci.yml",
+    "security.yml"
+  ],
   "dry_run": true
 }

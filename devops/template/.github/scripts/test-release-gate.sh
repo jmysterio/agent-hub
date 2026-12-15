@@ -6,7 +6,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 gate="$here/release-gate.sh"
 work="$(mktemp -d)"
-trap 'rm -rf -- "$work"' EXIT
+trap '[ -n "${KEEP:-}" ] || rm -rf -- "$work"' EXIT
 failures=0
 
 mkdir -p "$work/bin"
@@ -46,11 +46,12 @@ new_case() {
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
   echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": ["*migrations/*", ".github/*", "DEVOPS.md"], "dry_run": true}' >"$GATE_CONFIG"
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}'
-  pr_body='## What changed\n- x\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
+  pr_body='## What changed\n<!-- Simple bullets. -->\n- Adds x to the home screen.\n-\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
   files_fixture README.md
   echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"
   echo '[]' >"$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+  echo '[]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
   spec_fixture main "# Status: draft"
   spec_fixture abc123 "# Status: approved 2026-01-01"
 }
@@ -77,7 +78,7 @@ comments_fixture() {
 # pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped)
 pr_fixture() {
   cat >"$FIXTURES/repos_me_app_pulls_7.json" <<JSON
-{"number": 7, "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true},
+{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true},
  "head": {"ref": "$1", "sha": "abc123", "repo": {"full_name": "me/app"}},
  "base": {"ref": "$2"}}
 JSON
@@ -353,6 +354,37 @@ new_case dry-run
 pr_fixture feature/x release/2026-01-01
 run_gate
 if ! grep -q '/merge$' "$GH_LOG" && grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Release notes after the merge
+live='{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dispatch_workflows": ["ci.yml", "security.yml"], "dry_run": false}'
+
+t="First feature merged opens the release PR"
+new_case open-release-pr
+pr_fixture feature/x release/2026-01-01
+echo "$live" >"$GATE_CONFIG"
+run_gate
+if grep -q '^POST repos/me/app/pulls$' "$GH_LOG" && grep -q '^head=release/2026-01-01$' "$GH_LOG" && grep -q '^base=main$' "$GH_LOG" &&
+  grep -q '^### Add x (\[#7\](https://github.com/me/app/pull/7))$' "$GH_LOG" &&
+  grep -q '^- Spec: \[x.feature\](https://github.com/me/app/blob/release/2026-01-01/docs/requirements/features/x.feature)$' "$GH_LOG" &&
+  grep -q '^- Adds x to the home screen.$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Later feature merged updates the release PR"
+new_case update-release-pr
+pr_fixture feature/x release/2026-01-01
+echo "$live" >"$GATE_CONFIG"
+echo '[{"number": 9, "body": "Notes.\n\n## Features merged by the release gate\n<!-- release-gate:start -->\n### Add w ([#5](https://github.com/me/app/pull/5))\n- Adds w.\n<!-- release-gate:end -->\n\n## Risks\n- none"}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if grep -q '^PATCH repos/me/app/pulls/9$' "$GH_LOG" &&
+  awk '/^PATCH repos\/me\/app\/pulls\/9$/ { on = 1 } on' "$GH_LOG" | tr '\n' '~' |
+  grep -q '### Add w (\[#5\].*- Adds w\.~### Add x (\[#7\].*- Adds x to the home screen\.~<!-- release-gate:end -->~~## Risks'; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Release branch CI runs on the merge"
+if grep -A1 '^POST repos/me/app/actions/workflows/ci.yml/dispatches$' "$GH_LOG" | grep -q '^ref=release/2026-01-01$' &&
+  grep -A1 '^POST repos/me/app/actions/workflows/security.yml/dispatches$' "$GH_LOG" | grep -q '^ref=release/2026-01-01$'; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
