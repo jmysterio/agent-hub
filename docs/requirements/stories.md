@@ -19,4 +19,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Ready to build | 2026-12-15 |
 | Process diagram in the README | Agile build process | docs/requirements/features/process-diagram.feature | Ready to build | 2026-12-15 |
 | Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Ready to build | 2026-12-15 |
-| Agents file labeled GitHub issues | Agile build process | docs/requirements/features/agent-issues.feature | Ready to build | 2026-12-15 |
+| Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Ready to build | 2026-12-15 |

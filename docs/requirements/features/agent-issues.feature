@@ -8,11 +8,13 @@
 # Assumptions: three labels in each repo, to check: "bug" (a defect, or a story that never got resolved), "process" (a gap in how the agents
 #   work) and "design" (a design finding left for later). The issue body names the agent that opened it and links the story, PR or check.
 #   The bi-weekly agent review is the every-other-Saturday review starting 2026-12-19.
+#   Okufre adds a fourth label, "needs-decision", when an issue waits on me. A story written from an issue starts with "# From issue: #<n>";
+#   Okufre comments the story's PR link on the issue, and the release PR that builds it says "Closes #<n>", so the issue closes when it reaches main.
 
-Feature: Agents file labeled GitHub issues
+Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
   As the product owner
-  I want gaps, bugs and loose ends found during the build week to become GitHub issues
-  So that nothing found by an agent gets lost between sessions
+  I want gaps, bugs and loose ends found during the build week to become GitHub issues, each answered with a story
+  So that nothing found by an agent gets lost and every issue ends in a fix or a decision
 
   Scenario: An agent opens a labeled issue
     Given Hyma (QA), Jesse (developer), Marie (design) or Jordan (release manager) finds a bug, a gap or an update that won't be fixed in the current work
@@ -34,7 +36,27 @@ Feature: Agents file labeled GitHub issues
     When the every-other-Saturday agent review runs
     Then it lists each one with its repo, label and the agent that opened it
 
+  Scenario: Okufre turns an issue into a story
+    Given a new labeled issue that needs no decision from me
+    When Okufre (solution architect) reviews it
+    Then a draft story with a proposed solution opens in a PR, starting "# From issue: #<n>"
+    And the issue gets a comment linking that PR
+
+  Scenario: An issue that needs my decision
+    Given a new issue where the fix depends on a choice only I can make
+    When Okufre reviews it
+    Then the issue gets the "needs-decision" label and a comment with the question and the options
+    And it comes to me instead of becoming a story
+
+  Scenario: The issue closes when its fix reaches main
+    Given a story written from issue #<n> has been built
+    When I merge the release PR into main
+    Then issue #<n> closes, because the release PR says "Closes #<n>"
+
 # Test script
 # 1-2. Manual: in a test repo, have an agent record a gap, and leave a story stuck past the cap -> expect labeled issues naming the agent and linking the source.
 # 3. Manual: run the morning check with open labeled issues -> expect the backlog counts.
 # 4. Manual: run the agent review -> expect the two-week list.
+# 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story PR linked from the first, and the
+#      "needs-decision" label with a question on the second.
+# 7. Manual: merge a test release PR that says "Closes #<n>" -> expect the issue closed.
