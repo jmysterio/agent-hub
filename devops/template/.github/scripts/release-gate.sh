@@ -64,6 +64,22 @@ required_checks() {
 # check_runs_for <sha>: every check run on a commit, as JSON.
 check_runs_for() { gh api "repos/$REPO/commits/$1/check-runs?per_page=100"; }
 
+# No CI: a repo with no listed checks, or a commit with no checks at all, never
+# auto-merges. An empty green never counts as a pass.
+check_no_ci() {
+  local own runs
+  if [ -z "$(required_checks)" ]; then
+    problems+=("No CI here, merge by hand: the required checks aren't listed in \`$CONFIG\`.")
+    no_ci=1; return 0
+  fi
+  own="${GATE_JOB_NAME:-Release gate}"
+  runs="$(check_runs_for "$(pr_field .head.sha)")"
+  if [ "$(jq --arg own "$own" '[.check_runs[] | select(.name != $own)] | length' <<<"$runs")" = 0 ]; then
+    problems+=("No CI here, merge by hand: no checks ran on this commit.")
+    no_ci=1
+  fi
+}
+
 # CI: every required check passed on the PR's latest commit. Waits while any is
 # still running or hasn't started, up to max_wait_minutes, then says which.
 check_ci() {

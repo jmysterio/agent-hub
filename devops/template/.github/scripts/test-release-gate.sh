@@ -167,5 +167,22 @@ if grep -q '^body=Release gate: would merge' "$GH_LOG" && [ "$(cat "$FIXTURES/.c
   else fail "$t" "didn't say it stopped waiting: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "didn't wait and look again: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# --- Story: No CI, no auto-merge
+t="PR shows zero checks"
+new_case zero-checks
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "Release gate:in_progress:"
+run_gate
+if grep -q '^- No CI here, merge by hand: no checks ran on this commit.' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Repo has no gate settings"
+new_case no-settings
+pr_fixture feature/x release/2026-01-01
+rm -f "$GATE_CONFIG"
+run_gate
+if grep -q "^- No CI here, merge by hand: the required checks aren't listed in" "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."
