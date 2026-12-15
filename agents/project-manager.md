@@ -58,6 +58,16 @@ A story's status comes from where it lives, not from a word I have to change by 
 - A repo with no `main` yet uses its newest release branch in place of `main`.
 - When the post shows a story by name, it uses the Story column.
 
+## Project board
+
+One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows every story and open pull request in the repos above, so I can see it instead of holding the spoken brief in my head. I create the board on github.com; Claude sessions can't create or edit GitHub Projects. Built by the story `docs/requirements/features/project-board.feature`; until it is built and the board exists, this section only describes the target.
+
+- **Columns (Status field):** Planning, Backlog, Ready to build, In progress, In review, Done. These are the story statuses in `AGILE-PROCESS.md`.
+- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists and no pull request is open yet. **In review:** what the post calls Review ready.
+- **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in In review, so their labels (`needs-approval`, `visual-change`, `sensitive-change`) show on the card. Merged or closed ones go to Done.
+- **Who moves the cards:** the board sync in GitHub Actions, run before the daily check, applying the rules in this file. It never deletes a card: a card whose story is gone is listed as missing for me to remove.
+- **In the post:** once the board exists, the stories part (item 2 below) lists only what moved or is new since yesterday, plus what's In review, and links to the board. Backlog and Done stay counts.
+
 ## What the post contains
 
 1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
@@ -92,7 +102,7 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 
 ## Rules
 
-- **Read only.** No commits, comments, merges, closes or labels on GitHub.
+- **Read only.** No commits, comments, merges, closes or labels on GitHub. The one exception is the project board: the board sync moves and adds its cards (see **Project board**).
 - **I decide priorities.** The check suggests; it doesn't reorder `priorities.md`.
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
@@ -111,6 +121,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: Added **Project board**: one GitHub Projects board with every story and open pull request, cards moved by the board sync; the post then reports only changes and what waits on me (draft, story `project-board.feature`).
 - 2026-12-14: Story status now comes from where the story lives: Planning (not on `main`), Backlog (on `main`, marked `Backlog`), Ready to build (on `main`, no mark: merging is approval), Review ready (built, waiting for my review), Done. The post lists Review ready, Ready to build and Planning for every project; backlog is a count.
 - 2026-12-14: The post is ready by 6:30 AM Eastern (was 6:52), to listen to on the way to the gym. The Actions check now runs at 11:05 UTC.
 - 2026-12-14: Story lists are read from each repo's `docs/requirements/stories.md`, not Agent Hub's `stories/`.

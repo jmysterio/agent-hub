@@ -13,3 +13,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | Building | 2026-12-14 |
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | Building | 2026-12-14 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | Building | 2026-12-14 |
+| Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Ready to build | 2026-12-15 |
