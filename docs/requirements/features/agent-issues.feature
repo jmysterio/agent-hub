@@ -8,6 +8,7 @@
 # Assumptions: three labels in each repo, to check: "bug" (a defect, or a story that never got resolved), "process" (a gap in how the agents
 #   work) and "design" (a design finding left for later). The issue body names the agent that opened it and links the story, PR or check.
 #   The bi-weekly agent review is the every-other-Saturday review starting 2026-12-19.
+#   An issue story that needs no decision ships with its fix in one release PR, so my release review covers both.
 #   Okufre adds a fourth label, "needs-decision", when an issue waits on me. A story written from an issue starts with "# From issue: #<n>";
 #   Okufre comments the story's PR link on the issue, and the release PR that builds it says "Closes #<n>", so the issue closes when it reaches main.
 
@@ -39,8 +40,9 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
   Scenario: Okufre turns an issue into a story
     Given a new labeled issue that needs no decision from me
     When Okufre (solution architect) reviews it
-    Then a draft story with a proposed solution opens in a PR, starting "# From issue: #<n>"
-    And the issue gets a comment linking that PR
+    Then a story with a proposed solution is written, starting "# From issue: #<n>", with its row set to Ready to build
+    And Jesse (developer) builds it without waiting for my approval of the story
+    And the issue gets a comment linking the story
 
   Scenario: An issue that needs my decision
     Given a new issue where the fix depends on a choice only I can make
@@ -57,6 +59,6 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
 # 1-2. Manual: in a test repo, have an agent record a gap, and leave a story stuck past the cap -> expect labeled issues naming the agent and linking the source.
 # 3. Manual: run the morning check with open labeled issues -> expect the backlog counts.
 # 4. Manual: run the agent review -> expect the two-week list.
-# 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story PR linked from the first, and the
+# 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story built by Jesse and linked from the first, and the
 #      "needs-decision" label with a question on the second.
 # 7. Manual: merge a test release PR that says "Closes #<n>" -> expect the issue closed.

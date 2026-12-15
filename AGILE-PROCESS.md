@@ -21,7 +21,7 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 
 No agent ever uses the Fable model (cost).
 
-**Me (product owner):** I say what I want and why, approve stories by merging them, confirm priorities, review every release into `main`, and make the decisions agents flag for me.
+**Me (product owner):** I say what I want and why, approve stories by merging them, can change Dan's priorities, review every release into `main`, and make the decisions agents flag for me.
 
 ## 2. Words
 
@@ -33,9 +33,10 @@ No agent ever uses the Fable model (cost).
 ## 3. Story flow and status
 
 ```
-Intent or issue → Okufre writes story → I merge it (approval) → Dan prioritises, I confirm
+Intent → Okufre writes story → I merge it (approval) ─┐
+Issue (no decision needed) → Okufre writes fix story ──┴→ Dan prioritises (I can change it)
 → Jesse builds → Marie reviews (visual only) → Hyma checks → pull request into release branch
-→ release gate → Jordan's release pull request → I merge into main → Done
+→ release gate + Jordan merges it → Jordan's release pull request → I merge into main → Done
 ```
 
 A story's status lives in its repo's `docs/requirements/stories.md`:
@@ -59,14 +60,15 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
    - `# Files:` _(planned)_: files the story expects to touch.
    - `# From:` and `# Why:` _(planned)_: where it came from and why it's needed.
    - `# From issue: #<n>` _(planned)_: when written from a GitHub issue.
-4. Okufre opens a pull request with the story. **My merge into `main` is my approval.**
+4. Okufre opens a pull request with the story. **My merge into `main` is my approval.** The exception is a fix story written from an issue that needs no decision: it is Ready to build at once, and it ships with its fix in one release pull request, so my release review covers both.
 
 ## 5. Building (Jesse, Marie, Hyma) _(planned)_
 
 1. Jesse picks the next approved story in priority order, sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
 2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
 3. Hyma checks every scenario: passed (with its test or manual steps), failed, or untested. Only when all pass does Hyma open the pull request into the release branch.
-4. Phone apps still get my own phone check on visual changes.
+4. Once Hyma's checks and the release gate pass, Jordan merges it into the release branch with a merge commit, without waiting for me. Visual and sensitive changes still wait for me.
+5. Phone apps still get my own phone check on visual changes.
 
 ## 6. The two loops and the retry cap _(planned)_
 
@@ -91,7 +93,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 - Hyma, Jesse, Marie and Jordan open a GitHub issue for any bug, gap or loose end that won't be fixed in the current work, naming themselves and linking where it was found.
 - Labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
-- Okufre reviews every new issue: either writes a story with a proposed solution and links it on the issue, or labels it `needs-decision` with the question and options and brings it to me.
+- Okufre reviews every new issue: either writes a fix story with a proposed solution, links it on the issue and hands it straight to Jesse as Ready to build, or labels it `needs-decision` with the question and options and brings it to me.
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
 
 ## 10. Limits _(planned)_
@@ -102,10 +104,19 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** open pull requests; stories by status; Dan's proposed priorities with one line each on where the story came from and why it's needed, for me to confirm or change; one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Morning brief (daily, Dan):** open pull requests; stories by status; Dan's priorities with one line each on where the story came from and why it's needed (Dan's order stands unless I change it, so work never waits on my reply); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
 - **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
 ## 12. What always needs me
 
-Approving stories, confirming priorities, merging anything into `main` (releases, hotfixes, rollbacks, version updates), decisions on `needs-decision` issues, work past the retry or daily cap, visual and sensitive changes, and anything that spends money.
+- Approving stories written from my own ideas (fix stories from issues that need no decision don't wait).
+- Merging anything into `main`: releases, hotfixes, rollbacks, version updates.
+- More than ten stories in a day.
+- Work that failed two fixes.
+- The reason when I reject a pull request.
+- Issues marked `needs-decision`.
+- Visual and sensitive changes into the release branch.
+- Anything that spends money.
+
+What doesn't wait for me: Jordan's merges of checked feature pull requests into the release branch, Dan's priority order, and fix stories from issues that need no decision.

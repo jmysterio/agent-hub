@@ -17,11 +17,11 @@ Feature: Process guardrails
   I want limits on priority, overlap, rollbacks, model cost and daily volume
   So that the agents work in the right order, stay cheap and never surprise me
 
-  Scenario: Dan sets priority and I confirm it
+  Scenario: Dan sets priority and I can change it
     Given stories that are Ready to build
     When Dan (project manager) writes the morning brief
     Then each story has a priority from Dan, with one line on where it came from and why it's needed
-    And the brief asks me to confirm or change the order
+    And Dan's order stands unless I change it, so work doesn't wait for my reply
 
   Scenario: Three stories may share a file
     Given two open stories whose "# Files:" lines name the same file
@@ -56,7 +56,7 @@ Feature: Process guardrails
     Then it waits, and I get a message asking whether to go past ten today
 
 # Test script
-# 1. Manual: read the next morning brief -> expect a priority, a source and a reason per story, and a question asking me to confirm.
+# 1. Manual: read the next morning brief -> expect a priority, a source and a reason per story, and work starting in Dan's order with no reply from me.
 # 2-3. Manual: draft test stories naming one file three and then four times -> expect no change, then "# Merge after:" lines on all four.
 # 4. Manual: on a test repo, ask Jordan for a rollback -> expect a revert PR with the four-part summary, not merged.
 # 5-6. Automated test "Each agent uses its set model": a CI check reads each agent file's model and fails on a wrong model or on "fable".

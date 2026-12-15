@@ -18,6 +18,12 @@ Feature: QA agent
     Then each scenario in the story shows passed, with its test name or manual steps
     And Hyma opens the pull request into the release branch with that list
 
+  Scenario: Jordan merges once Hyma's checks pass
+    Given a pull request into the release branch where Hyma's checks and the release gate passed
+    When Jordan (release manager) sees it
+    Then Jordan merges it into the release branch with a merge commit, without waiting for me
+    And a visual or sensitive change still waits for me, and nothing reaches main without my review
+
   Scenario: A check fails
     Given a feature branch where one scenario's test fails
     When Hyma checks it
@@ -30,5 +36,6 @@ Feature: QA agent
     Then that scenario is listed as untested and the branch goes back to Jesse (developer)
 
 # Test script
+# 4. Manual: on a test repo, pass a non-visual PR through Hyma and the gate -> expect Jordan's merge commit on the release branch, main untouched.
 # 1-3. Manual: on a test repo, hand Hyma a passing branch, a branch with one failing test, and one with a scenario that has no test
 #      -> expect a PR with the pass list, then a hand-back naming the failure, then a hand-back naming the untested scenario.
