@@ -15,18 +15,18 @@ The whole flow, from an idea or an issue to `main`.
 
 ```mermaid
 flowchart LR
-  I["💡 Intent<br/>(my idea)"] --> OK["Okufre writes<br/>the story"]
+  I["💡 Intent<br/>(my idea)"] --> OK["Solution architect<br/>writes the story"]
   OK --> AP["⏸ I merge it<br/>(approval)"]
-  IS["🐞 Issue with<br/>no decision needed"] --> FX["Okufre writes<br/>a fix story"]
-  AP --> D["Dan prioritises<br/>(I can change it)"]
+  IS["🐞 Issue with<br/>no decision needed"] --> FX["Solution architect<br/>writes a fix story"]
+  AP --> D["Project manager prioritises<br/>(I can change it)"]
   FX --> D
-  D --> J["Jesse builds"]
-  J --> M["Marie reviews<br/>(visual only)"]
-  M --> H["Hyma checks"]
+  D --> J["Developer builds"]
+  J --> M["Designer reviews<br/>(visual only)"]
+  M --> H["QA checks"]
   J -. "not visual" .-> H
   H --> PR["Pull request into<br/>the release branch"]
-  PR --> G["Release gate +<br/>Jordan merges it"]
-  G --> RP["Jordan's release<br/>pull request"]
+  PR --> G["Release gate +<br/>release manager merges it"]
+  G --> RP["Release manager's<br/>release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
 
@@ -43,14 +43,14 @@ Where work lives, who merges it, and where I review.
 ```mermaid
 flowchart TB
   MAIN[("main")]
-  REL["release/YYYY-MM-DD<br/>(cut from main to order by Jordan)"]
-  FEAT["feature/story-name<br/>(one per story, Jesse builds)"]
+  REL["release/YYYY-MM-DD<br/>(cut from main to order by the release manager)"]
+  FEAT["feature/story-name<br/>(one per story, developer builds)"]
   HOT["hotfix/name<br/>(off main)"]
-  REV["Revert pull request<br/>(Jordan suggests a rollback)"]
+  REV["Revert pull request<br/>(release manager suggests a rollback)"]
 
-  MAIN -- "Jordan cuts" --> REL
+  MAIN -- "Release manager cuts" --> REL
   REL -- "branch off" --> FEAT
-  FEAT -- "Hyma's and Jordan's checks green:<br/>Jordan merges (merge commit)" --> REL
+  FEAT -- "QA's and release manager's checks green:<br/>release manager merges (merge commit)" --> REL
   FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval"]
   WAIT --> REL
   REL -- "⏸ release pull request:<br/>I review and merge" --> MAIN
@@ -73,29 +73,29 @@ One story from intent or issue to Done, with its board status, labels and the st
 
 ```mermaid
 flowchart TD
-  A["💡 Intent from me"] --> O["Okufre writes the story<br/><b>Planning</b>"]
-  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it:<br/>needs a decision?"}
+  A["💡 Intent from me"] --> O["Solution architect writes the story<br/><b>Planning</b>"]
+  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Solution architect reviews it:<br/>needs a decision?"}
   R -- "yes" --> ND["label: needs-decision<br/>⏸ waits for me"]
   ND -- "I decide" --> O
-  R -- "no" --> FX["Okufre writes a fix story<br/><b>Ready to build</b>"]
+  R -- "no" --> FX["Solution architect writes a fix story<br/><b>Ready to build</b>"]
   O --> AP["⏸ I merge the story into main<br/>(my approval)"]
   AP --> RB["<b>Ready to build</b>"]
   AP -. "I park it" .-> BL["<b>Backlog</b>"]
   BL -. "I bring it back" .-> RB
-  RB --> D["Dan sets priority<br/>(I can change it)"]
+  RB --> D["Project manager sets priority<br/>(I can change it)"]
   FX --> D
-  D --> J["Jesse builds on feature/story-name<br/><b>In progress</b>"]
+  D --> J["Developer builds on feature/story-name<br/><b>In progress</b>"]
   J --> V{"Visual story?"}
-  V -- "yes" --> M["Marie reviews with Impeccable"]
-  V -- "no" --> H["Hyma checks every scenario<br/>and the GitHub checks"]
+  V -- "yes" --> M["Designer reviews with Impeccable"]
+  V -- "no" --> H["QA checks every scenario<br/>and the GitHub checks"]
   M --> H
   M -- "findings" --> J
   H -- "fail" --> J
-  H -- "pass" --> PR["Hyma opens a pull request<br/>into the release branch<br/><b>In review</b>"]
-  PR --> G{"Release gate and<br/>Jordan's checks"}
-  G -- "fail: Jordan opens a labeled issue" --> J
+  H -- "pass" --> PR["QA opens a pull request<br/>into the release branch<br/><b>In review</b>"]
+  PR --> G{"Release gate and<br/>release manager's checks"}
+  G -- "fail: release manager opens a labeled issue" --> J
   G -- "pass" --> L{"label: needs-approval?<br/>(visual-change / sensitive-change)"}
-  L -- "no" --> JM["Jordan merges into the release branch"]
+  L -- "no" --> JM["Release manager merges into the release branch"]
   L -- "yes" --> MA["⏸ waits for my approval"]
   MA --> JM
   JM --> REL["⏸ I merge the release pull request into main"]
@@ -118,12 +118,12 @@ Who owns what, who hands work to whom, and which model each agent runs on. No ag
 flowchart TB
   ME(["👤 Me · product owner<br/>approve stories · merge into main · make decisions"])
 
-  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review, merge order"]
-  DAN["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>priorities, morning brief"]
-  JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time"]
-  MA["🎨 Marie · design (planned)<br/><i>Sonnet</i><br/>reviews visual stories"]
-  HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario"]
-  JO["🚀 Jordan · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges, release notes"]
+  OK["🧭 Solution architect<br/><i>Opus</i><br/>stories, issue review, merge order"]
+  DAN["📋 Project manager<br/><i>Sonnet or higher</i><br/>priorities, morning brief"]
+  JE["🛠️ Developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time"]
+  MA["🎨 Designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories"]
+  HY["🧪 QA (planned)<br/><i>Sonnet</i><br/>checks every scenario"]
+  JO["🚀 Release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges, release notes"]
 
   ME -- "intents" --> OK
   OK -- "stories for approval" --> ME
