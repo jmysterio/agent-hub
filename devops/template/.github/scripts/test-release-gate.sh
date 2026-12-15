@@ -44,12 +44,21 @@ new_case() {
   case_name="$1"
   export FIXTURES="$work/$1/fixtures" GH_LOG="$work/$1/gh.log" GATE_CONFIG="$work/$1/release-gate.json"
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
-  echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "dry_run": true}' >"$GATE_CONFIG"
+  echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": ["*migrations/*", ".github/*", "DEVOPS.md"], "dry_run": true}' >"$GATE_CONFIG"
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}'
-  pr_body='## What changed\n- x\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
+  pr_body='## What changed\n- x\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
   files_fixture README.md
   echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"
+  echo '[]' >"$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+  spec_fixture main "# Status: draft"
+  spec_fixture abc123 "# Status: approved 2026-01-01"
+}
+
+# spec_fixture <ref> <first line>: docs/requirements/features/x.feature at that ref.
+spec_fixture() {
+  echo "{\"content\": \"$(printf '%s\nFeature: x\n' "$2" | base64 -w0)\"}" \
+    >"$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_$1.json"
 }
 
 # files_fixture <path>...: the files the PR changes.
@@ -276,6 +285,55 @@ pr_fixture feature/x release/2026-01-01
 runs_fixture "" "Secret scan (blocking):completed:success"
 run_gate
 if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet." "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Sensitive changes always wait for me
+t="PR touches a sensitive file"
+ok=1
+for f in db/migrations/001_add.sql .github/workflows/ci.yml DEVOPS.md; do
+  new_case sensitive
+  pr_fixture feature/x release/2026-01-01
+  files_fixture src/lib/a.ts "$f"
+  run_gate
+  grep -q "^- Sensitive change: it changes \`$f\`, which is on the stop-and-ask list" "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "no wait for $f: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Spec is a draft or missing"
+new_case no-spec
+pr_body='## Tests that actually ran\n- npm test: passed'
+pr_fixture feature/x release/2026-01-01
+run_gate
+if grep -q '^- Spec: the PR links no `.feature` file.' "$GH_LOG"; then
+  new_case draft-spec
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: draft"
+  run_gate
+  if grep -q '^- Spec: `docs/requirements/features/x.feature` still says `# Status: draft`' "$GH_LOG"; then
+    new_case spec-not-on-main
+    pr_fixture feature/x release/2026-01-01
+    rm "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"
+    run_gate
+    if grep -q "^- Spec: \`docs/requirements/features/x.feature\` isn't on \`main\` yet" "$GH_LOG"; then pass "$t"
+    else fail "$t" "a spec not on main passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  else fail "$t" "a draft spec passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "no spec link passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Open security alert"
+new_case alert
+pr_fixture feature/x release/2026-01-01
+echo '[{"security_advisory": {"severity": "critical"}}, {"security_advisory": {"severity": "high"}}, {"security_advisory": {"severity": "low"}}]' \
+  >"$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+run_gate
+if grep -q '^- Security: 2 open critical or high Dependabot alert(s) in this repo.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Alerts can't be read"
+new_case alerts-unreadable
+pr_fixture feature/x release/2026-01-01
+rm "$FIXTURES/repos_me_app_dependabot_alerts_state_open_per_page_100.json"
+run_gate
+if grep -q "^- Security: the gate couldn't read this repo's Dependabot alerts" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
