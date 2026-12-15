@@ -50,19 +50,20 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
     And Jesse (developer) builds it without waiting for my approval of the story
     And the issue gets a comment linking the story
 
-  Scenario: Okufre picks up new issues before the morning brief
-    Given an open issue I opened that has no story and no "needs-decision" label
-    When the daily project check runs in the morning
-    Then Okufre writes its story first, with no code, on its own feature/issue-<n> branch
-    And a pull request into the open release branch says "Story for #<n>" and the issue gets its link
-    And the morning brief lists that pull request
-    And an issue opened by anyone else is listed in the brief and not written up
-
   Scenario: An issue that needs my decision
     Given a new issue where the fix depends on a choice only I can make
     When Okufre reviews it
     Then the issue gets the "needs-decision" label and a comment with the question and the options
     And it comes to me instead of becoming a story
+
+  Scenario: Okufre picks up new issues before the morning brief
+    Given an open issue I opened that has no story and no "needs-decision" label
+    When the daily project check runs in the morning
+    Then Okufre writes its story first, with no code, on its own feature/issue-<n> branch
+    And a pull request into the open release branch says "Story for #<n>", is labeled "needs-approval" and waits for me to merge it
+    And the issue gets its link
+    And the morning brief lists that pull request
+    And an issue opened by anyone else is listed in the brief and not written up
 
   Scenario: The issue closes when its fix reaches main
     Given a story written from issue #<n> has been built
