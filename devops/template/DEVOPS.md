@@ -24,15 +24,15 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 |---|---|---|---|
 | `main` | - | - | Live code. Changes only through a PR I merge. |
 | `release/YYYY-MM-DD` | `main` | `main` | Me, on GitHub. Never Claude. |
-| `feature/<name>` | release branch | release branch | The release gate when every gate check passes, me, or Claude when I ask it to |
+| `feature/<name>` | release branch | release branch | The release manager (Claude) once the release gate says it would merge, or me |
 | `hotfix/<name>` | `main` | `main` | Me, on GitHub |
 
-- Release branches are cut to order: when a feature or fix needs building and no release branch is open. The release manager cuts it from `main`, named for the day it was cut. Don't cut one on a schedule, and resume an open unmerged one instead of making a new one because the date changed.
+- Release branches are cut to order: when a feature or fix needs building and no release branch is open. The release manager cuts it from `main`, named for the day it was cut. If that day's branch already merged into `main`, the next one gets a letter: `release/YYYY-MM-DDb`, then `c`. Don't cut one on a schedule, and resume an open unmerged one instead of making a new one because the date changed.
 - More than one unmerged release branch: ask me which one is active.
 - Small fixes, tweaks and copy changes go straight onto the release branch as small commits.
 - A new feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a PR into it.
-- The release gate (`.github/workflows/release-gate.yml`) merges a feature PR into the release branch on its own when every gate check passes, and otherwise leaves one comment saying what stopped it. Until every gate check is built, it only reports. Claude also merges one when I ask. A release PR into `main` is always mine to review and merge.
-- A repo with no CI gets no release gate: no checks means no auto-merge, so its feature PRs are merged by hand. The gate also refuses to merge when `.github/release-gate.json` lists no required checks, or a commit shows no checks at all.
+- The release gate (`.github/workflows/release-gate.yml`) checks each feature PR into the release branch when it opens and after every push, and leaves one comment saying what stopped it or that it would merge. GitHub's auto-merge stays off, so the release manager (Claude) merges a feature PR once the gate says it would merge, with a merge commit. A release PR into `main` is always mine to review and merge.
+- A repo with no CI gets no release gate: no checks means nothing is merged for me, so I merge its feature PRs by hand. The gate also refuses to merge when `.github/release-gate.json` lists no required checks, or a commit shows no checks at all.
 - Never push to `main`, force-push, or use `--no-verify`. The hooks block these. Never work around a hook.
 
 ## Features need approved acceptance criteria
