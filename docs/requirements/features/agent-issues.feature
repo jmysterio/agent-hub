@@ -50,6 +50,14 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
     And Jesse (developer) builds it without waiting for my approval of the story
     And the issue gets a comment linking the story
 
+  Scenario: Okufre picks up new issues before the morning brief
+    Given an open issue I opened that has no story and no "needs-decision" label
+    When the daily project check runs in the morning
+    Then Okufre writes its story first, with no code, on its own feature/issue-<n> branch
+    And a pull request into the open release branch says "Story for #<n>" and the issue gets its link
+    And the morning brief lists that pull request
+    And an issue opened by anyone else is listed in the brief and not written up
+
   Scenario: An issue that needs my decision
     Given a new issue where the fix depends on a choice only I can make
     When Okufre reviews it
@@ -68,4 +76,5 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
 # 4. Manual: run the agent review -> expect the two-week list.
 # 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story built by Jesse and linked from the first, and the
 #      "needs-decision" label with a question on the second.
+# 6b. Manual: open a test issue the evening before -> expect a story pull request on feature/issue-<n> in the next morning brief, and none for an issue opened by another account.
 # 7. Manual: merge a test release PR that says "Closes #<n>" -> expect the issue closed.

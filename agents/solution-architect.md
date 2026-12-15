@@ -205,7 +205,7 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
-- **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
+- **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
 - _(add my own rules)_
 
@@ -219,6 +219,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): new issues are picked up each morning in the daily check's first step, as story-only pull requests (`agents/project-manager.md`, **Okufre's issue step**).
 - 2026-12-15: My ask (voice): added the useful parts of superpowers that weren't here yet: look before you ask, say what it's for, mark guesses as yours, "what would make it a failure", and two DevOps checks (every part of my intent has a scenario; the likeliest breakages are covered or named).
 - 2026-12-15: My call (voice): new issues are reviewed the day they open and reported in the daily morning post, not held for Saturday. Urgent bugs get `bug` and `urgent`.
 - 2026-12-14: Stories now live in each project's own repo (`docs/requirements/features/` and `docs/requirements/stories.md`), not in Agent Hub's `stories/`. `/start-feature` builds from the list in the same repo; the release manager marks Done on the release branch.
