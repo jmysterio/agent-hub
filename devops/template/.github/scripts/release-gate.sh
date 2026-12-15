@@ -116,6 +116,35 @@ check_ci() {
   done
 }
 
+# tests_section: the PR's "Tests that actually ran" text, minus HTML comments,
+# blank lines and bare dashes. Empty means nothing was listed.
+tests_section() {
+  pr_field '.body // ""' | tr -d '\r' | awk '
+    /^## / { in_tests = ($0 ~ /^## Tests that actually ran/); next }
+    in_tests { print }' |
+    perl -0pe 's/<!--.*?-->//gs' | grep -vE '^[[:space:]]*-?[[:space:]]*$' || true
+}
+
+# Reviews: a "Ponytail review:" comment by the repo owner that names the PR's
+# latest commit, and a real "Tests that actually ran" section.
+check_reviews() {
+  local sha owner found
+  sha="$(pr_field .head.sha)"
+  owner="${REPO%%/*}"
+  found="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
+      [.[] | select(.user.login == $owner)
+           | select(.body | test("^\\s*Ponytail review:"))
+           | select((.body | contains($sha)) or (.body | test("\\b" + $short + "\\b")))]
+      | length')"
+  if [ "$found" = 0 ]; then
+    problems+=("Reviews: no \`Ponytail review:\` comment names commit ${sha:0:7}. Run \`/ponytail-review\` on the latest commit and post its comment.")
+  fi
+  if [ -z "$(tests_section)" ]; then
+    problems+=("Reviews: the \"Tests that actually ran\" section is empty. List the commands that ran and their results.")
+  fi
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do

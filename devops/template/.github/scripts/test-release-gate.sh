@@ -45,14 +45,21 @@ new_case() {
   export FIXTURES="$work/$1/fixtures" GH_LOG="$work/$1/gh.log" GATE_CONFIG="$work/$1/release-gate.json"
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
   echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "dry_run": true}' >"$GATE_CONFIG"
-  echo '[]' >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}'
+  pr_body='## What changed\n- x\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
 }
 
-# pr_fixture <head ref> <base ref> [state]
+# comments_fixture <comment JSON>...: the PR's comments.
+comments_fixture() {
+  local IFS=,
+  echo "[$*]" >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"
+}
+
+# pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped)
 pr_fixture() {
   cat >"$FIXTURES/repos_me_app_pulls_7.json" <<JSON
-{"number": 7, "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z",
+{"number": 7, "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body",
  "head": {"ref": "$1", "sha": "abc123", "repo": {"full_name": "me/app"}},
  "base": {"ref": "$2"}}
 JSON
@@ -101,8 +108,8 @@ if [ "$(grep -c '^POST repos/me/app/issues/7/comments$' "$GH_LOG")" = 1 ] &&
   grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^- CI: the test job failed' "$GH_LOG" &&
   ! grep -q 'merges$' "$GH_LOG"; then
   # A second run edits the gate's earlier comment instead of adding another.
-  echo '[{"id": 55, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged.\n\n<!-- release-gate -->"}]' \
-    >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"
+  comments_fixture '{"id": 55, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged.\n\n<!-- release-gate -->"}' \
+    '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' 
   : >"$GH_LOG"
   run_gate "$stop"
   if grep -q '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" && ! grep -q '^POST' "$GH_LOG"; then
@@ -183,6 +190,40 @@ rm -f "$GATE_CONFIG"
 run_gate
 if grep -q "^- No CI here, merge by hand: the required checks aren't listed in" "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Proof of reviews
+t="Ponytail comment names the latest commit"
+new_case ponytail-ok
+pr_fixture feature/x release/2026-01-01
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No Ponytail comment, or it names an older commit"
+ok=1
+for comment in '' \
+  '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed 999fff0."}' \
+  '{"id": 1, "user": {"login": "someone-else"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 1, "user": {"login": "me"}, "body": "Code review (not Ponytail). Reviewed abc123."}'; do
+  new_case no-ponytail
+  pr_fixture feature/x release/2026-01-01
+  comments_fixture "$comment"
+  run_gate
+  grep -q '^- Reviews: no `Ponytail review:` comment names commit abc123. Run `/ponytail-review`' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with: ${comment:-no comment}"; fi
+
+t="Tests section is blank or a placeholder"
+ok=1
+for body in '## Tests that actually ran\n<!-- Commands and results. Never list a test that didn'"'"'t run. -->\n-\n\n## Risks\n- x' \
+  '## What changed\n- x' '## Tests that actually ran\n\n## Risks\n- tests are fine'; do
+  new_case no-tests
+  pr_body="$body"
+  pr_fixture feature/x release/2026-01-01
+  run_gate
+  grep -q '^- Reviews: the "Tests that actually ran" section is empty.' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with body: $body"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-14
 # Epic: Release gate (auto-merge feature PRs into the release branch)
 # Out of scope: changing what Ponytail checks; judging how good a review was
 # Sensitive (DEVOPS.md list): yes. The release gate workflow (CI)
