@@ -25,7 +25,7 @@ flowchart LR
   PR --> M["Designer reviews<br/>(visual only)"]
   M --> H["QA checks"]
   PR -. "not visual" .-> H
-  H --> G["Release gate +<br/>release manager merges it"]
+  H --> G["Release gate green:<br/>GitHub auto-merges it<br/>(merge commit)"]
   G --> RP["Release manager's<br/>release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
@@ -46,15 +46,15 @@ flowchart TB
   REL["release/YYYY-MM-DD<br/>(cut from main to order by the release manager)"]
   FEAT["feature/story-name<br/>(one per story; developer builds it<br/>and opens the pull request)"]
   HOT["hotfix/name<br/>(off main)"]
-  REV["Revert pull request<br/>(release manager suggests a rollback)"]
+  REV["Revert pull request<br/>(release manager suggests a rollback,<br/>with a summary)"]
 
   MAIN -- "Release manager cuts" --> REL
   REL -- "branch off" --> FEAT
-  FEAT -- "QA's and release manager's checks green:<br/>release manager merges (merge commit)" --> REL
-  FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval"]
+  FEAT -- "QA pass and release gate green:<br/>GitHub auto-merges (merge commit)" --> REL
+  FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval<br/>(I take the label off)"]
   WAIT --> REL
   REL -- "⏸ release pull request:<br/>I review and merge" --> MAIN
-  MAIN -- "bug on main" --> HOT
+  MAIN -- "urgent bug already live" --> HOT
   HOT -- "⏸ pull request: I review and merge" --> MAIN
   MAIN -. "merged back after a hotfix" .-> REL
   REV -- "⏸ I merge" --> MAIN
@@ -92,11 +92,11 @@ flowchart TD
   M --> H
   M -- "findings" --> J
   H -- "fail" --> J
-  H -- "pass" --> G{"Release gate and<br/>release manager's checks"}
-  G -- "fail: release manager opens a labeled issue" --> J
+  H -- "pass" --> G{"Release gate checks"}
+  G -- "fail: the gate opens a labeled issue" --> J
   G -- "pass" --> L{"label: needs-approval?<br/>(visual-change / sensitive-change)"}
-  L -- "no" --> JM["Release manager merges into the release branch"]
-  L -- "yes" --> MA["⏸ waits for my approval"]
+  L -- "no" --> JM["GitHub auto-merges into the release branch<br/>(merge commit)"]
+  L -- "yes" --> MA["⏸ waits for my approval<br/>(I take the label off)"]
   MA --> JM
   JM --> REL["⏸ I merge the release pull request into main"]
   REL --> DONE(["✅ <b>Done</b>"])
@@ -124,7 +124,8 @@ flowchart TB
   JE["🛠️ Developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories"]
   HY["🧪 QA (planned)<br/><i>Sonnet</i><br/>checks every scenario"]
-  JO["🚀 Release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges once checks pass, release notes"]
+  JO["🚀 Release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes, rollbacks"]
+  GATE{{"⚙️ Release gate + GitHub auto-merge<br/>merges a feature once every check is green"}}
 
   ME -- "intents" --> OK
   OK -- "stories for approval" --> ME
@@ -137,10 +138,11 @@ flowchart TB
   MA -- "findings" --> JE
   JE -- "pull request to check" --> HY
   HY -- "failures" --> JE
-  HY -- "QA pass" --> JO
+  HY -- "QA pass" --> GATE
+  GATE -- "features merged" --> JO
   JO -- "release pull request" --> ME
-  JO -- "passes, fails, merges" --> PM
-  HY & JE & MA & JO -. "GitHub issues" .-> OK
+  GATE -- "passes, fails, merges" --> PM
+  HY & JE & MA & GATE -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef planned stroke-dasharray: 5 5
