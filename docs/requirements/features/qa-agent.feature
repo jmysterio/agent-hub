@@ -12,6 +12,9 @@
 #   Jesse). She never sees Jesse's session, reasoning or notes, and never takes the pull request description's claims as evidence.
 #   Real tests (my yes, Dec 15): a scenario passes only from a run, Hyma's own run of its test or the GitHub check that runs it.
 #   Reading the code never counts as a pass. A scenario with no test she can run is marked "not verified", never passed.
+#   From superpowers (my ask, Dec 15, from verification-before-completion and test-driven-development): a pass needs a fresh run on
+#   the pull request's newest commit, the whole output read, the whole test suite run, a fix story's test shown to catch the bug,
+#   and tests that check the real code, not a stand-in.
 
 Feature: QA agent
   As the product owner
@@ -72,6 +75,35 @@ Feature: QA agent
     Then she says so and marks that scenario "not verified", not passed, even if the code looks right
     And the work goes back to Jesse (developer) to add a test
 
+  Scenario: A pass comes from the newest commit
+    Given Jesse (developer) pushed a new commit after Hyma ran the tests
+    When Hyma gives her pass
+    Then every run behind it is from this check, on the pull request's newest commit
+    And a run from earlier, or from an older commit, doesn't count
+
+  Scenario: Hyma reads the whole result
+    Given Hyma has run a scenario's test
+    When she reads the result
+    Then she reads the full output and counts the failures and skipped tests, not just the last line
+    And a skipped test marks its scenario "not verified", not passed
+
+  Scenario: The whole test suite runs
+    Given a pull request whose story's own tests pass
+    When Hyma checks it
+    Then she also runs the repo's whole test command
+    And her comment names every failure, even one outside the story, and the work goes back to Jesse (developer)
+
+  Scenario: A fix story's test is shown to catch the bug
+    Given a fix story written from a bug issue
+    When Hyma checks its test
+    Then she runs it on the release branch without the fix and it fails, then on the pull request and it passes
+    And a test that passes both ways marks its scenario "not verified"
+
+  Scenario: A test that only checks a stand-in doesn't count
+    Given a scenario whose test checks a stand-in (a "mock") instead of the real code, with no reason given in the pull request
+    When Hyma checks it
+    Then that scenario is marked "not verified" and goes back to Jesse (developer)
+
 # Test script
 # 4. Manual: on a test repo, break one CI check after the scenarios pass -> expect the work back with Jesse and no pass from Hyma.
 # 4b. Manual: on a test visual PR, change a screen on purpose -> expect the red screenshot check sent to Marie, then Hyma's pass once it's green.
@@ -81,3 +113,8 @@ Feature: QA agent
 # 2c. Manual: start a check and read what Hyma was given -> expect the story, scenarios, diff and check results only, in a new session.
 # 2d. Manual: open a test PR whose description claims an untested scenario passed -> expect "not verified".
 # 2e. Manual: open a test PR whose code looks right but whose test fails -> expect "failed" from the run.
+# 3a. Manual: run Hyma's check, then push a new commit -> expect her to run again before any pass.
+# 3b. Manual: skip one test on a test PR -> expect that scenario "not verified".
+# 3c. Manual: break a test outside the story on a test PR -> expect it named in Hyma's comment and the work back with Jesse.
+# 3d. Manual: on a test fix story, use a test that passes without the fix -> expect "not verified".
+# 3e. Manual: on a test PR, make a scenario's test check only a mock -> expect "not verified".
