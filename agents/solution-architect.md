@@ -57,14 +57,14 @@ Agent Hub's own stories live in the same place in this repo. If a project has no
 | Habit streak | none | docs/requirements/features/habit-streak.feature | Ready to build | 2026-12-14 |
 ```
 
-A story's status comes from where it lives (Planning, Backlog, Ready to build, Review ready, Done); the full rule is under **Story status** in `agents/project-manager.md`. The Status column holds only these words:
+A story's status comes from where it lives (Planning, Backlog, Ready to build, In progress, Review ready, Done); the full rule is under **Story status** in `agents/project-manager.md`. The Status column holds only these words:
 
 - **Ready to build:** what a new row says. It means nothing until the story is merged into `main`.
 - **Backlog:** I asked for the story to wait. It stays parked after it merges.
-- **Building:** `/start-feature` sets it on the build branch when work starts.
+- **In progress:** `/start-feature` sets it on the build branch when work starts. (Old rows may still say `Building`, which means the same.)
 - **Done:** meets the definition of done below. The release manager sets it on the release branch, so the change lands in `main` with the release.
 
-The solution architect writes the row (with `/start-feature` setting Building and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
+The solution architect writes the row (with `/start-feature` setting In progress and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 

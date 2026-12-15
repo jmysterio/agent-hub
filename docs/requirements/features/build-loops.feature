@@ -5,9 +5,9 @@
 # Sensitive (DEVOPS.md list): yes. DEVOPS.md and the app template's DEVOPS.md (hotfix merge-back), and agents/project-manager.md's status rule.
 # Branch: feature/build-loops off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
-# Assumptions on status, fitted to agents/project-manager.md: Planning, Backlog and Ready to build stay. The row word "In progress" replaces
-#   "Building" (Jesse sets it). "In review" replaces "Review ready" and becomes a row word Jordan (release manager) sets when the
-#   pull request opens. "Done" stays: set when the release reaches main.
+# Assumptions on status (my yes, Dec 15), as in agents/project-manager.md: six statuses, Planning, Backlog, Ready to build, In progress,
+#   Review ready and Done. The row word "In progress" replaces "Building" (Jesse sets it). Review ready comes from the open pull request.
+#   "Done" is set when the release reaches main. There is no "In review".
 
 Feature: Build loops, retry cap and hotfixes
   As the product owner
@@ -42,7 +42,7 @@ Feature: Build loops, retry cap and hotfixes
   Scenario: Story status follows the work
     Given a story that is Ready to build
     When Jesse (developer) starts it, the pull request opens, and the release reaches main
-    Then its row says "In progress", then "In review", then "Done"
+    Then it shows In progress, then Review ready, then Done
 
   Scenario: Hotfix
     Given a bug on main

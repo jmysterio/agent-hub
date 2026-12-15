@@ -49,19 +49,22 @@ A story's status comes from where it lives, not from a word I have to change by 
 |---|---|
 | **Planning** | Its `.feature` file isn't on `main` yet: it's on a feature branch, in an open pull request, or on a release branch waiting for my release review. |
 | **Backlog** | It's on `main` and its row in `stories.md` says `Backlog`. |
-| **Ready to build** | It's on `main` and its row doesn't say `Backlog`, `Building` or `Done`. Merging the story into `main` is what makes it ready. |
-| **Review ready** | Claude has built it and the build waits for my review: an open pull request from `feature/<short-name>` (the `.feature` file's name), or the build is merged into the open release branch (its row there says `Building` or `Done`) but not into `main` yet. |
-| **Done** | Its row on `main` says `Done` (the release manager sets it when the release goes to `main`). |
+| **Ready to build** | It's on `main` and its row doesn't say `Backlog`, `In progress` or `Done`. Merging the story into `main` is what makes it ready. |
+| **In progress** | It's being built right now on `feature/<short-name>`: its row says `In progress` and no pull request from that branch is open yet. Not ready for my review. |
+| **Review ready** | Claude has built it and the build waits for my review: an open pull request from `feature/<short-name>` (the `.feature` file's name), or the build is merged into the open release branch (its row there says `In progress` or `Done`) but not into `main` yet. |
+| **Done** | Released: its row on `main` says `Done` (the release manager sets it when the release goes to `main`). |
+
+These six are the only statuses. There is no `In review`; a build waiting for me is Review ready.
 
 - **Backlog is the one mark I set by hand.** To park a story, I ask for its row's Status to say `Backlog`, in the same pull request as the story or in a later one. To bring it back, I ask for the word to be taken out.
-- Any other word in the Status column (`Draft`, `Ready to build`, an old value) means nothing on its own: a merged story without `Backlog`, `Building` or `Done` is Ready to build.
+- Any other word in the Status column (`Draft`, `Ready to build`, an old value) means nothing on its own: a merged story without `Backlog`, `In progress` or `Done` is Ready to build. An old row that still says `Building` counts as `In progress`.
 - A repo with no `main` yet uses its newest release branch in place of `main`.
 - When the post shows a story by name, it uses the Story column.
 
 ## What the post contains
 
 1. **Open pull requests** first, across all projects: repo, number, title, and how many days it's been open. If none, one line saying so.
-2. **Stories,** for every project in the table, in this order: **Review ready**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
+2. **Stories,** for every project in the table, in this order: **Review ready**, then **In progress**, then **Ready to build**, then **Planning**. Name each story with its project. Leave out a status with no stories. If one project has more than three stories in a status, give the count and the next one in build order (the order of rows in its `stories.md`).
 3. **One line per project,** in priority order: where it stands, then the next task.
 4. **Backlog:** one line: how many stories in backlog per project, and how many ideas in `ideas.md`. Counts only, no story names. Leave it out if both are zero.
 5. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
@@ -111,6 +114,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: Six statuses, my yes: Planning, Backlog, Ready to build, In progress (new, replaces the row word `Building`), Review ready, Done (released). No `In review`.
 - 2026-12-14: Story status now comes from where the story lives: Planning (not on `main`), Backlog (on `main`, marked `Backlog`), Ready to build (on `main`, no mark: merging is approval), Review ready (built, waiting for my review), Done. The post lists Review ready, Ready to build and Planning for every project; backlog is a count.
 - 2026-12-14: The post is ready by 6:30 AM Eastern (was 6:52), to listen to on the way to the gym. The Actions check now runs at 11:05 UTC.
 - 2026-12-14: Story lists are read from each repo's `docs/requirements/stories.md`, not Agent Hub's `stories/`.

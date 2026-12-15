@@ -46,9 +46,11 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 | Planning | Story written, not yet on `main` (waiting for my approval). | Comes from where the file is |
 | Backlog | Approved but parked by me. | Me (the only manual status) |
 | Ready to build | Approved (merged into `main`), not started. | Comes from the merge |
-| In progress _(planned; today "Building")_ | Jesse is building it. | Jesse, when work starts |
-| In review _(planned; today "Review ready")_ | Its pull request is open. | Jordan, when the pull request opens |
-| Done | The release with it reached `main`. | Jordan |
+| In progress | Being built right now on its feature branch; no pull request yet, not ready for my review. | Jesse (row word, set when work starts; old rows may say "Building") |
+| Review ready | Built and waiting for my review: its pull request is open, or it's merged into the release branch but not yet into `main`. | Comes from the pull request |
+| Done | Released: the release with it reached `main`. | Jordan |
+
+These six are the only statuses. There is no "In review".
 
 ## 4. Writing stories (Okufre)
 
