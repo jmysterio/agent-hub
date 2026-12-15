@@ -4,7 +4,8 @@
 # Sensitive (DEVOPS.md list): yes. DEVOPS.md, devops/template/DEVOPS.md and a new CI workflow (.github/workflows/release-gate.yml)
 # Branch: feature/auto-merge-rule off the open release branch
 # Definition of done: see "Definition of done" in agents/solution-architect.md
-# Replaced in part (my yes, Dec 15): GitHub's auto-merge now merges, not the release manager. See github-auto-merge.feature.
+# Replaced in part (my yes, Dec 15), then back (my call, Dec 15, issue #62): GitHub's auto-merge stays off, so the release manager
+#   merges again, now only after Hyma's pass and the gate's "would merge". See merge-checks.feature.
 # Assumptions: the gate looks once, 5 minutes after the PR opens; a later push doesn't restart the wait (your answer on 2026-12-14), but the restart is one setting to switch on.
 #   "Stop waiting" means 20 minutes after the gate starts looking (from the plan). Gate runs as a GitHub Actions workflow with the built-in GITHUB_TOKEN.
 
