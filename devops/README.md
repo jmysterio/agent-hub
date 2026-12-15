@@ -21,7 +21,7 @@ How the process works: `template/DEVOPS.md`.
 | GitHub secret scanning | gitleaks in CI + pre-commit | GitHub's version is paid on private repos |
 | Feature branch per feature | Feature branches for features I discuss with Claude and for parallel agents. Small fixes go straight on the release branch | Features get their own review; small stuff stays quick |
 | Gherkin for everything | Gherkin for features. Small fixes skip it | Keeps "just build" for small stuff |
-| Claude merges routine PRs | The release manager merges a feature PR into the release branch when every check passes (visual and sensitive changes wait for you). You always merge the release PR into main | You review every release |
+| Claude merges routine PRs | GitHub's auto-merge merges a feature PR into the release branch once every required check is green (visual and sensitive changes wait for you). You always merge the release PR into main | You review every release |
 | `deploy.yml` in GitHub Actions | `scripts/deploy.ps1`, run by `/deploy` on the laptop | The live app runs on the laptop, not in the cloud |
 | `docs/decisions/` ADRs | `decisions.md` | Already in use. One log, not two. |
 | Multi-agent by default | Only when asked | Plan limits |

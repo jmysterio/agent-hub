@@ -16,7 +16,7 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 | **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch and opens its pull request into the release branch. Fixes what QA, design or checks send back. | Sonnet; Opus only on a story Okufre marked hard |
 | **Hyma** _(planned)_ | QA | Checks every scenario of a story on Jesse's pull request, plus its GitHub checks, and posts the result there. Starts each check in a fresh session with only the story, its scenarios, the code diff and the check results. Never opens a pull request it checks. Sends failures back to Jesse. | Sonnet |
 | **Marie** _(planned)_ | Design | Reviews visual stories with the Impeccable design tool against the project's design file. | Sonnet |
-| **Jordan** | Release manager | Cuts release branches, checks pull requests into them, merges a feature pull request into the release branch when every check passes, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks. | Haiku; Sonnet only to write a rollback summary |
+| **Jordan** | Release manager | Cuts release branches, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks with a summary. Doesn't merge features: GitHub's auto-merge does (section 5). More jobs may come later. | Haiku; Sonnet only to write a rollback summary |
 | **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
 No agent ever uses the Fable model (cost).
@@ -36,7 +36,7 @@ No agent ever uses the Fable model (cost).
 Intent → Okufre writes story → I merge it (approval) ─┐
 Issue (no decision needed) → Okufre writes fix story ──┴→ ordered by priorities.md (Dan reports it)
 → Jesse builds and opens a pull request into the release branch → Marie reviews (visual only) → Hyma checks it
-→ release gate + Jordan's checks, then Jordan merges it → Jordan's release pull request → I merge into main → Done
+→ release gate checks, then GitHub auto-merges it → Jordan's release pull request → I merge into main → Done
 ```
 
 A story's status lives in its repo's `docs/requirements/stories.md`:
@@ -73,10 +73,11 @@ These six are the only statuses. There is no "In review".
 4. **Hyma starts fresh.** Jesse and Hyma use the same model, so they share blind spots. Hyma checks each pull request in a new session and is given only the story file, its scenarios, the code diff and the GitHub check results. She never sees Jesse's session, reasoning or notes, and the pull request description's claims are not evidence.
    **Hyma runs real tests.** A scenario passes only from a run: Hyma's own run of its test, or the GitHub check that runs it. Reading the code never counts. A scenario with no test she can run is marked "not verified" and goes back to Jesse to add one.
    **Hyma's checks:** every scenario passes from a run, and the repo's automated GitHub checks on the pull request are green. Hyma posts the pass list as a comment on the pull request; any failure sends the work back to Jesse.
-5. **Jordan's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, Jordan opens a labeled issue, and the work goes back through the loops.
-6. **Merge:** only when all of Hyma's and Jordan's checks are green does Jordan merge the feature into the release branch, without waiting for me.
-   - **Except `needs-approval`:** visual and sensitive changes go through all the same checks, then wait for my approval (my word, or my own merge). Every such change carries two kinds of label: `needs-approval`, plus a type label, `visual-change` or `sensitive-change` (both if it's both). Okufre puts them on the story's `# Labels:` line; Jordan puts the same GitHub labels on its pull request, and on any pull request whose changed files touch the visual or sensitive list even if the story didn't say so.
-7. **Dan** is told every time Hyma or Jordan passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
+5. **The release gate's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, the gate opens a labeled issue, and the work goes back through the loops.
+6. **Merge, by GitHub's auto-merge:** Jesse switches on auto-merge (merge commit, never squash) when he opens the pull request. GitHub merges it into the release branch on its own once every required check is green: the repo's CI checks and the release gate check, which only passes when Hyma's pass and all of the gate's checks above are green. Nobody merges features by hand and nothing waits for me.
+   - **Except `needs-approval`:** visual and sensitive changes go through all the same checks, then wait for my approval. Every such change carries two kinds of label: `needs-approval`, plus a type label, `visual-change` or `sensitive-change` (both if it's both). Okufre puts them on the story's `# Labels:` line; the release gate puts the same GitHub labels on its pull request, and on any pull request whose changed files touch the visual or sensitive list even if the story didn't say so.
+   - **How auto-merge can't skip my approval:** while `needs-approval` is on a pull request, the release gate check stays red, and GitHub won't auto-merge with a red required check. I approve by taking the label off myself (or telling Claude to); the gate runs again, goes green, and auto-merge merges it. Or I merge it myself. No agent takes the label off on its own.
+7. **Dan** is told every time Hyma or the release gate passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
 8. Phone apps still get my own phone check on visual changes.
 
 ## 6. The two loops and the retry cap _(planned)_
@@ -87,7 +88,7 @@ These six are the only statuses. There is no "In review".
 
 ## 7. Release and versioning
 
-- **Release gate:** the automated part of Jordan's checks (section 5) on each feature pull request into the release branch. It merges when every check passes (for now it only reports) and otherwise comments what stopped it. `needs-approval` pull requests wait for me.
+- **Release gate:** the checks in section 5, run on each feature pull request into the release branch as a required GitHub check. It comments what stopped it when it fails. It doesn't merge anything itself: GitHub's auto-merge does once it's green (for now the gate only reports). `needs-approval` pull requests wait for me.
 - **Release pull request:** Jordan opens it from the release branch into `main` once the first feature merges, keeps the notes current, and tells me when it's ready. **Only I merge into `main`.** Claude never pushes to `main`.
 - **Merge commits only;** no squash unless I say so for that pull request.
 - **Versions** _(planned)_: every release or hotfix merged into `main` gets a dated version tag (for example `v2026.12.15`, then `v2026.12.15b`).
@@ -96,8 +97,8 @@ These six are the only statuses. There is no "In review".
 ## 8. Hotfixes and rollbacks
 
 - **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
-- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next) and doesn't count against the daily cap of ten. Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and Jordan's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
-- **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Jordan merges it when every check passes, like any feature.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next) and doesn't count against the daily cap of ten. Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and GitHub auto-merges it when every check passes, like any feature.
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Jordan never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
 - **Rollback** _(planned)_: Jordan can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
 
@@ -119,7 +120,7 @@ These six are the only statuses. There is no "In review".
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; new `bug` and `process` issues since the last brief, each with what Okufre did about it; open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; new `bug` and `process` issues since the last brief, each with what Okufre did about it; open pull requests; Hyma's and the release gate's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
 - **Agent review (every other Saturday):** looks back over the last two weeks (everything in it was already reported in the daily briefs): issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
@@ -134,4 +135,4 @@ These six are the only statuses. There is no "In review".
 - Visual and sensitive changes into the release branch (labeled `needs-approval` plus `visual-change` or `sensitive-change`), after they pass every check.
 - Anything that spends money.
 
-What doesn't wait for me: Jordan's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and fix stories from issues that need no decision.
+What doesn't wait for me: auto-merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and fix stories from issues that need no decision.

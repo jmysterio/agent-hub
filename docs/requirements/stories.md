@@ -22,3 +22,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Ready to build | 2026-12-15 |
 | Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Ready to build | 2026-12-15 |
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Ready to build | 2026-12-15 |
+| GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Ready to build | 2026-12-15 |

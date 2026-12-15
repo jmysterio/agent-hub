@@ -6,7 +6,7 @@
 # Branch: feature/qa-agent off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Assumptions: Hyma's rulebook is agents/qa.md. Jesse (developer) opens the pull request; Hyma checks it there and never opens a pull
-#   request it checks, so the author and the checker are never the same agent. The release gate and Jordan's checks run after Hyma.
+#   request it checks, so the author and the checker are never the same agent. The release gate's checks run after Hyma, then GitHub auto-merges.
 #   Fresh context (my call, Dec 15): Jesse and Hyma use the same model, so they share blind spots. Hyma starts every check in a new
 #   session with only the story file, its scenarios, the code diff and the results of the GitHub checks (run by GitHub, not reported by
 #   Jesse). She never sees Jesse's session, reasoning or notes, and never takes the pull request description's claims as evidence.
