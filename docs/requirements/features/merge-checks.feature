@@ -15,7 +15,7 @@
 #   The release gate adds the same GitHub labels to its PR, and to any PR whose changed files hit the visual or sensitive list even if the story didn't say so.
 #   Visual list = visual_paths, sensitive list = sensitive_paths, both in .github/release-gate.json.
 #   My approval is taking the needs-approval label off (myself, or Claude on my word) or my own merge of that PR; a GitHub approving review isn't possible on my own PRs.
-#   Merging is Jordan's (my call, Dec 15, issue #62): GitHub's auto-merge stays off because I won't pay for it. Jordan (release manager)
+#   Merging is Justin's (my call, Dec 15, issue #62): GitHub's auto-merge stays off because I won't pay for it. Justin (release manager)
 #   merges once Hyma's pass, green CI and the gate's "would merge" all name the newest commit (agents/release-manager.md, job 7).
 
 Feature: Merge checks before a feature reaches the release branch
@@ -23,17 +23,17 @@ Feature: Merge checks before a feature reaches the release branch
   I want a feature merged into the release branch only when Hyma's and the release gate's checks are all green, with Dan told
   So that the release branch only gets work that's been checked, and I hear about it in the morning
 
-  Scenario: All checks green, Jordan merges
+  Scenario: All checks green, Justin merges
     Given Hyma passed the story and every one of the release gate's checks is green, all on the newest commit
     When the release gate says it would merge
-    Then Jordan (release manager) merges that commit into the open release branch with a merge commit, without waiting for me
+    Then Justin (release manager) merges that commit into the open release branch with a merge commit, without waiting for me
 
   Scenario: Visual or sensitive change waits for my approval
     Given a feature pull request labeled "needs-approval" where Hyma's and the release gate's other checks are all green
     When the release gate check runs
     Then nothing merges until I approve it
-    And Jordan doesn't merge it while the label is on
-    And after I take the label off, the gate looks again and Jordan merges it with a merge commit
+    And Justin doesn't merge it while the label is on
+    And after I take the label off, the gate looks again and Justin merges it with a merge commit
 
   Scenario Outline: The labels go on the story and the pull request
     Given a story that <kind>
@@ -68,14 +68,14 @@ Feature: Merge checks before a feature reaches the release branch
     Then the approved-story check passes even though the story isn't on main yet
 
   Scenario: Dan hears about every pass, fail and merge
-    Given Hyma or the release gate passed or failed a story, or Jordan merged a feature, since the last brief
+    Given Hyma or the release gate passed or failed a story, or Justin merged a feature, since the last brief
     When Dan (project manager) writes the morning brief
     Then the brief lists each one with its story and project
     And it lists every open story and pull request labeled "needs-approval", with its type label (visual-change, sensitive-change or both) and whether its checks are green
 
 # Test script
 # 1-4. Automated tests of those names in test-release-gate.sh (one per new or changed check).
-#      Manual: on a test repo, pass a non-visual PR through Hyma -> expect Jordan's merge commit on the release branch, main untouched.
+#      Manual: on a test repo, pass a non-visual PR through Hyma -> expect Justin's merge commit on the release branch, main untouched.
 # 5-7. Automated tests of those names in test-release-gate.sh (label present -> no merge; each Examples row; labels added from changed files).
-#      Manual: approve a labeled test PR -> expect Jordan's merge only after I take the label off.
+#      Manual: approve a labeled test PR -> expect Justin's merge only after I take the label off.
 # 8. Manual: read the next brief after a test pass, a test fail, a merge and an open labeled PR -> expect all four listed.

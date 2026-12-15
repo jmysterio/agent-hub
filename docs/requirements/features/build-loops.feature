@@ -58,13 +58,13 @@ Feature: Build loops, retry cap and hotfixes
   Scenario: Urgent bug that isn't live yet
     Given an urgent bug that is only on the open release branch
     When it is fixed
-    Then the fix goes on feature/<name> off the release branch, and Jordan merges it when every check passes
+    Then the fix goes on feature/<name> off the release branch, and Justin merges it when every check passes
 
   Scenario: Hotfix for a live bug
     Given an urgent bug on main
     When it is fixed
     Then the fix goes on hotfix/<name> off main with a pull request into main that I review and merge
-    And Jordan never merges it and nobody pushes to main
+    And Justin never merges it and nobody pushes to main
     And after I merge it, main is merged into the open release branch
 
   Scenario: Dan reports urgent work first
@@ -78,6 +78,6 @@ Feature: Build loops, retry cap and hotfixes
 #      -> expect Okufre to get the reason, a PR comment with my words, and a question asking why.
 # 6. Manual: walk a test story through start, PR and release -> expect the three row words in order.
 # 7. Manual: label a test story "bug" and "urgent" -> expect it on the board, picked before the priorities.md order, and not counted in the cap.
-# 8. Manual: fix an urgent bug that's only on the release branch -> expect feature/<name> off it, merged by Jordan on green.
+# 8. Manual: fix an urgent bug that's only on the release branch -> expect feature/<name> off it, merged by Justin on green.
 # 9. Manual: run /hotfix on a test repo -> expect hotfix/<name> off main, a PR into main that only I merge, and main merged into the release branch after.
 # 10. Manual: run the morning brief with an open urgent story -> expect it listed first.
