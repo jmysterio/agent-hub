@@ -29,6 +29,12 @@ Feature: Developer agent
     And Jesse's session, reasoning and notes are not handed to Hyma
     And every scenario has a test Hyma can run, since a scenario without one is marked "not verified"
 
+  Scenario: Jesse never updates saved screenshots
+    Given a pull request of Jesse's where the screenshot check is red
+    When Jesse looks at the failure
+    Then he never makes or updates a saved (baseline) screenshot
+    And he fixes the screen if it broke by accident, or hands it to Marie (design) if the story is meant to change it
+
   Scenario: Every agent file carries its name
     Given the six agent files in agents/
     When I read each one's first lines
@@ -38,3 +44,4 @@ Feature: Developer agent
 # 1. Manual: on a test repo, start a merged story -> expect its row to say "In progress" and a feature/<name> branch off the release branch.
 # 2. Manual: finish that build -> expect a PR into the release branch opened by Jesse, then Hyma's check on it.
 # 3. Manual: read the six agent files -> expect a "Name:" line in each and no renamed files.
+# 4. Manual: on a test PR with a red screenshot check -> expect no saved screenshot changes from Jesse.

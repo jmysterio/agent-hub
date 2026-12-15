@@ -55,6 +55,14 @@ Feature: QA agent
     Then Hyma marks the story passed only if every check is green
     And a red check sends the work back to Jesse (developer), as a failed scenario does
 
+  Scenario: Hyma confirms the screenshot check passes
+    Given a visual pull request with a screenshot check
+    When Hyma checks it
+    Then she gives her pass only if the screenshot check is green
+    And a red screenshot check on a screen the story is meant to change goes to Marie (design) to update the saved screenshot
+    And any other red screenshot check goes back to Jesse (developer) as a failure
+    And Hyma never makes or updates saved screenshots herself
+
   Scenario: A check fails
     Given a pull request where one scenario's test fails
     When Hyma checks it
@@ -98,6 +106,7 @@ Feature: QA agent
 
 # Test script
 # 4. Manual: on a test repo, break one CI check after the scenarios pass -> expect the work back with Jesse and no pass from Hyma.
+# 4b. Manual: on a test visual PR, change a screen on purpose -> expect the red screenshot check sent to Marie, then Hyma's pass once it's green.
 # 1-3. Manual: on a test repo, open a passing PR, a PR with one failing test, and one with a scenario that has no test
 #      -> expect a pass-list comment naming the test behind each pass, then a hand-back naming the failure, then "not verified" and a hand-back.
 # 2b. Manual: check the author of every PR Hyma passed -> expect Jesse, never Hyma.
