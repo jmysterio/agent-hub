@@ -7,6 +7,7 @@
 # Assumptions: a PR is visual when it changes Fieldnotes AI's src/app/**, src/components/**, any .css file or the design tokens; the list lives in
 #   .github/release-gate.json. Screenshots run in the official Playwright Docker image matching the repo's Playwright version, so the browser and
 #   fonts are pinned. Baselines are added only after you look at them. Visual PRs wait for you (to be confirmed: I'll ask before building this one).
+#   Who makes and updates baselines (Dec 15): Marie (design) only; Hyma (QA) confirms the check passes; Jesse (developer) never does (design-agent.feature).
 
 Feature: Screenshot checks on visual PRs
   As the person who checks every screen on my phone
