@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-14
 # Epic: Release gate (auto-merge feature PRs into the release branch)
 # Out of scope: updating the branch for the author; resolving conflicts
 # Sensitive (DEVOPS.md list): yes. The release gate workflow (CI)

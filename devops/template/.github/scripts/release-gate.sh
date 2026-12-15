@@ -180,6 +180,31 @@ check_screenshots() {
   fi
 }
 
+# Current: the branch has everything on the release branch and no merge conflict.
+# (CI having run on the latest commit is part of check_ci.)
+check_current() {
+  local base head behind mergeable tries=0
+  base="$(pr_field .base.ref)"
+  head="$(pr_field .head.sha)"
+  behind="$(gh api "repos/$REPO/compare/$base...$head" | jq -r '.behind_by')"
+  if [ "$behind" != 0 ]; then
+    problems+=("Behind the release branch by $behind commit(s). Merge \`$base\` into this branch and push.")
+  fi
+  # GitHub works out mergeable in the background; null means "not yet".
+  mergeable="$(pr_field .mergeable)"
+  while [ "$mergeable" = null ] && (( tries < 5 )); do
+    sleep "$(setting poll_seconds 30)"
+    load_pr
+    mergeable="$(pr_field .mergeable)"
+    tries=$((tries + 1))
+  done
+  if [ "$mergeable" = false ]; then
+    problems+=("Merge conflict with \`$base\`. Resolve the conflict and push.")
+  elif [ "$mergeable" != true ]; then
+    problems+=("GitHub couldn't say whether this PR merges cleanly. Re-run the gate in a few minutes.")
+  fi
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do
