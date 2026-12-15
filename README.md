@@ -30,7 +30,7 @@ Claude reads these files from other repos and sessions, so names and paths here 
 
 - **Order:** `priorities.md` decides. The project manager reads it and never reorders it.
 - **Intent to story:** the solution architect writes stories into the project's own repo (`docs/requirements/features/`) and lists them in its `docs/requirements/stories.md`. Merging a story into `main` makes it Ready to build. The morning post lists each project's stories by status (Review ready, Ready to build, Planning), with a backlog count.
-- **Story to code:** `/start-feature` (in `devops/claude-global/commands/`) finds a merged story in the project's list, marks it Building, and builds it on a feature branch with a PR into the release branch.
+- **Story to code:** `/start-feature` (in `devops/claude-global/commands/`) finds a merged story in the project's list, marks it In progress, and builds it on a feature branch with a PR into the release branch.
 - **Code to release:** the release manager cuts the release branch when work needs one, opens the release pull request once the first feature merges, keeps its notes, tells me when it's ready for `main`, and marks the stories Done after I merge.
 - **Tools:** `tools.md` says which tools load on their own. The global CLAUDE.md's Tools section (from `devops/claude-global/claude-md-addition.md`) says when to use each.
 - **Rules come from one place:** branches and releases follow each repo's `DEVOPS.md` (this repo's is at the root; the app template is `devops/template/DEVOPS.md`). Agents link to those rules instead of copying them.
@@ -39,5 +39,6 @@ Claude reads these files from other repos and sessions, so names and paths here 
 
 - File names are lowercase with dashes. Exceptions: `README.md`, and files in `devops/template/` whose names app repos and GitHub expect (`DEVOPS.md`, `ARCHITECTURE.md`, `PULL_REQUEST_TEMPLATE.md`).
 - Paths in every file are written from the repo root.
-- Each agent file ends with **Lessons** (newest first) and a **Changelog**.
-- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main` and merges a feature into a release branch only when I ask.
+- Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog**.
+- Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
+- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. GitHub's auto-merge merges a feature pull request into the release branch once every required check is green; visual and sensitive changes still wait for my approval.

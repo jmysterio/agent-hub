@@ -9,8 +9,8 @@ Feature request: $ARGUMENTS
 You should be on a `release/...` branch. If not, run the `/start-session` steps first. If no release branch is open, cut `release/<today>` from `origin/main` and push it with `-u`.
 
 ## 0b. Is there an approved story?
-Look in this repo's `docs/requirements/stories.md` on `main` for a story that matches. A story on `main` whose row doesn't say Backlog, Building or Done is ready: merging it was my approval.
-- **Found:** it's already in `docs/requirements/features/`. Set its first line to `# Status: approved <date it merged into main>` and its row to **Building**, then skip to step 5.
+Look in this repo's `docs/requirements/stories.md` on `main` for a story that matches. A story on `main` whose row doesn't say Backlog, In progress (or the old Building) or Done is ready: merging it was my approval.
+- **Found:** it's already in `docs/requirements/features/`. Set its first line to `# Status: approved <date it merged into main>` and its row to **In progress**, then skip to step 5.
 - **Found, but its row says Backlog:** ask me one yes/no question before you build it.
 - **Not found:** carry on from step 1.
 

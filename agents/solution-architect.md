@@ -57,14 +57,14 @@ Agent Hub's own stories live in the same place in this repo. If a project has no
 | Habit streak | none | docs/requirements/features/habit-streak.feature | Ready to build | 2026-12-14 |
 ```
 
-A story's status comes from where it lives (Planning, Backlog, Ready to build, Review ready, Done); the full rule is under **Story status** in `agents/project-manager.md`. The Status column holds only these words:
+A story's status comes from where it lives (Planning, Backlog, Ready to build, In progress, Review ready, Done); the full rule is under **Story status** in `agents/project-manager.md`. The Status column holds only these words:
 
 - **Ready to build:** what a new row says. It means nothing until the story is merged into `main`.
 - **Backlog:** I asked for the story to wait. It stays parked after it merges.
-- **Building:** `/start-feature` sets it on the build branch when work starts.
+- **In progress:** `/start-feature` sets it on the build branch when work starts. (Old rows may still say `Building`, which means the same.)
 - **Done:** meets the definition of done below. The release manager sets it on the release branch, so the change lands in `main` with the release.
 
-The solution architect writes the row (with `/start-feature` setting Building and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
+The solution architect writes the row (with `/start-feature` setting In progress and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 
@@ -199,9 +199,10 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
+- **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - _(add my own rules)_
 
-## Lessons (newest first)
+## Lessons (newest first, at most 10; pruned at the agent review)
 
 Add a dated entry after each story or project, about what the intake got right or wrong.
 
@@ -211,6 +212,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): new issues are reviewed the day they open and reported in the daily morning post, not held for Saturday. Urgent bugs get `bug` and `urgent`.
 - 2026-12-14: Stories now live in each project's own repo (`docs/requirements/features/` and `docs/requirements/stories.md`), not in Agent Hub's `stories/`. `/start-feature` builds from the list in the same repo; the release manager marks Done on the release branch.
 - 2026-12-14: Build Ideas renamed to Agent Hub (repo `jmysterio/agent-hub`); names and paths updated.
 - 2026-12-14: Merging a story into `main` is my approval: no manual Ready to build step. Status words are now Ready to build, Backlog, Building and Done; Draft is gone. The status rule lives in `agents/project-manager.md`.
