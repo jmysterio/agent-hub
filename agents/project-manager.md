@@ -62,11 +62,11 @@ A story's status comes from where it lives, not from a word I have to change by 
 
 One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows every story and open pull request in the repos above, so I can see it instead of holding the spoken brief in my head. I create the board on github.com; Claude sessions can't create or edit GitHub Projects. Built by the story `docs/requirements/features/project-board.feature`; until it is built and the board exists, this section only describes the target.
 
-- **Columns (Status field):** Planning, Backlog, Ready to build, In progress, In review, Done. These are the story statuses in `AGILE-PROCESS.md`.
-- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists and no pull request is open yet. **In review:** what the post calls Review ready.
-- **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in In review, so their labels (`needs-approval`, `visual-change`, `sensitive-change`) show on the card. Merged or closed ones go to Done.
+- **Columns (Status field):** Planning, Backlog, Ready to build, In progress, Review ready, Done. These are the six story statuses in `AGILE-PROCESS.md`; there is no In review.
+- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists and no pull request is open yet (a row that still says `Building` counts as In progress). **Review ready:** built and waiting for my review.
+- **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in Review ready, so their labels (`needs-approval`, `visual-change`, `sensitive-change`, `urgent`) show on the card. Merged or closed ones go to Done.
 - **Who moves the cards:** the board sync in GitHub Actions, run before the daily check, applying the rules in this file. It never deletes a card: a card whose story is gone is listed as missing for me to remove.
-- **In the post:** once the board exists, the stories part (item 2 below) lists only what moved or is new since yesterday, plus what's In review, and links to the board. Backlog and Done stay counts.
+- **In the post:** once the board exists, the stories part (item 2 below) lists only what moved or is new since yesterday, plus what's Review ready, and links to the board. Backlog and Done stay counts.
 
 ## What the post contains
 

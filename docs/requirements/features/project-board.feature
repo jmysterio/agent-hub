@@ -15,7 +15,7 @@ Feature: Project board kept current by Dan
   So that I can see where everything stands at a glance
 
   Scenario: Every story has a card in the right column
-    Given the board "Agent Hub stories" exists with the Status columns Planning, Backlog, Ready to build, In progress, In review and Done
+    Given the board "Agent Hub stories" exists with the Status columns Planning, Backlog, Ready to build, In progress, Review ready and Done
     And each repo in Dan's "Projects tracked" table has a docs/requirements/stories.md
     When the board sync runs
     Then each story has exactly one card titled "<project>: <story>"
@@ -25,8 +25,8 @@ Feature: Project board kept current by Dan
   Scenario: Open pull requests are on the board
     Given an open pull request in any tracked repo
     When the board sync runs
-    Then the pull request is on the board in In review
-    And its labels, including needs-approval, visual-change and sensitive-change, show on the card
+    Then the pull request is on the board in Review ready
+    And its labels, including needs-approval, visual-change, sensitive-change and urgent, show on the card
 
   Scenario: Labels on story cards
     Given a story file with a "# Labels:" header line
@@ -47,7 +47,7 @@ Feature: Project board kept current by Dan
   Scenario: The brief reports changes, not the whole board
     Given the board sync ran this morning
     When Dan writes the morning post
-    Then the stories part lists only cards that moved or are new since yesterday, plus what waits on me (In review)
+    Then the stories part lists only cards that moved or are new since yesterday, plus what waits on me (Review ready)
     And it links to the board for the rest
 
   Scenario: Sync runs before the brief
@@ -62,9 +62,9 @@ Feature: Project board kept current by Dan
 
 # Test script
 # 1. Run the sync by hand from Actions -> expect one card per story row in every stories.md, in the column Dan's rulebook gives.
-# 2. Open a draft PR in any tracked repo, run the sync -> expect it in In review with its labels.
+# 2. Open a draft PR in any tracked repo, run the sync -> expect it in Review ready with its labels.
 # 3. Add "# Labels: needs-approval, visual-change" to a test story on a branch, run the sync -> expect Flags to show both.
 # 4. Merge a test story into main, run the sync -> expect its card to move from Planning to Ready to build.
 # 5. Delete a test story row, run the sync -> expect the card to stay and the summary to list it as missing.
-# 6. Next morning -> expect the post's stories part to list only changes and In review, with the board link.
+# 6. Next morning -> expect the post's stories part to list only changes and Review ready, with the board link.
 # 7. Rename the secret, run the sync -> expect no changes and the post naming the missing token.
