@@ -15,20 +15,22 @@ The whole flow, from an idea or an issue to `main`.
 
 ```mermaid
 flowchart LR
-  I["💡 Intent<br/>(my idea)"] --> OK["Solution architect<br/>writes the story"]
+  I["💡 Intent<br/>(my idea)"] --> OK["Okufre · solution architect<br/>writes the story"]
   OK --> AP["⏸ I merge it<br/>(approval)"]
-  IS["🐞 Issue with<br/>no decision needed"] --> FX["Solution architect<br/>writes a fix story"]
-  AP --> D["Order from priorities.md<br/>(project manager reports it)"]
+  IS["🐞 Issue with<br/>no decision needed"] --> FX["Okufre writes<br/>a fix story"]
+  AP --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
   FX --> D
-  D --> J["Developer builds"]
-  J --> PR["Developer opens a pull request<br/>into the release branch"]
-  PR --> M["Designer reviews<br/>(visual only)"]
-  M --> H["QA checks"]
+  FX -. "urgent: first in line,<br/>outside the daily cap" .-> J
+  D --> J["Jesse · developer builds"]
+  J --> PR["Jesse opens a pull request<br/>into the release branch"]
+  PR --> M["Marie · designer reviews<br/>(visual only)"]
+  M --> H["Hyma · QA checks<br/>(fresh session, real test runs)"]
   PR -. "not visual" .-> H
   H --> G["Release gate green:<br/>GitHub auto-merges it<br/>(merge commit)"]
-  G --> RP["Release manager's<br/>release pull request"]
+  G --> RP["Jordan · release manager<br/>opens the release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
+  H -. "fail: back to Jesse" .-> J
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef done fill:#bbf7d0,stroke:#15803d,color:#111
@@ -43,18 +45,19 @@ Where work lives, who merges it, and where I review.
 ```mermaid
 flowchart TB
   MAIN[("main")]
-  REL["release/YYYY-MM-DD<br/>(cut from main to order by the release manager)"]
-  FEAT["feature/story-name<br/>(one per story; developer builds it<br/>and opens the pull request)"]
+  REL["release/YYYY-MM-DD<br/>(cut from main to order by Jordan)"]
+  FEAT["feature/story-name<br/>(one per story; Jesse builds it<br/>and opens the pull request)"]
   HOT["hotfix/name<br/>(off main)"]
-  REV["Revert pull request<br/>(release manager suggests a rollback,<br/>with a summary)"]
+  REV["Revert pull request<br/>(Jordan suggests a rollback,<br/>with a summary)"]
 
-  MAIN -- "Release manager cuts" --> REL
+  MAIN -- "Jordan cuts" --> REL
   REL -- "branch off" --> FEAT
-  FEAT -- "QA pass and release gate green:<br/>GitHub auto-merges (merge commit)" --> REL
+  FEAT -- "Hyma's pass and release gate green:<br/>GitHub auto-merges (merge commit)" --> REL
   FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval<br/>(I take the label off)"]
   WAIT --> REL
   REL -- "⏸ release pull request:<br/>I review and merge" --> MAIN
   MAIN -- "urgent bug already live" --> HOT
+  REL -. "merge conflict on a pull request:<br/>Claude merges the base branch in" .-> FEAT
   HOT -- "⏸ pull request: I review and merge" --> MAIN
   MAIN -. "merged back after a hotfix" .-> REL
   REV -- "⏸ I merge" --> MAIN
@@ -73,22 +76,22 @@ One story from intent or issue to Done, with its board status, labels and the st
 
 ```mermaid
 flowchart TD
-  A["💡 Intent from me"] --> O["Solution architect writes the story<br/><b>Planning</b>"]
-  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Solution architect reviews it:<br/>needs a decision?"}
+  A["💡 Intent from me"] --> O["Okufre · solution architect writes the story<br/><b>Planning</b>"]
+  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it the day it opens:<br/>needs a decision?"}
   R -- "yes" --> ND["label: needs-decision<br/>⏸ waits for me"]
   ND -- "I decide" --> O
-  R -- "no" --> FX["Solution architect writes a fix story<br/><b>Ready to build</b>"]
+  R -- "no" --> FX["Okufre writes a fix story<br/><b>Ready to build</b>"]
   O --> AP["⏸ I merge the story into main<br/>(my approval)"]
   AP --> RB["<b>Ready to build</b>"]
   AP -. "I park it" .-> BL["<b>Backlog</b>"]
   BL -. "I bring it back" .-> RB
-  RB --> D["Order from priorities.md<br/>(project manager reports it)"]
+  RB --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
   FX --> D
-  D --> J["Developer builds on feature/story-name<br/><b>In progress</b>"]
-  J --> PR["Developer opens a pull request<br/>into the release branch<br/><b>In review</b>"]
+  D --> J["Jesse · developer builds on feature/story-name<br/><b>In progress</b>"]
+  J --> PR["Jesse opens a pull request<br/>into the release branch<br/><b>Review ready</b>"]
   PR --> V{"Visual story?"}
-  V -- "yes" --> M["Designer reviews with Impeccable"]
-  V -- "no" --> H["QA checks every scenario<br/>and the GitHub checks"]
+  V -- "yes" --> M["Marie · designer reviews with Impeccable<br/>and owns the saved screenshots"]
+  V -- "no" --> H["Hyma · QA checks every scenario from real test runs,<br/>in a fresh session, plus the GitHub checks"]
   M --> H
   M -- "findings" --> J
   H -- "fail" --> J
@@ -101,6 +104,7 @@ flowchart TD
   JM --> REL["⏸ I merge the release pull request into main"]
   REL --> DONE(["✅ <b>Done</b>"])
   J -. "after 2 failed fixes" .-> CAP["⏸ comes to me<br/>and becomes a bug issue"]
+  PR -. "⏸ I reject it, with a reason" .-> O
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef done fill:#bbf7d0,stroke:#15803d,color:#111
@@ -108,7 +112,7 @@ flowchart TD
   class DONE done
 ```
 
-Board statuses in order: Planning, Backlog, Ready to build, In progress, In review, Done.
+Board statuses in order: Planning, Backlog, Ready to build, In progress, Review ready, Done. There is no "In review". A rejected pull request goes back to Okufre, who updates the story.
 
 ### 4. Agent map
 
@@ -119,12 +123,12 @@ flowchart TB
   ME(["👤 Me · product owner<br/>approve stories · set the order · merge into main · make decisions"])
   PRI[("priorities.md<br/>the order of work")]
 
-  OK["🧭 Solution architect<br/><i>Opus</i><br/>stories, issue review, merge order"]
-  PM["📋 Project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
-  JE["🛠️ Developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
-  MA["🎨 Designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories"]
-  HY["🧪 QA (planned)<br/><i>Sonnet</i><br/>checks every scenario"]
-  JO["🚀 Release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes, rollbacks"]
+  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review the same day, merge order"]
+  PM["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
+  JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
+  MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
+  HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
+  JO["🚀 Jordan · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, release pull request, release notes, merge-conflict fixes, rollbacks"]
   GATE{{"⚙️ Release gate + GitHub auto-merge<br/>merges a feature once every check is green"}}
 
   ME -- "intents" --> OK
@@ -138,6 +142,7 @@ flowchart TB
   MA -- "findings" --> JE
   JE -- "pull request to check" --> HY
   HY -- "failures" --> JE
+  HY -- "screenshot check red on a screen<br/>meant to change" --> MA
   HY -- "QA pass" --> GATE
   GATE -- "features merged" --> JO
   JO -- "release pull request" --> ME
@@ -163,9 +168,9 @@ Dashed boxes are agents not built yet.
 | `tools.md` | My tools: what each does, when to use it, and whether it loads on its own. |
 | `weak-spots.md` | Old quiz misses and open lessons (learning log). |
 | `agents/` | Rulebooks for the agents. One file per agent. |
-| `agents/project-manager.md` | Daily project check and scrum master: what's open, where each project stands, one next task each, plus backlog and completed work. |
-| `agents/solution-architect.md` | Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
-| `agents/release-manager.md` | Cuts release branches to order, checks pull requests into them, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
+| `agents/project-manager.md` | Dan. Daily project check and scrum master: what's open, where each project stands, one next task each, plus backlog and completed work. |
+| `agents/solution-architect.md` | Okufre. Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
+| `agents/release-manager.md` | Jordan. Cuts release branches to order, checks pull requests into them, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
 | `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md. |
