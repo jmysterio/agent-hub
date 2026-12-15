@@ -25,6 +25,7 @@ Feature: Developer agent
     Then Jesse opens the pull request into the release branch with the .feature file linked
     And Hyma (QA) checks that pull request in a fresh session; she never opens it
     And Jesse's session, reasoning and notes are not handed to Hyma
+    And every scenario has a test Hyma can run, since a scenario without one is marked "not verified"
 
   Scenario: Every agent file carries its name
     Given the six agent files in agents/
