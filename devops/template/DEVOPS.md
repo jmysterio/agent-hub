@@ -55,6 +55,8 @@ Even mid-session, Claude explains what, why and the risk, then waits for my OK b
 - Adding a paid service, or anything that could cost money.
 - Adding a big new dependency. Small ones are fine: list them in the PR.
 
+The release gate never merges a PR that touches this list (by the paths under `sensitive_paths` in `.github/release-gate.json`), links no approved `.feature` file, or meets an open critical or high Dependabot alert. Those wait for me. A new dependency can't be spotted by path, so the gate leaves that one to the PR's Sensitive changes section.
+
 ## Checks
 
 Run locally before every push, and in CI (`.github/workflows/`):

@@ -205,6 +205,55 @@ check_current() {
   fi
 }
 
+# spec_problems: why the PR's spec isn't approved, if it isn't. A spec is approved
+# once it's on main; the copy on this branch must not still say "# Status: draft".
+spec_problems() {
+  local sha path first
+  local -a specs
+  sha="$(pr_field .head.sha)"
+  mapfile -t specs < <(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true)
+  if (( ${#specs[@]} == 0 )); then
+    problems+=("Spec: the PR links no \`.feature\` file. Link the approved story in the PR description.")
+    return 0
+  fi
+  for path in "${specs[@]}"; do
+    if ! gh api "repos/$REPO/contents/$path?ref=main" >/dev/null 2>&1; then
+      problems+=("Spec: \`$path\` isn't on \`main\` yet, so you haven't approved it. It waits for you.")
+      continue
+    fi
+    first="$(gh api "repos/$REPO/contents/$path?ref=$sha" 2>/dev/null | jq -r '.content // ""' | base64 -d 2>/dev/null | head -1 || true)"
+    if [[ "$first" == "# Status: draft"* ]]; then
+      problems+=("Spec: \`$path\` still says \`# Status: draft\` on this branch. Set it to approved, as \`/start-feature\` says.")
+    fi
+  done
+}
+
+# alert_problems: open critical or high Dependabot alerts block the merge, and so
+# does not being able to read them.
+alert_problems() {
+  local alerts count
+  if ! alerts="$(GH_TOKEN="${GATE_ALERTS_TOKEN:-${GH_TOKEN:-}}" gh api "repos/$REPO/dependabot/alerts?state=open&per_page=100" 2>/dev/null)"; then
+    problems+=("Security: the gate couldn't read this repo's Dependabot alerts, so it can't tell whether one is open. Merge it yourself, or give the gate a token that can read them (\`RELEASE_GATE_ALERTS_TOKEN\`).")
+    return 0
+  fi
+  count="$(jq '[.[] | select(.security_advisory.severity == "critical" or .security_advisory.severity == "high")] | length' <<<"$alerts")"
+  if [ "$count" != 0 ]; then
+    problems+=("Security: $count open critical or high Dependabot alert(s) in this repo. Fix them, then re-run the gate.")
+  fi
+}
+
+# Sensitive: never auto-merge what DEVOPS.md says I must OK first, an unapproved
+# spec, or a repo with an open serious security alert.
+check_sensitive() {
+  local first
+  first="$(matching_files sensitive_paths | head -1)"
+  if [ -n "$first" ]; then
+    problems+=("Sensitive change: it changes \`$first\`, which is on the stop-and-ask list in \`DEVOPS.md\`. It waits for you.")
+  fi
+  spec_problems
+  alert_problems
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do

@@ -7,5 +7,17 @@
     "Secret scan (blocking)"
   ],
   "visual_paths": [],
+  "sensitive_paths": [
+    "*migrations/*",
+    "*schema*",
+    "*.sql",
+    "*auth*",
+    "*.env*",
+    "*secret*",
+    ".github/*",
+    ".githooks/*",
+    "scripts/deploy*",
+    "DEVOPS.md"
+  ],
   "dry_run": true
 }
