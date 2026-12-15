@@ -17,11 +17,11 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 | **Hyma** _(planned)_ | QA | Checks every scenario of a story before a pull request opens. Sends failures back to Jesse. | Sonnet |
 | **Marie** _(planned)_ | Design | Reviews visual stories with the Impeccable design tool against the project's design file. | Sonnet |
 | **Jordan** | Release manager | Cuts release branches, checks pull requests into them, writes release notes, tells me when a release is ready, suggests rollbacks. | Haiku; Sonnet only to write a rollback summary |
-| **Dan** | Project manager | Writes my morning brief: priorities, story status, backlog, issues. Never makes branches or decides for me. | Sonnet or higher |
+| **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
 No agent ever uses the Fable model (cost).
 
-**Me (product owner):** I say what I want and why, approve stories by merging them, can change Dan's priorities, review every release into `main`, and make the decisions agents flag for me.
+**Me (product owner):** I say what I want and why, approve stories by merging them, own the order in `priorities.md` (my word overrides it), review every release into `main`, and make the decisions agents flag for me.
 
 ## 2. Words
 
@@ -34,7 +34,7 @@ No agent ever uses the Fable model (cost).
 
 ```
 Intent → Okufre writes story → I merge it (approval) ─┐
-Issue (no decision needed) → Okufre writes fix story ──┴→ Dan prioritises (I can change it)
+Issue (no decision needed) → Okufre writes fix story ──┴→ ordered by priorities.md (Dan reports it)
 → Jesse builds → Marie reviews (visual only) → Hyma checks → pull request into release branch
 → release gate + Jordan merges it → Jordan's release pull request → I merge into main → Done
 ```
@@ -65,7 +65,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 ## 5. Building (Jesse, Marie, Hyma) _(planned)_
 
-1. Jesse picks the next approved story in priority order, sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
+1. Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
 2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
 3. **Hyma's checks:** every scenario passes (with its test or manual steps), and the repo's automated GitHub checks on the pull request are green. Hyma opens the pull request into the release branch; any failure sends the work back to Jesse.
 4. **Jordan's checks:** the pull request targets the open release branch (never `main`); Hyma passed it; GitHub checks are green; no merge conflicts and the branch is up to date with the release branch; merge commit, never squash; an approved story (or a fix story from an issue with no `needs-decision` label); a code review comment and listed tests; no open critical Dependabot alerts; under the daily cap and the three-per-file limit. Any failure: nothing merges, Jordan opens a labeled issue, and the work goes back through the loops.
@@ -109,7 +109,7 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 
 ## 11. Rhythm
 
-- **Morning brief (daily, Dan):** open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; Dan's priorities with one line each on where the story came from and why it's needed (Dan's order stands unless I change it, so work never waits on my reply); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
+- **Morning brief (daily, Dan):** open pull requests; Hyma's and Jordan's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; what finished. It stays short enough to listen to in under ten minutes; the full write-up lives in each story file.
 - **Agent review (every other Saturday):** looks back over the last two weeks: issues opened by label, what the agents got wrong, and changes to their rulebooks. There are no sprints.
 - **Release:** whenever a release branch is ready, Jordan tells me and I review it.
 
@@ -124,4 +124,4 @@ A story's status lives in its repo's `docs/requirements/stories.md`:
 - Visual and sensitive changes into the release branch (labeled `needs-approval` plus `visual-change` or `sensitive-change`), after they pass every check.
 - Anything that spends money.
 
-What doesn't wait for me: Jordan's merges of checked feature pull requests into the release branch, Dan's priority order, and fix stories from issues that need no decision.
+What doesn't wait for me: Jordan's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and fix stories from issues that need no decision.

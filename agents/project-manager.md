@@ -93,7 +93,7 @@ When I ask for the backlog, list every Backlog story by project (oldest first), 
 ## Rules
 
 - **Read only.** No commits, comments, merges, closes or labels on GitHub.
-- **I decide priorities.** The check suggests; it doesn't reorder `priorities.md`.
+- **I decide priorities.** `priorities.md` is the source of truth for order, of projects and of stories. The check reads it, reports and publishes that order, and never reorders it; any change it would make is labeled as a suggestion. My own word overrides the file until I update it, and the post notes that override.
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
 
