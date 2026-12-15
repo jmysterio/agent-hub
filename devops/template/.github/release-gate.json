@@ -6,5 +6,6 @@
     "checks",
     "Secret scan (blocking)"
   ],
+  "visual_paths": [],
   "dry_run": true
 }

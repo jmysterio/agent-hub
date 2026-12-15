@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-14
 # Epic: Release gate (auto-merge feature PRs into the release branch)
 # Out of scope: Kaizen and the portfolio site (no release branches yet); desktop screenshots
 # Sensitive (DEVOPS.md list): yes. Fieldnotes AI CI workflow; new test baselines
