@@ -5,11 +5,153 @@ Renamed from Build Ideas (`jmysterio/build-ideas`) on 2026-12-14. GitHub sends o
 The hub for my markdown, context and agent files: what I want to build, in what order, how I build it, and the agents that help me run it.
 Claude reads these files from other repos and sessions, so names and paths here stay stable.
 
+## Graphics
+
+How the agile build process looks at a glance. AGILE-PROCESS.md has the words; where a graphic and that file disagree, the file wins. ⏸ marks a stop that waits for me.
+
+### 1. Agile workflow
+
+The whole flow, from an idea or an issue to `main`.
+
+```mermaid
+flowchart LR
+  I["💡 Intent<br/>(my idea)"] --> OK["Okufre writes<br/>the story"]
+  OK --> AP["⏸ I merge it<br/>(approval)"]
+  IS["🐞 Issue with<br/>no decision needed"] --> FX["Okufre writes<br/>a fix story"]
+  AP --> D["Dan prioritises<br/>(I can change it)"]
+  FX --> D
+  D --> J["Jesse builds"]
+  J --> M["Marie reviews<br/>(visual only)"]
+  M --> H["Hyma checks"]
+  J -. "not visual" .-> H
+  H --> PR["Pull request into<br/>the release branch"]
+  PR --> G["Release gate +<br/>Jordan merges it"]
+  G --> RP["Jordan's release<br/>pull request"]
+  RP --> MN["⏸ I merge<br/>into main"]
+  MN --> DN(["✅ Done"])
+
+  classDef me fill:#fde68a,stroke:#b45309,color:#111
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#111
+  class AP,MN me
+  class DN done
+```
+
+### 2. Branch map
+
+Where work lives, who merges it, and where I review.
+
+```mermaid
+flowchart TB
+  MAIN[("main")]
+  REL["release/YYYY-MM-DD<br/>(cut from main to order by Jordan)"]
+  FEAT["feature/story-name<br/>(one per story, Jesse builds)"]
+  HOT["hotfix/name<br/>(off main)"]
+  REV["Revert pull request<br/>(Jordan suggests a rollback)"]
+
+  MAIN -- "Jordan cuts" --> REL
+  REL -- "branch off" --> FEAT
+  FEAT -- "Hyma's and Jordan's checks green:<br/>Jordan merges (merge commit)" --> REL
+  FEAT -- "needs-approval<br/>(visual-change / sensitive-change)" --> WAIT["⏸ waits for my approval"]
+  WAIT --> REL
+  REL -- "⏸ release pull request:<br/>I review and merge" --> MAIN
+  MAIN -- "bug on main" --> HOT
+  HOT -- "⏸ pull request: I review and merge" --> MAIN
+  MAIN -. "merged back after a hotfix" .-> REL
+  REV -- "⏸ I merge" --> MAIN
+
+  classDef me fill:#fde68a,stroke:#b45309,color:#111
+  classDef main fill:#bfdbfe,stroke:#1d4ed8,color:#111
+  class WAIT me
+  class MAIN main
+```
+
+Merge commits only, never squash unless I say so. Nothing is ever pushed to `main` directly.
+
+### 3. Story lifecycle
+
+One story from intent or issue to Done, with its board status, labels and the stops that wait for me.
+
+```mermaid
+flowchart TD
+  A["💡 Intent from me"] --> O["Okufre writes the story<br/><b>Planning</b>"]
+  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it:<br/>needs a decision?"}
+  R -- "yes" --> ND["label: needs-decision<br/>⏸ waits for me"]
+  ND -- "I decide" --> O
+  R -- "no" --> FX["Okufre writes a fix story<br/><b>Ready to build</b>"]
+  O --> AP["⏸ I merge the story into main<br/>(my approval)"]
+  AP --> RB["<b>Ready to build</b>"]
+  AP -. "I park it" .-> BL["<b>Backlog</b>"]
+  BL -. "I bring it back" .-> RB
+  RB --> D["Dan sets priority<br/>(I can change it)"]
+  FX --> D
+  D --> J["Jesse builds on feature/story-name<br/><b>In progress</b>"]
+  J --> V{"Visual story?"}
+  V -- "yes" --> M["Marie reviews with Impeccable"]
+  V -- "no" --> H["Hyma checks every scenario<br/>and the GitHub checks"]
+  M --> H
+  M -- "findings" --> J
+  H -- "fail" --> J
+  H -- "pass" --> PR["Hyma opens a pull request<br/>into the release branch<br/><b>In review</b>"]
+  PR --> G{"Release gate and<br/>Jordan's checks"}
+  G -- "fail: Jordan opens a labeled issue" --> J
+  G -- "pass" --> L{"label: needs-approval?<br/>(visual-change / sensitive-change)"}
+  L -- "no" --> JM["Jordan merges into the release branch"]
+  L -- "yes" --> MA["⏸ waits for my approval"]
+  MA --> JM
+  JM --> REL["⏸ I merge the release pull request into main"]
+  REL --> DONE(["✅ <b>Done</b>"])
+  J -. "after 2 failed fixes" .-> CAP["⏸ comes to me<br/>and becomes a bug issue"]
+
+  classDef me fill:#fde68a,stroke:#b45309,color:#111
+  classDef done fill:#bbf7d0,stroke:#15803d,color:#111
+  class ND,AP,MA,REL,CAP me
+  class DONE done
+```
+
+Board statuses in order: Planning, Backlog, Ready to build, In progress, In review, Done.
+
+### 4. Agent map
+
+Who owns what, who hands work to whom, and which model each agent runs on. No agent ever uses Fable.
+
+```mermaid
+flowchart TB
+  ME(["👤 Me · product owner<br/>approve stories · merge into main · make decisions"])
+
+  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review, merge order"]
+  DAN["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>priorities, morning brief"]
+  JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time"]
+  MA["🎨 Marie · design (planned)<br/><i>Sonnet</i><br/>reviews visual stories"]
+  HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario"]
+  JO["🚀 Jordan · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges, release notes"]
+
+  ME -- "intents" --> OK
+  OK -- "stories for approval" --> ME
+  OK -- "approved stories" --> DAN
+  DAN -- "morning brief" --> ME
+  DAN -- "priority order" --> JE
+  JE -- "visual work" --> MA
+  MA -- "findings" --> JE
+  JE -- "finished work" --> HY
+  HY -- "failures" --> JE
+  HY -- "pull request" --> JO
+  JO -- "release pull request" --> ME
+  JO -- "passes, fails, merges" --> DAN
+  HY & JE & MA & JO -. "GitHub issues" .-> OK
+
+  classDef me fill:#fde68a,stroke:#b45309,color:#111
+  classDef planned stroke-dasharray: 5 5
+  class ME me
+  class JE,MA,HY planned
+```
+
+Dashed boxes are agents not built yet.
+
 ## Map
 
 | Path | What it is |
 |---|---|
-| `AGILE-PROCESS.md` | The whole agile build process in one file: the agents, story flow, loops, limits and rhythm. Start here. |
+| `AGILE-PROCESS.md` | The whole agile build process in one file: the agents, story flow, loops, limits and rhythm. Start here. The graphics above draw it. |
 | `DEVOPS.md` | How changes to this repo reach `main`: branches, pull requests, merges. |
 | `priorities.md` | What I'm working on, in order. Wins over every other file on order. |
 | `ideas.md` | The backlog of things to build later. |
