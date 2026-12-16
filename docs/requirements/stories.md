@@ -14,14 +14,19 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | In progress | 2026-12-14 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | In progress | 2026-12-14 |
 | Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
+| The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Ready to build | 2026-12-16 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
 | Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Review ready | 2026-12-16 |
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Ready to build | 2026-12-15 |
 | Process diagram in the README | Agile build process | docs/requirements/features/process-diagram.feature | Done | 2026-12-15 |
+| Agent Hub first in my priorities | none | docs/requirements/features/agent-hub-first.feature | Ready to build | 2026-12-16 |
 | Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Ready to build | 2026-12-15 |
 | Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Ready to build | 2026-12-15 |
+| Lessons board: see how the agents learn from their misses | none | docs/requirements/features/lessons-board.feature | Ready to build | 2026-12-16 |
 | Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Ready to build | 2026-12-15 |
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Ready to build | 2026-12-15 |
-| GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Ready to build | 2026-12-15 |
+| GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Ready to build | 2026-12-15 |
+| Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Ready to build | 2026-12-16 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Backlog | 2026-12-15 |
+| One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Ready to build | 2026-12-16 |
