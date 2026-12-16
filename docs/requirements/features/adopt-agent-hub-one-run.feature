@@ -11,6 +11,8 @@
 #   Now one run does all of it: the repo's pull request, and one pull request in Agent Hub that adds the repo to the update list
 #   and to Dan's project list (agents/project-manager.md and .github/scripts/project-check.sh). I still merge both.
 #   The version-tag workflow comes with the repo's pull request instead of a second one.
+# Hold (my call, 2026-12-16, voice): "no other repositories are going to be updated until I say Agent Hub is finalized and ready for release to other repositories." Fitness Tracker included.
+#   Nobody builds or runs this on another repo before that word. Okufre's call: my word is recorded as a line in priorities.md ("Other repos: ready"), which only changes when I say so.
 # Why: I think this is for setting up a new repo by running one command and merging what it opens.
 
 Feature: Set up Agent Hub in one run
@@ -39,7 +41,13 @@ Feature: Set up Agent Hub in one run
     When I run /adopt-agent-hub
     Then it says Agent Hub needs its first release into main and changes nothing
 
+  Scenario: Other repos wait for my word
+    Given I haven't said Agent Hub is ready for other repos
+    When anyone runs /adopt-agent-hub in another repo
+    Then it stops, says Agent Hub isn't released to other repos yet, and changes nothing
+
 # Test script
+# Hold. Automated: test "Other repos wait for my word" with the priorities.md line missing -> nothing changes.
 # 1. Automated: tests/adopt-agent-hub.sh "One run sets up a new repo" on a throwaway repo -> both changes made, nothing else.
 #    Manual: run it on a throwaway GitHub repo -> expect two pull requests, one in each repo.
 # 2. Manual: read the hand-off -> expect the four steps with where to click.

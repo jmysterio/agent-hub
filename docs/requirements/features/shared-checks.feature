@@ -13,6 +13,8 @@
 #   "Accessible from repositories owned by jmysterio". Unverified guess: GitHub allows this for a personal account. Check it first, before building.
 #   Pinned to the version (my call, 2026-12-16, voice: "I do not want my other repos auto updating"), so a fix reaches a repo only when I ask for its update pull request and merge it.
 #   Free Actions minutes: private repos get 2,000 a month; public ones (Kaizen, my website) have no limit.
+# Hold (my call, 2026-12-16, voice): "no other repositories are going to be updated until I say Agent Hub is finalized and ready for release to other repositories." Fitness Tracker included.
+#   Nobody builds or runs this on another repo before that word. Okufre's call: my word is recorded as a line in priorities.md ("Other repos: ready"), which only changes when I say so.
 # Why: I think this is for fixing a check once in Agent Hub instead of in every repo.
 
 Feature: Shared checks from Agent Hub

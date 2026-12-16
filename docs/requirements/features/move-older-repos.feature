@@ -11,6 +11,8 @@
 #   plus a short DEVOPS.md and five stories with the old status words (Draft, Building). Fitness Tracker is the first test.
 #   Its PR 7 (feature/no-release-gate) edits DEVOPS.md, so I merge or close it before the move.
 # Draft stories (my call, 2026-12-16, voice): "Put them in backlog at first so that stories that may be stale don't get built."
+# Hold (my call, 2026-12-16, voice): "no other repositories are going to be updated until I say Agent Hub is finalized and ready for release to other repositories." Fitness Tracker included.
+#   Nobody builds or runs this on another repo before that word. Okufre's call: my word is recorded as a line in priorities.md ("Other repos: ready"), which only changes when I say so.
 # Why: I think this is for bringing repos I set up the old way onto the new setup without doing it by hand.
 
 Feature: Move older repos onto Agent Hub
@@ -39,6 +41,12 @@ Feature: Move older repos onto Agent Hub
     When I look at the pull request's files
     Then it changes only AGENT-HUB.md, CLAUDE.md, DEVOPS.md, the story list and the version-tag workflow
 
+  Scenario: Other repos wait for my word
+    Given I haven't said Agent Hub is ready for other repos
+    When anyone runs /adopt-agent-hub in Fitness Tracker
+    Then it stops, says Agent Hub isn't released to other repos yet, and changes nothing
+
 # Test script
+# Hold. Automated: test "Other repos wait for my word" with the priorities.md line missing -> nothing changes.
 # 1-4. Automated: tests/adopt-agent-hub.sh cases of those names, on a copy shaped like Fitness Tracker.
 # First real test: run it on Fitness Tracker -> expect one pull request into release/YYYY-MM-DD there with only those files.

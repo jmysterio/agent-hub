@@ -14,6 +14,8 @@
 #   With no open release branch, the update PR goes into main, as a PR I merge.
 #   So this story also turns off PR 97's automatic update pull requests: agent-hub-update.yml no longer runs when a version tag appears,
 #   and version-tag.yml no longer starts it. Running /update-agent-hub is how I ask. It uses my own GitHub sign-in, so no update token is needed.
+# Hold (my call, 2026-12-16, voice): "no other repositories are going to be updated until I say Agent Hub is finalized and ready for release to other repositories." Fitness Tracker included.
+#   Nobody builds or runs this on another repo before that word. Okufre's call: my word is recorded as a line in priorities.md ("Other repos: ready"), which only changes when I say so.
 # Why: I think this is for updating every repo after an Agent Hub change without visiting each one.
 
 Feature: Update every repo with one command
@@ -66,7 +68,13 @@ Feature: Update every repo with one command
     When it finishes
     Then every one is still open and waiting for me
 
+  Scenario: Other repos wait for my word
+    Given I haven't said Agent Hub is ready for other repos
+    When anyone runs /update-agent-hub
+    Then it stops, says Agent Hub isn't released to other repos yet, and changes nothing
+
 # Test script
+# Hold. Automated: test "Other repos wait for my word" with the priorities.md line missing -> nothing changes.
 # 1-4, 6-9. Automated: tests named after each scenario, with GitHub calls faked.
 # 2. Also manual: merge a test release into Agent Hub's main -> expect a new tag and no update pull request anywhere.
 # 5. Manual: run /update-agent-hub fitness-tracker after a test release -> expect the update pull request in Fitness Tracker to carry the plain-English summary.
