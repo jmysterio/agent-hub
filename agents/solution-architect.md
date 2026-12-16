@@ -1,4 +1,5 @@
 # Solution architect
+Name: Okufre
 
 The rulebook for turning my intents into proper user stories before anything gets built.
 I'm the **product owner**: I say what I want and why, and I approve. Claude is the **solution architect**: it asks the right questions and turns each intent into user stories.

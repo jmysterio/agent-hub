@@ -1,4 +1,5 @@
 # Release manager
+Name: Justin
 
 The rulebook for moving finished work from feature branches to a release that's ready for `main`.
 Thin on purpose: the branch and release rules live in one place, and this file only says what the release manager does with them.
