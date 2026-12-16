@@ -187,9 +187,9 @@ function Split-Lines([string]$text) {
 # The pattern for a section heading: "## <title>", the whole heading, with or without a note in
 # brackets after it, like "## Tools (all coding projects)". A longer heading that only starts
 # with the title, like "## Tools and skills", is someone else's section and never matches.
-# ("#" or "###" also match, in case it was added at another level.)
+# Only a level-2 heading ("##") counts: a "### Tools" subheading under a section of mine is mine.
 function Get-HeadingPattern([string]$title) {
-  return '^(#{1,3})\s+' + [regex]::Escape($title) + '(\s*\([^)]*\))?\s*$'
+  return '^(##)\s+' + [regex]::Escape($title) + '(\s*\([^)]*\))?\s*$'
 }
 
 # True for a line that opens or closes a code block (``` or ~~~). Lines inside a code block

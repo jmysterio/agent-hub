@@ -156,15 +156,15 @@ global_claude_md_sections_stay_in_step() {
   # block, are mine: left exactly as they are.
   mine="$(new_home)"
   printf '%s\n' '# My rules' '' '## Tools and skills' '' '- my own tools list' '' \
-    '## My notes' '' '```bash' '# a comment, not a heading' 'echo hi' '```' '' 'last line' > "$mine/CLAUDE.md"
+    '## My notes' '' '### Tools' '' '- my subheading list' '' '```bash' '# a comment, not a heading' 'echo hi' '```' '' 'last line' > "$mine/CLAUDE.md"
   cp "$mine/CLAUDE.md" "$work/claude-md-mine"
   run_update "$mine" 'y\n'
   check "my own '## Tools and skills' section is untouched" \
     test "$(section "$mine/CLAUDE.md" '## Tools and skills')" = "$(section "$work/claude-md-mine" '## Tools and skills')" || bad=1
   check "Agent Hub's Tools section added on its own" \
     test "$(heading_count "$mine/CLAUDE.md" '## Tools (all coding projects)')" -eq 1 || bad=1
-  check "a '#' line inside a code block stays where it was" \
-    test "$(head -14 "$mine/CLAUDE.md")" = "$(head -14 "$work/claude-md-mine")" || bad=1
+  check "a '### Tools' subheading and a '#' line inside a code block stay where they were" \
+    test "$(head -18 "$mine/CLAUDE.md")" = "$(head -18 "$work/claude-md-mine")" || bad=1
   return "$bad"
 }
 
