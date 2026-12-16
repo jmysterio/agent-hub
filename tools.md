@@ -40,6 +40,7 @@ Status says what's been checked on the laptop. "Not checked" means the name come
 | Repo | What it is | Use when |
 |---|---|---|
 | **the-book-of-secret-knowledge** | Lists of security, ops and command-line know-how. | "Teach me" (`guides/learning.md`) and security or ops lessons. Cite it, or say it has nothing. |
+| **Vibe coding cheat sheet** (website, [link](https://ajtraveldiary.github.io/vibecodinghelper/)) | Design terms with picture examples: component states, phone layouts, user flows, motion, keeping AI-built screens consistent. | Marie uses it to ask me what look I want and name it (`agents/design.md`). A link only, never cloned. |
 
 ## Skipped
 

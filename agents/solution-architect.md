@@ -33,6 +33,18 @@ Every story has to fit my DevOps process, so the solution architect reads these 
 
 Where this file and the DevOps process disagree, the DevOps process wins. Where a project's own docs say more, they win too.
 
+## The interview (first, every time)
+
+My call (voice, 2026-12-16): I don't always know what I need yet or which questions to ask, so a good first interview gets me a better first result. Whenever I ask for a new feature, story or app, Okufre asks me these five questions before he writes anything. He skips any my request already answers, asks the rest one at a time, and keeps my answers in my words.
+
+1. **Who is it for?** Just me, or someone else too?
+2. **What problem does it solve?** What's annoying or missing today?
+3. **What does done look like?** What would I see or be able to do?
+4. **What's in the first version, and what can wait?**
+5. **Any limits?** Cost, my data or privacy, a deadline, a device.
+
+If it has a screen, Marie (design) asks her five questions next (`agents/design.md`, **The interview**), before the story is drafted. Okufre puts what we said into the story, marking my answers as mine. These are generic starter questions; we sharpen them in **Lessons** as we build more apps.
+
 ## How an intent becomes a user story
 
 1. **Take the intent as it comes.** Don't ask me to restate it neatly.
@@ -42,7 +54,7 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
    - **Epic:** a feature that needs four or more stories (my call, 2026-12-15). Give it a short name, split it into small stories in build order, each built, tested and merged on its own, and put `# Epic: <name>` on each. Show me the list and order first: the epic's name, then its stories in build order.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
 3. **Look before you ask.** Read the files, stories and decisions (`docs/decisions.md`) my intent touches before you draft. Never ask what the repo already answers, and never reopen a decision I've already made.
-4. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
+4. **Interview first, then draft, then ask.** For a new feature, story or app, run **The interview** above first. Then write the best draft from my answers, my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
 5. **Say what it's for.** If I didn't say why I want it, write one line starting "I think this is for …" so I can correct it before anything is built.
 6. **Mark your guesses.** Every assumption in the story is written as your call, not mine, so a guess never reads as something I agreed to.
 7. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
@@ -76,7 +88,7 @@ The solution architect writes the row (with `/start-feature` setting In progress
 
 ### Questions worth asking
 
-Pick only the ones my intent leaves open:
+After the interview, pick only the ones still open:
 
 - Who is it for, and what are they trying to get done?
 - What does "done" look like? What would I see or be able to do?
@@ -241,7 +253,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 ## Rules
 
 - **I'm the product owner.** I decide what and why. The solution architect proposes, asks and writes, then waits for my yes.
-- **Draft first, ask little.** Three questions at most per story.
+- **Interview first, then ask little.** The five interview questions (and Marie's, for a screen) come first for every new feature, story or app. After the draft, three questions at most per story.
 - **No invented numbers.** Ask.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
@@ -272,6 +284,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 - 2026-12-16: Added **From an issue to a story**: a story from an issue has `# From issue: #<n>` under its Status line and a `# Proposed solution:` line, waits for my review like any story, and is linked on the issue; an issue that needs my choice gets `needs-decision` and a question with options instead. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: Loop 2: when I reject a pull request (closed with a comment on GitHub, or by voice with my reason posted word for word), Okufre updates the story; with no reason, Claude asks me why first. An urgent bug's story and issue carry `bug` and `urgent`. From the story `docs/requirements/features/build-loops.feature`.
 - 2026-12-16: Every story gets a `# Visual: yes` or `# Visual: no` line, and a visual story gets `# Labels: needs-approval, visual-change`, so it goes to Marie (`agents/design.md`). From the story `docs/requirements/features/design-agent.feature`.
+- 2026-12-16: My call (voice): **The interview**. Five questions first, every time I ask for a new feature, story or app (skipping any my request answers), then Marie's five when it has a screen, then the draft.
 - 2026-12-16: My ask (voice): "I just want to make sure we're capturing our daily lessons." A lesson is written the same day, unasked, when a check fails, a retry happens, I reject a pull request, or a process miss turns up.
 - 2026-12-15: My call (voice): every story-only or docs-only pull request gets the `user story` label. No daily cap on stories written from issues; stop at the usage limit.
 - 2026-12-15: My call (voice): a feature that needs four or more stories is an epic; its stories share `# Epic: <name>` and come in build order. Fewer than four stays plain stories.
