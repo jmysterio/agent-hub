@@ -39,6 +39,7 @@ Every repo in this table is also where that project's user stories live: `docs/r
 - `priorities.md` in this repo.
 - `ideas.md` in this repo: ideas not yet turned into stories.
 - Each repo's story list, `docs/requirements/stories.md` in that repo (kept by the solution architect; see `agents/solution-architect.md`), on `main`, on its open release branch, and in open pull requests. A repo without one has no stories yet. Files starting with `_` are examples: skip them. How each story gets its status is below.
+- The **Lessons** sections of every rulebook in `agents/` and the lessons in `guides/playbook.md`, on `main` and the open release branch, for item 9b.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## Okufre's issue step (runs first)
@@ -107,6 +108,7 @@ One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows ever
 7. **Done:** stories marked Done in the last 7 days, with their project. If none, leave this line out.
 8. **Waiting on me:** anything that has waited on me a day or more (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap), with how many days. Never treat my silence as a yes. At three days, say it's going back to Backlog. Leave this out if nothing waits.
 9. **Metrics, last 7 days, one line:** stories finished, retries, failed checks, and the average time from Ready to build to Done. No cost yet.
+9b. **Lessons, one short line:** each lesson an agent added since the last post, in plain words, with the agent's name. If a lesson repeats an earlier one (the same kind of miss twice or more, in any rulebook or the playbook), flag it as a repeat for the Saturday agent review. Dan only reports: he never edits another agent's rulebook. Leave this out if there are no new lessons.
 10. Under about 200 words in total, not counting item 2b. No headings, no tables.
 
 Example:
@@ -153,6 +155,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-16: My yes (voice, "Yes, let's do that"): the post adds a Lessons line (item 9b) with new lessons since the last post, and flags repeats for the Saturday review. Dan reports only.
 - 2026-12-16: My ask (voice): "I just want to make sure we're capturing our daily lessons." A lesson is written the same day, unasked, when a check fails, a retry happens, I reject a pull request, or a process miss turns up.
 - 2026-12-15: My call (voice): no daily cap on stories started. Jesse builds until the usage limit stops him, and a story he stopped partway through is resumed first. Okufre's cap of 10 stories written from issues goes too ("you might as well"); he also stops at the usage limit. Story-only and docs-only pull requests get the `user story` label.
 - 2026-12-15: My call (voice): a `# Design first` story is handed to Marie, then Jesse, on one branch, one at a time.
