@@ -30,8 +30,8 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Ready to build | 2026-12-16 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Backlog | 2026-12-15 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Ready to build | 2026-12-16 |
-| Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-16 |
-| Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Ready to build | 2026-12-16 |
-| Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Ready to build | 2026-12-16 |
-| Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Ready to build | 2026-12-16 |
-| Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Ready to build | 2026-12-16 |
+| Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Backlog | 2026-12-16 |
+| Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Backlog | 2026-12-16 |
+| Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
+| Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-16 |
+| Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
