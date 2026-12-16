@@ -96,7 +96,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Proposed solution: <a story written from an issue only: how the fix works, in plain words>
 # Epic: <epic name, or none>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
-# Labels: needs-approval, visual-change   (a visual story only; leave the line out otherwise)
+# Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
 # Branch: <from the project's DEVOPS.md; see the DevOps check>
