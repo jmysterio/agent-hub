@@ -69,7 +69,7 @@ These six are the only statuses. There is no "In review".
    - `# From issue: #<n>` _(planned)_: when written from a GitHub issue.
 4. Okufre opens a pull request with the story. **My merge into `main` is my approval.** That includes fix stories written from GitHub issues (my call, 2026-12-15): Okufre opens them in the morning check, Dan reads them to me, I merge them, and they're Ready to build once they reach `main`.
 
-## 5. Building (Jesse, Marie, Hyma) _(planned)_
+## 5. Building (Jesse, Marie, Hyma)
 
 1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. Starting him doesn't run Claude inside GitHub Actions.
    Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.

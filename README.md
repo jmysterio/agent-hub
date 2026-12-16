@@ -154,7 +154,6 @@ flowchart TB
   class ME me
 ```
 
-Dashed boxes are agents not built yet.
 
 ## Map
 
