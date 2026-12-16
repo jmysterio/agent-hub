@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens; the board is GitHub's own page)
 # Out of scope: issues as story cards, moving stories into a board-only status, any board other than the one I create
