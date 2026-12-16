@@ -243,7 +243,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Add a dated entry after each story or project, about what the intake got right or wrong.
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong.
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
@@ -254,6 +254,7 @@ Add a dated entry after each story or project, about what the intake got right o
 - 2026-12-16: Added **From an issue to a story**: a story from an issue has `# From issue: #<n>` under its Status line and a `# Proposed solution:` line, waits for my review like any story, and is linked on the issue; an issue that needs my choice gets `needs-decision` and a question with options instead. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: Loop 2: when I reject a pull request (closed with a comment on GitHub, or by voice with my reason posted word for word), Okufre updates the story; with no reason, Claude asks me why first. An urgent bug's story and issue carry `bug` and `urgent`. From the story `docs/requirements/features/build-loops.feature`.
 - 2026-12-16: Every story gets a `# Visual: yes` or `# Visual: no` line, and a visual story gets `# Labels: needs-approval, visual-change`, so it goes to Marie (`agents/design.md`). From the story `docs/requirements/features/design-agent.feature`.
+- 2026-12-16: My ask (voice): "I just want to make sure we're capturing our daily lessons." A lesson is written the same day, unasked, when a check fails, a retry happens, I reject a pull request, or a process miss turns up.
 - 2026-12-15: My call (voice): every story-only or docs-only pull request gets the `user story` label. No daily cap on stories written from issues; stop at the usage limit.
 - 2026-12-15: My call (voice): a feature that needs four or more stories is an epic; its stories share `# Epic: <name>` and come in build order. Fewer than four stays plain stories.
 - 2026-12-15: My call (voice): stories are small, iterative slices, each built, tested and merged on its own; bigger work is split into several stories in build order.
