@@ -112,7 +112,7 @@ nothing_changed_since_the_last_run() {
 }
 
 global_claude_md_sections_stay_in_step() {
-  local bad=0 home md fresh kept
+  local bad=0 home md fresh kept mine
   home="$(new_home)"
   md="$home/CLAUDE.md"
   printf '%s\n' '# My rules' '' 'keep this line' '' \
@@ -152,6 +152,19 @@ global_claude_md_sections_stay_in_step() {
   check "missing sections added at the end" test "$(head -3 "$fresh/CLAUDE.md")" = "$(printf '%s\n' '# My rules' '' 'keep this line')" || bad=1
   check "added DevOps baseline once" test "$(heading_count "$fresh/CLAUDE.md" '## DevOps baseline')" -eq 1 || bad=1
   check "added Tools once" test "$(heading_count "$fresh/CLAUDE.md" '## Tools')" -eq 1 || bad=1
+  # A section of my own whose heading only starts with "Tools", and a "#" line inside a code
+  # block, are mine: left exactly as they are.
+  mine="$(new_home)"
+  printf '%s\n' '# My rules' '' '## Tools and skills' '' '- my own tools list' '' \
+    '## My notes' '' '```bash' '# a comment, not a heading' 'echo hi' '```' '' 'last line' > "$mine/CLAUDE.md"
+  cp "$mine/CLAUDE.md" "$work/claude-md-mine"
+  run_update "$mine" 'y\n'
+  check "my own '## Tools and skills' section is untouched" \
+    test "$(section "$mine/CLAUDE.md" '## Tools and skills')" = "$(section "$work/claude-md-mine" '## Tools and skills')" || bad=1
+  check "Agent Hub's Tools section added on its own" \
+    test "$(heading_count "$mine/CLAUDE.md" '## Tools (all coding projects)')" -eq 1 || bad=1
+  check "a '#' line inside a code block stays where it was" \
+    test "$(head -14 "$mine/CLAUDE.md")" = "$(head -14 "$work/claude-md-mine")" || bad=1
   return "$bad"
 }
 

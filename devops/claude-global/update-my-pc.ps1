@@ -184,9 +184,18 @@ function Split-Lines([string]$text) {
   return ,([regex]::Split($text, "\r?\n"))
 }
 
-# The pattern for a section heading: "## <title>" (or "#" or "###", in case it was added at another level).
+# The pattern for a section heading: "## <title>", the whole heading, with or without a note in
+# brackets after it, like "## Tools (all coding projects)". A longer heading that only starts
+# with the title, like "## Tools and skills", is someone else's section and never matches.
+# ("#" or "###" also match, in case it was added at another level.)
 function Get-HeadingPattern([string]$title) {
-  return '^(#{1,3})\s+' + [regex]::Escape($title) + '(\s|\(|$)'
+  return '^(#{1,3})\s+' + [regex]::Escape($title) + '(\s*\([^)]*\))?\s*$'
+}
+
+# True for a line that opens or closes a code block (``` or ~~~). Lines inside a code block
+# aren't headings, even when they start with "#".
+function Test-Fence([string]$line) {
+  return ($line -match '^\s{0,3}(```|~~~)')
 }
 
 # Find a section in a list of lines.
@@ -194,11 +203,18 @@ function Get-HeadingPattern([string]$title) {
 # (the next heading at the same level or higher, or the end). Returns $null if it isn't there.
 function Find-Section($lines, [string]$title) {
   $pattern = Get-HeadingPattern $title
+  $inCode = $false
   for ($i = 0; $i -lt $lines.Count; $i++) {
-    if ($lines[$i] -match $pattern) {
+    if (Test-Fence $lines[$i]) { $inCode = -not $inCode; continue }
+    if ((-not $inCode) -and $lines[$i] -match $pattern) {
       $level = $Matches[1].Length
       $end = $i + 1
-      while ($end -lt $lines.Count -and $lines[$end] -notmatch ('^#{1,' + $level + '}\s')) { $end++ }
+      $inCode = $false
+      while ($end -lt $lines.Count) {
+        if (Test-Fence $lines[$end]) { $inCode = -not $inCode }
+        elseif ((-not $inCode) -and $lines[$end] -match ('^#{1,' + $level + '}\s')) { break }
+        $end++
+      }
       return @($i, $end)
     }
   }
@@ -212,10 +228,16 @@ function Get-SectionLines($lines, $where) {
   return ,@($lines[$where[0]..$last])
 }
 
-# How many times a section's heading appears.
+# How many times a section's heading appears (outside code blocks).
 function Count-Section($lines, [string]$title) {
   $pattern = Get-HeadingPattern $title
-  return @($lines | Where-Object { $_ -match $pattern }).Count
+  $inCode = $false
+  $count = 0
+  foreach ($l in $lines) {
+    if (Test-Fence $l) { $inCode = -not $inCode; continue }
+    if ((-not $inCode) -and $l -match $pattern) { $count++ }
+  }
+  return $count
 }
 
 function Update-ClaudeMd {
