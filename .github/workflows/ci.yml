@@ -42,6 +42,8 @@ jobs:
 
       - name: Adopt Agent Hub tests
         run: bash tests/adopt-agent-hub.sh
+      - name: Board sync tests
+        run: python3 .github/scripts/test-board-sync.py
 
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty

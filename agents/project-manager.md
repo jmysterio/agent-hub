@@ -83,7 +83,7 @@ Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, 
 
 ## Story status
 
-**One home** _(planned)_: once the board is live (the "Agent Hub stories" board exists and the board sync is built), status lives only on the board. The sync works out each status with the rules below and writes it there; the post reads it from the board, and `stories.md` drops its Status column. Dropping the Status column from each repo's `stories.md` is a manual step, one pull request per repo for my yes, once the board is live. Until then, the column stays and status comes from `stories.md` as below.
+**One home** _(planned)_: once the board is live (the "Agent Hub stories" board exists and the board sync has my token and board link; the sync itself is built, see **Project board**), status lives only on the board. The sync works out each status with the rules below and writes it there; the post reads it from the board, and `stories.md` drops its Status column. Dropping the Status column from each repo's `stories.md` is a manual step, one pull request per repo for my yes, once the board is live. Until then, the column stays and status comes from `stories.md` as below.
 
 A story's status comes from where it lives, not from a word I have to change by hand. Merging is my approval.
 
@@ -106,13 +106,16 @@ These six are the only statuses. There is no `In review`; a build waiting for me
 
 ## Project board
 
-One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows every story and open pull request in the repos above, so I can see it instead of holding the spoken brief in my head. I create the board on github.com; Claude sessions can't create or edit GitHub Projects. Built by the story `docs/requirements/features/project-board.feature`; until it is built and the board exists, this section only describes the target.
+One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows every story and open pull request in the repos above, so I can see it instead of holding the spoken brief in my head. I create the board on github.com; Claude sessions can't create or edit GitHub Projects. The sync is built (story `docs/requirements/features/project-board.feature`), but it changes nothing until I do the setup below.
 
 - **Columns (Status field):** Planning, Backlog, Ready to build, In progress, Review ready, Done. These are the six story statuses in `AGILE-PROCESS.md`; there is no In review.
-- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists and no pull request is open yet (a row that still says `Building` counts as In progress). **Review ready:** built and waiting for my review.
+- **How each column is set:** Planning, Backlog, Ready to build and Done as in **Story status** above. **In progress:** a `feature/<short-name>` branch exists, its row there says In progress, and no pull request is open yet (a row that still says `Building` counts as In progress). A leftover story-writing branch with no such row doesn't count. **Review ready:** built and waiting for my review.
 - **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in Review ready, so their labels (`needs-approval`, `visual-change`, `sensitive-change`, `urgent`) show on the card. Merged or closed ones go to Done.
 - **Who moves the cards:** the board sync in GitHub Actions, run before the daily check, applying the rules in this file. It never deletes a card: a card whose story is gone is listed as missing for me to remove.
-- **In the post:** once the board exists, the stories part (item 4 below) lists only what moved or is new since yesterday, plus what's Review ready, and links to the board. Backlog and Done stay counts.
+- **Where the sync lives:** `.github/workflows/project-board.yml` runs `.github/scripts/board-sync.py` at 5:15 AM Eastern in winter (before the 5:45 AM morning check; the workflow says how to keep it there in summer), and I can run it by hand from the Actions tab ("Board sync", Run workflow). It reads the repos from the **Projects tracked** table above. Its tests: `.github/scripts/test-board-sync.py`.
+- **Setup (mine, once):** make the board with the six Status columns and a text field named Flags; make a classic personal access token with the `project` scope (and `repo`, so it can see the private repos' pull requests) and save it as the `PROJECT_BOARD_TOKEN` secret in this repo; send Claude the board's link, so its number goes in `.github/project-board.json`. Until then, or if the token can't edit the board, the sync changes nothing and its summary says which one is missing.
+- **The sync's summary:** each run keeps a short summary as the artifact `board-sync-summary` on its run (kept 7 days): the board link, cards that moved or are new since the last sync, everything Review ready, cards listed as missing, and any repo it couldn't read. Dan reads the newest one before the post: `gh run list -R jmysterio/agent-hub -w project-board.yml -L 1`, then `gh run download <run id> -R jmysterio/agent-hub -n board-sync-summary`. If it says something is missing, the post says which one. If there's no run from this morning, the post says the board sync didn't run.
+- **In the post:** once the board exists, the stories part (item 4 below) lists only what moved or is new since yesterday, plus what's Review ready, from the sync's summary, and links to the board. Backlog and Done stay counts. Until then, item 4 works as written.
 
 ## What the post contains
 
@@ -186,6 +189,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-16: The board sync is built (`.github/scripts/board-sync.py`, run by `.github/workflows/project-board.yml` before the morning check). It waits for my token and board link; the post reads its summary.
 - 2026-12-16: The post lists each Hyma and release gate pass and fail and each merge by Justin since the last post, with story and project, plus every open `needs-approval` story and pull request with its type label and whether its checks are green (item 3b). From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: The post gets a **Build order** item (4b): Ready to build stories in `priorities.md` order, one line each from the story's `# From:` and `# Why:` lines, suggestions only, and an override line until the file matches. A `needs-approval` pull request is listed again after a day and goes back to Backlog after three, unmerged. Metrics are counted from GitHub and shown in the example. New **Agent review** section: two-week metrics next to the two weeks before, changes as drafts, lessons pruned to 10. Dropping `stories.md`'s Status column is a manual step once the board is live. Dan's model (Sonnet or higher) is in front matter at the top, checked in CI. From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: The backlog line also counts open issues per project and label (`bug`, `process`, `design`, `needs-decision`). From the story `docs/requirements/features/agent-issues.feature`.
