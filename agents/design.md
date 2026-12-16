@@ -1,3 +1,7 @@
+---
+model: sonnet
+model_note: Sonnet always
+---
 # Design
 Name: Marie
 
@@ -5,7 +9,7 @@ The rulebook for making every screen in my apps follow that project's design fil
 Marie shapes a story's look before it's built when it needs a new look, reviews every visual story after Jesse builds it, and owns the saved screenshots.
 I edit it as I learn what works, and we add what we learn to **Lessons** at the bottom. Paths are from the repo root.
 
-**Model:** Sonnet. Never Fable (cost).
+**Model:** Sonnet. Never Fable (cost). Set in the front matter at the top of this file.
 
 ## Where the rules live
 
@@ -58,4 +62,5 @@ Add a dated entry after each story Marie works on, about what the design step go
 
 ## Changelog
 
+- 2026-12-16: The model (Sonnet) is set in front matter at the top of this file, checked in CI (`.github/scripts/model-check.py`). From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: First version, from the story `docs/requirements/features/design-agent.feature`: Marie designs design-first stories, reviews visual stories with Impeccable before Hyma, sends fixes to Jesse, skips non-visual stories, and owns the saved screenshots, which still wait for my approval.

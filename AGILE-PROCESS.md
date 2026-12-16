@@ -19,7 +19,7 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 | **Justin** | Release manager | Cuts release branches, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks with a summary. Merges each checked feature pull request into the release branch with a merge commit (section 5). Gets merge conflicts on open pull requests fixed by Claude (section 7). Never merges into `main`. More jobs may come later. | Haiku; Sonnet only to write a rollback summary |
 | **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
-No agent ever uses the Fable model (cost).
+No agent ever uses the Fable model (cost). Each agent's model is set by family name, with no version number, in the front matter at the top of its rulebook, and a CI check that runs with the Rulebook check (`.github/scripts/model-check.py`, expected models in `.github/models.json`) fails on a wrong or missing model or on Fable.
 
 **Me (product owner):** I say what I want and why, approve stories by merging them, own the order in `priorities.md` (my word overrides it), review every release into `main`, and make the decisions agents flag for me.
 
@@ -40,7 +40,7 @@ Issue (no decision needed) → Okufre writes fix story ─┘
 → release gate checks, then Justin merges it → Justin's release pull request → I merge into main → Done
 ```
 
-**One home for status** _(planned)_: once the "Agent Hub stories" board exists and Dan's board sync is built, the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped. A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays. A story on `main` is approved even if that line still says draft; Jesse sets it to `approved <date it reached main>` when he starts building (`/start-feature`, step 0b).
+**One home for status** _(planned)_: once the board is live (the "Agent Hub stories" board exists and Dan's board sync is built), the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped (a manual follow-up I approve, once the board is live). A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays. A story on `main` is approved even if that line still says draft; Jesse sets it to `approved <date it reached main>` when he starts building (`/start-feature`, step 0b).
 
 Until then, a story's status lives in its repo's `docs/requirements/stories.md`:
 
@@ -63,9 +63,9 @@ These six are the only statuses. There is no "In review".
    - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
    - `# Labels: needs-approval, visual-change` _(planned)_: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
-   - `# Hard: yes` _(planned)_: lets Jesse use Opus.
-   - `# Files:` _(planned)_: files the story expects to touch.
-   - `# From:` and `# Why:` _(planned)_: where it came from and why it's needed.
+   - `# Hard: yes`: lets Jesse use Opus.
+   - `# Files:`: files the story expects to touch; a fourth open story on the same file gives all four a `# Merge after:` line (section 10).
+   - `# From:` and `# Why:`: where it came from and why it's needed, one line each, which Dan reads in the brief.
    - `# From issue: #<n>` _(planned)_: when written from a GitHub issue.
 4. Okufre opens a pull request with the story. **My merge into `main` is my approval.** That includes fix stories written from GitHub issues (my call, 2026-12-15): Okufre opens them in the morning check, Dan reads them to me, I merge them, and they're Ready to build once they reach `main`.
 
@@ -113,7 +113,7 @@ These six are the only statuses. There is no "In review".
 - **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
-- **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
+- **Rollback**: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do (`agents/release-manager.md`, job 8).
 
 ## 9. Issues _(planned)_
 
@@ -127,9 +127,9 @@ These six are the only statuses. There is no "In review".
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
 - **Reported daily, not on Saturday:** every `bug` and `process` issue opened since the last brief is in the next morning brief, with what Okufre did about it (a fix story, or `needs-decision` with its question). Nothing waits for the Saturday review to be reported; that review only looks back over them to improve the agents.
 
-## 10. Limits _(planned)_
+## 10. Limits
 
-- **Work in progress:** up to three open stories may touch the same file. From the fourth, Okufre gives each a merge order so they merge one after another.
+- **Work in progress:** up to three open stories may touch the same file (their `# Files:` lines). From the fourth, Okufre gives each of them a `# Merge after:` line, so they merge one after another in a set order.
 - **No daily cap on stories started** (my call, 2026-12-15): Jesse keeps building Ready to build stories, in order, until the Claude usage limit stops him. He pushes small commits as he goes, each saying what's done and what's next, so a stop partway through leaves the branch pushed, the story In progress, and a note of where he stopped. The next run finishes that story first.
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, its story goes back to Backlog and its pull request stays open but out of the build line; I bring it back whenever I like.

@@ -95,6 +95,14 @@ d="$(make_repo no-title)"
 sed -i '1d' "$d/agents/tester.md"
 expect "a file without a title line fails" fail "$d" "must start with a '# Title' line"
 
+d="$(make_repo front-matter)"
+sed -i '1i ---\nmodel: sonnet\n---' "$d/agents/tester.md"
+expect "front matter before the title passes" pass "$d"
+
+d="$(make_repo front-matter-no-title)"
+sed -i '1s/.*/---\nmodel: sonnet\n---/' "$d/agents/tester.md"
+expect "front matter with no title after it fails" fail "$d" "must start with a '# Title' line"
+
 d="$(make_repo bad-path)"
 printf 'Read `guides/renamed.md` first.\n' >> "$d/agents/tester.md"
 expect "a named path that doesn't exist fails" fail "$d" 'names `guides/renamed.md`'
