@@ -59,6 +59,10 @@ d="$(make_repo fable-note)"
 sed -i 's/^model_note: Haiku always$/model_note: FABLE for big jobs/' "$d/agents/shipper.md"
 expect "Fable anywhere in the front matter fails (any case)" fail "$d" "agents/shipper.md:3: names Fable"
 
+d="$(make_repo affable-note)"
+sed -i 's/^model_note: Haiku always$/model_note: Haiku always, affable tone/' "$d/agents/shipper.md"
+expect "a word that only contains fable (affable) is fine" pass "$d"
+
 d="$(make_repo fable-body)"
 printf 'Never the Fable model.\n' >> "$d/agents/shipper.md"
 expect "\"never Fable\" below the front matter is fine" pass "$d"
