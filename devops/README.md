@@ -5,7 +5,8 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 | Folder | What it is | Where it goes |
 |---|---|---|
 | `template/` | Files copied into each app repo by `/adopt-devops` | Stays here. It's the master copy. |
-| `claude-global/commands/` | `/adopt-devops`, `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
+| `shim/` | The Agent Hub shim that `/adopt-agent-hub` adds to a repo: `AGENT-HUB.md` and a Process section for its `CLAUDE.md` | Stays here. It's the master copy. |
+| `claude-global/commands/` | `/adopt-agent-hub` (replaces `/adopt-devops`), `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
 | `claude-global/claude-md-addition.md` | Two short sections for the global CLAUDE.md: DevOps baseline and Tools | Merged into `~/.claude/CLAUDE.md` |
 | `claude-global/skills/` | Skills kept here as the master copy (`update-tools-list`) | `~/.claude/skills/` |
@@ -73,6 +74,18 @@ The release gate (`template/.github/workflows/release-gate.yml`) merges feature 
 1. **Merge commits only.** Repo → **Settings** → **General** → **Pull Requests**: keep **Allow merge commits** ticked, and untick **Allow squash merging** and **Allow rebase merging**. Then nobody, Claude or you, can squash by mistake.
 2. **Let it open the release PR.** Repo → **Settings** → **Actions** → **General** → **Workflow permissions**: tick **Allow GitHub Actions to create and approve pull requests**. The gate only creates and edits the release PR into `main`. It never approves or merges it.
 3. **Let it read security alerts** (only if the gate says it can't). Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for this repo only, with **Dependabot alerts: Read-only** and nothing else. Save it as the repo secret `RELEASE_GATE_ALERTS_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the gate never merges, because it can't rule out an open alert.
+
+## Agent Hub versions
+
+A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request.
+
+- **Version tags.** When a release or hotfix merges into `main`, `.github/workflows/version-tag.yml` tags it: `v2026.12.15`, then `v2026.12.15b` for a second one that day. Project repos can have the same workflow (`template/.github/workflows/version-tag.yml`).
+- **Update pull requests.** When Agent Hub gets a new tag, `.github/workflows/agent-hub-update.yml` opens a pull request in each repo listed in `.github/agent-hub-repos.json`, changing only the version line in its `AGENT-HUB.md`. Review and merge each one.
+
+To turn update pull requests on (once, on GitHub):
+1. Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for only the repos that use Agent Hub, with **Contents: Read and write** and **Pull requests: Read and write**, and nothing else.
+2. Save it in Agent Hub as the repo secret `AGENT_HUB_UPDATE_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the workflow changes nothing and says so in its run summary.
+3. Add each repo, like `"jmysterio/kaizen"`, to `.github/agent-hub-repos.json` once its shim pull request has merged. Give the token access to it too.
 
 ## Paths
 `/adopt-devops` looks for the template at `~/Documents/Repositories/agent-hub/devops/template`. If your Documents folder is under OneDrive, change that line in `~/.claude/commands/adopt-devops.md`.

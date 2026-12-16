@@ -108,7 +108,7 @@ a_fourth_story_on_the_same_file_gets_a_merge_order() {
 }
 
 justin_suggests_a_rollback() {
-  need_in "$justin" "## Jobs" '^8\. \*\*Suggest a rollback\.\*\*' 'job 8, Suggest a rollback'
+  need_in "$justin" "## Jobs" '^9\. \*\*Suggest a rollback\.\*\*' 'job 9, Suggest a rollback'
   need_in "$justin" "## Jobs" 'revert pull request into `main`' 'a revert pull request into main'
   local part
   for part in 'What happened' 'What broke' 'Why roll back' 'What the rollback will do'; do
