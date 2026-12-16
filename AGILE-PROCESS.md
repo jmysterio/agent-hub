@@ -61,7 +61,7 @@ These six are the only statuses. There is no "In review".
 2. Interview first: Okufre's five questions, then Marie's five when it has a screen (`agents/solution-architect.md` and `agents/design.md`, **The interview**), skipping any my request already answers. Then draft, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
-   - `# Labels: needs-approval, visual-change` _(planned)_: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
+   - `# Labels: needs-approval, visual-change`: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
    - `# Hard: yes` _(planned)_: lets Jesse use Opus.
    - `# Files:` _(planned)_: files the story expects to touch.
@@ -92,11 +92,11 @@ These six are the only statuses. There is no "In review".
 7. **Dan** is told every time Hyma or the release gate passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
 8. Phone apps still get my own phone check on visual changes.
 
-## 6. The two loops and the retry cap _(planned)_
+## 6. The two loops and the retry cap
 
-- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch. The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
-- **Retry cap:** after two failed fixes, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
-- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment), the reason goes to Okufre, who updates the story. If I give no reason, Claude asks me why first.
+- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch and pull request (`agents/developer.md`, **When a check fails**). The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
+- **Retry cap:** Jesse gets two fixes and counts them on the pull request. If the check fails a third time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
+- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment, word for word), the reason goes to Okufre, who updates the story (`agents/solution-architect.md`, **When I reject a pull request**). If I give no reason, Claude asks me why first.
 
 ## 7. Release and versioning
 
@@ -110,9 +110,9 @@ These six are the only statuses. There is no "In review".
 ## 8. Hotfixes and rollbacks
 
 - **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
-- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next; `agents/developer.md`, **Urgent bugs**). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
-- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
+- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, Justin merges `main` into the open release branch so the fix isn't lost (`agents/release-manager.md`, job 8).
 - **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
 
 ## 9. Issues _(planned)_
@@ -133,7 +133,7 @@ These six are the only statuses. There is no "In review".
 - **No daily cap on stories started** (my call, 2026-12-15): Jesse keeps building Ready to build stories, in order, until the Claude usage limit stops him. He pushes small commits as he goes, each saying what's done and what's next, so a stop partway through leaves the branch pushed, the story In progress, and a note of where he stopped. The next run finishes that story first.
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, its story goes back to Backlog and its pull request stays open but out of the build line; I bring it back whenever I like.
-- **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Agents without a rulebook yet (Jesse, Hyma, Marie) add theirs to `guides/playbook.md`, starting the title with their name. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned.
+- **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned.
 
 ## 11. Rhythm
 
