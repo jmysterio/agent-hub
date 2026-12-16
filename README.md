@@ -77,7 +77,7 @@ One story from intent or issue to Done, with its board status, labels and the st
 ```mermaid
 flowchart TD
   A["💡 Intent from me"] --> O["Okufre · solution architect writes the story<br/><b>Planning</b>"]
-  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it the day it opens:<br/>needs a decision?"}
+  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it in the next morning check:<br/>needs a decision?"}
   R -- "yes" --> ND["label: needs-decision<br/>⏸ waits for me"]
   ND -- "I decide" --> O
   R -- "no" --> FX["Okufre writes a fix story<br/><b>Ready to build</b>"]
@@ -123,7 +123,7 @@ flowchart TB
   ME(["👤 Me · product owner<br/>approve stories · set the order · merge into main · make decisions"])
   PRI[("priorities.md<br/>the order of work")]
 
-  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review the same day, merge order"]
+  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review by the next morning, merge order"]
   PM["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
   JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]

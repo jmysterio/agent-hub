@@ -8,8 +8,8 @@
 # Assumptions: the release gate's checks are the release gate's existing checks plus three new ones: Hyma passed the story, the daily cap of ten, and the
 #   three-stories-per-file limit (Okufre's merge order). The gate already checks a release/* base, green CI, up to date with no conflicts,
 #   merge commits, an approved story, a code review comment, listed tests and Dependabot alerts; those stay as they are.
-#   Two changes to existing gate checks: the base must be the open release branch (today's), not any release/* branch; and a fix story with
-#   "# From issue: #<n>" on an issue without the needs-decision label counts as approved without being on main (the handoff I agreed to).
+#   One change to existing gate checks: the base must be the open release branch (today's), not any release/* branch. A fix story with
+#   "# From issue: #<n>" is approved only once it's on main, like any story (my call, Dec 15 2026: I review and merge Okufre's issue stories).
 #   Labels: every such change gets "needs-approval" plus a type label, "visual-change" or "sensitive-change" (both if it's both).
 #   Okufre adds "# Labels: needs-approval, visual-change" (or sensitive-change) to a story tagged visual or naming anything on the sensitive list;
 #   The release gate adds the same GitHub labels to its PR, and to any PR whose changed files hit the visual or sensitive list even if the story didn't say so.
@@ -62,10 +62,10 @@ Feature: Merge checks before a feature reaches the release branch
     When the release gate runs
     Then the base check fails and nothing merges
 
-  Scenario: Issue fix story counts as approved
-    Given a feature built from a story with "# From issue: #<n>", and issue #<n> has no needs-decision label
+  Scenario: Issue fix story waits for approval like any story
+    Given a feature built from a story with "# From issue: #<n>" that isn't on main yet
     When the release gate runs
-    Then the approved-story check passes even though the story isn't on main yet
+    Then the approved-story check fails and the feature waits for me, as for any story
 
   Scenario: Dan hears about every pass, fail and merge
     Given Hyma or the release gate passed or failed a story, or Justin merged a feature, since the last brief

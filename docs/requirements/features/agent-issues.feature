@@ -45,7 +45,7 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
 
   Scenario: Okufre turns an issue into a story
     Given a new labeled issue that needs no decision from me
-    When Okufre (solution architect) reviews it, the day it opens
+    When Okufre (solution architect) reviews it in the next morning check
     Then a story with a proposed solution is written, starting "# From issue: #<n>"
     And it waits for my review like any story, and Jesse builds it once it reaches main
     And the issue gets a comment linking the story
