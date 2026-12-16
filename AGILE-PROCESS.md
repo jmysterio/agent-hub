@@ -40,7 +40,7 @@ Issue (no decision needed) → Okufre writes fix story ─┘
 → release gate checks, then Justin merges it → Justin's release pull request → I merge into main → Done
 ```
 
-**One home for status** _(planned)_: once the "Agent Hub stories" board exists and Dan's board sync is built, the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped. A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays. A story on `main` is approved even if that line still says draft; Jesse sets it to `approved <date it reached main>` when he starts building (`/start-feature`, step 0b).
+**One home for status** _(planned)_: once the "Agent Hub stories" board exists and Dan's board sync is set up (the sync is built, `.github/workflows/project-board.yml`, and waits for my token and board link), the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped. A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays. A story on `main` is approved even if that line still says draft; Jesse sets it to `approved <date it reached main>` when he starts building (`/start-feature`, step 0b).
 
 Until then, a story's status lives in its repo's `docs/requirements/stories.md`:
 
@@ -50,7 +50,7 @@ Until then, a story's status lives in its repo's `docs/requirements/stories.md`:
 | Backlog | Approved but parked by me. | Me (the only manual status) |
 | Ready to build | Approved (merged into `main`), not started. | Comes from the merge |
 | In progress | Being built right now on its feature branch; no pull request yet, not ready for my review. | Jesse (row word, set when work starts; old rows may say "Building") |
-| Review ready | Built and waiting for my review: its pull request is open, or it's merged into the release branch but not yet into `main`. | Jesse, in the same push that opens the pull request (until the board sync is built) |
+| Review ready | Built and waiting for my review: its pull request is open, or it's merged into the release branch but not yet into `main`. | Jesse, in the same push that opens the pull request (until the board is live) |
 | Done | Released: the release with it reached `main`. | Justin |
 
 These six are the only statuses. There is no "In review".
