@@ -5,6 +5,8 @@ argument-hint: what the feature should do
 
 Feature request: $ARGUMENTS
 
+Jesse (developer) runs these steps; in Agent Hub his rulebook is `agents/developer.md`.
+
 ## 0. Are we in a session?
 You should be on a `release/...` branch. If not, run the `/start-session` steps first. If no release branch is open, cut `release/<today>` from `origin/main` and push it with `-u`.
 

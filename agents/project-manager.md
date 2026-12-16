@@ -1,4 +1,5 @@
 # Project manager
+Name: Dan
 
 The rulebook for my daily project check. Claude reads this file before each morning post.
 I edit it whenever the post is off, and we add what we learn to **Lessons** at the bottom.
