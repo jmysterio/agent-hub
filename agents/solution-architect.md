@@ -90,7 +90,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Status: draft
 # Epic: <epic name, or none>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
-# Labels: needs-approval, visual-change   (a visual story only; leave the line out otherwise)
+# Labels: needs-approval, visual-change   (a visual story; sensitive-change instead, or as well, when it names something on the sensitive list; leave the line out otherwise)
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
 # Branch: <from the project's DEVOPS.md; see the DevOps check>
@@ -212,7 +212,7 @@ Skip this stage for a normal feature in an existing project.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
 - **Small slices** (my call, 2026-12-15). Every story is one small slice of the work: it can be built, tested and merged on its own, and the app still works after it merges. Bigger work becomes several small stories in build order, never one big story. If a story needs more than one session for Jesse to build or Hyma to check, split it.
-- **Every story is tagged visual or not.** Each story gets a `# Visual: yes` or `# Visual: no` line: yes when building it changes a file on the repo's visual list (`visual_paths` in `.github/release-gate.json`, the list the release gate uses). A visual story also gets `# Labels: needs-approval, visual-change`, goes to Marie for a design review after Jesse builds it (`agents/design.md`), and waits for my approval. A `# Visual: no` story skips Marie.
+- **Every story is tagged visual or not.** Each story gets a `# Visual: yes` or `# Visual: no` line: yes when building it changes a file on the repo's visual list (`visual_paths` in `.github/release-gate.json`, the list the release gate uses). A visual story also gets `# Labels: needs-approval, visual-change`, goes to Marie for a design review after Jesse builds it (`agents/design.md`), and waits for my approval. A `# Visual: no` story skips Marie. A story that names anything on the sensitive list gets `sensitive-change` on its `# Labels:` line (`# Labels: needs-approval, sensitive-change`, or all three when it's both); the release gate puts the same labels on its pull request.
 - **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
 - **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
@@ -228,6 +228,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-16: A story that names anything on the sensitive list gets `# Labels: needs-approval, sensitive-change` (all three labels when it's visual too); the release gate puts the same labels on its pull request. From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: Every story gets a `# Visual: yes` or `# Visual: no` line, and a visual story gets `# Labels: needs-approval, visual-change`, so it goes to Marie (`agents/design.md`). From the story `docs/requirements/features/design-agent.feature`.
 - 2026-12-15: My call (voice): every story-only or docs-only pull request gets the `user story` label. No daily cap on stories written from issues; stop at the usage limit.
 - 2026-12-15: My call (voice): a feature that needs four or more stories is an epic; its stories share `# Epic: <name>` and come in build order. Fewer than four stays plain stories.
