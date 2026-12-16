@@ -24,4 +24,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Ready to build | 2026-12-15 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
-| Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Ready to build | 2026-12-16 |
+| Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | In progress | 2026-12-16 |
