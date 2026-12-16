@@ -1,0 +1,50 @@
+# Board sync: keeps the "Agent Hub stories" board (GitHub Projects) in step with every story and
+# open pull request in the repos in Dan's "Projects tracked" table. The rules are in
+# agents/project-manager.md ("Story status" and "Project board"); the code is .github/scripts/board-sync.py.
+# It never deletes a card. Until the owner saves PROJECT_BOARD_TOKEN and the board number in
+# .github/project-board.json, it changes nothing and its summary says what's missing.
+name: Board sync
+
+on:
+  schedule:
+    # Cron here is UTC. 10:15 UTC = 5:15 AM Eastern Standard Time (November to March): 30 minutes
+    # before Dan's morning session (5:45 AM) and 50 before the daily project check (6:05 AM),
+    # since GitHub can start scheduled runs late when it's busy.
+    # In Daylight Time (March to November) it runs at 6:15 AM Eastern.
+    # Change to "15 9 * * *" in March, when the daily check moves to "5 10 * * *".
+    - cron: "15 10 * * *"
+  workflow_dispatch: # "Run workflow" button on the Actions tab, to sync by hand
+
+# GITHUB_TOKEN only reads this repo's code. The board is edited with PROJECT_BOARD_TOKEN.
+permissions:
+  contents: read
+
+concurrency:
+  group: board-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Sync the board
+        env:
+          # Classic token the owner makes, with the project scope (and repo, for the private repos).
+          # Empty until saved: the sync then changes nothing and says so.
+          PROJECT_BOARD_TOKEN: ${{ secrets.PROJECT_BOARD_TOKEN }}
+          # Reads the repos: the daily check's read-only token, else this repo's own token.
+          GH_TOKEN: ${{ secrets.PROJECT_CHECK_TOKEN || github.token }}
+        run: python3 .github/scripts/board-sync.py --out board-sync-summary.md
+
+      # Dan reads this before the morning post (agents/project-manager.md, "Project board").
+      - name: Keep the summary for Dan
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: board-sync-summary
+          path: board-sync-summary.md
+          retention-days: 7
+          if-no-files-found: warn

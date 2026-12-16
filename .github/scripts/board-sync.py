@@ -1,0 +1,472 @@
+#!/usr/bin/env python3
+"""Board sync: keeps the "Agent Hub stories" GitHub Projects board in step with every story and
+open pull request in the repos in Dan's "Projects tracked" table (agents/project-manager.md).
+
+- One card per story, titled "<project>: <story>", linking to its .feature file, in the column
+  Dan's "Story status" rules give it, with a Flags field from the story's "# Labels:" line.
+- Open pull requests go on as themselves, in Review ready, with their labels in Flags.
+  Merged or closed ones move to Done.
+- Never deletes a card. A card whose story is gone is listed as missing, for the owner to remove.
+- If the board link (.github/project-board.json) or the PROJECT_BOARD_TOKEN secret is missing,
+  or the token can't edit the board, it changes nothing and the summary says which one.
+
+Writes a short summary (what moved, what's new, what's Review ready, the board link) to --out
+and to the run page. Dan reads it before the morning post.
+Used by .github/workflows/project-board.yml. Tests: .github/scripts/test-board-sync.py (offline).
+Plain Python, no packages, no Claude.
+
+Usage: python3 .github/scripts/board-sync.py [--out board-sync-summary.md]
+Env: PROJECT_BOARD_TOKEN (edits the board), GH_TOKEN (reads the repos; falls back to the board token).
+"""
+import json
+import os
+import re
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+
+STATUSES = ["Planning", "Backlog", "Ready to build", "In progress", "Review ready", "Done"]
+STORIES = "docs/requirements/stories.md"
+KEY = re.compile(r"^Board key: (\S+)$", re.M)
+
+
+class ReadError(Exception):
+    """A repo or file couldn't be read."""
+
+
+# ---------- reading the markdown ----------
+
+def parse_projects_table(text):
+    """Dan's "Projects tracked" table -> [(project name, "owner/repo")], in table order."""
+    part = text.split("## Projects tracked", 1)[-1].split("\n## ", 1)[0]
+    out = []
+    for line in part.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) < 2 or cells[0] in ("Project", "") or set(cells[0]) <= set("-: "):
+            continue
+        repo = re.search(r"`([\w.-]+/[\w.-]+)`", cells[1])
+        if repo:
+            out.append((re.sub(r"\s*\(.*\)\s*$", "", cells[0]), repo.group(1)))
+    return out
+
+
+def parse_story_rows(text):
+    """A stories.md table -> [{story, file, status}], in row order. Files starting with _ are examples."""
+    rows = []
+    for line in (text or "").splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if not line.strip().startswith("|") or len(cells) < 5:
+            continue
+        story, _, path, status = cells[:4]
+        if story == "Story" or set(story) <= set("-: ") or "/_" in path or not path:
+            continue
+        rows.append({"story": story, "file": path, "status": status})
+    return rows
+
+
+def parse_labels(feature_text):
+    m = re.search(r"^# Labels:(.*)$", feature_text or "", re.M)
+    return [x.strip() for x in m.group(1).split(",") if x.strip()] if m else []
+
+
+def short_name(path):
+    return os.path.basename(path).removesuffix(".feature")
+
+
+def card_body(repo, ref, path):
+    return (f"Story file: [{path}](https://github.com/{repo}/blob/{ref}/{path})\n\n"
+            f"Kept by the board sync (.github/scripts/board-sync.py). Don't edit the line below.\n"
+            f"Board key: {repo}:{path}")
+
+
+# ---------- working out each story's status (agents/project-manager.md, "Story status") ----------
+
+def norm(word):
+    return "In progress" if word == "Building" else word
+
+
+def collect(project, repo, gh):
+    """Read one repo. Returns (story cards, pull request cards). Raises ReadError."""
+    branches = gh.branches(repo)
+    releases = sorted(b for b in branches if b.startswith("release/"))
+    main_ref = "main" if "main" in branches else (releases[-1] if releases else None)
+    release = releases[-1] if releases and releases[-1] != main_ref else None
+    prs = gh.open_prs(repo)
+    rows_cache = {}
+
+    def rows(ref):
+        if ref not in rows_cache:
+            rows_cache[ref] = {r["file"]: r for r in parse_story_rows(gh.file(repo, ref, STORIES))}
+        return rows_cache[ref]
+
+    main = rows(main_ref) if main_ref else {}
+    rel = rows(release) if release else {}
+    pr_by_head = {p["head_ref"]: p for p in prs}
+    cards = []
+    for path, row in main.items():
+        m = norm(row["status"])
+        short = short_name(path)
+        branch = "feature/" + short
+        ref = main_ref
+        if m in ("Backlog", "Done"):
+            status = m
+        elif branch in pr_by_head:
+            status, ref = "Review ready", pr_by_head[branch]["head_sha"]
+        elif (r := norm(rel.get(path, {}).get("status", ""))) in ("In progress", "Review ready", "Done") and r != m:
+            status, ref = "Review ready", release
+        elif m == "In progress":
+            status = "In progress"
+        elif branch in branches and norm(rows(branch).get(path, {}).get("status", "")) in ("In progress", "Review ready"):
+            status, ref = "In progress", branch
+        else:
+            status = "Ready to build"
+        cards.append(story_card(project, repo, row, status, ref, gh))
+    # Planning: on the open release branch or in an open pull request, but not on main yet.
+    seen = set(main)
+    for ref in ([release] if release else []) + [p["head_sha"] for p in prs]:
+        for path, row in rows(ref).items():
+            if path not in seen:
+                seen.add(path)
+                cards.append(story_card(project, repo, row, "Planning", ref, gh))
+    # Links use branch names, not commit ids, so they stay readable.
+    names = {p["head_sha"]: p["head_ref"] for p in prs}
+    for c in cards:
+        c["body"] = card_body(repo, names.get(c["ref"], c["ref"]), c["file"])
+    pr_cards = [{"kind": "pr", "key": p["url"], "node_id": p["node_id"], "title": f"{project}: #{p['number']} {p['title']}",
+                 "status": "Review ready", "flags": ", ".join(p["labels"])} for p in prs]
+    return cards, pr_cards
+
+
+def story_card(project, repo, row, status, ref, gh):
+    return {"kind": "draft", "key": f"{repo}:{row['file']}", "title": f"{project}: {row['story']}",
+            "file": row["file"], "ref": ref, "status": status,
+            "flags": ", ".join(parse_labels(gh.file(repo, ref, row["file"])))}
+
+
+# ---------- comparing with the board ----------
+
+def item_key(item):
+    if item["kind"] == "pr":
+        return item.get("pr_url")
+    m = KEY.search(item.get("body") or "")
+    return m.group(1) if m else None
+
+
+def plan(wanted, board_items, unread_repos):
+    """What to change. Nothing here deletes: cards with no story are only listed as missing."""
+    on_board = {}
+    for item in board_items:
+        k = item_key(item)
+        if k and k not in on_board:
+            on_board[k] = item
+    new, moved, edits, missing = [], [], [], []
+    for card in wanted:
+        item = on_board.get(card["key"])
+        if item is None:
+            new.append(card)
+            continue
+        if item.get("status") != card["status"]:
+            moved.append((item, card, item.get("status") or "no column"))
+        if card["kind"] == "draft" and (item.get("title") != card["title"] or item.get("body") != card["body"]):
+            edits.append(("draft", item, card))
+        if (item.get("flags") or "") != card["flags"]:
+            edits.append(("flags", item, card))
+    wanted_keys = {c["key"] for c in wanted}
+    for item in board_items:
+        k = item_key(item)
+        if not k or k in wanted_keys:
+            continue
+        if item["kind"] == "pr":
+            if item.get("pr_state") in ("MERGED", "CLOSED") and item.get("status") != "Done":
+                card = {"kind": "pr", "key": k, "title": f"{item.get('title') or 'Pull request'} ({k})", "status": "Done"}
+                moved.append((item, card, item.get("status") or "no column"))
+            continue
+        if any(k.startswith(r + ":") for r in unread_repos):
+            continue  # its repo couldn't be read today, so we can't say it's gone
+        missing.append(item.get("title") or k)
+    return new, moved, edits, missing
+
+
+def apply(board, project, new, moved, edits):
+    opts = project["fields"]["Status"]["options"]
+    flags = project["fields"]["Flags"]["id"]
+    for card in new:
+        if card["kind"] == "pr":
+            item_id = board.add_pr(card["node_id"], card["key"])
+        else:
+            item_id = board.add_draft(card["title"], card["body"])
+        board.set_status(item_id, opts[card["status"]])
+        if card["flags"]:
+            board.set_text(item_id, flags, card["flags"])
+    for item, card, _ in moved:
+        board.set_status(item["id"], opts[card["status"]])
+    for what, item, card in edits:
+        if what == "draft":
+            board.update_draft(item["draft_id"], card["title"], card["body"])
+        else:
+            board.set_text(item["id"], flags, card["flags"])
+
+
+# ---------- the whole run ----------
+
+def setup_problems(config, token):
+    out = []
+    if not config.get("board_number"):
+        out.append("the board link (board_number in .github/project-board.json is empty)")
+    if not token:
+        out.append("the PROJECT_BOARD_TOKEN secret")
+    return out
+
+
+def board_problems(project, number):
+    if project is None:
+        return [f"the board: couldn't find board {number} for this owner (or PROJECT_BOARD_TOKEN can't see it)"]
+    out = []
+    if not project["can_edit"]:
+        out.append("edit rights: PROJECT_BOARD_TOKEN can't edit the board (it needs the project scope)")
+    status = project["fields"].get("Status")
+    lacking = [s for s in STATUSES if not status or s not in status["options"]]
+    if lacking:
+        out.append("Status columns on the board: " + ", ".join(lacking))
+    if "Flags" not in project["fields"]:
+        out.append("a text field named Flags on the board")
+    return out
+
+
+def nothing_changed(now, problems):
+    return (f"## Board sync, {now}\n\nNothing changed. Missing: " + "; ".join(problems) + ".\n\n"
+            "The owner adds what's missing (agents/project-manager.md, \"Project board\"), then runs "
+            "the sync again from the Actions tab.\n")
+
+
+def sync(config, token, projects, gh, open_board, now):
+    """Returns (summary markdown, exit code)."""
+    problems = setup_problems(config, token)
+    if problems:
+        return nothing_changed(now, problems), 0
+    board = open_board(config["owner"], config["board_number"], token)
+    project = board.load()
+    problems = board_problems(project, config["board_number"])
+    if problems:
+        return nothing_changed(now, problems), 0
+    wanted, unread = [], []
+    for name, repo in projects:
+        try:
+            cards, pr_cards = collect(name, repo, gh)
+        except ReadError as e:
+            unread.append(repo)
+            print(f"::warning::couldn't read {repo}: {e}", file=sys.stderr)
+            continue
+        wanted += cards + pr_cards
+    new, moved, edits, missing = plan(wanted, project["items"], unread)
+    apply(board, project, new, moved, edits)
+    return summary(now, project["url"], new, moved, missing, unread, wanted), 0
+
+
+def summary(now, url, new, moved, missing, unread, wanted):
+    out = [f"## Board sync, {now}", "", f"Board: {url}", ""]
+    if moved:
+        out += ["**Moved**", ""] + [f"- {c['title']}: {old} -> {c['status']}" for _, c, old in moved] + [""]
+    if new:
+        out += ["**New**", ""] + [f"- {c['title']} ({c['status']})" for c in new] + [""]
+    if not moved and not new:
+        out += ["No cards moved and none are new since the last sync.", ""]
+    ready = [c for c in wanted if c["status"] == "Review ready"]
+    out += ["**Review ready** (waits on you)", ""]
+    out += [f"- {c['title']}" + (f" ({c['key']})" if c["kind"] == "pr" else "") for c in ready] or ["- None."]
+    out.append("")
+    if missing:
+        out += ["**Missing** (card left on the board, its story is gone; remove it yourself)", ""]
+        out += [f"- {t}" for t in missing] + [""]
+    if unread:
+        out += ["**Couldn't read** (their cards were left as they are): " + ", ".join(unread), ""]
+    return "\n".join(out)
+
+
+# ---------- the GitHub layer (the tests replace these with fixtures) ----------
+
+API = "https://api.github.com"
+
+
+def request(url, token, data=None):
+    req = urllib.request.Request(url, data=json.dumps(data).encode() if data is not None else None,
+                                 headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
+                                          "User-Agent": "agent-hub-board-sync"})
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        link = resp.headers.get("Link", "")
+        return json.load(resp), link
+
+
+class GitHub:
+    """Read-only REST calls for the repos."""
+
+    def __init__(self, token):
+        self.token = token
+
+    def _all(self, url):
+        out = []
+        while url:
+            try:
+                page, link = request(url, self.token)
+            except urllib.error.URLError as e:
+                raise ReadError(f"{url}: {e}") from e
+            out += page
+            m = re.search(r'<([^>]+)>;\s*rel="next"', link)
+            url = m.group(1) if m else None
+        return out
+
+    def branches(self, repo):
+        return [b["name"] for b in self._all(f"{API}/repos/{repo}/branches?per_page=100")]
+
+    def open_prs(self, repo):
+        return [{"number": p["number"], "title": p["title"], "url": p["html_url"], "node_id": p["node_id"],
+                 "head_ref": p["head"]["ref"], "head_sha": p["head"]["sha"],
+                 "labels": [lb["name"] for lb in p["labels"]], "draft": p.get("draft", False)}
+                for p in self._all(f"{API}/repos/{repo}/pulls?state=open&per_page=100")]
+
+    def file(self, repo, ref, path):
+        url = f"{API}/repos/{repo}/contents/{path}?ref={urllib.request.quote(ref, safe='')}"
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token}",
+                                                   "Accept": "application/vnd.github.raw+json",
+                                                   "User-Agent": "agent-hub-board-sync"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return resp.read().decode("utf-8")
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                return None
+            raise ReadError(f"{repo} {path}@{ref}: {e}") from e
+        except urllib.error.URLError as e:
+            raise ReadError(f"{repo} {path}@{ref}: {e}") from e
+
+
+ITEM_FIELDS = """id
+  status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+  flags: fieldValueByName(name: "Flags") { ... on ProjectV2ItemFieldTextValue { text } }
+  content { __typename
+    ... on DraftIssue { id title body }
+    ... on PullRequest { url state title } }"""
+
+LOAD = """query($login: String!, $number: Int!, $cursor: String) {
+  user(login: $login) { projectV2(number: $number) { id url title viewerCanUpdate
+    fields(first: 50) { nodes {
+      ... on ProjectV2FieldCommon { id name }
+      ... on ProjectV2SingleSelectField { options { id name } } } }
+    items(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { %s } } } } }""" % ITEM_FIELDS
+
+
+class Board:
+    """The Projects v2 board, through GraphQL with PROJECT_BOARD_TOKEN."""
+
+    def __init__(self, owner, number, token):
+        self.owner, self.number, self.token = owner, number, token
+        self.id = self.status_field = None
+
+    def gql(self, query, **variables):
+        try:
+            data, _ = request(f"{API}/graphql", self.token, {"query": query, "variables": variables})
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                return {"errors": [{"type": "FORBIDDEN", "message": str(e)}]}
+            raise
+        return data
+
+    def load(self):
+        items, cursor, project = [], None, None
+        while True:
+            data = self.gql(LOAD, login=self.owner, number=int(self.number), cursor=cursor)
+            project = ((data.get("data") or {}).get("user") or {}).get("projectV2")
+            if project is None:
+                return None
+            for node in project["items"]["nodes"]:
+                items.append(to_item(node))
+            page = project["items"]["pageInfo"]
+            if not page["hasNextPage"]:
+                break
+            cursor = page["endCursor"]
+        self.id = project["id"]
+        fields = {}
+        for f in project["fields"]["nodes"]:
+            if "name" in f:
+                fields[f["name"]] = {"id": f["id"], "options": {o["name"]: o["id"] for o in f.get("options") or []}}
+        self.status_field = fields.get("Status", {}).get("id")
+        return {"id": project["id"], "url": project["url"], "title": project["title"],
+                "can_edit": project["viewerCanUpdate"], "fields": fields, "items": items}
+
+    def mutate(self, query, **variables):
+        data = self.gql(query, **variables)
+        if data.get("errors"):
+            raise RuntimeError(f"board change failed: {data['errors']}")
+        return data["data"]
+
+    def add_draft(self, title, body):
+        q = """mutation($p: ID!, $t: String!, $b: String!) {
+          addProjectV2DraftIssue(input: {projectId: $p, title: $t, body: $b}) { projectItem { id } } }"""
+        return self.mutate(q, p=self.id, t=title, b=body)["addProjectV2DraftIssue"]["projectItem"]["id"]
+
+    def add_pr(self, node_id, url):
+        q = """mutation($p: ID!, $c: ID!) {
+          addProjectV2ItemById(input: {projectId: $p, contentId: $c}) { item { id } } }"""
+        return self.mutate(q, p=self.id, c=node_id)["addProjectV2ItemById"]["item"]["id"]
+
+    def update_draft(self, draft_id, title, body):
+        q = """mutation($d: ID!, $t: String!, $b: String!) {
+          updateProjectV2DraftIssue(input: {draftIssueId: $d, title: $t, body: $b}) { draftIssue { id } } }"""
+        self.mutate(q, d=draft_id, t=title, b=body)
+
+    def set_status(self, item_id, option_id):
+        q = """mutation($p: ID!, $i: ID!, $f: ID!, $o: String!) {
+          updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f,
+            value: {singleSelectOptionId: $o}}) { projectV2Item { id } } }"""
+        self.mutate(q, p=self.id, i=item_id, f=self.status_field, o=option_id)
+
+    def set_text(self, item_id, field_id, text):
+        q = """mutation($p: ID!, $i: ID!, $f: ID!, $t: String!) {
+          updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f,
+            value: {text: $t}}) { projectV2Item { id } } }"""
+        self.mutate(q, p=self.id, i=item_id, f=field_id, t=text)
+
+
+def to_item(node):
+    content = node.get("content") or {}
+    kind = {"DraftIssue": "draft", "PullRequest": "pr"}.get(content.get("__typename"), "other")
+    return {"id": node["id"], "kind": kind, "status": (node.get("status") or {}).get("name"),
+            "flags": (node.get("flags") or {}).get("text") or "", "title": content.get("title"),
+            "body": content.get("body"), "draft_id": content.get("id") if kind == "draft" else None,
+            "pr_url": content.get("url"), "pr_state": content.get("state")}
+
+
+def open_board(owner, number, token):
+    return Board(owner, number, token)
+
+
+def main(argv):
+    out = "board-sync-summary.md"
+    if "--out" in argv:
+        out = argv[argv.index("--out") + 1]
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    with open(os.path.join(root, ".github", "project-board.json"), encoding="utf-8") as f:
+        config = json.load(f)
+    with open(os.path.join(root, "agents", "project-manager.md"), encoding="utf-8") as f:
+        projects = parse_projects_table(f.read())
+    token = os.environ.get("PROJECT_BOARD_TOKEN", "")
+    gh = GitHub(os.environ.get("GH_TOKEN") or token)
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    try:
+        text, code = sync(config, token, projects, gh, open_board, now)
+    except Exception as e:  # noqa: BLE001 - say so in the summary, then fail the run
+        text, code = f"## Board sync, {now}\n\nThe sync stopped partway: {type(e).__name__}: {e}\n", 1
+    if text.startswith(f"## Board sync, {now}\n\nNothing changed"):
+        print("::warning::Board sync changed nothing: setup is missing. See the run summary.")
+    with open(out, "w", encoding="utf-8") as f:
+        f.write(text)
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+            f.write(text)
+    print(text)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
