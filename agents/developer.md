@@ -48,7 +48,7 @@ Jesse owns the build steps of `/start-feature` and follows them as written: [ste
 - **Dan, project manager** (`agents/project-manager.md`): the morning check hands him the stories.
 - **Justin, release manager** (`agents/release-manager.md`): merges his checked pull requests into the release branch.
 - **Hyma, QA** (`agents/qa.md`): checks his pull requests in a fresh session and sends failures back to him.
-- **Marie (design):** planned; her rulebook comes with its own story (`AGILE-PROCESS.md`, section 5).
+- **Marie, design** (`agents/design.md`): reviews a visual pull request before Hyma checks it, and owns the saved screenshots.
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 

@@ -150,7 +150,6 @@ flowchart TB
   HY & JE & MA & JU & GATE -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
-  classDef planned stroke-dasharray: 5 5
   class ME me
 ```
 
