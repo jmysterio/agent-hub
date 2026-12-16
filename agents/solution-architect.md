@@ -42,7 +42,7 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 6. **Mark your guesses.** Every assumption in the story is written as your call, not mine, so a guess never reads as something I agreed to.
 7. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
 8. **Run the DevOps check** below.
-9. **Show it to me** in a pull request, with your assumptions and anything on the sensitive list. While it's on a branch, the story is in Planning.
+9. **Show it to me** in a pull request labeled `user story`, with your assumptions and anything on the sensitive list. While it's on a branch, the story is in Planning.
 10. **My merge is my yes.** Once the story is merged into `main`, it's Ready to build, unless I asked for it to wait: then its row says `Backlog`. Nobody changes a status by hand for this. The project manager lists it in my daily brief. The build follows `/start-feature`.
 
 ## Where stories live
@@ -222,6 +222,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): every story-only or docs-only pull request gets the `user story` label. No daily cap on stories written from issues; stop at the usage limit.
 - 2026-12-15: My call (voice): a feature that needs four or more stories is an epic; its stories share `# Epic: <name>` and come in build order. Fewer than four stays plain stories.
 - 2026-12-15: My call (voice): stories are small, iterative slices, each built, tested and merged on its own; bigger work is split into several stories in build order.
 - 2026-12-15: My call (voice): stories that need a new look get `# Design first: yes`, so Marie designs before Jesse builds on the same branch; they take turns so there are no merge conflicts.

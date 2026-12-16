@@ -60,7 +60,7 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
     Given an open issue I opened that has no story and no "needs-decision" label
     When the daily project check runs in the morning
     Then Okufre writes its story first, with no code, on its own feature/issue-<n> branch
-    And a pull request into the open release branch says "Story for #<n>", is labeled "needs-approval" and waits for me to merge it
+    And a pull request into the open release branch says "Story for #<n>", is labeled "needs-approval" and "user story" and waits for me to merge it
     And the issue gets its link
     And Dan reads me its story and every scenario word for word in the morning brief
     And an issue opened by anyone else is listed in the brief and not written up
