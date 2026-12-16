@@ -44,7 +44,11 @@ Those files win over this one. Link to them; never copy their rules in here, so 
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Add a dated entry when a release goes wrong or I change how I want it.
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when a release goes wrong or I change how I want it.
+
+### 2026-12-16: Stories went to main still saying In progress
+- **What happened:** the nine release gate stories reached `main` in the Dec 14 release with their rows still saying In progress, because the "ready for `main`" check (job 4) never looked at story status.
+- **Change:** job 4 now says a release isn't ready while any story it built still says In progress, and those nine rows are Done (pull request #88).
 
 ### 2026-12-15: The first test run of the process
 - **What happened:** GitHub refused to switch on auto-merge (it's off for the repo), the release gate didn't look again after a push, and nobody owned posting Hyma's report (issues #62, #65, #67).
