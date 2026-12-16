@@ -18,9 +18,9 @@ flowchart LR
   I["💡 Intent<br/>(my idea)"] --> OK["Okufre · solution architect<br/>writes the story"]
   OK --> AP["⏸ I merge it<br/>(approval)"]
   IS["🐞 Issue with<br/>no decision needed"] --> FX["Okufre writes<br/>a fix story"]
+  FX --> AP
   AP --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
-  FX --> D
-  FX -. "urgent: first in line,<br/>outside the daily cap" .-> J
+  AP -. "urgent: first in line" .-> J
   D --> J["Jesse · developer builds"]
   J --> PR["Jesse opens a pull request<br/>into the release branch"]
   PR --> M["Marie · designer reviews<br/>(visual only)"]
@@ -77,16 +77,16 @@ One story from intent or issue to Done, with its board status, labels and the st
 ```mermaid
 flowchart TD
   A["💡 Intent from me"] --> O["Okufre · solution architect writes the story<br/><b>Planning</b>"]
-  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it the day it opens:<br/>needs a decision?"}
+  B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it in the next morning check:<br/>needs a decision?"}
   R -- "yes" --> ND["label: needs-decision<br/>⏸ waits for me"]
   ND -- "I decide" --> O
-  R -- "no" --> FX["Okufre writes a fix story<br/><b>Ready to build</b>"]
+  R -- "no" --> FX["Okufre writes a fix story<br/>in a needs-approval pull request<br/><b>Planning</b>"]
   O --> AP["⏸ I merge the story into main<br/>(my approval)"]
   AP --> RB["<b>Ready to build</b>"]
   AP -. "I park it" .-> BL["<b>Backlog</b>"]
   BL -. "I bring it back" .-> RB
   RB --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
-  FX --> D
+  FX --> AP
   D --> J["Jesse · developer builds on feature/story-name<br/><b>In progress</b>"]
   J --> PR["Jesse opens a pull request<br/>into the release branch<br/><b>Review ready</b>"]
   PR --> V{"Visual story?"}
@@ -123,7 +123,7 @@ flowchart TB
   ME(["👤 Me · product owner<br/>approve stories · set the order · merge into main · make decisions"])
   PRI[("priorities.md<br/>the order of work")]
 
-  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review the same day, merge order"]
+  OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review by the next morning, merge order"]
   PM["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
   JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]

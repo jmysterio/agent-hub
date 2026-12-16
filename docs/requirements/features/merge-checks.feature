@@ -5,11 +5,11 @@
 # Sensitive (DEVOPS.md list): yes. The release gate script and workflow (CI).
 # Branch: feature/merge-checks off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
-# Assumptions: the release gate's checks are the release gate's existing checks plus three new ones: Hyma passed the story, the daily cap of ten, and the
-#   three-stories-per-file limit (Okufre's merge order). The gate already checks a release/* base, green CI, up to date with no conflicts,
+# Assumptions: the release gate's checks are the release gate's existing checks plus two new ones: Hyma passed the story and the
+#   three-stories-per-file limit (Okufre's merge order). In Agent Hub, the Rulebook check is a required CI check too (my yes, Dec 15 2026). The gate already checks a release/* base, green CI, up to date with no conflicts,
 #   merge commits, an approved story, a code review comment, listed tests and Dependabot alerts; those stay as they are.
-#   Two changes to existing gate checks: the base must be the open release branch (today's), not any release/* branch; and a fix story with
-#   "# From issue: #<n>" on an issue without the needs-decision label counts as approved without being on main (the handoff I agreed to).
+#   One change to existing gate checks: the base must be the open release branch (today's), not any release/* branch. A fix story with
+#   "# From issue: #<n>" is approved only once it's on main, like any story (my call, Dec 15 2026: I review and merge Okufre's issue stories).
 #   Labels: every such change gets "needs-approval" plus a type label, "visual-change" or "sensitive-change" (both if it's both).
 #   Okufre adds "# Labels: needs-approval, visual-change" (or sensitive-change) to a story tagged visual or naming anything on the sensitive list;
 #   The release gate adds the same GitHub labels to its PR, and to any PR whose changed files hit the visual or sensitive list even if the story didn't say so.
@@ -62,10 +62,16 @@ Feature: Merge checks before a feature reaches the release branch
     When the release gate runs
     Then the base check fails and nothing merges
 
-  Scenario: Issue fix story counts as approved
-    Given a feature built from a story with "# From issue: #<n>", and issue #<n> has no needs-decision label
+  Scenario: Issue fix story waits for approval like any story
+    Given a feature built from a story with "# From issue: #<n>" that isn't on main yet
     When the release gate runs
-    Then the approved-story check passes even though the story isn't on main yet
+    Then the approved-story check fails and the feature waits for me, as for any story
+
+  Scenario: Rulebook check stops a mangled agent file
+    Given an Agent Hub pull request that breaks a link, names a file that's gone, or drops a section an agent needs
+    When the Rulebook check runs on the pull request
+    Then it fails and names each problem with its file and line
+    And Justin doesn't merge it, because the Rulebook check is a required check in .github/release-gate.json
 
   Scenario: Dan hears about every pass, fail and merge
     Given Hyma or the release gate passed or failed a story, or Justin merged a feature, since the last brief
@@ -78,4 +84,6 @@ Feature: Merge checks before a feature reaches the release branch
 #      Manual: on a test repo, pass a non-visual PR through Hyma -> expect Justin's merge commit on the release branch, main untouched.
 # 5-7. Automated tests of those names in test-release-gate.sh (label present -> no merge; each Examples row; labels added from changed files).
 #      Manual: approve a labeled test PR -> expect Justin's merge only after I take the label off.
-# 8. Manual: read the next brief after a test pass, a test fail, a merge and an open labeled PR -> expect all four listed.
+# 8. Automated: test-rulebook-check.sh (broken link, broken heading link, missing section, new agent file, missing file, named path gone);
+#    CI job "Rulebook check" runs it and the real check on every pull request.
+# 9. Manual: read the next brief after a test pass, a test fail, a merge and an open labeled PR -> expect all four listed.

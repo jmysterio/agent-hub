@@ -1,5 +1,5 @@
 # Checks for Agent Hub. There's no app here, so CI checks what the repo does hold:
-# shell scripts and hooks, the git-guard and release gate tests, and JSON files.
+# shell scripts and hooks, the git-guard and release gate tests, JSON files, and the rulebook check.
 # A failure shows red on the pull request. Don't merge until it's green.
 name: CI
 
@@ -42,3 +42,19 @@ jobs:
 
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty
+
+  # The agents run on markdown files (agents/*.md, AGILE-PROCESS.md). This catches a mangled one:
+  # a broken link, a named file that's gone, or a missing section an agent needs (.github/rulebook.json).
+  # Plain Python, no Claude, nothing paid. A required check: Justin doesn't merge until it's green.
+  rulebook:
+    name: Rulebook check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Rulebook check tests
+        run: bash .github/scripts/test-rulebook-check.sh
+
+      - name: Links, named paths and required sections
+        run: python3 .github/scripts/rulebook-check.py

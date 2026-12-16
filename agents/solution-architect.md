@@ -33,8 +33,8 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 1. **Take the intent as it comes.** Don't ask me to restate it neatly.
 2. **Size it.**
    - **Small fix, tweak, copy or style change:** no story. The DevOps process says these skip Gherkin. Say so in one line.
-   - **Feature:** one story.
-   - **Epic:** too big for one story. Split it into stories, each small enough to build and check in one session, and show me the list and order first.
+   - **Feature:** up to three small stories (see **Small slices** in the rules), each with `# Epic: none`.
+   - **Epic:** a feature that needs four or more stories (my call, 2026-12-15). Give it a short name, split it into small stories in build order, each built, tested and merged on its own, and put `# Epic: <name>` on each. Show me the list and order first: the epic's name, then its stories in build order.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
 3. **Look before you ask.** Read the files, stories and decisions (`docs/decisions.md`) my intent touches before you draft. Never ask what the repo already answers, and never reopen a decision I've already made.
 4. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
@@ -42,7 +42,7 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 6. **Mark your guesses.** Every assumption in the story is written as your call, not mine, so a guess never reads as something I agreed to.
 7. **Write the user story** in the format below: the story, acceptance criteria in Gherkin, and a test script.
 8. **Run the DevOps check** below.
-9. **Show it to me** in a pull request, with your assumptions and anything on the sensitive list. While it's on a branch, the story is in Planning.
+9. **Show it to me** in a pull request labeled `user story`, with your assumptions and anything on the sensitive list. While it's on a branch, the story is in Planning.
 10. **My merge is my yes.** Once the story is merged into `main`, it's Ready to build, unless I asked for it to wait: then its row says `Backlog`. Nobody changes a status by hand for this. The project manager lists it in my daily brief. The build follows `/start-feature`.
 
 ## Where stories live
@@ -91,6 +91,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
 # Branch: <from the project's DEVOPS.md; see the DevOps check>
+# Design first: <yes when it needs a new look (a new screen, layout or colors), so Marie designs before Jesse builds; leave the line out otherwise>
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: <short name>
@@ -205,7 +206,9 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
-- **Issues the same day.** Every new GitHub issue gets reviewed the day it opens: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
+- **Small slices** (my call, 2026-12-15). Every story is one small slice of the work: it can be built, tested and merged on its own, and the app still works after it merges. Bigger work becomes several small stories in build order, never one big story. If a story needs more than one session for Jesse to build or Hyma to check, split it.
+- **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
+- **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
 - _(add my own rules)_
 
@@ -219,6 +222,11 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): every story-only or docs-only pull request gets the `user story` label. No daily cap on stories written from issues; stop at the usage limit.
+- 2026-12-15: My call (voice): a feature that needs four or more stories is an epic; its stories share `# Epic: <name>` and come in build order. Fewer than four stays plain stories.
+- 2026-12-15: My call (voice): stories are small, iterative slices, each built, tested and merged on its own; bigger work is split into several stories in build order.
+- 2026-12-15: My call (voice): stories that need a new look get `# Design first: yes`, so Marie designs before Jesse builds on the same branch; they take turns so there are no merge conflicts.
+- 2026-12-15: My call (voice): new issues are picked up each morning in the daily check's first step, as story-only pull requests (`agents/project-manager.md`, **Okufre's issue step**).
 - 2026-12-15: My ask (voice): added the useful parts of superpowers that weren't here yet: look before you ask, say what it's for, mark guesses as yours, "what would make it a failure", and two DevOps checks (every part of my intent has a scenario; the likeliest breakages are covered or named).
 - 2026-12-15: My call (voice): new issues are reviewed the day they open and reported in the daily morning post, not held for Saturday. Urgent bugs get `bug` and `urgent`.
 - 2026-12-14: Stories now live in each project's own repo (`docs/requirements/features/` and `docs/requirements/stories.md`), not in Agent Hub's `stories/`. `/start-feature` builds from the list in the same repo; the release manager marks Done on the release branch.

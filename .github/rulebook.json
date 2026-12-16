@@ -1,0 +1,48 @@
+{
+  "link_check_skip": [
+    "devops/template/"
+  ],
+  "path_mention_prefixes": [
+    "agents/",
+    "guides/",
+    "devops/",
+    ".github/scripts/",
+    ".github/workflows/",
+    ".github/release-gate.json",
+    "docs/requirements/features/"
+  ],
+  "every_agent_file": {
+    "glob": "agents/*.md",
+    "sections": [
+      "Rules",
+      "Lessons",
+      "Changelog"
+    ]
+  },
+  "files": {
+    "AGILE-PROCESS.md": [
+      "The team",
+      "Story flow and status",
+      "Writing stories",
+      "Building",
+      "Release and versioning",
+      "Hotfixes and rollbacks",
+      "What always needs me"
+    ],
+    "agents/project-manager.md": [
+      "Okufre's issue step",
+      "Handing stories to Jesse",
+      "Story status",
+      "What the post contains"
+    ],
+    "agents/release-manager.md": [
+      "Where the rules live",
+      "Jobs"
+    ],
+    "agents/solution-architect.md": [
+      "The story format",
+      "The DevOps check",
+      "Definition of done"
+    ]
+  }
+}
