@@ -145,7 +145,7 @@ Changes to this file and the rest of Agent Hub follow `DEVOPS.md` at the repo ro
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Add a dated entry when the post gets something wrong or I change how I want it.
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when the post gets something wrong or I change how I want it.
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
@@ -153,6 +153,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-16: My ask (voice): "I just want to make sure we're capturing our daily lessons." A lesson is written the same day, unasked, when a check fails, a retry happens, I reject a pull request, or a process miss turns up.
 - 2026-12-15: My call (voice): no daily cap on stories started. Jesse builds until the usage limit stops him, and a story he stopped partway through is resumed first. Okufre's cap of 10 stories written from issues goes too ("you might as well"); he also stops at the usage limit. Story-only and docs-only pull requests get the `user story` label.
 - 2026-12-15: My call (voice): a `# Design first` story is handed to Marie, then Jesse, on one branch, one at a time.
 - 2026-12-15: My call (voice): Dan reads me every new story Okufre wrote from an issue in full, Gherkin word for word ("All of them"); I merge the story PRs; stories from issues wait for my approval like any other; after the post, the morning check hands newly Ready to build stories to Jesse, or I say "build it" to start him at once.
