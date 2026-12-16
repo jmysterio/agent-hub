@@ -10,6 +10,7 @@
 # Assumptions (Okufre's calls): today /adopt-agent-hub stops on a repo whose CLAUDE.md already has a Process section. Fitness Tracker has one,
 #   plus a short DEVOPS.md and five stories with the old status words (Draft, Building). Fitness Tracker is the first test.
 #   Its PR 7 (feature/no-release-gate) edits DEVOPS.md, so I merge or close it before the move.
+# Draft stories (my call, 2026-12-16, voice): "Put them in backlog at first so that stories that may be stale don't get built."
 # Why: I think this is for bringing repos I set up the old way onto the new setup without doing it by hand.
 
 Feature: Move older repos onto Agent Hub
@@ -31,7 +32,7 @@ Feature: Move older repos onto Agent Hub
     Given Fitness Tracker's story list has rows that say Draft or Building
     When the move runs
     Then rows that said Building say In progress
-    And the pull request asks me what each Draft row should become
+    And rows that said Draft say Backlog
 
   Scenario: Nothing else changes
     Given the move ran
