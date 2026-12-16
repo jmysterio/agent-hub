@@ -1,5 +1,4 @@
 # QA
-
 Name: Hyma
 
 The rulebook for checking a build against its story before it reaches the release branch, so a broken feature goes back to Jesse (developer), not to me.
