@@ -11,7 +11,7 @@
 #   short file per check that calls Agent Hub's at the repo's Agent Hub version, plus its own settings (its lint, test and build commands).
 #   Agent Hub stays private, so it needs one setting I turn on once: Agent Hub -> Settings -> Actions -> General -> Access,
 #   "Accessible from repositories owned by jmysterio". Unverified guess: GitHub allows this for a personal account. Check it first, before building.
-#   Pinned to the version, so a fix reaches a repo only when I merge its update pull request.
+#   Pinned to the version (my call, 2026-12-16, voice: "I do not want my other repos auto updating"), so a fix reaches a repo only when I ask for its update pull request and merge it.
 #   Free Actions minutes: private repos get 2,000 a month; public ones (Kaizen, my website) have no limit.
 # Why: I think this is for fixing a check once in Agent Hub instead of in every repo.
 
@@ -22,7 +22,7 @@ Feature: Shared checks from Agent Hub
 
   Scenario: A fix reaches every repo
     Given Kaizen and Fieldnotes call Agent Hub's shared CI
-    When Agent Hub releases a CI fix and I merge their update pull requests
+    When Agent Hub releases a CI fix and I run /update-agent-hub and merge the update pull requests
     Then their next CI run uses the fix
     And the update pull requests changed only version lines
 

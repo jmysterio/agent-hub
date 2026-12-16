@@ -27,7 +27,7 @@ Feature: Set up Agent Hub in one run
   Scenario: I get a checklist of my steps
     Given the run opened both pull requests
     When it finishes
-    Then it lists each GitHub step only I can do, with where to click: merge commits only, let Actions create pull requests, delete branches after merge, and give the update token access to this repo
+    Then it lists each GitHub step only I can do, with where to click: merge commits only, let Actions create pull requests, and delete branches after merge
 
   Scenario: An already set up repo is left alone
     Given a repo that already has AGENT-HUB.md

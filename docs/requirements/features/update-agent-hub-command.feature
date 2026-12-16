@@ -4,12 +4,14 @@
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Depends on: agent-hub PR 97 (adopt-agent-hub) merged, and Agent Hub's first version tag (made when a release with PR 97 merges into main)
 # From: my call with Claude on 2026-12-16 ("I want it to be seamless and easy, ideally just running a skill" ... "it needs to be as automatic as possible")
-# Out of scope: merging anything; repos not on the update list; updating my PC (that is update-my-pc.feature)
-# Sensitive (DEVOPS.md list): yes. Changes .github/scripts/agent-hub-update.sh.
+# Out of scope: merging anything; any update that starts on its own; repos not on the update list; updating my PC (that is update-my-pc.feature)
+# Sensitive (DEVOPS.md list): yes. Changes .github/scripts/agent-hub-update.sh, .github/workflows/agent-hub-update.yml and .github/workflows/version-tag.yml.
 # Branch: feature/update-agent-hub-command off the open release branch (DEVOPS.md)
 # Assumptions (Okufre's calls): a new command, /update-agent-hub, that I run on my laptop with my own GitHub sign-in, using the update list in Agent Hub.
 #   The plain summary comes from the "In plain English" part of the Agent Hub release pull requests between the two versions (Justin writes it). No AI call.
-#   The automatic update pull requests from PR 97 keep running; this command is for seeing where things stand and catching up.
+#   No automatic updates (my call, 2026-12-16, voice): "I don't want Agent Hub changes pushed to each individual repo automatically unless I ask for it."
+#   So this story also turns off PR 97's automatic update pull requests: agent-hub-update.yml no longer runs when a version tag appears,
+#   and version-tag.yml no longer starts it. Running /update-agent-hub is how I ask. It uses my own GitHub sign-in, so no update token is needed.
 # Why: I think this is for updating every repo after an Agent Hub change without visiting each one.
 
 Feature: Update every repo with one command
@@ -22,10 +24,20 @@ Feature: Update every repo with one command
     When I run /update-agent-hub
     Then it lists each repo with its Agent Hub version and whether it's on the newest one
 
+  Scenario: Nothing reaches a repo on its own
+    Given Agent Hub just got a new version tag
+    When I haven't run /update-agent-hub
+    Then no repo gets an update pull request
+
   Scenario: Catch up a repo that's behind
     Given a repo is behind and has no open update pull request
     When I run /update-agent-hub
-    Then it opens one update pull request in that repo
+    Then it opens one update pull request in that repo, for me to review
+
+  Scenario: Update just one repo
+    Given Fitness Tracker and Fieldnotes are both behind
+    When I run /update-agent-hub fitness-tracker
+    Then only Fitness Tracker gets an update pull request
 
   Scenario: No second update pull request
     Given a repo already has an open update pull request
@@ -33,7 +45,7 @@ Feature: Update every repo with one command
     Then it opens no new one and names the open one
 
   Scenario: Each update says what changed
-    Given an update pull request is opened, by the command or automatically
+    Given the command opened an update pull request
     When I open it
     Then its description says in plain words what changed in Agent Hub between the two versions
 
@@ -43,5 +55,6 @@ Feature: Update every repo with one command
     Then every one is still open and waiting for me
 
 # Test script
-# 1-3, 5. Automated: tests named after each scenario, with GitHub calls faked.
-# 4. Manual: tag Agent Hub on a test release -> expect the update pull request in Fitness Tracker to carry the plain-English summary.
+# 1-4, 6-7. Automated: tests named after each scenario, with GitHub calls faked.
+# 2. Also manual: merge a test release into Agent Hub's main -> expect a new tag and no update pull request anywhere.
+# 5. Manual: run /update-agent-hub fitness-tracker after a test release -> expect the update pull request in Fitness Tracker to carry the plain-English summary.
