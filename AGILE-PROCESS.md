@@ -61,7 +61,7 @@ These six are the only statuses. There is no "In review".
 2. Draft first, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
-   - `# Labels: needs-approval, visual-change` _(planned)_: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
+   - `# Labels: needs-approval, visual-change`: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
    - `# Hard: yes` _(planned)_: lets Jesse use Opus.
    - `# Files:` _(planned)_: files the story expects to touch.
@@ -144,7 +144,7 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 - **No daily cap on stories started** (my call, 2026-12-15): Jesse keeps building Ready to build stories, in order, until the Claude usage limit stops him. He pushes small commits as he goes, each saying what's done and what's next, so a stop partway through leaves the branch pushed, the story In progress, and a note of where he stopped. The next run finishes that story first.
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, its story goes back to Backlog and its pull request stays open but out of the build line; I bring it back whenever I like.
-- **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Agents without a rulebook yet (Jesse, Hyma, Marie) add theirs to `guides/playbook.md`, starting the title with their name. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned.
+- **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned.
 
 ## 11. Rhythm
 
