@@ -62,6 +62,8 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 ## Lessons (newest first)
 
+Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10).
+
 ### 2026-12-12: The phone kept reloading during a check (XR Fieldbook)
 - **What happened:** during the owner's iPhone check, the login page reloaded halfway through typing the password, and the Next.js "N" badge kept blinking "Compiling" and "1 issue". The dev server printed "Compiled in 1ms" after every page load and reloaded every open page about 4 times a second.
 - **Root cause:** not found for certain. The log file, the branch's code and a build-then-dev sequence were each tested and ruled out. The likely cause is a bad state in the dev server's on-disk cache, which cleared when a branch switch changed the source files. The "1 issue" was a separate, harmless warning about Chrome's autofill attributes.
