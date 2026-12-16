@@ -1,5 +1,4 @@
 # Design
-
 Name: Marie
 
 The rulebook for making every screen in my apps follow that project's design file, so I don't catch design slips on my phone.
