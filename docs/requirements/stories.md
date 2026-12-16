@@ -27,3 +27,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Ready to build | 2026-12-15 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Backlog | 2026-12-15 |
+| One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Ready to build | 2026-12-16 |
