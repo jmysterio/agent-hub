@@ -52,7 +52,7 @@ Feature: Build loops, retry cap and hotfixes
   Scenario: The fast lane
     Given an urgent story and other Ready to build stories
     When Jesse (developer) picks the next story
-    Then he picks the urgent one first, whatever priorities.md says, and it doesn't count toward the daily cap of ten
+    Then he picks the urgent one first, whatever priorities.md says, and it doesn't count toward the daily cap of twenty
     And Jesse opens the pull request, Hyma (QA) checks it in a fresh context with real test runs, and the release gate's checks must be green
 
   Scenario: Urgent bug that isn't live yet
