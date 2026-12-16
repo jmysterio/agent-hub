@@ -20,7 +20,7 @@ flowchart LR
   IS["🐞 Issue with<br/>no decision needed"] --> FX["Okufre writes<br/>a fix story"]
   FX --> AP
   AP --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
-  AP -. "urgent: first in line,<br/>outside the daily cap" .-> J
+  AP -. "urgent: first in line" .-> J
   D --> J["Jesse · developer builds"]
   J --> PR["Jesse opens a pull request<br/>into the release branch"]
   PR --> M["Marie · designer reviews<br/>(visual only)"]

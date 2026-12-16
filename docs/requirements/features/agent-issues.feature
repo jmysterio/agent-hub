@@ -68,7 +68,7 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
   Scenario: Jesse starts once a story reaches main
     Given a story became Ready to build since the last morning check
     When the next morning check has posted the brief
-    Then Jesse is handed the story to build on its own feature branch, in priorities.md order, within the daily cap
+    Then Jesse is handed the story to build on its own feature branch, in priorities.md order
     And if I say "build it" in the chat, he starts right away instead
 
   Scenario: The issue closes when its fix reaches main

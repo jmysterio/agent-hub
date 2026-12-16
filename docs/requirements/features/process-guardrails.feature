@@ -12,7 +12,7 @@
 #   - Each story file carries "# From:" and "# Why:" lines, which are the full write-up; the brief reads one line per story so it stays
 #     inside my 10-minute limit.
 #   - Okufre lists the files a story will touch in a "# Files:" line, which is how the three-per-file limit is counted.
-#   - The daily cap counts stories set In progress on one day (Eastern time) across all my repos together. Stories labeled "urgent" don't count (build-loops.feature).
+#   - No daily cap on stories started (my call, 2026-12-15): Jesse builds until the Claude usage limit stops him. Urgent stories go first (build-loops.feature).
 #   - Models are set by family name in each agent file's front matter, with no version number.
 
 Feature: Process guardrails
@@ -60,15 +60,11 @@ Feature: Process guardrails
     When a model is chosen
     Then it is never Fable
 
-  Scenario: Daily cap of ten stories
-    Given ten stories were set In progress today
-    When an eleventh is ready to start
-    Then it waits, and I get a message asking whether to go past ten today
-
-  Scenario: Urgent stories are outside the cap
-    Given ten stories were set In progress today
-    When an urgent story is ready
-    Then Jesse (developer) starts it without asking me, and it isn't counted toward the ten
+  Scenario: Jesse builds until the usage limit stops him
+    Given several Ready to build stories
+    When Jesse (developer) builds them in order and the Claude usage limit stops him partway through a story
+    Then that story's branch is pushed, the story stays In progress, and his last commit says where he stopped
+    And the next run finishes that story before starting another
 
   Scenario: Status has one home
     Given the "Agent Hub stories" board and Dan's board sync exist
@@ -104,7 +100,7 @@ Feature: Process guardrails
 # 2-3. Manual: draft test stories naming one file three and then four times -> expect no change, then "# Merge after:" lines on all four.
 # 4. Manual: on a test repo, ask Justin for a rollback -> expect a revert PR with the four-part summary, not merged.
 # 5-6. Automated test "Each agent uses its set model": a CI check reads each agent file's model and fails on a wrong model or on "fable".
-# 7. Manual: on a test day, start ten stories -> expect the eleventh to wait with a question to me.
+# 7. Manual: stop a test build session partway through a story -> expect the branch pushed, the story In progress with a note of where it stopped, and the next run resuming it first.
 # 8. Manual: with the board built, change a test story's status -> expect it on the board only.
 # 9. Manual: leave a test needs-approval PR for one day, then three -> expect it flagged, then back in Backlog and unmerged.
 # 10. Manual: read a brief after a test week -> expect the metrics line.

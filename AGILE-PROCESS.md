@@ -110,7 +110,7 @@ These six are the only statuses. There is no "In review".
 ## 8. Hotfixes and rollbacks
 
 - **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
-- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next) and doesn't count against the daily cap of ten. Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
 - **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
@@ -122,14 +122,14 @@ These six are the only statuses. There is no "In review".
 - Issue labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
 - Pull request and story labels: `needs-approval` (waits for my approval), plus `visual-change` or `sensitive-change` for what kind of change it is (both if it's both; see section 5).
 - `urgent` (on an issue, story and pull request): a bug that takes the fast lane (section 8). Okufre adds it when he writes the fix story, or I do. It goes with `bug`.
-- Okufre reviews every new issue by the next morning check: either writes a fix story with a proposed solution, links it on the issue and opens it for my review, or labels it `needs-decision` with the question and options and brings it to me. He does this each morning as the first step of the daily check, before Dan's brief: the story only, no code, on its own `feature/issue-<n>-<short-name>` branch with a pull request into the open release branch, so it's in the brief (`agents/project-manager.md`, **Okufre's issue step**). Only issues opened by my account, at most 10 stories written a day (separate from the cap on stories started in section 10). The story pull request is labeled `needs-approval`; Dan reads its story and every scenario to me in the brief, I merge it, and it's Ready to build once it reaches `main`. This step doesn't run Claude inside GitHub Actions.
+- Okufre reviews every new issue by the next morning check: either writes a fix story with a proposed solution, links it on the issue and opens it for my review, or labels it `needs-decision` with the question and options and brings it to me. He does this each morning as the first step of the daily check, before Dan's brief: the story only, no code, on its own `feature/issue-<n>-<short-name>` branch with a pull request into the open release branch, so it's in the brief (`agents/project-manager.md`, **Okufre's issue step**). Only issues opened by my account, at most 10 stories written a day (stories started have no daily cap, section 10). The story pull request is labeled `needs-approval`; Dan reads its story and every scenario to me in the brief, I merge it, and it's Ready to build once it reaches `main`. This step doesn't run Claude inside GitHub Actions.
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
 - **Reported daily, not on Saturday:** every `bug` and `process` issue opened since the last brief is in the next morning brief, with what Okufre did about it (a fix story, or `needs-decision` with its question). Nothing waits for the Saturday review to be reported; that review only looks back over them to improve the agents.
 
 ## 10. Limits _(planned)_
 
 - **Work in progress:** up to three open stories may touch the same file. From the fourth, Okufre gives each a merge order so they merge one after another.
-- **Daily cap:** at most ten stories started per day across all projects. The eleventh waits for my yes. `urgent` stories don't count toward the ten (section 8).
+- **No daily cap on stories started** (my call, 2026-12-15): Jesse keeps building Ready to build stories, in order, until the Claude usage limit stops him. He pushes small commits as he goes, each saying what's done and what's next, so a stop partway through leaves the branch pushed, the story In progress, and a note of where he stopped. The next run finishes that story first.
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, its story goes back to Backlog and its pull request stays open but out of the build line; I bring it back whenever I like.
 - **Lessons:** each agent's rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11).
@@ -144,7 +144,6 @@ These six are the only statuses. There is no "In review".
 
 - Approving stories, both from my own ideas and fix stories written from issues (my call, 2026-12-15).
 - Merging anything into `main`: releases, hotfixes, rollbacks, version updates.
-- More than ten stories in a day.
 - Work that failed two fixes.
 - The reason when I reject a pull request.
 - Issues marked `needs-decision`.
