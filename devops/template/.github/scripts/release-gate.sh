@@ -439,7 +439,7 @@ check_merge_order() {
   if grep -q '^# Merge after:' <<<"$story_text"; then
     for item in "${after[@]}"; do
       case "$item" in
-        none*|None*) continue ;;
+        none*|None*|first|First) continue ;;
         '#'[0-9]*)
           n="${item#\#}"; n="${n%%[!0-9]*}"
           merged="$(gh api "repos/$REPO/pulls/$n" 2>/dev/null | jq -r '.merged // false' || echo false)" ;;

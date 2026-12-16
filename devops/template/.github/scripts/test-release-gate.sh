@@ -621,7 +621,17 @@ if grep -q "^- Merge order: the story says it merges after #5, which hasn't merg
   echo '{"number": 5, "merged": true}' >"$FIXTURES/repos_me_app_pulls_5.json"
   echo '[{"number": 4, "merged_at": "2026-01-01T00:00:00Z"}]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habit-streak_per_page_100.json"
   run_gate
-  if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+  if grep -q '^body=Release gate: would merge' "$GH_LOG"; then
+    # The first story in line ("none", or the older word "first") waits for nothing.
+    ok=1
+    for word in none first; do
+      new_case "merge-after-$word"
+      pr_fixture feature/x release/2026-01-01
+      spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: $word"
+      run_gate
+      grep -q '^body=Release gate: would merge' "$GH_LOG" || { ok=0; fail "$t" "the first in line ('$word') waited: $(tr '\n' ' ' <"$GH_LOG")"; }
+    done
+    [ "$ok" = 1 ] && pass "$t"
   else fail "$t" "didn't merge once everything before it merged: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "didn't wait for #5: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
