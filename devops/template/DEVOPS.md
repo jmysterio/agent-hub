@@ -39,7 +39,7 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 
 New behavior gets a Gherkin spec in `docs/requirements/features/<name>.feature` before any code. Format and examples: `docs/requirements/README.md`. The solution architect (Agent Hub `agents/solution-architect.md`) writes stories straight into this folder and lists them in `docs/requirements/stories.md`; `/start-feature` builds an approved one from there instead of writing it again.
 
-- Claude drafts from my request first, then asks only questions that change behavior, data or architecture. One at a time, three at most.
+- For a new feature, story or app, Claude first asks the interview questions (`/start-feature` step 2), skipping any my request answers. Then it drafts, and after that asks only questions that change behavior, data or architecture. One at a time, three at most.
 - Scenarios are observable and testable. No invented numbers: ask me.
 - Status line at the top: `# Status: draft`, then `# Status: approved YYYY-MM-DD` after my clear yes. Silence is not approval.
 - Approved specs don't change silently. If building shows a gap, stop, explain, and update the spec after I agree.
