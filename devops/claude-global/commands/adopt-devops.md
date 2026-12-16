@@ -1,6 +1,8 @@
 ---
-description: Add the DevOps baseline (branches, CI, deploy script, Gherkin) to the current repo
+description: Replaced by /adopt-agent-hub. Adds the old DevOps baseline (branches, CI, deploy script, Gherkin)
 ---
+
+**Replaced by `/adopt-agent-hub`** (`adopt-agent-hub.md` next to this file). Use that for a new repo. Kept for reference until today's repos move onto the Agent Hub shim.
 
 Add the DevOps baseline to this repo. Template: `~/Documents/Repositories/agent-hub/devops/template`. If it's not there, ask me where it is.
 

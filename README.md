@@ -125,9 +125,9 @@ flowchart TB
 
   OK["🧭 Okufre · solution architect<br/><i>Opus</i><br/>stories, issue review by the next morning, merge order"]
   PM["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
-  JE["🛠️ Jesse · developer (planned)<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
-  MA["🎨 Marie · designer (planned)<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
-  HY["🧪 Hyma · QA (planned)<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
+  JE["🛠️ Jesse · developer<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
+  MA["🎨 Marie · designer<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
+  HY["🧪 Hyma · QA<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
   JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges checked features, release pull request,<br/>release notes, gets merge conflicts fixed (by Claude), rollbacks"]
   GATE{{"⚙️ Release gate<br/>says when every check is green"}}
 
@@ -152,10 +152,8 @@ flowchart TB
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef planned stroke-dasharray: 5 5
   class ME me
-  class JE,MA,HY planned
 ```
 
-Dashed boxes are agents not built yet.
 
 ## Map
 
@@ -170,7 +168,10 @@ Dashed boxes are agents not built yet.
 | `agents/` | Rulebooks for the agents. One file per agent. |
 | `agents/project-manager.md` | Dan. Daily project check and scrum master: what's open, where each project stands, one next task each, plus backlog and completed work. |
 | `agents/solution-architect.md` | Okufre. Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
+| `agents/design.md` | Marie. Reviews every visual story with Impeccable against the project's design file before QA, designs design-first stories, and owns the saved screenshots. |
+| `agents/developer.md` | Jesse. Builds one approved story at a time on its own feature branch, following `/start-feature`'s build steps, and opens its pull request into the release branch. |
 | `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
+| `agents/qa.md` | Hyma. Checks every pull request Jesse opens against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
 | `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md. |
@@ -191,6 +192,7 @@ Dashed boxes are agents not built yet.
 
 - File names are lowercase with dashes. Exceptions: `README.md`, and files in `devops/template/` whose names app repos and GitHub expect (`DEVOPS.md`, `ARCHITECTURE.md`, `PULL_REQUEST_TEMPLATE.md`).
 - Paths in every file are written from the repo root.
+- Each agent file starts with front matter that sets its model by family name (`model:`, plus a `model_note:` on when another is allowed); a CI check holds it to `.github/models.json` and fails on Fable.
 - Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog**.
 - Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
 - Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass, every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.

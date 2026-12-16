@@ -33,6 +33,7 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 - A new feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a PR into it.
 - The release gate (`.github/workflows/release-gate.yml`) checks each feature PR into the release branch when it opens and after every push, and leaves one comment saying what stopped it or that it would merge. GitHub's auto-merge stays off, so the release manager (Claude) merges a feature PR once the gate says it would merge, with a merge commit. A release PR into `main` is always mine to review and merge.
 - A repo with no CI gets no release gate: no checks means nothing is merged for me, so I merge its feature PRs by hand. The gate also refuses to merge when `.github/release-gate.json` lists no required checks, or a commit shows no checks at all.
+- A hotfix PR (`/hotfix`) into `main` is mine to review and merge, never the release manager's. After I merge it and `/deploy` puts it live, the release manager merges `main` into the open release branch with a merge commit, so the fix isn't lost or undone at the next release.
 - Never push to `main`, force-push, or use `--no-verify`. The hooks block these. Never work around a hook.
 
 ## Features need approved acceptance criteria
@@ -55,7 +56,7 @@ Even mid-session, Claude explains what, why and the risk, then waits for my OK b
 - Adding a paid service, or anything that could cost money.
 - Adding a big new dependency. Small ones are fine: list them in the PR.
 
-The release gate never merges a PR that touches this list (by the paths under `sensitive_paths` in `.github/release-gate.json`), links no approved `.feature` file, or meets an open critical or high Dependabot alert. Those wait for me. A new dependency can't be spotted by path, so the gate leaves that one to the PR's Sensitive changes section.
+The release gate never merges a PR that touches this list (by the paths under `sensitive_paths` in `.github/release-gate.json`), links no approved `.feature` file, or meets an open critical or high Dependabot alert. Those wait for me. A PR that touches this list or the visual list (`visual_paths`) gets the labels `needs-approval` plus `sensitive-change` or `visual-change` from the gate; I approve it by taking `needs-approval` off, or by merging it myself. A new dependency can't be spotted by path, so the gate leaves that one to the PR's Sensitive changes section.
 
 ## Checks
 

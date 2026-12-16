@@ -13,15 +13,15 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | In progress | 2026-12-14 |
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | In progress | 2026-12-14 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | In progress | 2026-12-14 |
-| Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Ready to build | 2026-12-15 |
-| QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Ready to build | 2026-12-15 |
-| Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Ready to build | 2026-12-15 |
-| Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Ready to build | 2026-12-15 |
+| Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
+| QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
+| Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Review ready | 2026-12-16 |
+| Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Review ready | 2026-12-16 |
 | Process diagram in the README | Agile build process | docs/requirements/features/process-diagram.feature | Done | 2026-12-15 |
-| Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Ready to build | 2026-12-15 |
-| Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Ready to build | 2026-12-15 |
-| Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Ready to build | 2026-12-15 |
-| Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Ready to build | 2026-12-15 |
+| Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Review ready | 2026-12-16 |
+| Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Review ready | 2026-12-16 |
+| Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Review ready | 2026-12-16 |
+| Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Ready to build | 2026-12-15 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Backlog | 2026-12-15 |

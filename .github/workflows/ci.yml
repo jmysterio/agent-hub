@@ -40,6 +40,8 @@ jobs:
       - name: Merge conflict check tests
         run: bash .github/scripts/test-merge-conflict-check.sh
 
+      - name: Adopt Agent Hub tests
+        run: bash tests/adopt-agent-hub.sh
       - name: Board sync tests
         run: python3 .github/scripts/test-board-sync.py
 
@@ -61,3 +63,10 @@ jobs:
 
       - name: Links, named paths and required sections
         run: python3 .github/scripts/rulebook-check.py
+
+      # Each agent file's front matter sets its model (.github/models.json holds the expected ones). Never Fable.
+      - name: Model check tests
+        run: bash .github/scripts/test-model-check.sh
+
+      - name: Each agent uses its set model
+        run: python3 .github/scripts/model-check.py
