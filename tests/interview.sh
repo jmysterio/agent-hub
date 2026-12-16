@@ -11,6 +11,7 @@ start="devops/claude-global/commands/start-feature.md"
 addition="devops/claude-global/claude-md-addition.md"
 template="devops/template/DEVOPS.md"
 tools="tools.md"
+process="AGILE-PROCESS.md"
 sheet="https://ajtraveldiary.github.io/vibecodinghelper/"
 failed=0
 
@@ -55,6 +56,17 @@ okufre_interviews_first() {
   check "it says every time a new feature, story or app is asked for" \
     line_has "whenever i ask for a new feature, story or app" < <(section "$okufre" "## The interview") || bad=1
   check "step 4 says interview first, then draft" has "$okufre" "4. **Interview first, then draft, then ask.**" || bad=1
+  check "step 4 keeps three questions at most after the draft" \
+    has "$okufre" "4. **Interview first, then draft, then ask.**" "three at most per story" || bad=1
+  check "his 'ask little' rule says interview first, three at most after the draft" \
+    line_has "**Interview first, then ask little.**" "after the draft, three questions at most" < <(section "$okufre" "## Rules") || bad=1
+  local q
+  for q in "1. **Who is it for?**" "2. **What problem does it solve?**" "3. **What does done look like?**" \
+      "4. **What's in the first version, and what can wait?**" "5. **Any limits?**"; do
+    check "Okufre's interview asks '$q'" line_has "$q" < <(section "$okufre" "## The interview") || bad=1
+  done
+  check "the process doc says interview first, then three questions at most" \
+    has "$process" "2. Interview first" "at most three questions per story" || bad=1
   return "$bad"
 }
 
@@ -65,6 +77,11 @@ marie_interviews_next() {
   check "it runs right after Okufre's, for work with a screen" \
     line_has "has a screen" "right after okufre" < <(section "$marie" "## The interview") || bad=1
   check "her design-first job runs the interview first" has "$marie" "**Design first**" "runs **The interview**" || bad=1
+  local q
+  for q in "1. **Phone, computer or both?**" "2. **How should it feel?**" "3. **Which apps or sites do I like the look of?**" \
+      "4. **What's the one main thing on the screen?**" "5. **Must-haves and no-gos?**"; do
+    check "Marie's interview asks '$q'" line_has "$q" < <(section "$marie" "## The interview") || bad=1
+  done
   return "$bad"
 }
 
