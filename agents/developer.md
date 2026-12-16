@@ -64,7 +64,8 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 - **Okufre, solution architect** (`agents/solution-architect.md`): writes the stories he builds and marks the hard ones.
 - **Dan, project manager** (`agents/project-manager.md`): the morning check hands him the stories.
 - **Justin, release manager** (`agents/release-manager.md`): merges his checked pull requests into the release branch.
-- **Hyma (QA) and Marie (design):** planned; their rulebooks come with their own stories (`AGILE-PROCESS.md`, section 5).
+- **Hyma, QA** (`agents/qa.md`): checks his pull requests in a fresh session and sends failures back to him.
+- **Marie, design** (`agents/design.md`): reviews a visual pull request before Hyma checks it, and owns the saved screenshots.
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
