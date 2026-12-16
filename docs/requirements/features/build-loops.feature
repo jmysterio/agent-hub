@@ -52,7 +52,7 @@ Feature: Build loops, retry cap and hotfixes
   Scenario: The fast lane
     Given an urgent story and other Ready to build stories
     When Jesse (developer) picks the next story
-    Then he picks the urgent one first, whatever priorities.md says, and it doesn't count toward the daily cap of ten
+    Then he picks the urgent one first, whatever priorities.md says
     And Jesse opens the pull request, Hyma (QA) checks it in a fresh context with real test runs, and the release gate's checks must be green
 
   Scenario: Urgent bug that isn't live yet
@@ -77,7 +77,7 @@ Feature: Build loops, retry cap and hotfixes
 # 3-5. Manual: close a test PR with a comment; reject one by voice; reject one with no reason
 #      -> expect Okufre to get the reason, a PR comment with my words, and a question asking why.
 # 6. Manual: walk a test story through start, PR and release -> expect the three row words in order.
-# 7. Manual: label a test story "bug" and "urgent" -> expect it on the board, picked before the priorities.md order, and not counted in the cap.
+# 7. Manual: label a test story "bug" and "urgent" -> expect it on the board, picked before the priorities.md order.
 # 8. Manual: fix an urgent bug that's only on the release branch -> expect feature/<name> off it, merged by Justin on green.
 # 9. Manual: run /hotfix on a test repo -> expect hotfix/<name> off main, a PR into main that only I merge, and main merged into the release branch after.
 # 10. Manual: run the morning brief with an open urgent story -> expect it listed first.

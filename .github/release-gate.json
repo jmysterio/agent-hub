@@ -4,7 +4,8 @@
   "poll_seconds": 30,
   "required_checks": [
     "Scripts, hooks and JSON",
-    "Secret scan (blocking)"
+    "Secret scan (blocking)",
+    "Rulebook check"
   ],
   "visual_paths": [],
   "sensitive_paths": [
