@@ -33,6 +33,7 @@ Bug in the live app: `/hotfix`. Where things stand: `/status`.
 - A new feature I discuss with Claude, and each parallel agent's work, gets its own `feature/<name>` branch off the release branch, with a PR into it.
 - The release gate (`.github/workflows/release-gate.yml`) checks each feature PR into the release branch when it opens and after every push, and leaves one comment saying what stopped it or that it would merge. GitHub's auto-merge stays off, so the release manager (Claude) merges a feature PR once the gate says it would merge, with a merge commit. A release PR into `main` is always mine to review and merge.
 - A repo with no CI gets no release gate: no checks means nothing is merged for me, so I merge its feature PRs by hand. The gate also refuses to merge when `.github/release-gate.json` lists no required checks, or a commit shows no checks at all.
+- A hotfix PR (`/hotfix`) into `main` is mine to review and merge, never the release manager's. After I merge it and `/deploy` puts it live, the release manager merges `main` into the open release branch with a merge commit, so the fix isn't lost or undone at the next release.
 - Never push to `main`, force-push, or use `--no-verify`. The hooks block these. Never work around a hook.
 
 ## Features need approved acceptance criteria
