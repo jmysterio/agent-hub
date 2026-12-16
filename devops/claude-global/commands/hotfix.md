@@ -15,4 +15,4 @@ The live app has a problem: $ARGUMENTS
 5. **Fix it.** Add a test that fails before the fix and passes after. Run lint, tests and build.
 6. **PR into `main`**, using the PR template. Run `/ponytail-review`, push its fixes, post a comment on the PR that starts `Ponytail review:` with what it found, what it fixed (each fix's commit linked), what it declined and why, and the full SHA of the commit it reviewed, then wait for CI. Use superpowers `verification-before-completion` before you fill in "Tests that actually ran".
 7. Tell me: "Review and merge on GitHub, then run /deploy." Don't merge it yourself.
-8. **After the deploy:** if a `release/...` branch is open, merge `origin/main` into it and push, so the fix isn't lost or undone at the next release.
+8. **After the deploy:** this step is the release manager's (Agent Hub's `agents/release-manager.md`, job 8). If a `release/...` branch is open, merge `origin/main` into it and push, so the fix isn't lost or undone at the next release.

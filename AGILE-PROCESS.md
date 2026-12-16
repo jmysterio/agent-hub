@@ -13,9 +13,9 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 | Agent | Role | What it does | Model |
 |---|---|---|---|
 | **Okufre** | Solution architect | Turns my rough ideas and every new GitHub issue into user stories with a solution. Tags each story visual or not, marks hard stories, sets merge order when stories overlap. | Opus |
-| **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch (from Marie's design when the story has one) and opens its pull request into the release branch. Fixes what QA, design or checks send back. Never makes or updates saved screenshots. | Sonnet; Opus only on a story Okufre marked hard |
-| **Hyma** _(planned)_ | QA | Checks every scenario of a story on Jesse's pull request, plus its GitHub checks; her report goes on the pull request (section 5). Starts each check in a fresh session with only the story, its scenarios, the code diff and the check results. Never opens a pull request it checks. Confirms the screenshot check passes on visual pull requests. Sends failures back to Jesse. | Sonnet |
-| **Marie** _(planned)_ | Design | Designs a `# Design first` story on its branch before Jesse builds it, never touching code. Reviews visual stories with the Impeccable design tool against the project's design file and sends fixes to Jesse instead of editing his files. Owns the saved (baseline) screenshots: makes them for a new screen's screenshot test and updates them when a story is meant to change a screen. | Sonnet |
+| **Jesse** | Developer | Builds one approved story at a time on its own branch (from Marie's design when the story has one) and opens its pull request into the release branch. Fixes what QA, design or checks send back. Never makes or updates saved screenshots. Rulebook: [`agents/developer.md`](agents/developer.md). | Sonnet; Opus only on a story Okufre marked hard |
+| **Hyma** | [QA](agents/qa.md) | Checks every scenario of a story on Jesse's pull request, plus its GitHub checks; her report goes on the pull request (section 5). Starts each check in a fresh session with only the story, its scenarios, the code diff and the check results. Never opens a pull request it checks. Confirms the screenshot check passes on visual pull requests. Sends failures back to Jesse. | Sonnet |
+| **[Marie](agents/design.md)** | Design | Designs a `# Design first` story on its branch before Jesse builds it, never touching code. Reviews visual stories with the Impeccable design tool against the project's design file and sends fixes to Jesse instead of editing his files. Owns the saved (baseline) screenshots: makes them for a new screen's screenshot test and updates them when a story is meant to change a screen. | Sonnet |
 | **Justin** | Release manager | Cuts release branches, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks with a summary. Merges each checked feature pull request into the release branch with a merge commit (section 5). Gets merge conflicts on open pull requests fixed by Claude (section 7). Never merges into `main`. More jobs may come later. | Haiku; Sonnet only to write a rollback summary |
 | **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
@@ -60,7 +60,7 @@ These six are the only statuses. There is no "In review".
 1. Take the intent as it comes. Size it: a small fix needs no story; a feature is up to three small stories; a feature that needs four or more stories is an epic (my call, 2026-12-15), with a short name on every story's `# Epic:` line and its stories in build order. **Small slices** (my call, 2026-12-15): every story can be built, tested and merged on its own and leaves the app working; bigger work becomes several small stories in build order, never one big story.
 2. Draft first, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
-   - `# Visual: yes/no` _(planned)_: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
+   - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
    - `# Labels: needs-approval, visual-change` _(planned)_: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
    - `# Hard: yes` _(planned)_: lets Jesse use Opus.
@@ -69,7 +69,7 @@ These six are the only statuses. There is no "In review".
    - `# From issue: #<n>` _(planned)_: when written from a GitHub issue.
 4. Okufre opens a pull request with the story. **My merge into `main` is my approval.** That includes fix stories written from GitHub issues (my call, 2026-12-15): Okufre opens them in the morning check, Dan reads them to me, I merge them, and they're Ready to build once they reach `main`.
 
-## 5. Building (Jesse, Marie, Hyma) _(planned)_
+## 5. Building (Jesse, Marie, Hyma)
 
 1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. Starting him doesn't run Claude inside GitHub Actions.
    Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
@@ -92,11 +92,11 @@ These six are the only statuses. There is no "In review".
 7. **Dan** is told every time Hyma or the release gate passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
 8. Phone apps still get my own phone check on visual changes.
 
-## 6. The two loops and the retry cap _(planned)_
+## 6. The two loops and the retry cap
 
-- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch. The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
-- **Retry cap:** after two failed fixes, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
-- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment), the reason goes to Okufre, who updates the story. If I give no reason, Claude asks me why first.
+- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch and pull request (`agents/developer.md`, **When a check fails**). The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
+- **Retry cap:** Jesse gets two fixes and counts them on the pull request. If the check fails a third time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
+- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment, word for word), the reason goes to Okufre, who updates the story (`agents/solution-architect.md`, **When I reject a pull request**). If I give no reason, Claude asks me why first.
 
 ## 7. Release and versioning
 
@@ -110,9 +110,9 @@ These six are the only statuses. There is no "In review".
 ## 8. Hotfixes and rollbacks
 
 - **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
-- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next; `agents/developer.md`, **Urgent bugs**). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
-- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
+- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, Justin merges `main` into the open release branch so the fix isn't lost (`agents/release-manager.md`, job 8).
 - **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
 
 ## 9. Issues _(planned)_

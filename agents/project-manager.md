@@ -1,4 +1,5 @@
 # Project manager
+Name: Dan
 
 The rulebook for my daily project check. Claude reads this file before each morning post.
 I edit it whenever the post is off, and we add what we learn to **Lessons** at the bottom.
@@ -80,6 +81,7 @@ A story's status comes from where it lives, not from a word I have to change by 
 
 These six are the only statuses. There is no `In review`; a build waiting for me is Review ready.
 
+- **How a story moves:** Ready to build, then **In progress** when Jesse starts it (`/start-feature` step 0b sets the row), then **Review ready** when its pull request opens (Jesse sets the row in the same push), then **Done** when the release with it reaches `main` (Justin sets the row on the release branch, so it lands with the release). Nobody writes `Building` or `In review` in a row.
 - **Backlog is the one mark I set by hand.** To park a story, I ask for its row's Status to say `Backlog`, in the same pull request as the story or in a later one. To bring it back, I ask for the word to be taken out.
 - Any other word in the Status column (`Draft`, `Ready to build`, an old value) means nothing on its own: a merged story without `Backlog`, `In progress` or `Done` is Ready to build. An old row that still says `Building` counts as `In progress`.
 - A repo with no `main` yet uses its newest release branch in place of `main`.
@@ -153,6 +155,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-16: The status rule spelled out: In progress when Jesse starts, Review ready when the pull request opens, Done when the release reaches `main`; nobody writes `Building` or `In review`. From the story `docs/requirements/features/build-loops.feature`.
 - 2026-12-15: My call (voice): no daily cap on stories started. Jesse builds until the usage limit stops him, and a story he stopped partway through is resumed first. Okufre's cap of 10 stories written from issues goes too ("you might as well"); he also stops at the usage limit. Story-only and docs-only pull requests get the `user story` label.
 - 2026-12-15: My call (voice): a `# Design first` story is handed to Marie, then Jesse, on one branch, one at a time.
 - 2026-12-15: My call (voice): Dan reads me every new story Okufre wrote from an issue in full, Gherkin word for word ("All of them"); I merge the story PRs; stories from issues wait for my approval like any other; after the post, the morning check hands newly Ready to build stories to Jesse, or I say "build it" to start him at once.
