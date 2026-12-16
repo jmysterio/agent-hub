@@ -33,8 +33,8 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 1. **Take the intent as it comes.** Don't ask me to restate it neatly.
 2. **Size it.**
    - **Small fix, tweak, copy or style change:** no story. The DevOps process says these skip Gherkin. Say so in one line.
-   - **Feature:** one story.
-   - **Epic:** too big for one story. Split it into stories, each small enough to build and check in one session, and show me the list and order first.
+   - **Feature:** one story, if it's one small slice (see **Small slices** in the rules). If not, it's an epic.
+   - **Epic:** too big for one story. Split it into small stories in build order, each one built, tested and merged on its own, and show me the list and order first.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
 3. **Look before you ask.** Read the files, stories and decisions (`docs/decisions.md`) my intent touches before you draft. Never ask what the repo already answers, and never reopen a decision I've already made.
 4. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
@@ -206,6 +206,7 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
+- **Small slices** (my call, 2026-12-15). Every story is one small slice of the work: it can be built, tested and merged on its own, and the app still works after it merges. Bigger work becomes several small stories in build order, never one big story. If a story needs more than one session for Jesse to build or Hyma to check, split it.
 - **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
 - **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
@@ -221,6 +222,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): stories are small, iterative slices, each built, tested and merged on its own; bigger work is split into several stories in build order.
 - 2026-12-15: My call (voice): stories that need a new look get `# Design first: yes`, so Marie designs before Jesse builds on the same branch; they take turns so there are no merge conflicts.
 - 2026-12-15: My call (voice): new issues are picked up each morning in the daily check's first step, as story-only pull requests (`agents/project-manager.md`, **Okufre's issue step**).
 - 2026-12-15: My ask (voice): added the useful parts of superpowers that weren't here yet: look before you ask, say what it's for, mark guesses as yours, "what would make it a failure", and two DevOps checks (every part of my intent has a scenario; the likeliest breakages are covered or named).

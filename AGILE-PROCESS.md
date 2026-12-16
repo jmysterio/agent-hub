@@ -57,7 +57,7 @@ These six are the only statuses. There is no "In review".
 
 ## 4. Writing stories (Okufre)
 
-1. Take the intent as it comes. Size it: a small fix needs no story; a feature is one story; an epic is split into stories small enough to build and check in one session.
+1. Take the intent as it comes. Size it: a small fix needs no story; a feature is one story; an epic is split into stories small enough to build and check in one session. **Small slices** (my call, 2026-12-15): every story can be built, tested and merged on its own and leaves the app working; bigger work becomes several small stories in build order, never one big story.
 2. Draft first, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no` _(planned)_: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
