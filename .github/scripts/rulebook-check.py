@@ -163,7 +163,7 @@ def main():
         print("Rulebook check failed:")
         for p in problems:
             print(f"  - {p}")
-        print(f"{len(problems)} problem(s). Fix the link or put the section back, then push again.")
+        print(f"{len(problems)} problem(s). Fix each link or file name, or put the section back, then push again.")
         return 1
     print(f"Rulebook check passed: {len(files)} markdown files, links, named paths and required sections OK.")
     return 0
