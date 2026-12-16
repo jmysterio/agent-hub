@@ -67,9 +67,12 @@ okufre_tags_each_story() {
 visual_story_goes_to_marie() {
   local bad=0
   [ -f "$marie" ] || { echo "    missing: $marie"; return 1; }
-  check "file starts with '# Design'" test "$(head -n 1 "$marie")" = "# Design" || bad=1
+  # The title comes first, after the front matter (the --- block with the model) if there is one.
+  local at
+  at="$(awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm && /^# / { print NR; exit }' "$marie")"
+  check "file starts with '# Design' (after the front matter)" test "$(sed -n "${at:-1}p" "$marie")" = "# Design" || bad=1
   check "'Name: Marie' right under the title" \
-    line_has "Name: Marie" < <(sed -n '2,3p' "$marie") || bad=1
+    test "$(sed -n "$((${at:-1} + 1))p" "$marie")" = "Name: Marie" || bad=1
   check "model is Sonnet, never Fable" has "$marie" "Sonnet" "never" "Fable" || bad=1
   check "every comment starts with '**Marie (design)**'" has "$marie" "comment" "**Marie (design)**" || bad=1
   check "visual means a file on visual_paths in the release gate's list" \

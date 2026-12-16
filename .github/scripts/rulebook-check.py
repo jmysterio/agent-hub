@@ -5,6 +5,7 @@ Fails (exit 1) when:
   - a markdown file links to a file in the repo that doesn't exist, or to a heading (#part) that isn't there
   - a rulebook file names an Agent Hub path in backticks (like `agents/release-manager.md`) that doesn't exist
   - a rulebook file named in .github/rulebook.json is missing, or is missing a section its agent needs
+  - a rulebook file doesn't start with a '# Title' line (front matter before it, like an agent's model, is fine)
 
 Usage: python3 .github/scripts/rulebook-check.py [repo root]   (default: the current folder)
 Plain Python, no packages, no Claude. Links to websites aren't checked.
@@ -119,6 +120,16 @@ def check_path_mentions(root, rulebooks, prefixes):
     return problems
 
 
+def without_front_matter(text):
+    """Agent files start with a '---' block (front matter, the agent's model) before the title. Drop it."""
+    lines = text.splitlines(keepends=True)
+    if lines and lines[0].strip() == "---":
+        for n, line in enumerate(lines[1:], 1):
+            if line.strip() == "---":
+                return "".join(lines[n + 1:])
+    return text
+
+
 def rulebook_files(files, config):
     """Each rulebook file and the sections it must have."""
     needs = {}
@@ -139,8 +150,8 @@ def check_sections(root, needs):
             problems.append(f"{rel}: missing file (the rulebook check expects it)")
             continue
         text = read(root, rel)
-        if not text.lstrip().startswith("# "):
-            problems.append(f"{rel}:1: must start with a '# Title' line")
+        if not without_front_matter(text).lstrip().startswith("# "):
+            problems.append(f"{rel}:1: must start with a '# Title' line (after the front matter, if any)")
         found = [h.lower() for h in headings(text)]
         for section in sections:
             want = section.lower()

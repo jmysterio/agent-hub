@@ -89,7 +89,7 @@ jesse_never_updates_saved_screenshots() {
 }
 
 every_agent_file_carries_its_name() {
-  local f base want line2
+  local f base want at title next
   # Role file name -> the agent's name. File names stay roles, so a name can change without a rename.
   declare -A names=(
     [solution-architect]=Okufre [developer]=Jesse [qa]=Hyma
@@ -102,11 +102,18 @@ every_agent_file_carries_its_name() {
       problems+=("$f: file name isn't one of the six roles")
       continue
     fi
-    line2="$(sed -n 2p "$f")"
-    if [ "$line2" != "Name: $want" ]; then
-      problems+=("$f: line 2 should be \"Name: $want\", is \"$line2\"")
+    # The H1 title comes first, after the front matter (the --- block with the model) if there is one.
+    at="$(awk 'NR == 1 && $0 == "---" { fm = 1; next } fm && $0 == "---" { fm = 0; next } !fm && /^# / { print NR; exit }' "$f")"
+    if [ -z "$at" ]; then
+      problems+=("$f: no \"# Title\" line")
+      continue
     fi
-    if head -n 1 "$f" | grep -q "$want"; then
+    title="$(sed -n "${at}p" "$f")"
+    next="$(sed -n "$((at + 1))p" "$f")"
+    if [ "$next" != "Name: $want" ]; then
+      problems+=("$f: the line right after the title should be \"Name: $want\", is \"$next\"")
+    fi
+    if grep -q "$want" <<<"$title"; then
       problems+=("$f: the title should be the role, not the name $want")
     fi
   done

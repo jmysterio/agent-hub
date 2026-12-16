@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens)
 # Out of scope: changing the two-fix cap (stays); sprints (none: the every-other-Saturday review is the only fixed meeting)
