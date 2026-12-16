@@ -1,0 +1,58 @@
+# Version tags for Agent Hub (AGILE-PROCESS.md, section 7, "Versions").
+# When a release or hotfix pull request merges into main, this puts the next dated tag on main:
+# v2026.12.15 for the first one that day (Eastern time), then v2026.12.15b, c.
+# Then it starts the update workflow (agent-hub-update.yml), which opens a pull request in each
+# repo that uses Agent Hub. It has to start it by name: GitHub doesn't start other workflows
+# for a tag pushed with the built-in token.
+# Script: devops/template/.github/scripts/next-version-tag.sh, the same file project repos use.
+name: Version tag
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+# One tag at a time, so two merges on the same day can't both take the same letter.
+concurrency:
+  group: version-tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Tag main
+    if: >-
+      github.event.pull_request.merged == true &&
+      (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to push the tag
+      actions: write # to start the update workflow
+    steps:
+      # main as it was right after the merge, with every tag, so the script sees today's tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: Make the tag
+        id: tag
+        env:
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          tag="$(bash devops/template/.github/scripts/next-version-tag.sh)"
+          git tag "$tag" "$MERGE_SHA"
+          git push origin "refs/tags/$tag"
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          echo "Tagged main as $tag (pull request #$PR_NUMBER)." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Start the update pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          gh workflow run agent-hub-update.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+          echo "Started the update workflow for $TAG." | tee -a "$GITHUB_STEP_SUMMARY"
