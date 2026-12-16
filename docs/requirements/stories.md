@@ -4,15 +4,15 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
-| Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | In progress | 2026-12-14 |
-| CI runs on feature PRs before the merge | Release gate | docs/requirements/features/ci-on-feature-prs.feature | In progress | 2026-12-14 |
-| No CI, no auto-merge | Release gate | docs/requirements/features/no-ci-no-auto-merge.feature | In progress | 2026-12-14 |
-| Proof of reviews | Release gate | docs/requirements/features/proof-of-reviews.feature | In progress | 2026-12-14 |
-| Screenshot checks on visual PRs | Release gate | docs/requirements/features/screenshot-checks.feature | In progress | 2026-12-14 |
-| Current with the release branch | Release gate | docs/requirements/features/current-with-release.feature | In progress | 2026-12-14 |
-| Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | In progress | 2026-12-14 |
-| Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | In progress | 2026-12-14 |
-| Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | In progress | 2026-12-14 |
+| Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | Done | 2026-12-16 |
+| CI runs on feature PRs before the merge | Release gate | docs/requirements/features/ci-on-feature-prs.feature | Done | 2026-12-16 |
+| No CI, no auto-merge | Release gate | docs/requirements/features/no-ci-no-auto-merge.feature | Done | 2026-12-16 |
+| Proof of reviews | Release gate | docs/requirements/features/proof-of-reviews.feature | Done | 2026-12-16 |
+| Screenshot checks on visual PRs | Release gate | docs/requirements/features/screenshot-checks.feature | Done | 2026-12-16 |
+| Current with the release branch | Release gate | docs/requirements/features/current-with-release.feature | Done | 2026-12-16 |
+| Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | Done | 2026-12-16 |
+| Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | Done | 2026-12-16 |
+| Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | Done | 2026-12-16 |
 | Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
 | The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Ready to build | 2026-12-16 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
