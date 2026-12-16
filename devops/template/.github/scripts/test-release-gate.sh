@@ -59,6 +59,7 @@ new_case() {
   refs_fixture release/2026-01-01
   echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01_per_page_100.json"
   echo '[]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+  echo '{"check_suites": [{"created_at": "2026-01-01T10:00:00Z"}, {"created_at": "2026-01-01T10:00:05Z"}]}' >"$FIXTURES/repos_me_app_commits_abc123_check-suites_per_page_100.json"
   echo '[{"number": 7}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_release_2026-01-01_per_page_100.json"
   echo '[]' >"$FIXTURES/repos_me_app_issues_state_open_labels_bug_per_page_100.json"
 }
@@ -477,17 +478,25 @@ if not_merged && grep -q '^- Needs approval: labeled `needs-approval` and `visua
   new_case approval-label-off
   labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
   files_fixture src/app/page.tsx
-  echo '[{"event": "labeled", "label": {"name": "needs-approval"}, "actor": {"login": "github-actions[bot]"}},
-         {"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+  echo '[{"event": "labeled", "label": {"name": "needs-approval"}, "actor": {"login": "github-actions[bot]"}, "created_at": "2026-01-01T09:00:00Z"},
+         {"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}, "created_at": "2026-01-01T11:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
   run_gate
   if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
     # Someone else taking it off isn't my approval: the gate puts it back and waits.
     new_case approval-label-off-by-other
     labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
     files_fixture src/app/page.tsx
-    echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "someone-else"}}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+    echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "someone-else"}, "created_at": "2026-01-01T11:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
     run_gate
-    if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
+    if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
+      # A commit pushed after I took the label off isn't approved: the gate puts it back and waits.
+      new_case approval-then-new-commit
+      labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+      files_fixture src/app/page.tsx
+      echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}, "created_at": "2026-01-01T09:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+      run_gate
+      if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
+      else fail "$t" "my approval of an older commit counted for a newer one: $(tr '\n' ' ' <"$GH_LOG")"; fi
     else fail "$t" "a label taken off by someone else counted as my approval: $(tr '\n' ' ' <"$GH_LOG")"; fi
   else fail "$t" "didn't say would merge after I took the label off: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "merged or didn't wait while labeled: $(tr '\n' ' ' <"$GH_LOG")"; fi

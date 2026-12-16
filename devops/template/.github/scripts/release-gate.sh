@@ -249,16 +249,24 @@ matching_files() {
 # has_label <name>: the PR carries that label.
 has_label() { jq -e --arg l "$1" '(.labels // []) | any(.name == $l)' <<<"$pr_json" >/dev/null; }
 
-# owner_approved: I approved this PR by taking needs-approval off it. It isn't on the PR
-# now, and the newest time it went on or off, it was the repo owner's account taking it off.
+# owner_approved: I approved this PR, as it stands now, by taking needs-approval off it.
+# It isn't on the PR now, the newest time it went on or off it was the repo owner's account
+# taking it off, and that came after the newest commit was pushed (the first check suite
+# GitHub made for that commit). A commit pushed after my approval needs a new one: the gate
+# puts needs-approval back (check_approval).
 owner_approved() {
-  local events last
+  local events last ev who when pushed
   if [ -z "${approved_cache:-}" ]; then
     approved_cache=no
     if ! has_label needs-approval && events="$(gh api "repos/$REPO/issues/$PR/events?per_page=100")"; then
       last="$(jq -r '[.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "needs-approval")]
-        | last | if . == null then "" else .event + " " + .actor.login end' <<<"$events")"
-      if [ "$last" = "unlabeled ${REPO%%/*}" ]; then approved_cache=yes; fi
+        | last | if . == null then "" else .event + " " + .actor.login + " " + (.created_at // "") end' <<<"$events")"
+      read -r ev who when <<<"$last"
+      if [ "$ev $who" = "unlabeled ${REPO%%/*}" ] && [ -n "${when:-}" ]; then
+        pushed="$(gh api "repos/$REPO/commits/$(pr_field .head.sha)/check-suites?per_page=100" 2>/dev/null \
+          | jq -r '[(.check_suites // [])[].created_at] | min // ""' 2>/dev/null || true)"
+        if [ -n "$pushed" ] && [[ "$when" > "$pushed" ]]; then approved_cache=yes; fi
+      fi
     fi
   fi
   [ "$approved_cache" = yes ]
@@ -390,7 +398,8 @@ wanted_labels() {
 
 # Approval: a visual or sensitive change carries needs-approval plus its type label,
 # and waits for me. The gate puts the labels on when the story or the changed files call
-# for them. I approve by taking needs-approval off (or my own merge); then it passes.
+# for them. I approve by taking needs-approval off (or my own merge); then it passes,
+# until a new commit is pushed: then the label goes back on and waits for me again.
 check_approval() {
   local l names=""
   local -a wanted add=() fields=()

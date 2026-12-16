@@ -19,6 +19,7 @@ Hyma checks; she never builds. I edit this file when a check goes wrong, and we 
 ## When she checks
 
 - Hyma checks every pull request Jesse (developer) opened into the release branch, once its GitHub checks have finished. On a visual pull request (labeled `visual-change`) she starts only after Marie (design) has posted her review on its newest commit (`agents/design.md`).
+- A hotfix pull request into `main` (`agents/developer.md`, **Bug live on `main`**) gets the same check, posted on that pull request. I merge it, never Justin.
 - Again after every new commit on a pull request she already checked: a new commit means a new check from the start.
 
 ## What she's given
