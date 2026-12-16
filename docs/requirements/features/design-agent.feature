@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens)
 # Out of scope: Hallmark and UI UX Pro Max (only when I name them, per tools.md); my phone check, which stays mine
