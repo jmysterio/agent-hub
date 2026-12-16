@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Release gate: looks at a feature PR into a release branch, then either merges it
-# (every gate check passed) or leaves one comment saying what stopped it.
+# (every gate check passed) or leaves one comment saying what stopped it. It also puts
+# the needs-approval labels on visual and sensitive PRs, and opens a bug issue for a red check.
 # Rules: agents/release-manager.md in Agent Hub. Settings: .github/release-gate.json.
 # Needs gh (signed in through GH_TOKEN), jq and GNU date. Usage: release-gate.sh <pr-number>
 set -euo pipefail
@@ -9,7 +10,7 @@ MARKER='<!-- release-gate -->'
 
 # Every gate check, in the order they run. A check counts as built once a function
 # named check_<name> exists. Until every one is built, the gate only reports.
-ALL_CHECKS=(no_ci ci reviews qa screenshots current sensitive)
+ALL_CHECKS=(no_ci base ci reviews qa screenshots current sensitive approval merge_order)
 
 problems=()
 after_notes=()
@@ -27,11 +28,14 @@ setting() {
 load_pr() { pr_json="$(gh api "repos/$REPO/pulls/$PR")"; }
 pr_field() { jq -r "$1" <<<"$pr_json"; }
 
-# Only open PRs from feature/... in this repo into release/... are ever looked at.
+# Only open PRs from feature/... in this repo into release/... are ever looked at, and
+# into main, which fails the base check (a feature never goes straight into main).
 eligible() {
+  local base
+  base="$(pr_field .base.ref)"
   [ "$(pr_field .state)" = open ] || return 1
   [[ "$(pr_field .head.ref)" == feature/* ]] || return 1
-  [[ "$(pr_field .base.ref)" == release/* ]] || return 1
+  [[ "$base" == release/* || "$base" == main ]] || return 1
   [ "$(pr_field .head.repo.full_name)" = "$REPO" ] || return 1
 }
 
@@ -81,6 +85,51 @@ check_no_ci() {
   fi
 }
 
+# Base: the PR goes into the open release branch: the newest release/* branch (by
+# name, so release/2026-01-01b comes after release/2026-01-01), and one whose release
+# PR hasn't merged into main yet. Never main, never an older release branch.
+check_base() {
+  local base refs newest merged
+  base="$(pr_field .base.ref)"
+  if [[ "$base" != release/* ]]; then
+    problems+=("Base: this pull request goes into \`$base\`. A feature goes into the open release branch, never \`main\`. Change its base branch.")
+    return 0
+  fi
+  if ! refs="$(gh api "repos/$REPO/git/matching-refs/heads/release/")"; then
+    problems+=("Base: the gate couldn't list the release branches, so it can't tell whether \`$base\` is the open one. Re-run the gate.")
+    return 0
+  fi
+  newest="$(jq -r '.[].ref | sub("^refs/heads/"; "")' <<<"$refs" | LC_ALL=C sort | tail -1)"
+  if [ "$base" != "$newest" ]; then
+    problems+=("Base: \`$base\` isn't the open release branch: \`$newest\` is. Change the base branch to \`$newest\`.")
+    return 0
+  fi
+  if ! merged="$(gh api "repos/$REPO/pulls?state=closed&base=main&head=${REPO%%/*}:$base&per_page=100" |
+    jq '[.[] | select(.merged_at != null)] | length')"; then
+    problems+=("Base: the gate couldn't tell whether \`$base\` already merged into \`main\`. Re-run the gate.")
+  elif [ "$merged" != 0 ]; then
+    problems+=("Base: \`$base\` already merged into \`main\`, so it's closed. Justin cuts a new release branch; then change the base branch to it.")
+  fi
+}
+
+# open_check_issue <check name> <how it ended>: a red required check opens a "bug"
+# issue naming it, so the work goes back through the loops. Never two open at once.
+open_check_issue() {
+  local title found sha
+  title="Release gate: \`$1\` failed on pull request #$PR"
+  sha="$(pr_field .head.sha)"
+  if ! found="$(gh api "repos/$REPO/issues?state=open&labels=bug&per_page=100" |
+    jq --arg t "$title" '[.[] | select(.title == $t)] | length')"; then
+    problems+=("Issue: the gate couldn't read the open issues, so it didn't open one for \`$1\`.")
+    return 0
+  fi
+  [ "$found" = 0 ] || return 0
+  if ! gh api -X POST "repos/$REPO/issues" -f title="$title" -f 'labels[]=bug' \
+    -f body="**Release gate**"$'\n\n'"The required check \`$1\` ended as $2 on commit $sha of $(pr_field .html_url). Nothing merges until it's green. The work goes back to Jesse on the same branch (\`AGILE-PROCESS.md\`, section 6). Close this issue once the check is green." >/dev/null; then
+    problems+=("Issue: the gate couldn't open a \`bug\` issue for \`$1\`. Open one by hand.")
+  fi
+}
+
 # CI: every required check passed on the PR's latest commit. Waits while any is
 # still running or hasn't started, up to max_wait_minutes, then says which.
 check_ci() {
@@ -107,6 +156,7 @@ check_ci() {
   done
   for name in "${failed[@]}"; do
     problems+=("CI: \`${name%%|*}\` ended as ${name#*|} on this commit. Fix it and push.")
+    open_check_issue "${name%%|*}" "${name#*|}"
   done
   if (( ${#failed[@]} > 0 )); then return 0; fi
   for name in "${pending[@]}"; do
@@ -196,13 +246,39 @@ matching_files() {
   done < <(changed_files)
 }
 
+# has_label <name>: the PR carries that label.
+has_label() { jq -e --arg l "$1" '(.labels // []) | any(.name == $l)' <<<"$pr_json" >/dev/null; }
+
+# owner_approved: I approved this PR, as it stands now, by taking needs-approval off it.
+# It isn't on the PR now, the newest time it went on or off it was the repo owner's account
+# taking it off, and that came after the newest commit was pushed (the first check suite
+# GitHub made for that commit). A commit pushed after my approval needs a new one: the gate
+# puts needs-approval back (check_approval).
+owner_approved() {
+  local events last ev who when pushed
+  if [ -z "${approved_cache:-}" ]; then
+    approved_cache=no
+    if ! has_label needs-approval && events="$(gh api "repos/$REPO/issues/$PR/events?per_page=100")"; then
+      last="$(jq -r '[.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "needs-approval")]
+        | last | if . == null then "" else .event + " " + .actor.login + " " + (.created_at // "") end' <<<"$events")"
+      read -r ev who when <<<"$last"
+      if [ "$ev $who" = "unlabeled ${REPO%%/*}" ] && [ -n "${when:-}" ]; then
+        pushed="$(gh api "repos/$REPO/commits/$(pr_field .head.sha)/check-suites?per_page=100" 2>/dev/null \
+          | jq -r '[(.check_suites // [])[].created_at] | min // ""' 2>/dev/null || true)"
+        if [ -n "$pushed" ] && [[ "$when" > "$pushed" ]]; then approved_cache=yes; fi
+      fi
+    fi
+  fi
+  [ "$approved_cache" = yes ]
+}
+
 # Screenshots: a PR that changes a file on the visual list waits for my phone check.
 # The screenshot tests themselves run in the repo's CI as a required check.
 check_screenshots() {
   local first
   first="$(matching_files visual_paths | head -1)"
-  if [ -n "$first" ]; then
-    problems+=("Visual PR: it changes \`$first\`, so it waits for your phone check. Merge it yourself once the screens look right.")
+  if [ -n "$first" ] && ! owner_approved; then
+    problems+=("Visual PR: it changes \`$first\`, so it waits for your phone check. Take \`needs-approval\` off once the screens look right, or merge it yourself.")
   fi
 }
 
@@ -273,11 +349,135 @@ alert_problems() {
 check_sensitive() {
   local first
   first="$(matching_files sensitive_paths | head -1)"
-  if [ -n "$first" ]; then
+  if [ -n "$first" ] && ! owner_approved; then
     problems+=("Sensitive change: it changes \`$first\`, which is on the stop-and-ask list in \`DEVOPS.md\`. It waits for you.")
   fi
   spec_problems
   alert_problems
+}
+
+# load_story: read the linked story files as they are on this branch, once, into story_text.
+load_story() {
+  local path
+  [ -z "${story_loaded:-}" ] || return 0
+  story_loaded=1 story_text=""
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    story_text+="$(gh api "repos/$REPO/contents/$path?ref=$(pr_field .head.sha)" 2>/dev/null | jq -r '.content // ""' | base64 -d 2>/dev/null || true)"$'\n'
+  done < <(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true)
+}
+
+# story_items <header>: the comma-separated items on the stories' "# <header>:" lines,
+# one per line, with spaces and backticks trimmed. Call load_story first.
+story_items() {
+  sed -n "s/^# $1:[[:space:]]*//p" <<<"${story_text:-}" | tr ',' '\n' | tr -d '`\r' |
+    sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' || true
+}
+
+# in_list <item> <list...>: the item is one of the list.
+in_list() {
+  local want="$1" x; shift
+  for x in "$@"; do [ "$x" = "$want" ] && return 0; done
+  return 1
+}
+
+# wanted_labels: the approval labels this PR should carry: those on the story's
+# "# Labels:" line, plus the ones its changed files call for. A type label always
+# comes with needs-approval.
+wanted_labels() {
+  local -a want
+  local l
+  mapfile -t want < <(story_items Labels)
+  if [ -n "$(matching_files visual_paths | head -1)" ]; then want+=(visual-change); fi
+  if [ -n "$(matching_files sensitive_paths | head -1)" ]; then want+=(sensitive-change); fi
+  if in_list visual-change "${want[@]}" || in_list sensitive-change "${want[@]}"; then want+=(needs-approval); fi
+  for l in needs-approval visual-change sensitive-change; do
+    if in_list "$l" "${want[@]}"; then echo "$l"; fi
+  done
+}
+
+# Approval: a visual or sensitive change carries needs-approval plus its type label,
+# and waits for me. The gate puts the labels on when the story or the changed files call
+# for them. I approve by taking needs-approval off (or my own merge); then it passes,
+# until a new commit is pushed: then the label goes back on and waits for me again.
+check_approval() {
+  local l names=""
+  local -a wanted add=() fields=()
+  load_story
+  mapfile -t wanted < <(wanted_labels)
+  if ! has_label needs-approval && { (( ${#wanted[@]} == 0 )) || owner_approved; }; then
+    for l in "${wanted[@]}"; do
+      if [ "$l" != needs-approval ] && ! has_label "$l"; then add+=("$l"); fi
+    done
+  else
+    for l in "${wanted[@]}"; do has_label "$l" || add+=("$l"); done
+    has_label needs-approval || in_list needs-approval "${add[@]}" || add+=(needs-approval)
+  fi
+  if (( ${#add[@]} )); then
+    for l in "${add[@]}"; do fields+=(-f "labels[]=$l"); done
+    if ! gh api -X POST "repos/$REPO/issues/$PR/labels" "${fields[@]}" >/dev/null; then
+      problems+=("Labels: the gate couldn't add \`${add[*]}\` to this pull request. Add them by hand.")
+    fi
+  fi
+  if has_label needs-approval || in_list needs-approval "${add[@]}"; then
+    for l in needs-approval visual-change sensitive-change; do
+      if has_label "$l" || in_list "$l" "${add[@]}"; then names+="${names:+ and }\`$l\`"; fi
+    done
+    problems+=("Needs approval: labeled $names, so it waits for you and Justin doesn't merge it. To approve, take \`needs-approval\` off (yourself, or tell Claude to) and the gate looks again, or merge it yourself.")
+  fi
+}
+
+# Merge order (the three-per-file limit): a story with a "# Merge after:" line waits until
+# every pull request (#<n>) or story (its feature/<name> branch) it names has merged.
+# Without that line, a file on the story's "# Files:" line may be changed by at most three
+# open pull requests into the release branch, this one included.
+check_merge_order() {
+  local item name merged base n file count list open
+  local -a after files
+  load_story
+  mapfile -t after < <(story_items 'Merge after')
+  if grep -q '^# Merge after:' <<<"$story_text"; then
+    for item in "${after[@]}"; do
+      case "$item" in
+        none*|None*|first|First) continue ;;
+        '#'[0-9]*)
+          n="${item#\#}"; n="${n%%[!0-9]*}"
+          merged="$(gh api "repos/$REPO/pulls/$n" 2>/dev/null | jq -r '.merged // false' || echo false)" ;;
+        *)
+          name="${item##*/}"; name="${name%.feature}"
+          if [[ ! "$name" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            problems+=("Merge order: the gate can't read \`$item\` on the story's \`# Merge after:\` line. Name a pull request (\`#12\`) or a story (\`habit-streak\`).")
+            continue
+          fi
+          merged="$(gh api "repos/$REPO/pulls?state=closed&head=${REPO%%/*}:feature/$name&per_page=100" 2>/dev/null |
+            jq '[.[] | select(.merged_at != null)] | length > 0' || echo false)" ;;
+      esac
+      if [ "$merged" != true ]; then
+        problems+=("Merge order: the story says it merges after $item, which hasn't merged yet. It waits; re-run the gate once that has merged.")
+      fi
+    done
+    return 0
+  fi
+  mapfile -t files < <(story_items Files)
+  (( ${#files[@]} )) || return 0
+  base="$(pr_field .base.ref)"
+  if ! open="$(gh api "repos/$REPO/pulls?state=open&base=$base&per_page=100" | jq -r --arg me "$PR" '.[].number | tostring | select(. != $me)')"; then
+    problems+=("Merge order: the gate couldn't list the open pull requests into \`$base\`. Re-run the gate.")
+    return 0
+  fi
+  declare -A changes=()
+  for n in $open; do
+    changes[$n]="$(gh api "repos/$REPO/pulls/$n/files?per_page=100" 2>/dev/null | jq -r '.[].filename' || true)"
+  done
+  for file in "${files[@]}"; do
+    list=""; count=1
+    for n in $open; do
+      if grep -qxF -- "$file" <<<"${changes[$n]}"; then list+="#$n, "; count=$((count + 1)); fi
+    done
+    if (( count > 3 )); then
+      problems+=("Three-per-file limit: \`$file\` is changed by $count open pull requests into \`$base\` (${list%, } and this one), and this story has no \`# Merge after:\` line. Okufre gives each story on that file a merge order (\`AGILE-PROCESS.md\`, section 10).")
+    fi
+  done
 }
 
 # merge_pr: merge with a merge commit, only if the PR's head is still the commit
