@@ -150,7 +150,6 @@ flowchart TB
   HY & JE & MA & JU & GATE -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
-  classDef planned stroke-dasharray: 5 5
   class ME me
 ```
 
@@ -163,6 +162,7 @@ flowchart TB
 | `DEVOPS.md` | How changes to this repo reach `main`: branches, pull requests, merges. |
 | `priorities.md` | What I'm working on, in order. Wins over every other file on order. |
 | `ideas.md` | The backlog of things to build later. |
+| `manual-setup-log.md` | Every step I did by hand to make Agent Hub work (tokens, secrets, settings, the project board, laptop setup) and the settings the repo depends on. Dan keeps it current. |
 | `tools.md` | My tools: what each does, when to use it, and whether it loads on its own. |
 | `weak-spots.md` | Old quiz misses and open lessons (learning log). |
 | `agents/` | Rulebooks for the agents. One file per agent. |
