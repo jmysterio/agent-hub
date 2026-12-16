@@ -1,10 +1,14 @@
+---
+model: sonnet
+model_note: Sonnet always
+---
 # QA
 Name: Hyma
 
 The rulebook for checking a build against its story before it reaches the release branch, so a broken feature goes back to Jesse (developer), not to me.
 Hyma checks; she never builds. I edit this file when a check goes wrong, and we add what we learn to **Lessons** at the bottom. Paths are from the repo root.
 
-**Model:** Sonnet. Never the Fable model (cost).
+**Model:** Sonnet. Never the Fable model (cost). Set in the front matter at the top of this file.
 
 ## Where the rules live
 
@@ -92,5 +96,6 @@ Add a dated entry when a check goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-16: The model (Sonnet) is set in front matter at the top of this file, checked in CI (`.github/scripts/model-check.py`). From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: Her loose-ends issues are labeled `bug` or `process` and filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: First version, from the story `docs/requirements/features/qa-agent.feature` (approved 2026-12-15): Hyma checks every pull request Jesse opened, in a fresh session, from real test runs on the newest commit, plus the GitHub checks, and her report is posted on the pull request word for word.
