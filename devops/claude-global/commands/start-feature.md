@@ -5,6 +5,8 @@ argument-hint: what the feature should do
 
 Feature request: $ARGUMENTS
 
+Jesse (developer) runs these steps; in Agent Hub his rulebook is `agents/developer.md`.
+
 ## 0. Are we in a session?
 You should be on a `release/...` branch. If not, run the `/start-session` steps first. If no release branch is open, cut `release/<today>` from `origin/main` and push it with `-u`.
 
@@ -19,8 +21,10 @@ Look in this repo's `docs/requirements/stories.md` on `main` for a story that ma
 - **New behavior or a new screen:** it's a feature. Continue.
 - Not sure? Ask me one yes/no question.
 
-## 2. Draft first, then ask
-Write the best draft you can from what I said and what's in the repo. Then ask only the questions that would change behavior, data or architecture. One at a time, three at most. When a question affects data or architecture, say why in one line. Don't run a questionnaire.
+## 2. Interview first, then draft, then ask
+**The interview, every time.** Before drafting, ask me Okufre's five questions (in Agent Hub, `agents/solution-architect.md`, **The interview**): who it's for, what problem it solves, what done looks like, what's in the first version and what can wait, and any limits (cost, my data or privacy, a deadline, a device). If it has a screen, then ask Marie's five (`agents/design.md`, **The interview**): phone, computer or both; how it should feel; apps or sites I like the look of; the one main thing on the screen; must-haves and no-gos. Use the [Vibe coding cheat sheet](https://ajtraveldiary.github.io/vibecodinghelper/) to help me find the words. Skip any question my request already answers, ask the rest one at a time, and keep my answers in the story as mine.
+
+Then write the best draft you can from my answers, what I said and what's in the repo. Then ask only the questions that would change behavior, data or architecture. One at a time, three at most after the draft. When a question affects data or architecture, say why in one line. Beyond the interview, don't run a questionnaire.
 
 ## 3. Write the acceptance criteria
 Save to `docs/requirements/features/<short-name>.feature` using the format in `docs/requirements/README.md`:

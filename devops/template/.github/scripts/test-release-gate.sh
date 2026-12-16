@@ -55,12 +55,27 @@ new_case() {
   echo '[]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
   spec_fixture main "# Status: draft"
   spec_fixture abc123 "# Status: approved 2026-01-01"
+  # The open release branch, nothing merged into main yet, no label history, no other open PRs, no open bug issues.
+  refs_fixture release/2026-01-01
+  echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01_per_page_100.json"
+  echo '[]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+  echo '{"check_suites": [{"created_at": "2026-01-01T10:00:00Z"}, {"created_at": "2026-01-01T10:00:05Z"}]}' >"$FIXTURES/repos_me_app_commits_abc123_check-suites_per_page_100.json"
+  echo '[{"number": 7}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_release_2026-01-01_per_page_100.json"
+  echo '[]' >"$FIXTURES/repos_me_app_issues_state_open_labels_bug_per_page_100.json"
 }
 
-# spec_fixture <ref> <first line>: docs/requirements/features/x.feature at that ref.
+# refs_fixture <branch>...: the release/* branches in the repo.
+refs_fixture() {
+  local b list=""
+  for b in "$@"; do list+="${list:+,}{\"ref\": \"refs/heads/$b\"}"; done
+  echo "[$list]" >"$FIXTURES/repos_me_app_git_matching-refs_heads_release_.json"
+}
+
+# spec_fixture <ref> <first line> [more header lines]: docs/requirements/features/x.feature at that ref.
 spec_fixture() {
-  echo "{\"content\": \"$(printf '%s\nFeature: x\n' "$2" | base64 -w0)\"}" \
-    >"$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_$1.json"
+  local ref="$1"; shift
+  echo "{\"content\": \"$(printf '%s\n' "$@" "Feature: x" | base64 -w0)\"}" \
+    >"$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_$ref.json"
 }
 
 # files_fixture <path>...: the files the PR changes.
@@ -76,10 +91,10 @@ comments_fixture() {
   echo "[$*]" >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"
 }
 
-# pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped)
+# pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped; labels: $labels, a JSON list)
 pr_fixture() {
   cat >"$FIXTURES/repos_me_app_pulls_7.json" <<JSON
-{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true},
+{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true}, "labels": ${labels:-[]},
  "head": {"ref": "$1", "sha": "abc123", "repo": {"full_name": "me/app"}},
  "base": {"ref": "$2"}}
 JSON
@@ -107,9 +122,10 @@ pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s: %s\n' "$1" "$2"; failures=$((failures + 1)); }
 
 # --- Scenario: Only feature PRs into a release branch are ever looked at
+# (A feature PR into main is looked at too, and fails the base check: see "Wrong base branch".)
 t="Only feature PRs into a release branch are ever looked at"
 ok=1
-for refs in "hotfix/x release/2026-01-01" "feature/x main" "feature/x release/2026-01-01 closed"; do
+for refs in "hotfix/x release/2026-01-01" "hotfix/x main" "feature/x release/2026-01-01 closed"; do
   new_case only-feature
   # shellcheck disable=SC2086
   pr_fixture $refs
@@ -143,7 +159,7 @@ new_case report-only
 pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
 run_gate "unset -f check_current"
-if grep -q '^body=Release gate: would merge.*(6 of 7 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
+if grep -q '^body=Release gate: would merge.*(9 of 10 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
@@ -386,8 +402,8 @@ new_case merges
 pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
 run_gate
-if grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG" | grep -q '^merge_method=merge$' &&
-  grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG" | grep -q '^sha=abc123$' &&
+if grep -q '^merge_method=merge$' < <(grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG") &&
+  grep -q '^sha=abc123$' < <(grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG") &&
   grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
@@ -420,14 +436,224 @@ echo '[{"number": 9, "body": "Notes.\n\n## Features merged by the release gate\n
   >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
 run_gate
 if grep -q '^PATCH repos/me/app/pulls/9$' "$GH_LOG" &&
-  awk '/^PATCH repos\/me\/app\/pulls\/9$/ { on = 1 } on' "$GH_LOG" | tr '\n' '~' |
-  grep -q '### Add w (\[#5\].*- Adds w\.~### Add x (\[#7\].*- Adds x to the home screen\.~<!-- release-gate:end -->~~## Risks'; then pass "$t"
+  grep -q '### Add w (\[#5\].*- Adds w\.~### Add x (\[#7\].*- Adds x to the home screen\.~<!-- release-gate:end -->~~## Risks' \
+    < <(awk '/^PATCH repos\/me\/app\/pulls\/9$/ { on = 1 } on' "$GH_LOG" | tr '\n' '~'); then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="Release branch CI runs on the merge"
-if grep -A1 '^POST repos/me/app/actions/workflows/ci.yml/dispatches$' "$GH_LOG" | grep -q '^ref=release/2026-01-01$' &&
-  grep -A1 '^POST repos/me/app/actions/workflows/security.yml/dispatches$' "$GH_LOG" | grep -q '^ref=release/2026-01-01$'; then pass "$t"
+if grep -q '^ref=release/2026-01-01$' < <(grep -A1 '^POST repos/me/app/actions/workflows/ci.yml/dispatches$' "$GH_LOG") &&
+  grep -q '^ref=release/2026-01-01$' < <(grep -A1 '^POST repos/me/app/actions/workflows/security.yml/dispatches$' "$GH_LOG"); then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Merge checks before a feature reaches the release branch (merge-checks.feature)
+live_gate='{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)", "Rulebook check"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": [".github/*", "DEVOPS.md"], "dry_run": false}'
+not_merged() { grep -q '^body=Release gate: not merged' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; }
+labels_posted() { grep -A3 '^POST repos/me/app/issues/7/labels$' "$GH_LOG" | grep '^labels\[\]=' | tr '\n' ' '; }
+
+t="All checks green, Justin merges"
+new_case all-checks-green
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nPonytail review: found 0. Reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123.\n- Scenario 1: bash tests/x.sh PASS"}'
+run_gate
+if grep -q '^body=Release gate: would merge. Checked commit abc123.' "$GH_LOG" && ! grep -q '^POST repos/me/app/issues$' "$GH_LOG" && ! grep -q '/labels$' "$GH_LOG"; then
+  new_case all-checks-green-live
+  pr_fixture feature/x release/2026-01-01
+  echo "$live_gate" >"$GATE_CONFIG"
+  runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"
+  run_gate
+  if grep -q '^merge_method=merge$' < <(grep -A2 '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG"); then pass "$t"
+  else fail "$t" "dry_run off didn't merge with a merge commit: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Visual or sensitive change waits for my approval"
+new_case approval-label-on
+labels='[{"name": "needs-approval"}, {"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+echo "$live_gate" >"$GATE_CONFIG"
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"
+files_fixture src/app/page.tsx
+run_gate
+if not_merged && grep -q '^- Needs approval: labeled `needs-approval` and `visual-change`, so it waits for you' "$GH_LOG"; then
+  # I take the label off: the newest needs-approval event is mine, so the gate looks again and says it would merge.
+  new_case approval-label-off
+  labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+  files_fixture src/app/page.tsx
+  echo '[{"event": "labeled", "label": {"name": "needs-approval"}, "actor": {"login": "github-actions[bot]"}, "created_at": "2026-01-01T09:00:00Z"},
+         {"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}, "created_at": "2026-01-01T11:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+  run_gate
+  if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
+    # Someone else taking it off isn't my approval: the gate puts it back and waits.
+    new_case approval-label-off-by-other
+    labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+    files_fixture src/app/page.tsx
+    echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "someone-else"}, "created_at": "2026-01-01T11:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+    run_gate
+    if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
+      # A commit pushed after I took the label off isn't approved: the gate puts it back and waits.
+      new_case approval-then-new-commit
+      labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+      files_fixture src/app/page.tsx
+      echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}, "created_at": "2026-01-01T09:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
+      run_gate
+      if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
+      else fail "$t" "my approval of an older commit counted for a newer one: $(tr '\n' ' ' <"$GH_LOG")"; fi
+    else fail "$t" "a label taken off by someone else counted as my approval: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  else fail "$t" "didn't say would merge after I took the label off: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "merged or didn't wait while labeled: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The labels go on the story and the pull request"
+ok=1
+for row in "needs-approval, visual-change" "needs-approval, sensitive-change" "needs-approval, visual-change, sensitive-change"; do
+  new_case story-labels
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: approved 2026-01-01" "# Labels: $row"
+  run_gate
+  want="labels[]=${row//, / labels[]=} "
+  if [ "$(labels_posted)" != "$want" ] || ! grep -q '^- Needs approval:' "$GH_LOG" || grep -q 'would merge' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "story labels '$row' gave '$(labels_posted)': $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Labels added when the changes show it"
+ok=1
+for row in "src/app/page.tsx|needs-approval visual-change" "DEVOPS.md|needs-approval sensitive-change" \
+  "src/styles/a.css .github/workflows/ci.yml|needs-approval visual-change sensitive-change"; do
+  new_case labels-from-files
+  pr_fixture feature/x release/2026-01-01
+  # shellcheck disable=SC2086 # one or two file names
+  files_fixture README.md ${row%%|*}
+  run_gate
+  want="labels[]=${row#*|}"; want="${want// / labels[]=} "
+  if [ "$(labels_posted)" != "$want" ] || ! grep -q '^- Needs approval: labeled `needs-approval`' "$GH_LOG" || grep -q 'would merge' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then
+  # Labels already on the pull request aren't added again.
+  new_case labels-already-on
+  labels='[{"name": "needs-approval"}, {"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+  files_fixture src/app/page.tsx
+  run_gate
+  if ! grep -q '^POST repos/me/app/issues/7/labels$' "$GH_LOG" && grep -q '^- Needs approval:' "$GH_LOG"; then pass "$t"
+  else fail "$t" "added labels the PR already had: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "files '${row%%|*}' gave '$(labels_posted)': $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="One of the release gate's checks fails"
+new_case red-check
+pr_fixture feature/x release/2026-01-01
+echo "$live_gate" >"$GATE_CONFIG"
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"
+run_gate
+issue_title='title=Release gate: `test` failed on pull request #7'
+if not_merged && grep -q '^POST repos/me/app/issues$' "$GH_LOG" && grep -qxF "$issue_title" "$GH_LOG" &&
+  grep -q '^labels\[\]=bug$' < <(grep -A3 '^POST repos/me/app/issues$' "$GH_LOG"); then
+  # Run again with that issue still open: no second issue.
+  new_case red-check-again
+  pr_fixture feature/x release/2026-01-01
+  runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"
+  echo '[{"number": 20, "title": "Release gate: `test` failed on pull request #7"}]' >"$FIXTURES/repos_me_app_issues_state_open_labels_bug_per_page_100.json"
+  run_gate
+  if ! grep -q '^POST repos/me/app/issues$' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+  else fail "$t" "opened a duplicate issue: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "no labeled issue, or it merged: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Wrong base branch"
+new_case base-main
+pr_fixture feature/x main
+echo "$live_gate" >"$GATE_CONFIG"
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"
+echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"
+run_gate
+if not_merged && grep -q '^- Base: this pull request goes into `main`. A feature goes into the open release branch' "$GH_LOG"; then
+  new_case base-older
+  pr_fixture feature/x release/2026-01-01
+  echo "$live_gate" >"$GATE_CONFIG"
+  runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"
+  refs_fixture release/2026-01-01 release/2026-01-02 release/2025-12-31
+  run_gate
+  if not_merged && grep -q "^- Base: \`release/2026-01-01\` isn't the open release branch: \`release/2026-01-02\` is." "$GH_LOG"; then
+    new_case base-closed
+    pr_fixture feature/x release/2026-01-01
+    echo '[{"number": 3, "merged_at": "2026-01-02T00:00:00Z"}]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01_per_page_100.json"
+    run_gate
+    if grep -q '^- Base: `release/2026-01-01` already merged into `main`' "$GH_LOG"; then
+      new_case base-letter
+      pr_fixture feature/x release/2026-01-01b
+      refs_fixture release/2026-01-01 release/2026-01-01b
+      echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01b...abc123.json"
+      echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01b_per_page_100.json"
+      run_gate
+      if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+      else fail "$t" "a lettered release branch wasn't taken as the open one: $(tr '\n' ' ' <"$GH_LOG")"; fi
+    else fail "$t" "a release branch already merged into main passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  else fail "$t" "an older release branch passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "a PR into main passed or merged: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Issue fix story waits for approval like any story"
+new_case issue-story
+pr_fixture feature/x release/2026-01-01
+spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+rm "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"
+run_gate
+if grep -q "^- Spec: \`docs/requirements/features/x.feature\` isn't on \`main\` yet, so you haven't approved it. It waits for you." "$GH_LOG" &&
+  ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Rulebook check stops a mangled agent file"
+new_case rulebook-red
+pr_fixture feature/x release/2026-01-01
+echo "$live_gate" >"$GATE_CONFIG"
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:failure"
+run_gate
+if not_merged && grep -q '^- CI: `Rulebook check` ended as failure on this commit.' "$GH_LOG" &&
+  grep -qxF 'title=Release gate: `Rulebook check` failed on pull request #7' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Three-per-file limit: waits for its merge order"
+new_case merge-after-waits
+pr_fixture feature/x release/2026-01-01
+spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: #5, habit-streak"
+echo '{"number": 5, "merged": false}' >"$FIXTURES/repos_me_app_pulls_5.json"
+echo '[{"number": 4, "merged_at": "2026-01-01T00:00:00Z"}]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habit-streak_per_page_100.json"
+run_gate
+if grep -q "^- Merge order: the story says it merges after #5, which hasn't merged yet. It waits" "$GH_LOG" &&
+  ! grep -q 'habit-streak, which' "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then
+  new_case merge-after-done
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: #5, habit-streak"
+  echo '{"number": 5, "merged": true}' >"$FIXTURES/repos_me_app_pulls_5.json"
+  echo '[{"number": 4, "merged_at": "2026-01-01T00:00:00Z"}]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habit-streak_per_page_100.json"
+  run_gate
+  if grep -q '^body=Release gate: would merge' "$GH_LOG"; then
+    # The first story in line ("none", or the older word "first") waits for nothing.
+    ok=1
+    for word in none first; do
+      new_case "merge-after-$word"
+      pr_fixture feature/x release/2026-01-01
+      spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: $word"
+      run_gate
+      grep -q '^body=Release gate: would merge' "$GH_LOG" || { ok=0; fail "$t" "the first in line ('$word') waited: $(tr '\n' ' ' <"$GH_LOG")"; }
+    done
+    [ "$ok" = 1 ] && pass "$t"
+  else fail "$t" "didn't merge once everything before it merged: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "didn't wait for #5: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Three-per-file limit: a fourth story on a file needs a merge order"
+new_case fourth-on-file
+pr_fixture feature/x release/2026-01-01
+spec_fixture abc123 "# Status: approved 2026-01-01" '# Files: `AGILE-PROCESS.md`, agents/qa.md'
+echo '[{"number": 7}, {"number": 8}, {"number": 9}, {"number": 10}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_release_2026-01-01_per_page_100.json"
+for n in 8 9 10; do echo '[{"filename": "AGILE-PROCESS.md"}]' >"$FIXTURES/repos_me_app_pulls_${n}_files_per_page_100.json"; done
+run_gate
+if grep -q '^- Three-per-file limit: `AGILE-PROCESS.md` is changed by 4 open pull requests into `release/2026-01-01` (#8, #9, #10 and this one)' "$GH_LOG" &&
+  ! grep -q 'agents/qa.md` is changed' "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then
+  # The third on a file is fine.
+  new_case third-on-file
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: approved 2026-01-01" '# Files: `AGILE-PROCESS.md`, agents/qa.md'
+  echo '[{"number": 7}, {"number": 8}, {"number": 9}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_release_2026-01-01_per_page_100.json"
+  for n in 8 9; do echo '[{"filename": "AGILE-PROCESS.md"}]' >"$FIXTURES/repos_me_app_pulls_${n}_files_per_page_100.json"; done
+  run_gate
+  if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+  else fail "$t" "the third story on a file was stopped: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "a fourth story with no merge order passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

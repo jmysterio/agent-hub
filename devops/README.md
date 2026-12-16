@@ -5,7 +5,8 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 | Folder | What it is | Where it goes |
 |---|---|---|
 | `template/` | Files copied into each app repo by `/adopt-devops` | Stays here. It's the master copy. |
-| `claude-global/commands/` | `/adopt-devops`, `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
+| `shim/` | The Agent Hub shim that `/adopt-agent-hub` adds to a repo: `AGENT-HUB.md` and a Process section for its `CLAUDE.md` | Stays here. It's the master copy. |
+| `claude-global/commands/` | `/adopt-agent-hub` (replaces `/adopt-devops`), `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
 | `claude-global/claude-md-addition.md` | Two short sections for the global CLAUDE.md: DevOps baseline and Tools | Merged into `~/.claude/CLAUDE.md` |
 | `claude-global/skills/` | Skills kept here as the master copy (`update-tools-list`) | `~/.claude/skills/` |
@@ -31,7 +32,13 @@ How the process works: `template/DEVOPS.md`.
 
 **1. Review it.** This folder arrives in agent-hub through a PR. Read it there and merge when happy.
 
-**2. Copy the global files** (PowerShell). Check for name clashes first:
+**2. Run the update script** (PowerShell, in the agent-hub folder). Run it again after every Agent Hub release:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\devops\claude-global\update-my-pc.ps1
+```
+It copies the commands and the git-guard hook into `~/.claude`, adds the hook to `~/.claude/settings.json` if it's missing, and brings the DevOps baseline and Tools sections of your global CLAUDE.md in step. It asks (y/n) before it replaces anything of yours and keeps the old file as `<name>.bak-<date>`. It never deletes a file, and leaves a file that's already the same alone. Then it runs the git-guard test (it should print `All git-guard tests passed.`) and reminds you to restart Claude Code. Skills aren't copied: step 7 links them.
+
+**3. By hand, only if the script can't run.** Copy the global files (PowerShell). Check for name clashes first:
 ```powershell
 $kit = "$HOME\Documents\Repositories\agent-hub\devops\claude-global"
 Get-ChildItem "$kit\commands" | Where-Object { Test-Path "$HOME\.claude\commands\$($_.Name)" }
@@ -43,10 +50,10 @@ Copy-Item "$kit\commands\*.md" "$HOME\.claude\commands\"
 Copy-Item "$kit\hooks\git-guard.sh" "$HOME\.claude\hooks\"
 ```
 
-**3. Wire up the hook and CLAUDE.md.** In Claude Code, in agent-hub:
+Wire up the hook and CLAUDE.md. In Claude Code, in agent-hub:
 > Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/claude-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
 
-**4. Test the hook** (Git Bash, in agent-hub). It should print `All git-guard tests passed.`:
+**4. By hand: test the hook** (after step 3; Git Bash, in agent-hub). It should print `All git-guard tests passed.`:
 ```bash
 bash devops/claude-global/hooks/test-git-guard.sh ~/.claude/hooks/git-guard.sh
 ```
@@ -73,6 +80,18 @@ The release gate (`template/.github/workflows/release-gate.yml`) merges feature 
 1. **Merge commits only.** Repo → **Settings** → **General** → **Pull Requests**: keep **Allow merge commits** ticked, and untick **Allow squash merging** and **Allow rebase merging**. Then nobody, Claude or you, can squash by mistake.
 2. **Let it open the release PR.** Repo → **Settings** → **Actions** → **General** → **Workflow permissions**: tick **Allow GitHub Actions to create and approve pull requests**. The gate only creates and edits the release PR into `main`. It never approves or merges it.
 3. **Let it read security alerts** (only if the gate says it can't). Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for this repo only, with **Dependabot alerts: Read-only** and nothing else. Save it as the repo secret `RELEASE_GATE_ALERTS_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the gate never merges, because it can't rule out an open alert.
+
+## Agent Hub versions
+
+A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request.
+
+- **Version tags.** When a release or hotfix merges into `main`, `.github/workflows/version-tag.yml` tags it: `v2026.12.15`, then `v2026.12.15b` for a second one that day. Project repos can have the same workflow (`template/.github/workflows/version-tag.yml`).
+- **Update pull requests.** When Agent Hub gets a new tag, `.github/workflows/agent-hub-update.yml` opens a pull request in each repo listed in `.github/agent-hub-repos.json`, changing only the version line in its `AGENT-HUB.md`. Review and merge each one.
+
+To turn update pull requests on (once, on GitHub):
+1. Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for only the repos that use Agent Hub, with **Contents: Read and write** and **Pull requests: Read and write**, and nothing else.
+2. Save it in Agent Hub as the repo secret `AGENT_HUB_UPDATE_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the workflow changes nothing and says so in its run summary.
+3. Add each repo, like `"jmysterio/kaizen"`, to `.github/agent-hub-repos.json` once its shim pull request has merged. Give the token access to it too.
 
 ## Paths
 `/adopt-devops` looks for the template at `~/Documents/Repositories/agent-hub/devops/template`. If your Documents folder is under OneDrive, change that line in `~/.claude/commands/adopt-devops.md`.

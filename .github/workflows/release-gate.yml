@@ -1,15 +1,17 @@
 # Release gate: merges a feature PR into the release branch on its own when every
 # gate check passes, or leaves one comment saying what stopped it.
 # Rules: agents/release-manager.md. Script: devops/template/.github/scripts/release-gate.sh. Settings: .github/release-gate.json.
-# It never touches main: a release PR into main is always merged by hand.
+# It never touches main: a release PR into main is always merged by hand, and a feature PR
+# into main only gets the gate's comment saying its base is wrong.
 name: Release gate
 
 on:
   pull_request:
     # Looks first_look_minutes after the PR opens, then again on every push
-    # ("synchronize"), so fixes pushed after a failed look get checked.
-    types: [opened, reopened, synchronize]
-    branches: ["release/**"]
+    # ("synchronize"), so fixes pushed after a failed look get checked, and when a
+    # label comes off ("unlabeled"), so taking needs-approval off is looked at again.
+    types: [opened, reopened, synchronize, unlabeled]
+    branches: ["release/**", main]
   workflow_dispatch:
     inputs:
       pr:
@@ -19,6 +21,8 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # Opens a bug issue for a red check.
+  issues: write
   checks: read
   actions: write
 

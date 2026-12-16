@@ -1,0 +1,402 @@
+#!/usr/bin/env python3
+"""Tests for board-sync.py, one per scenario in docs/requirements/features/project-board.feature.
+
+Runs offline: the repos and the board are small fixtures held in memory (FakeGitHub, FakeBoard),
+and the real sync code runs against them. Nothing here talks to GitHub.
+Prints PASS or FAIL per scenario, and MANUAL: lines for what only the real board can show.
+Run: python3 .github/scripts/test-board-sync.py   (exits 1 if any scenario fails)
+"""
+import importlib.util
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SCRIPT = os.path.join(HERE, "board-sync.py")
+
+
+def load_sync():
+    sys.dont_write_bytecode = True  # no __pycache__ folder left in the repo
+    spec = importlib.util.spec_from_file_location("board_sync", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+# ---------- fixtures ----------
+
+HEADER = "| Story | Epic | File | Status | Updated |\n|---|---|---|---|---|\n"
+F = "docs/requirements/features/"
+
+
+def stories_md(*rows):
+    """rows: (story, short name, status)"""
+    return "# Stories\n\n" + HEADER + "".join(
+        f"| {s} | Epic | {F}{short}.feature | {st} | 2026-12-15 |\n" for s, short, st in rows)
+
+
+def feature(labels=None):
+    head = "# Status: approved 2026-12-15\n"
+    if labels:
+        head += f"# Labels: {labels}\n"
+    return head + "Feature: x\n"
+
+
+MAIN_ROWS = [
+    ("Parked one", "parked", "Backlog"),
+    ("Shipped one", "shipped", "Done"),
+    ("Fresh one", "fresh", ""),
+    ("Busy one", "busy", ""),
+    ("Waiting one", "waiting", ""),
+    ("Merged one", "merged", ""),
+]
+
+
+def app_repo():
+    """A repo with one story in every status (Planning lives only on the release branch)."""
+    main = {"docs/requirements/stories.md": stories_md(*MAIN_ROWS)}
+    for _, short, _ in MAIN_ROWS:
+        main[F + short + ".feature"] = feature()
+    main[F + "fresh.feature"] = feature("needs-approval, visual-change")
+    release = dict(main)
+    release["docs/requirements/stories.md"] = stories_md(
+        *[(s, sh, "Review ready" if sh == "merged" else st) for s, sh, st in MAIN_ROWS],
+        ("Idea one", "idea", ""))
+    release[F + "idea.feature"] = feature()
+    busy = dict(main)
+    busy["docs/requirements/stories.md"] = stories_md(
+        *[(s, sh, "In progress" if sh == "busy" else st) for s, sh, st in MAIN_ROWS])
+    waiting = dict(busy)
+    waiting["docs/requirements/stories.md"] = stories_md(
+        *[(s, sh, "Review ready" if sh == "waiting" else st) for s, sh, st in MAIN_ROWS])
+    # An old story-writing branch for "fresh" whose row was never set to In progress: still Ready to build.
+    fresh_branch = dict(main)
+    return {
+        "branches": {"main": main, "release/2026-12-15": release, "feature/busy": busy,
+                     "feature/waiting": waiting, "feature/fresh": fresh_branch},
+        "prs": [{"number": 7, "title": "Build the waiting one", "url": "https://github.com/me/app/pull/7",
+                 "node_id": "PR_7", "head_ref": "feature/waiting", "labels": ["visual-change"],
+                 "draft": False}],
+    }
+
+
+def tracked():
+    return [("My App", "me/app")]
+
+
+class FakeGitHub:
+    def __init__(self, repos):
+        self.repos = repos
+
+    def _repo(self, repo):
+        r = self.repos.get(repo)
+        if r is None or r.get("unreadable"):
+            raise self.sync.ReadError(f"can't read {repo}")
+        return r
+
+    def branches(self, repo):
+        return list(self._repo(repo)["branches"])
+
+    def file(self, repo, ref, path):
+        return self._repo(repo)["branches"].get(ref, {}).get(path)
+
+    def open_prs(self, repo):
+        return [dict(p, head_sha=p["head_ref"]) for p in self._repo(repo)["prs"]]
+
+
+STATUSES = ["Planning", "Backlog", "Ready to build", "In progress", "Review ready", "Done"]
+
+
+class FakeBoard:
+    """An in-memory board. Records every change it's asked to make; has no way to delete."""
+
+    def __init__(self, items=None, can_edit=True, statuses=STATUSES, flags=True, exists=True):
+        self.items = items if items is not None else []
+        self.can_edit, self.statuses, self.flags, self.exists = can_edit, statuses, flags, exists
+        self.calls = []
+        self.n = 0
+
+    def load(self):
+        self.calls.append("load")
+        if not self.exists:
+            return None
+        fields = {"Status": {"id": "F_status", "options": {s: "O_" + s for s in self.statuses}}}
+        if self.flags:
+            fields["Flags"] = {"id": "F_flags", "type": "TEXT" if self.flags is True else self.flags}
+        return {"id": "P1", "url": "https://github.com/users/me/projects/1", "title": "Agent Hub stories",
+                "can_edit": self.can_edit, "fields": fields,
+                "items": [dict(i) for i in self.items]}
+
+    def _new(self, **kw):
+        self.n += 1
+        item = {"id": f"I{self.n}", "status": None, "flags": "", **kw}
+        self.items.append(item)
+        return item["id"]
+
+    def _get(self, item_id):
+        return next(i for i in self.items if i["id"] == item_id)
+
+    def add_draft(self, title, body):
+        self.calls.append(("add_draft", title))
+        return self._new(kind="draft", draft_id=f"D{self.n + 1}", title=title, body=body)
+
+    def add_pr(self, node_id, url):
+        self.calls.append(("add_pr", node_id))
+        return self._new(kind="pr", pr_url=url, pr_state="OPEN", title="")
+
+    def update_draft(self, draft_id, title, body):
+        self.calls.append(("update_draft", title))
+        item = next(i for i in self.items if i.get("draft_id") == draft_id)
+        item["title"], item["body"] = title, body
+
+    def set_status(self, item_id, option_id):
+        self.calls.append(("set_status", item_id, option_id))
+        self._get(item_id)["status"] = option_id[2:]
+
+    def set_text(self, item_id, field_id, text):
+        self.calls.append(("set_text", item_id, text))
+        self._get(item_id)["flags"] = text
+
+    def writes(self):
+        return [c for c in self.calls if c != "load"]
+
+
+CONFIG = {"owner": "me", "board_number": 1, "board_title": "Agent Hub stories"}
+
+
+def run_sync(sync, repos, board, config=CONFIG, token="t0ken", projects=None):
+    gh = FakeGitHub(repos)
+    gh.sync = sync
+    return sync.sync(config, token, projects or tracked(), gh, lambda owner, number, tok: board,
+                     now="2026-12-16 10:15 UTC")
+
+
+def card(board, title):
+    found = [i for i in board.items if i.get("title") == title]
+    return found
+
+
+# ---------- scenarios ----------
+
+def every_story_has_one_card_in_the_right_column(sync):
+    board = FakeBoard()
+    summary, code = run_sync(sync, {"me/app": app_repo()}, board)
+    assert code == 0, summary
+    want = {"Parked one": "Backlog", "Shipped one": "Done", "Fresh one": "Ready to build",
+            "Busy one": "In progress", "Waiting one": "Review ready", "Merged one": "Review ready",
+            "Idea one": "Planning"}
+    for story, status in want.items():
+        found = card(board, f"My App: {story}")
+        assert len(found) == 1, f"{story}: {len(found)} cards"
+        assert found[0]["status"] == status, f"{story}: {found[0]['status']} != {status}"
+        short = story.split()[0].lower()
+        assert re.search(r"\]\(https://github\.com/me/app/blob/[^)]+/docs/requirements/features/"
+                         + short + r"\.feature\)", found[0]["body"]), found[0]["body"]
+    # The Planning story links to the release branch it lives on.
+    assert "/blob/release/2026-12-15/" in card(board, "My App: Idea one")[0]["body"]
+    # A second run adds nothing: still exactly one card each.
+    before = len(board.items)
+    board.calls.clear()
+    run_sync(sync, {"me/app": app_repo()}, board)
+    assert len(board.items) == before, "second run added cards"
+    assert not board.writes(), f"second run changed {board.writes()}"
+    # Dan's real "Projects tracked" table gives the same repos as project-check.sh's REPOS list.
+    with open(os.path.join(ROOT, "agents/project-manager.md"), encoding="utf-8") as f:
+        table = sync.parse_projects_table(f.read())
+    with open(os.path.join(HERE, "project-check.sh"), encoding="utf-8") as f:
+        repos = re.findall(r'^\s*"([\w.-]+/[\w.-]+)\|', f.read(), re.M)
+    assert [r for _, r in table] == repos, f"{table} vs {repos}"
+    assert ("Portfolio Producer", "jmysterio/jmysterio.github.io") in table, table
+
+
+def open_prs_are_on_the_board_in_review_ready_with_labels(sync):
+    repo = app_repo()
+    repo["prs"].append({"number": 9, "title": "Draft work", "url": "https://github.com/me/app/pull/9",
+                        "node_id": "PR_9", "head_ref": "feature/other", "draft": True,
+                        "labels": ["needs-approval", "visual-change", "sensitive-change", "urgent"]})
+    board = FakeBoard()
+    summary, code = run_sync(sync, {"me/app": repo}, board)
+    assert code == 0, summary
+    prs = {i["pr_url"]: i for i in board.items if i["kind"] == "pr"}
+    assert set(prs) == {"https://github.com/me/app/pull/7", "https://github.com/me/app/pull/9"}, prs
+    for p in prs.values():
+        assert p["status"] == "Review ready", p
+    assert prs["https://github.com/me/app/pull/9"]["flags"] == \
+        "needs-approval, visual-change, sensitive-change, urgent"
+    assert prs["https://github.com/me/app/pull/7"]["flags"] == "visual-change"
+
+
+def labels_on_story_cards(sync):
+    board = FakeBoard()
+    run_sync(sync, {"me/app": app_repo()}, board)
+    assert card(board, "My App: Fresh one")[0]["flags"] == "needs-approval, visual-change"
+    assert card(board, "My App: Busy one")[0]["flags"] == ""
+    assert sync.parse_labels("# Status: draft\n# Labels: urgent ,  sensitive-change\nFeature: x\n") == \
+        ["urgent", "sensitive-change"]
+
+
+def cards_move_when_status_changes_and_closed_prs_go_to_done(sync):
+    board = FakeBoard()
+    repo = app_repo()
+    run_sync(sync, {"me/app": repo}, board)
+    # The PR card for #7 is on the board; now it merges, and "Fresh one" starts being built.
+    pr7 = next(i for i in board.items if i.get("pr_url", "").endswith("/pull/7"))
+    pr7["pr_state"] = "MERGED"
+    repo["prs"] = []
+    fresh = dict(repo["branches"]["main"])
+    fresh["docs/requirements/stories.md"] = stories_md(
+        *[(s, sh, "In progress" if sh == "fresh" else st) for s, sh, st in MAIN_ROWS])
+    repo["branches"]["feature/fresh"] = fresh
+    summary, code = run_sync(sync, {"me/app": repo}, board)
+    assert code == 0, summary
+    assert card(board, "My App: Fresh one")[0]["status"] == "In progress"
+    assert pr7["status"] == "Done", pr7
+    assert "My App: Fresh one: Ready to build -> In progress" in summary, summary
+    assert "pull/7" in summary and "-> Done" in summary, summary
+
+
+def nothing_is_deleted_missing_cards_listed(sync):
+    gone = {"id": "OLD", "kind": "draft", "draft_id": "DOLD", "title": "My App: Gone one",
+            "body": sync.card_body("me/app", "main", F + "gone.feature"), "status": "Ready to build",
+            "flags": ""}
+    other = {"id": "OTH", "kind": "draft", "draft_id": "DOTH", "title": "Other: kept",
+             "body": sync.card_body("me/other", "main", F + "kept.feature"), "status": "Backlog",
+             "flags": ""}
+    mine = {"id": "MINE", "kind": "draft", "draft_id": "DMINE", "title": "A note I typed",
+            "body": "no key here", "status": None, "flags": ""}
+    board = FakeBoard(items=[gone, other, mine])
+    repos = {"me/app": app_repo(), "me/other": {"unreadable": True}}
+    summary, code = run_sync(sync, repos, board, projects=[("My App", "me/app"), ("Other", "me/other")])
+    assert code == 0, summary
+    ids = {i["id"] for i in board.items}
+    assert {"OLD", "OTH", "MINE"} <= ids
+    touched = {c[1] for c in board.writes() if c[0] in ("set_status", "set_text")}
+    assert not touched & {"OLD", "OTH", "MINE"}, touched
+    assert "Missing" in summary and "My App: Gone one" in summary, summary
+    assert "Other: kept" not in summary.split("Missing", 1)[1].split("\n\n")[0], \
+        "a card from a repo that couldn't be read was listed as missing"
+    assert "Couldn't read" in summary and "me/other" in summary, summary
+    assert "A note I typed" not in summary
+
+
+def brief_reports_changes_only(sync):
+    board = FakeBoard()
+    repo = app_repo()
+    run_sync(sync, {"me/app": repo}, board)
+    repo["branches"]["main"]["docs/requirements/stories.md"] = stories_md(
+        *[(s, sh, "Backlog" if sh == "fresh" else st) for s, sh, st in MAIN_ROWS])
+    summary, code = run_sync(sync, {"me/app": repo}, board)
+    assert code == 0, summary
+    assert "https://github.com/users/me/projects/1" in summary, summary
+    assert "My App: Fresh one: Ready to build -> Backlog" in summary, summary
+    rr = summary.split("Review ready", 1)[1]
+    assert "Waiting one" in rr and "Merged one" in rr and "pull/7" in rr, summary
+    for quiet in ("Parked one", "Shipped one", "Busy one", "Idea one"):
+        assert quiet not in summary, f"{quiet} unchanged but named in the summary"
+    with open(os.path.join(ROOT, "agents/project-manager.md"), encoding="utf-8") as f:
+        dan = f.read()
+    section = dan.split("## Project board", 1)[1].split("\n## ", 1)[0]
+    for must in ("board-sync-summary", "`.github/workflows/project-board.yml`", "`.github/scripts/board-sync.py`"):
+        assert must in section, f"Dan's Project board section doesn't name {must}"
+
+
+def cron_minutes(path):
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    m = re.search(r'cron:\s*"(\d+) (\d+) \* \* \*"', text)
+    assert m, f"no daily cron in {path}"
+    return int(m.group(2)) * 60 + int(m.group(1)), text
+
+
+def sync_runs_before_the_brief(sync):
+    board_at, board_yml = cron_minutes(os.path.join(ROOT, ".github/workflows/project-board.yml"))
+    check_at, _ = cron_minutes(os.path.join(ROOT, ".github/workflows/daily-project-check.yml"))
+    assert board_at < check_at, "board sync doesn't start before the daily check"
+    # Dan's own morning session starts at 5:45 AM Eastern (10:45 UTC in winter): give the sync 30 minutes.
+    assert board_at <= 10 * 60 + 45 - 30, "board sync starts less than 30 minutes before Dan's 5:45 AM run"
+    assert "workflow_dispatch:" in board_yml, "can't be run by hand from the Actions tab"
+    assert "secrets.PROJECT_BOARD_TOKEN" in board_yml
+    assert re.search(r"permissions:\s*\n\s*contents: read\s*\n(?!\s+\w+:)", board_yml), \
+        "workflow should only read contents"
+    for line in re.findall(r"uses:\s*(\S+)", board_yml):
+        assert re.search(r"@[0-9a-f]{40}$", line), f"action not pinned to a SHA: {line}"
+
+
+def missing_board_or_token_changes_nothing(sync):
+    cases = [
+        ("no board link", dict(CONFIG, board_number=None), "t0ken", FakeBoard(), "board link"),
+        ("no token", CONFIG, "", FakeBoard(), "PROJECT_BOARD_TOKEN"),
+        ("board not found", CONFIG, "t0ken", FakeBoard(exists=False), "couldn't find board 1"),
+        ("token can't edit", CONFIG, "t0ken", FakeBoard(can_edit=False), "can't edit the board"),
+        ("no Review ready column", CONFIG, "t0ken",
+         FakeBoard(statuses=[s for s in STATUSES if s != "Review ready"]), "Review ready"),
+        ("no Flags field", CONFIG, "t0ken", FakeBoard(flags=False), "Flags"),
+        ("Flags isn't a text field", CONFIG, "t0ken", FakeBoard(flags="SINGLE_SELECT"), "Flags field as a text field"),
+    ]
+    for name, config, token, board, text in cases:
+        summary, code = run_sync(sync, {"me/app": app_repo()}, board, config=config, token=token)
+        assert code == 0, f"{name}: exit {code}"
+        assert not board.writes(), f"{name}: changed {board.writes()}"
+        assert "Nothing changed" in summary and text in summary, f"{name}: {summary}"
+    both = run_sync(sync, {}, FakeBoard(), config=dict(CONFIG, board_number=None), token="")[0]
+    assert "board link" in both and "PROJECT_BOARD_TOKEN" in both, both
+    # The real command, with no token: writes the summary file, exits 0, never reaches the network.
+    with tempfile.TemporaryDirectory() as tmp:
+        out, step = os.path.join(tmp, "summary.md"), os.path.join(tmp, "step.md")
+        env = {k: v for k, v in os.environ.items() if k not in ("PROJECT_BOARD_TOKEN", "GH_TOKEN")}
+        env.update(GITHUB_STEP_SUMMARY=step, HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9")
+        run = subprocess.run([sys.executable, SCRIPT, "--out", out], cwd=ROOT, env=env,
+                             capture_output=True, text=True, timeout=60)
+        assert run.returncode == 0, run.stdout + run.stderr
+        for path in (out, step):
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
+            assert "Nothing changed" in text and "PROJECT_BOARD_TOKEN" in text, text
+
+
+SCENARIOS = [
+    ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),
+    ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
+    ("Labels on story cards", labels_on_story_cards),
+    ("Cards move when a status changes", cards_move_when_status_changes_and_closed_prs_go_to_done),
+    ("Nothing is deleted", nothing_is_deleted_missing_cards_listed),
+    ("The brief reports changes, not the whole board", brief_reports_changes_only),
+    ("Sync runs before the brief", sync_runs_before_the_brief),
+    ("Missing board or token", missing_board_or_token_changes_nothing),
+]
+
+MANUAL = [
+    "the real board shows the cards in its columns, and a story card's link opens the .feature file",
+    "pull request cards show their labels on the real board (GitHub's own Labels field), and Flags too",
+    "the scheduled run really finishes before 5:45 AM Eastern (GitHub can start a scheduled run late)",
+    "the token reads the private repos' pull requests and can add them to the board",
+    "the board is the only home for status once it's live (stories.md keeps its Status column until then)",
+]
+
+
+def main():
+    try:
+        sync = load_sync()
+    except Exception as e:  # noqa: BLE001 - report it as a failure of every scenario
+        sync, load_error = None, e
+    failed = 0
+    for name, test in SCENARIOS:
+        try:
+            if sync is None:
+                raise load_error
+            test(sync)
+            print(f"PASS {name}")
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            print(f"FAIL {name}: {type(e).__name__}: {e}")
+    for line in MANUAL:
+        print(f"MANUAL: {line}")
+    print(f"{len(SCENARIOS) - failed} passed, {failed} failed.")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

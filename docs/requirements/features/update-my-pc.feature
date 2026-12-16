@@ -1,7 +1,7 @@
-# Status: draft
+# Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens)
-# Out of scope: building the script now; per-repo adoption (that is adopt-agent-hub.feature); Mac or Linux; running it on a schedule
+# Out of scope: per-repo adoption (that is adopt-agent-hub.feature); Mac or Linux; running it on a schedule
 # Sensitive (DEVOPS.md list): no for this story file. The script itself copies devops/claude-global/hooks/git-guard.sh to the PC but doesn't change it. If building it needs a change under devops/claude-global/hooks/, that change is sensitive and waits for me.
 # Branch: feature/update-my-pc off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md

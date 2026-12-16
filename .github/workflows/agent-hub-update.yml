@@ -1,0 +1,45 @@
+# Update pull requests (AGILE-PROCESS.md, section 7, "Shared process").
+# When Agent Hub gets a new version tag, this opens a pull request in each repo listed in
+# .github/agent-hub-repos.json that changes only the version line in its AGENT-HUB.md.
+# The owner reviews and merges each one. It never merges anything.
+# Needs the AGENT_HUB_UPDATE_TOKEN secret: a token that can write to those repos
+# (devops/README.md, "Agent Hub versions"). Without it, it changes nothing and says so.
+# Script: .github/scripts/agent-hub-update.sh.
+name: Agent Hub update
+
+on:
+  # A tag pushed by hand. A tag made by version-tag.yml starts this through workflow_dispatch.
+  push:
+    tags: ["v*"]
+  workflow_dispatch: # "Run workflow" on the Actions tab sends out a version again
+    inputs:
+      tag:
+        description: Version to send out, like v2026.12.15 (blank = the newest)
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: agent-hub-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Open update pull requests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # Agent Hub itself is only read; the other repos use the secret
+    steps:
+      # Main, with every tag, so a blank version finds the newest one.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Open a pull request in each repo
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_HUB_UPDATE_TOKEN }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: bash .github/scripts/agent-hub-update.sh
