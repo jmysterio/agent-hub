@@ -13,7 +13,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | In progress | 2026-12-14 |
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | In progress | 2026-12-14 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | In progress | 2026-12-14 |
-| Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Ready to build | 2026-12-15 |
+| Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
 | Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Ready to build | 2026-12-15 |
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Ready to build | 2026-12-15 |
