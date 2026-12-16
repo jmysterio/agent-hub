@@ -5,7 +5,7 @@
 # Sensitive (DEVOPS.md list): yes. The release gate script and workflow (CI).
 # Branch: feature/merge-checks off the open release branch (DEVOPS.md)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
-# Assumptions: the release gate's checks are the release gate's existing checks plus three new ones: Hyma passed the story, the daily cap of twenty, and the
+# Assumptions: the release gate's checks are the release gate's existing checks plus three new ones: Hyma passed the story, the daily cap of ten, and the
 #   three-stories-per-file limit (Okufre's merge order). The gate already checks a release/* base, green CI, up to date with no conflicts,
 #   merge commits, an approved story, a code review comment, listed tests and Dependabot alerts; those stay as they are.
 #   One change to existing gate checks: the base must be the open release branch (today's), not any release/* branch. A fix story with

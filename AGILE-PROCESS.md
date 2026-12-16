@@ -57,7 +57,7 @@ These six are the only statuses. There is no "In review".
 
 ## 4. Writing stories (Okufre)
 
-1. Take the intent as it comes. Size it: a small fix needs no story; a feature is up to three small stories; a feature that needs four or more stories is an epic (my call, 2026-12-15), with a short name on every story's `# Epic:` line and its stories in build order. **Small slices** (my call, 2026-12-15): every story can be built, tested and merged on its own and leaves the app working; bigger work becomes several small stories in build order, never one big story. **Small blast radius** (my call, 2026-12-15): each story touches as few files and parts as it reasonably can, because fewer changes are easier for me to review, test and ship. A rule of thumb, not a hard limit.
+1. Take the intent as it comes. Size it: a small fix needs no story; a feature is up to three small stories; a feature that needs four or more stories is an epic (my call, 2026-12-15), with a short name on every story's `# Epic:` line and its stories in build order. **Small slices** (my call, 2026-12-15): every story can be built, tested and merged on its own and leaves the app working; bigger work becomes several small stories in build order, never one big story.
 2. Draft first, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no` _(planned)_: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
@@ -110,7 +110,7 @@ These six are the only statuses. There is no "In review".
 ## 8. Hotfixes and rollbacks
 
 - **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
-- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next) and doesn't count against the daily cap of twenty. Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next) and doesn't count against the daily cap of ten. Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
 - **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
@@ -129,7 +129,7 @@ These six are the only statuses. There is no "In review".
 ## 10. Limits _(planned)_
 
 - **Work in progress:** up to three open stories may touch the same file. From the fourth, Okufre gives each a merge order so they merge one after another.
-- **Daily cap:** at most twenty stories started per day across all projects (raised from ten, my call, 2026-12-15, since stories are smaller now). The twenty-first waits for my yes. `urgent` stories don't count toward the twenty (section 8).
+- **Daily cap:** at most ten stories started per day across all projects. The eleventh waits for my yes. `urgent` stories don't count toward the ten (section 8).
 - **Retry cap:** two failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, its story goes back to Backlog and its pull request stays open but out of the build line; I bring it back whenever I like.
 - **Lessons:** each agent's rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11).
@@ -144,7 +144,7 @@ These six are the only statuses. There is no "In review".
 
 - Approving stories, both from my own ideas and fix stories written from issues (my call, 2026-12-15).
 - Merging anything into `main`: releases, hotfixes, rollbacks, version updates.
-- More than twenty stories started in a day.
+- More than ten stories in a day.
 - Work that failed two fixes.
 - The reason when I reject a pull request.
 - Issues marked `needs-decision`.
