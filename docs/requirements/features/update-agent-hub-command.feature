@@ -10,6 +10,8 @@
 # Assumptions (Okufre's calls): a new command, /update-agent-hub, that I run on my laptop with my own GitHub sign-in, using the update list in Agent Hub.
 #   The plain summary comes from the "In plain English" part of the Agent Hub release pull requests between the two versions (Justin writes it). No AI call.
 #   No automatic updates (my call, 2026-12-16, voice): "I don't want Agent Hub changes pushed to each individual repo automatically unless I ask for it."
+#   Where update PRs go (my call, 2026-12-16, voice: "open release branch"): into the repo's open release branch, so they reach main with a release I review.
+#   With no open release branch, the update PR goes into main, as a PR I merge.
 #   So this story also turns off PR 97's automatic update pull requests: agent-hub-update.yml no longer runs when a version tag appears,
 #   and version-tag.yml no longer starts it. Running /update-agent-hub is how I ask. It uses my own GitHub sign-in, so no update token is needed.
 # Why: I think this is for updating every repo after an Agent Hub change without visiting each one.
@@ -34,6 +36,16 @@ Feature: Update every repo with one command
     When I run /update-agent-hub
     Then it opens one update pull request in that repo, for me to review
 
+  Scenario: Update goes into the open release branch
+    Given Fitness Tracker has an open release branch
+    When I run /update-agent-hub fitness-tracker
+    Then its update pull request goes into that release branch, not main
+
+  Scenario: No open release branch
+    Given a repo has no open release branch
+    When I run /update-agent-hub for it
+    Then its update pull request goes into main, for me to merge
+
   Scenario: Update just one repo
     Given Fitness Tracker and Fieldnotes are both behind
     When I run /update-agent-hub fitness-tracker
@@ -55,6 +67,6 @@ Feature: Update every repo with one command
     Then every one is still open and waiting for me
 
 # Test script
-# 1-4, 6-7. Automated: tests named after each scenario, with GitHub calls faked.
+# 1-4, 6-9. Automated: tests named after each scenario, with GitHub calls faked.
 # 2. Also manual: merge a test release into Agent Hub's main -> expect a new tag and no update pull request anywhere.
 # 5. Manual: run /update-agent-hub fitness-tracker after a test release -> expect the update pull request in Fitness Tracker to carry the plain-English summary.
