@@ -33,8 +33,8 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 1. **Take the intent as it comes.** Don't ask me to restate it neatly.
 2. **Size it.**
    - **Small fix, tweak, copy or style change:** no story. The DevOps process says these skip Gherkin. Say so in one line.
-   - **Feature:** one story, if it's one small slice (see **Small slices** in the rules). If not, it's an epic.
-   - **Epic:** too big for one story. Split it into small stories in build order, each one built, tested and merged on its own, and show me the list and order first.
+   - **Feature:** up to three small stories (see **Small slices** in the rules), each with `# Epic: none`.
+   - **Epic:** a feature that needs four or more stories (my call, 2026-12-15). Give it a short name, split it into small stories in build order, each built, tested and merged on its own, and put `# Epic: <name>` on each. Show me the list and order first: the epic's name, then its stories in build order.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
 3. **Look before you ask.** Read the files, stories and decisions (`docs/decisions.md`) my intent touches before you draft. Never ask what the repo already answers, and never reopen a decision I've already made.
 4. **Draft first, then ask.** Write the best draft from my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
@@ -222,6 +222,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): a feature that needs four or more stories is an epic; its stories share `# Epic: <name>` and come in build order. Fewer than four stays plain stories.
 - 2026-12-15: My call (voice): stories are small, iterative slices, each built, tested and merged on its own; bigger work is split into several stories in build order.
 - 2026-12-15: My call (voice): stories that need a new look get `# Design first: yes`, so Marie designs before Jesse builds on the same branch; they take turns so there are no merge conflicts.
 - 2026-12-15: My call (voice): new issues are picked up each morning in the daily check's first step, as story-only pull requests (`agents/project-manager.md`, **Okufre's issue step**).
