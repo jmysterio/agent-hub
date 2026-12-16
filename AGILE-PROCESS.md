@@ -92,11 +92,11 @@ These six are the only statuses. There is no "In review".
 7. **Dan** is told every time Hyma or the release gate passes or fails a story and every time a feature merges, and lists them in the morning brief with every open `needs-approval` story and pull request and its type label.
 8. Phone apps still get my own phone check on visual changes.
 
-## 6. The two loops and the retry cap _(planned)_
+## 6. The two loops and the retry cap
 
-- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch. The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
-- **Retry cap:** after two failed fixes, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
-- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment), the reason goes to Okufre, who updates the story. If I give no reason, Claude asks me why first.
+- **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch and pull request (`agents/developer.md`, **When a check fails**). The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
+- **Retry cap:** Jesse gets two fixes and counts them on the pull request. If the check fails a third time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
+- **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment, word for word), the reason goes to Okufre, who updates the story (`agents/solution-architect.md`, **When I reject a pull request**). If I give no reason, Claude asks me why first.
 
 ## 7. Release and versioning
 
@@ -104,15 +104,15 @@ These six are the only statuses. There is no "In review".
 - **Release pull request:** Justin opens it from the release branch into `main` once the first feature merges, keeps the notes current, and tells me when it's ready. In Agent Hub its description starts with a short **In plain English** summary in vibe-coder words: which stories went in, which agents' rules changed, and anything rolled back. Justin updates it each time another feature merges. **Only I merge into `main`.** Claude never pushes to `main`.
 - **Merge conflicts:** when an open pull request gets a merge conflict (for example after I merge things in the wrong order), Justin's merge conflict check comments on it tagging @claude, and Claude merges the base branch into that pull request's branch with a merge commit and pushes. No rebase, squash or force-push, never `main`. After two tries in a row, it tags me instead. Needs the `CLAUDE_CODE_OAUTH_TOKEN` secret in the repo (`agents/release-manager.md`, job 6).
 - **Merge commits only;** no squash unless I say so for that pull request.
-- **Versions** _(planned)_: every release or hotfix merged into `main` gets a dated version tag (for example `v2026.12.15`, then `v2026.12.15b`).
-- **Shared process** _(planned)_: each project repo follows Agent Hub through a two-file shim that names the Agent Hub version it uses. When Agent Hub tags a new version, each project gets a one-line update pull request for me to review. Small per-project tweaks live in that project; shared changes go into Agent Hub. No long-running branches.
+- **Versions:** every release or hotfix merged into `main` gets a dated version tag (for example `v2026.12.15`, then `v2026.12.15b`), by `.github/workflows/version-tag.yml`. Project repos get the same workflow from `devops/template/`.
+- **Shared process:** each project repo follows Agent Hub through a two-file shim (`devops/shim/`, added by `/adopt-agent-hub`): `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. When Agent Hub tags a new version, `.github/workflows/agent-hub-update.yml` opens a one-line update pull request for me to review in each repo listed in `.github/agent-hub-repos.json`. Small per-project tweaks live in that project; shared changes go into Agent Hub. No long-running branches.
 
 ## 8. Hotfixes and rollbacks
 
 - **Urgent fixes are on the board too.** An urgent bug becomes a story like any other, labeled `bug` and `urgent`, so it shows on the board and in the brief. Nothing is fixed off the board.
-- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
+- **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next; `agents/developer.md`, **Urgent bugs**). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
-- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, `main` is merged into the open release branch so the fix isn't lost.
+- **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, Justin merges `main` into the open release branch so the fix isn't lost (`agents/release-manager.md`, job 8).
 - **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
 
 ## 9. Issues

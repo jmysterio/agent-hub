@@ -40,6 +40,9 @@ jobs:
       - name: Merge conflict check tests
         run: bash .github/scripts/test-merge-conflict-check.sh
 
+      - name: Adopt Agent Hub tests
+        run: bash tests/adopt-agent-hub.sh
+
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty
 
