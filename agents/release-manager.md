@@ -68,6 +68,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-16: My approval covers the commit I approved: if a commit is pushed after I take `needs-approval` off, the gate puts the label back and it waits for me again. From the code review of the merge-checks pull request.
 - 2026-12-16: Merges only when Hyma's pass, green CI and the gate's "would merge" name the newest commit, never while `needs-approval` is on; my approval is the label coming off (me, or Claude on my word) or my own merge. The gate now checks the open release branch, the merge order, and puts the approval labels on. From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: New job 9: a rollback is a revert pull request into `main` that I merge, with what happened, what broke, why the rollback is needed and what it will do. A `needs-approval` pull request that waited three days is never merged by Justin. His model (Haiku; Sonnet only to write a rollback summary) is in front matter at the top, checked in CI. From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: At close-out, a story past the two-fix cap or a rejected pull request never reworked gets a `bug` issue linking its `.feature` file; the release pull request says `Closes #<n>` for each story written from an issue. From the story `docs/requirements/features/agent-issues.feature`.

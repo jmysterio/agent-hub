@@ -229,8 +229,11 @@ def board_problems(project, number):
     lacking = [s for s in STATUSES if not status or s not in status["options"]]
     if lacking:
         out.append("Status columns on the board: " + ", ".join(lacking))
-    if "Flags" not in project["fields"]:
+    flags = project["fields"].get("Flags")
+    if not flags:
         out.append("a text field named Flags on the board")
+    elif flags.get("type", "TEXT") != "TEXT":
+        out.append("the Flags field as a text field (it's " + str(flags.get("type")).lower().replace("_", " ") + " now)")
     return out
 
 
@@ -351,7 +354,7 @@ ITEM_FIELDS = """id
 LOAD = """query($login: String!, $number: Int!, $cursor: String) {
   user(login: $login) { projectV2(number: $number) { id url title viewerCanUpdate
     fields(first: 50) { nodes {
-      ... on ProjectV2FieldCommon { id name }
+      ... on ProjectV2FieldCommon { id name dataType }
       ... on ProjectV2SingleSelectField { options { id name } } } }
     items(first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { %s } } } } }""" % ITEM_FIELDS
 
@@ -389,7 +392,8 @@ class Board:
         fields = {}
         for f in project["fields"]["nodes"]:
             if "name" in f:
-                fields[f["name"]] = {"id": f["id"], "options": {o["name"]: o["id"] for o in f.get("options") or []}}
+                fields[f["name"]] = {"id": f["id"], "type": f.get("dataType"),
+                                     "options": {o["name"]: o["id"] for o in f.get("options") or []}}
         self.status_field = fields.get("Status", {}).get("id")
         return {"id": project["id"], "url": project["url"], "title": project["title"],
                 "can_edit": project["viewerCanUpdate"], "fields": fields, "items": items}

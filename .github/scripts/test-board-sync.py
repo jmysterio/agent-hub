@@ -125,7 +125,7 @@ class FakeBoard:
             return None
         fields = {"Status": {"id": "F_status", "options": {s: "O_" + s for s in self.statuses}}}
         if self.flags:
-            fields["Flags"] = {"id": "F_flags"}
+            fields["Flags"] = {"id": "F_flags", "type": "TEXT" if self.flags is True else self.flags}
         return {"id": "P1", "url": "https://github.com/users/me/projects/1", "title": "Agent Hub stories",
                 "can_edit": self.can_edit, "fields": fields,
                 "items": [dict(i) for i in self.items]}
@@ -334,6 +334,7 @@ def missing_board_or_token_changes_nothing(sync):
         ("no Review ready column", CONFIG, "t0ken",
          FakeBoard(statuses=[s for s in STATUSES if s != "Review ready"]), "Review ready"),
         ("no Flags field", CONFIG, "t0ken", FakeBoard(flags=False), "Flags"),
+        ("Flags isn't a text field", CONFIG, "t0ken", FakeBoard(flags="SINGLE_SELECT"), "Flags field as a text field"),
     ]
     for name, config, token, board, text in cases:
         summary, code = run_sync(sync, {"me/app": app_repo()}, board, config=config, token=token)

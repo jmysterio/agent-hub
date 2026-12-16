@@ -16,7 +16,7 @@ Fails (exit 1), naming the file and line, when:
   - an agent file has no front matter, or no "model:" line in it
   - the model isn't the one in the table for that agent, or has a version number
   - model_note names a model the table doesn't allow for that agent
-  - the word "fable" appears anywhere in the front matter (any case)
+  - the word "fable" appears anywhere in the front matter (any case, whole word only)
   - an agent file isn't in the table, or a file in the table is gone
 
 Usage: python3 .github/scripts/model-check.py [repo root]   (default: the current folder)
@@ -58,7 +58,7 @@ def check_file(root, rel, want, families, never):
     keys = {}
     for n, line in block:
         for bad in never:
-            if bad.lower() in line.lower():
+            if re.search(r"\b" + re.escape(bad) + r"\b", line, re.IGNORECASE):
                 problems.append(f"{rel}:{n}: names {bad.capitalize()}, which no agent ever uses")
         m = re.match(r"^([A-Za-z_]+)\s*:\s*(.*)$", line)
         if m:
