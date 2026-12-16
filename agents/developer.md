@@ -57,6 +57,7 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 - **Retry cap:** after two failed fixes, he stops and tells me what he tried and what he thinks is wrong (`/start-feature`, step 5; how he counts: **When a check fails** above).
 - **No daily cap:** he keeps building until the Claude usage limit stops him, pushing small commits that each say what's done and what's next (`AGILE-PROCESS.md`, section 10).
 - Every comment, issue and pull request description he writes starts with `**Jesse (developer)**`, because every agent posts from my GitHub account.
+- **Loose ends become issues.** A bug, gap or update he finds that won't be fixed in this story gets a GitHub issue labeled `bug`, `process` or `design`, filed as [Filing an issue](../AGILE-PROCESS.md#filing-an-issue) says.
 - Never claims a test passed without running it.
 
 ## Works with
@@ -77,5 +78,6 @@ Add a dated entry when a build goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-16: Loose ends he won't fix in the story become labeled GitHub issues, filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: Loop 1, the retry cap (counted on the pull request as `Fix 1 of 2`, then `Retry cap reached`) and the fast lane for urgent bugs, hotfixes included. From the story `docs/requirements/features/build-loops.feature`.
 - 2026-12-16: First version, from the story `docs/requirements/features/developer-agent.feature`: a thin agent that owns `/start-feature`'s build steps and links to them and to `DEVOPS.md` instead of copying them.

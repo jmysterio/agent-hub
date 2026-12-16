@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens)
 # Out of scope: fixing the issues (each fix becomes a story or a small fix as usual); GitHub Projects boards

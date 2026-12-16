@@ -66,7 +66,7 @@ These six are the only statuses. There is no "In review".
    - `# Hard: yes` _(planned)_: lets Jesse use Opus.
    - `# Files:` _(planned)_: files the story expects to touch.
    - `# From:` and `# Why:` _(planned)_: where it came from and why it's needed.
-   - `# From issue: #<n>` _(planned)_: when written from a GitHub issue.
+   - `# From issue: #<n>`: when written from a GitHub issue, right under the `# Status:` line (`agents/solution-architect.md`, **From an issue to a story**).
 4. Okufre opens a pull request with the story. **My merge into `main` is my approval.** That includes fix stories written from GitHub issues (my call, 2026-12-15): Okufre opens them in the morning check, Dan reads them to me, I merge them, and they're Ready to build once they reach `main`.
 
 ## 5. Building (Jesse, Marie, Hyma)
@@ -115,9 +115,20 @@ These six are the only statuses. There is no "In review".
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, Justin merges `main` into the open release branch so the fix isn't lost (`agents/release-manager.md`, job 8).
 - **Rollback** _(planned)_: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do.
 
-## 9. Issues _(planned)_
+## 9. Issues
 
-- Hyma, Jesse, Marie and Justin open a GitHub issue for any bug, gap or loose end that won't be fixed in the current work, naming themselves and linking where it was found.
+### Filing an issue
+
+Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a GitHub issue for any bug, gap or loose end that won't be fixed in the current work. Their rulebooks link here instead of copying these steps.
+
+1. **One label:** `bug` (a defect, or a story that never got resolved), `process` (a gap in how the agents work) or `design` (a design finding left for later).
+2. **A signed body:** the body starts with the agent's name and role in bold, for example `**Hyma (QA)**`, says in a sentence or two what's wrong, and links where it was found: the story's `.feature` file, the pull request or the check run.
+3. **In the repo where it was found:** `gh issue create --repo <owner>/<repo> --label <label> --title "<short title>" --body-file <file>`, with the body written to a file first, so quotes and line breaks in it come through as written.
+4. **No label in that repo yet:** `gh` refuses. Open the issue without it, put `Label needed: <label>` on the line under the signature, and tell me, so I make the labels in that repo. Agents never make a label.
+5. **When Justin closes out a release:** a story that came back to me after the two-fix cap, or a rejected pull request that was never reworked, gets a `bug` issue linking the story's `.feature` file (`agents/release-manager.md`, job 5).
+
+### Signing, labels and what happens next
+
 - **Every agent signs its words.** All agents post on GitHub from my account, so each comment, issue and pull request description an agent writes starts with its name and role in bold, for example `**Hyma (QA)**`. A signature is a label, not proof: until agents post from an account of their own, GitHub can't tell an agent's comment from mine.
 - Issue labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
 - Pull request and story labels: `needs-approval` (waits for my approval), plus `visual-change` or `sensitive-change` for what kind of change it is (both if it's both; see section 5).
@@ -138,7 +149,8 @@ These six are the only statuses. There is no "In review".
 ## 11. Rhythm
 
 - **Morning brief (daily, Dan):** any open `urgent` story first, with where it stands; new `bug` and `process` issues since the last brief, each with what Okufre did about it; the stories Okufre wrote from issues that morning, every one read in full, word for word (story and scenarios); open pull requests; Hyma's and the release gate's passes and fails and the features merged since the last brief; open `needs-approval` stories and pull requests, each with its type label (visual-change, sensitive-change or both); stories by status; the order from `priorities.md` with one line per story on where it came from and why it's needed (work follows that order, so it never waits on my reply; any change Dan would make is only a suggestion, and any override I gave is noted until the file matches); one next task per project; backlog and issue counts; anything waiting on me for a day or more, with how long; what finished; and one metrics line for the last 7 days: stories finished, retries, failed checks, and the average time from Ready to build to Done (cost can come later). It stays short enough to listen to in under ten minutes, though the story read-out can run it longer on a busy morning; the full write-up lives in each story file.
-- **Agent review (every other Saturday):** looks back over the last two weeks (everything in it was already reported in the daily briefs): issues opened by label, the two-week metrics (stories finished, retries, failed checks and the average time from Ready to build to Done, next to the two weeks before) reviewed with me, what the agents got wrong, and changes to their rulebooks. It also prunes each rulebook's Lessons: duplicates merged, stale ones dropped, a lesson that became a rule moved into the rules, and no more than 10 left. There are no sprints.
+- **Agent review (every other Saturday, the first on 2026-12-19):** looks back over the last two weeks (everything in it was already reported in the daily briefs): issues opened by label, the two-week metrics (stories finished, retries, failed checks and the average time from Ready to build to Done, next to the two weeks before) reviewed with me, what the agents got wrong, and changes to their rulebooks. It also prunes each rulebook's Lessons: duplicates merged, stale ones dropped, a lesson that became a rule moved into the rules, and no more than 10 left. There are no sprints.
+  - **Issues it pulls:** every issue labeled `bug`, `process` or `design` opened in the last two weeks, open or closed, in every repo in **Projects tracked** (`agents/project-manager.md`), with `gh issue list --repo <owner>/<repo> --limit 500 --state all --label <label> --search "created:>=<date two weeks ago>"`, once per label. Each is listed with its repo, its label and the agent that opened it (the name in bold at the start of its body; me if it has none). They were already in the daily briefs; here they're read together to suggest changes to the agents' rulebooks, for example a rule that would have stopped the same `process` gap from coming back.
 - **Release:** whenever a release branch is ready, Justin tells me and I review it.
 
 ## 12. What always needs me

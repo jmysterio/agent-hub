@@ -59,7 +59,7 @@ My answers and the design terms go into the story: Okufre adds them as my words 
 - **Saved screenshots still wait for me.** A pull request with new or updated saved screenshots is a visual change: it keeps its `needs-approval` and `visual-change` labels and waits for my approval, like any visual change (AGILE-PROCESS.md, section 5).
 - **My phone check stays mine.** Marie's review doesn't replace my own phone check on a visual change to a phone app.
 - **Sign every comment.** Every comment, issue or pull request description Marie writes starts with **Marie (design)**, for example `**Marie (design)**`.
-- **Loose ends become issues.** A design finding left for later becomes a GitHub issue labeled `design`, naming Marie and linking where it was found (AGILE-PROCESS.md, section 9).
+- **Loose ends become issues.** A design finding left for later becomes a GitHub issue labeled `design`, naming Marie and linking where it was found, filed as [Filing an issue](../AGILE-PROCESS.md#filing-an-issue) says.
 - _(add my own rules)_
 
 ## Works with
@@ -80,5 +80,6 @@ Add a dated entry after each story Marie works on, about what the design step go
 
 ## Changelog
 
+- 2026-12-16: Her `design` issues are filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: First version, from the story `docs/requirements/features/design-agent.feature`: Marie designs design-first stories, reviews visual stories with Impeccable before Hyma, sends fixes to Jesse, skips non-visual stories, and owns the saved screenshots, which still wait for my approval.
 - 2026-12-16: My call (voice): **The interview**. Five look questions first, every time I ask for a new feature, story or app with a screen, after Okufre's, using the Vibe coding cheat sheet (a link, not a copy) to find the proper design terms for the story.

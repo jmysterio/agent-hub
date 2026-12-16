@@ -100,6 +100,8 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 
 ```gherkin
 # Status: draft
+# From issue: #<n>   (a story written from a GitHub issue only, right under the Status line; leave it out otherwise)
+# Proposed solution: <a story written from an issue only: how the fix works, in plain words>
 # Epic: <epic name, or none>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
 # Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
@@ -203,6 +205,16 @@ Feature: Habit streak
 
 Questions the solution architect might ask here: "Does today count before I check in, or only after?" (changes behavior). Nothing else changes data or architecture, so that's the only one.
 
+## From an issue to a story
+
+Every new GitHub issue is reviewed in the next morning check, before Dan's post. Which issues, the branch and the pull request are in `agents/project-manager.md`, **Okufre's issue step**; this section says what comes out of it. The agents file their issues as AGILE-PROCESS.md section 9 says (**Filing an issue**).
+
+- **A choice only I can make:** no story. The issue gets the `needs-decision` label and one comment with the question and the options (two or three, each with its cost and biggest risk), and it comes to me in the brief.
+- **Otherwise, a story** in the format above, its header starting `# From issue: #<n>` right under the `# Status:` line (that line stays first, because `/start-feature` sets it), then `# Proposed solution:` saying in plain words how the fix works. A bigger fix becomes several small stories in build order, each with the same `# From issue:` line.
+- **It waits for my review like any story.** Its pull request is labeled `needs-approval` and `user story`, Dan reads it to me word for word in the brief, and I merge it. It's Ready to build once it reaches `main`, and Jesse builds it from there (`agents/project-manager.md`, **Handing stories to Jesse**).
+- **Link it on the issue:** once the story's pull request is open, comment its link on the issue, signed `**Okufre (solution architect)**`. The pull request says `Story for #<n>`, never `Closes #<n>`: the issue closes only when the release that builds the fix reaches `main` (`agents/release-manager.md`, job 3).
+- **Urgent bug:** a bug that can't wait gets `bug` and `urgent` on the issue, the story's `# Labels:` line and its pull request, so it takes the fast lane (AGILE-PROCESS.md, section 8).
+
 ## Later, only if needed: planning the build
 
 For a new project or a big change, once the stories are approved:
@@ -237,7 +249,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 - **Every story is tagged visual or not.** Each story gets a `# Visual: yes` or `# Visual: no` line: yes when building it changes a file on the repo's visual list (`visual_paths` in `.github/release-gate.json`, the list the release gate uses). A visual story also gets `# Labels: needs-approval, visual-change`, goes to Marie for a design review after Jesse builds it (`agents/design.md`), and waits for my approval. A `# Visual: no` story skips Marie.
 - **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
 - **Urgent bugs.** A bug that needs fixing now, whether he writes its story or I do, gets `bug` and `urgent` on the story's `# Labels:` line (with any other labels it has) and on its GitHub issue. If it has no issue yet, he opens one with both labels and links the story. So it shows on the board and in the brief like any story, and Jesse builds it first (the fast lane, AGILE-PROCESS.md, section 8).
-- **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
+- **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**; what comes out of it is in **From an issue to a story**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
 - _(add my own rules)_
 
@@ -251,6 +263,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-16: Added **From an issue to a story**: a story from an issue has `# From issue: #<n>` under its Status line and a `# Proposed solution:` line, waits for my review like any story, and is linked on the issue; an issue that needs my choice gets `needs-decision` and a question with options instead. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: Loop 2: when I reject a pull request (closed with a comment on GitHub, or by voice with my reason posted word for word), Okufre updates the story; with no reason, Claude asks me why first. An urgent bug's story and issue carry `bug` and `urgent`. From the story `docs/requirements/features/build-loops.feature`.
 - 2026-12-16: Every story gets a `# Visual: yes` or `# Visual: no` line, and a visual story gets `# Labels: needs-approval, visual-change`, so it goes to Marie (`agents/design.md`). From the story `docs/requirements/features/design-agent.feature`.
 - 2026-12-16: My call (voice): **The interview**. Five questions first, every time I ask for a new feature, story or app (skipping any my request answers), then Marie's five when it has a screen, then the draft.
