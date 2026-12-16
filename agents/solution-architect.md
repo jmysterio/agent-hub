@@ -203,6 +203,16 @@ For a new project or a big change, once the stories are approved:
 
 Skip this stage for a normal feature in an existing project.
 
+## When I reject a pull request (loop 2)
+
+The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
+
+- **On GitHub:** I comment my reason on the pull request and close it without merging. In the morning check, right before his issue step (`agents/project-manager.md`, **Okufre's issue step**), he reads every pull request I closed without merging since the last check, with my comment.
+- **By voice:** I tell Claude I reject it and why. Claude posts my reason on the pull request as a comment, word for word (nothing summed up or added), under a first line `**My reason (by voice), posted by Claude**`, closes the pull request, and hands the reason to Okufre.
+- **No reason, one question:** if I reject a pull request without saying why, Claude asks me one question, why, before the story goes back. By voice, the session asks me there and then; for a pull request I closed with no comment, he leaves one comment on it asking why, and the morning post names it under **Waiting on me**. The story doesn't change until I answer.
+- **He updates the story** from my reason: the scenarios, the solution or the out-of-scope line, whatever my reason is about. The change goes up like any story change, a pull request labeled `user story` that waits for my merge, because an approved story never changes without my yes. Once it reaches `main`, it's Ready to build again and Jesse builds it fresh.
+- Every comment he posts starts with `**Okufre (solution architect)**`.
+
 ## Rules
 
 - **I'm the product owner.** I decide what and why. The solution architect proposes, asks and writes, then waits for my yes.
@@ -214,6 +224,7 @@ Skip this stage for a normal feature in an existing project.
 - **Small slices** (my call, 2026-12-15). Every story is one small slice of the work: it can be built, tested and merged on its own, and the app still works after it merges. Bigger work becomes several small stories in build order, never one big story. If a story needs more than one session for Jesse to build or Hyma to check, split it.
 - **Every story is tagged visual or not.** Each story gets a `# Visual: yes` or `# Visual: no` line: yes when building it changes a file on the repo's visual list (`visual_paths` in `.github/release-gate.json`, the list the release gate uses). A visual story also gets `# Labels: needs-approval, visual-change`, goes to Marie for a design review after Jesse builds it (`agents/design.md`), and waits for my approval. A `# Visual: no` story skips Marie.
 - **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
+- **Urgent bugs.** A bug that needs fixing now, whether he writes its story or I do, gets `bug` and `urgent` on the story's `# Labels:` line (with any other labels it has) and on its GitHub issue. If it has no issue yet, he opens one with both labels and links the story. So it shows on the board and in the brief like any story, and Jesse builds it first (the fast lane, AGILE-PROCESS.md, section 8).
 - **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
 - _(add my own rules)_
@@ -228,6 +239,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-16: Loop 2: when I reject a pull request (closed with a comment on GitHub, or by voice with my reason posted word for word), Okufre updates the story; with no reason, Claude asks me why first. An urgent bug's story and issue carry `bug` and `urgent`. From the story `docs/requirements/features/build-loops.feature`.
 - 2026-12-16: Every story gets a `# Visual: yes` or `# Visual: no` line, and a visual story gets `# Labels: needs-approval, visual-change`, so it goes to Marie (`agents/design.md`). From the story `docs/requirements/features/design-agent.feature`.
 - 2026-12-16: My ask (voice): "I just want to make sure we're capturing our daily lessons." A lesson is written the same day, unasked, when a check fails, a retry happens, I reject a pull request, or a process miss turns up.
 - 2026-12-15: My call (voice): every story-only or docs-only pull request gets the `user story` label. No daily cap on stories written from issues; stop at the usage limit.
