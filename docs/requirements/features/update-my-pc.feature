@@ -1,0 +1,60 @@
+# Status: draft
+# Epic: Agile build process
+# Visual: no (Agent Hub has no screens)
+# Out of scope: building the script now; per-repo adoption (that is adopt-agent-hub.feature); Mac or Linux; running it on a schedule
+# Sensitive (DEVOPS.md list): no for this story file. The script itself copies devops/claude-global/hooks/git-guard.sh to the PC but doesn't change it. If building it needs a change under devops/claude-global/hooks/, that change is sensitive and waits for me.
+# Branch: feature/update-my-pc off the open release branch (DEVOPS.md)
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+# Assumptions: one PowerShell script in Agent Hub (for example devops/claude-global/update-my-pc.ps1) that I run on my Windows PC after an Agent Hub release.
+#   It's a script, not a slash command, because a command can't install itself. It replaces steps 2 to 4 of "Install (one time)" in devops/README.md.
+#   It only touches my own ~/.claude folder (commands, hooks, settings.json, CLAUDE.md). It never deletes a file.
+# From: my call with Claude on 2026-12-15 ("Shouldn't those types of things be copied over with the adopt Agent Hub skill?" ... "Yes, write up a story.")
+# Why: today I copy the global commands, the hook and the CLAUDE.md sections by hand after each Agent Hub change, one step at a time, and it's easy to miss one.
+
+Feature: Update my PC from Agent Hub
+  As the product owner
+  I want one script that copies Agent Hub's global files onto my PC
+  So that my Claude Code setup matches the latest Agent Hub without copying files by hand
+
+  Scenario: First run on a PC with nothing installed
+    Given my ~/.claude folder has none of Agent Hub's commands or hooks
+    When I run the update script from the agent-hub folder
+    Then it copies every command in devops/claude-global/commands and the git-guard hook into ~/.claude
+    And it tells me what it copied
+
+  Scenario: Name clash with a command I made myself
+    Given ~/.claude/commands has a file with the same name as an Agent Hub command, and its text is different
+    When I run the update script
+    Then it names the clash and asks me before replacing that file
+    And it saves the old file next to it with ".bak" and the date before it replaces anything
+
+  Scenario: Nothing changed since the last run
+    Given my PC already has the latest Agent Hub files
+    When I run the update script
+    Then it changes nothing and says everything is up to date
+
+  Scenario: Global CLAUDE.md sections stay in step
+    Given my global CLAUDE.md has older copies of the "DevOps baseline" and "Tools" sections from devops/claude-global/claude-md-addition.md
+    When I run the update script
+    Then it shows me the before and after of just those two sections and asks before saving
+    And it never duplicates a section or touches the rest of the file
+
+  Scenario: Hook settings merged, not overwritten
+    Given my ~/.claude/settings.json has settings and hooks of my own
+    When I run the update script
+    Then it adds the git-guard hook from devops/claude-global/hooks/settings-snippet.json only if it's missing
+    And every setting I already had is still there
+
+  Scenario: Hook checked at the end
+    Given the update script copied the hook
+    When it finishes
+    Then it runs the git-guard test and prints the result
+    And it reminds me to restart Claude Code
+
+# Test script
+# 1. On a test Windows user account with an empty ~/.claude, run the script -> expect every command and the hook copied, and a list of what was copied.
+# 2. Put a different start-feature.md in ~/.claude/commands, run it -> expect the clash named, a question, and a .bak copy if I say yes.
+# 3. Run it again straight away -> expect "everything is up to date" and no file times changed.
+# 4. Edit one line of the Tools section in the global CLAUDE.md, run it -> expect a before/after of that section only, a question, and no duplicate section.
+# 5. Add a made-up setting to settings.json, run it -> expect the setting kept and the hook present once.
+# 6. Expect the script to end with "All git-guard tests passed." and the restart reminder.
