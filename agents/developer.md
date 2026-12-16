@@ -72,6 +72,10 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 Add a dated entry when a build goes wrong or I change how I want it.
 
+### 2026-12-16: PR 91 hit the retry cap, and the owner allowed a third fix
+- **What happened:** Hyma failed PR 91 three times. Each fix covered only the gap her last check found, so the next check found another (last: `/start-feature` step 2's "every time" and its questions weren't tested). The owner then said by voice: "Go ahead and try more fixes for 91 if you need to."
+- **Change:** before the first fix, list every promise the rule makes (each file, each question, each limit) and write one test per promise, then break each one in a scratch copy to see the test fail.
+
 ### YYYY-MM-DD: Short title
 - **What happened:**
 - **Change:**

@@ -124,7 +124,25 @@ start_feature_interviews_first() {
   local bad=0
   check "/start-feature step 2 is 'Interview first, then draft, then ask'" \
     grep -q '^## 2\. Interview first, then draft, then ask' "$start" || bad=1
-  check "step 2 links the cheat sheet" line_has "$sheet" < <(section "$start" "## 2. Interview first") || bad=1
+  local s2
+  s2="$(section "$start" "## 2. Interview first")"
+  check "step 2 links the cheat sheet" line_has "$sheet" <<< "$s2" || bad=1
+  check "step 2 says the interview runs every time, before drafting" \
+    line_has "**the interview, every time.**" "before drafting" <<< "$s2" || bad=1
+  # Okufre's five, by their words in step 2.
+  for q in "who it's for" "what problem it solves" "what done looks like" \
+      "what's in the first version and what can wait" "any limits"; do
+    check "step 2 asks Okufre's question '$q'" line_has "okufre's five" "$q" <<< "$s2" || bad=1
+  done
+  # Marie's five, when it has a screen.
+  for q in "phone, computer or both" "how it should feel" "apps or sites i like the look of" \
+      "the one main thing on the screen" "must-haves and no-gos"; do
+    check "step 2 asks Marie's question '$q'" line_has "if it has a screen" "marie's five" "$q" <<< "$s2" || bad=1
+  done
+  check "step 2 skips what the request already answers" \
+    line_has "skip any question my request already answers" <<< "$s2" || bad=1
+  check "step 2 drafts only after the interview, three questions at most" \
+    line_has "then write the best draft" "three at most after the draft" <<< "$s2" || bad=1
   return "$bad"
 }
 
