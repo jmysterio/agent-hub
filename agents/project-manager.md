@@ -59,7 +59,7 @@ The one part of the morning check that writes to GitHub. Okufre (solution archit
 Once the post is written, the morning check hands Jesse (developer) every story that became Ready to build since the last check, so a story I approved by merging the release into `main` gets built the next morning. If I say "build it" in the chat, Jesse starts right away instead of waiting.
 
 - **Which stories:** Ready to build per **Story status**, newly so since the last check, in `priorities.md` order, `urgent` first.
-- **How:** the post ends with a line per story, `For Jesse: <project>, <story>, <.feature path>`. The main chat starts one build session per story with `/start-feature`. Each builds on its own `feature/<story-name>` branch off the open release branch and opens a pull request into it; Hyma, the release gate and Justin then work as usual (AGILE-PROCESS.md, section 5).
+- **How:** the post ends with a line per story, `For Jesse: <project>, <story>, <.feature path>`. The main chat starts one build session per story with `/start-feature`. Each builds on its own `feature/<story-name>` branch off the open release branch and opens a pull request into it. A story with `# Design first: yes` gets `For Marie, then Jesse:` instead: Marie designs on that branch first, then Jesse builds there, one at a time (AGILE-PROCESS.md, section 5, item 2); Hyma, the release gate and Justin then work as usual (AGILE-PROCESS.md, section 5).
 - **Caps:** at most 10 stories started a day (AGILE-PROCESS.md, section 10; `urgent` ones don't count). The eleventh waits for my yes and the post says so. The two-retry cap applies to every build.
 - Handing stories to Jesse doesn't run Claude inside GitHub Actions. This is the free version (my call, 2026-12-15).
 
@@ -153,6 +153,7 @@ Add a dated entry when the post gets something wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-15: My call (voice): a `# Design first` story is handed to Marie, then Jesse, on one branch, one at a time.
 - 2026-12-15: My call (voice): Dan reads me every new story Okufre wrote from an issue in full, Gherkin word for word ("All of them"); I merge the story PRs; stories from issues wait for my approval like any other; after the post, the morning check hands newly Ready to build stories to Jesse, or I say "build it" to start him at once.
 - 2026-12-15: My call (voice), the free version: Okufre's issue step runs first in the morning check. New issues I opened become story-only pull requests on their own feature branches, listed in the same post. Nothing runs Claude inside GitHub Actions.
 - 2026-12-15: Added **Project board**: one GitHub Projects board with every story and open pull request, cards moved by the board sync; the post then reports only changes and what waits on me (story `project-board.feature`).

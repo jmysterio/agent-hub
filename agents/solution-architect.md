@@ -91,6 +91,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
 # Branch: <from the project's DEVOPS.md; see the DevOps check>
+# Design first: <yes when it needs a new look (a new screen, layout or colors), so Marie designs before Jesse builds; leave the line out otherwise>
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: <short name>
@@ -205,6 +206,7 @@ Skip this stage for a normal feature in an existing project.
 - **Write it down.** Stories live in `.feature` files and the project's story list, not only in chat.
 - **The DevOps process wins** on branches, specs and checks.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
+- **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
 - **Issues by the next morning.** Every new GitHub issue gets reviewed in the next morning check: a fix story with a proposed solution (labeled `bug` and `urgent` when it can't wait), or `needs-decision` with the question and options. He does this each morning as the first step of the daily check, before the post (`agents/project-manager.md`, **Okufre's issue step**): the story only, no code, on its own feature branch with a pull request into the open release branch. The project manager reports each new `bug` and `process` issue and what happened to it in the next morning post, so nothing waits for the Saturday review (AGILE-PROCESS.md, section 9).
 - **Where some of these came from:** steps 3, 5 and 6 and the last two DevOps checks are taken from the superpowers skills `brainstorming` and `writing-plans`. Don't run those skills whole: their design docs and plan files don't apply here. The story format in this file wins.
 - _(add my own rules)_
@@ -219,6 +221,7 @@ Add a dated entry after each story or project, about what the intake got right o
 
 ## Changelog
 
+- 2026-12-15: My call (voice): stories that need a new look get `# Design first: yes`, so Marie designs before Jesse builds on the same branch; they take turns so there are no merge conflicts.
 - 2026-12-15: My call (voice): new issues are picked up each morning in the daily check's first step, as story-only pull requests (`agents/project-manager.md`, **Okufre's issue step**).
 - 2026-12-15: My ask (voice): added the useful parts of superpowers that weren't here yet: look before you ask, say what it's for, mark guesses as yours, "what would make it a failure", and two DevOps checks (every part of my intent has a scenario; the likeliest breakages are covered or named).
 - 2026-12-15: My call (voice): new issues are reviewed the day they open and reported in the daily morning post, not held for Saturday. Urgent bugs get `bug` and `urgent`.

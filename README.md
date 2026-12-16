@@ -18,9 +18,9 @@ flowchart LR
   I["💡 Intent<br/>(my idea)"] --> OK["Okufre · solution architect<br/>writes the story"]
   OK --> AP["⏸ I merge it<br/>(approval)"]
   IS["🐞 Issue with<br/>no decision needed"] --> FX["Okufre writes<br/>a fix story"]
+  FX --> AP
   AP --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
-  FX --> D
-  FX -. "urgent: first in line,<br/>outside the daily cap" .-> J
+  AP -. "urgent: first in line,<br/>outside the daily cap" .-> J
   D --> J["Jesse · developer builds"]
   J --> PR["Jesse opens a pull request<br/>into the release branch"]
   PR --> M["Marie · designer reviews<br/>(visual only)"]
@@ -80,13 +80,13 @@ flowchart TD
   B["🐞 GitHub issue<br/>label: bug · process · design"] --> R{"Okufre reviews it in the next morning check:<br/>needs a decision?"}
   R -- "yes" --> ND["label: needs-decision<br/>⏸ waits for me"]
   ND -- "I decide" --> O
-  R -- "no" --> FX["Okufre writes a fix story<br/><b>Ready to build</b>"]
+  R -- "no" --> FX["Okufre writes a fix story<br/>in a needs-approval pull request<br/><b>Planning</b>"]
   O --> AP["⏸ I merge the story into main<br/>(my approval)"]
   AP --> RB["<b>Ready to build</b>"]
   AP -. "I park it" .-> BL["<b>Backlog</b>"]
   BL -. "I bring it back" .-> RB
   RB --> D["Order from priorities.md<br/>(Dan · project manager reports it)"]
-  FX --> D
+  FX --> AP
   D --> J["Jesse · developer builds on feature/story-name<br/><b>In progress</b>"]
   J --> PR["Jesse opens a pull request<br/>into the release branch<br/><b>Review ready</b>"]
   PR --> V{"Visual story?"}

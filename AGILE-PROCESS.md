@@ -13,9 +13,9 @@ One person (me) and six AI agents. Each agent has a rulebook file named after it
 | Agent | Role | What it does | Model |
 |---|---|---|---|
 | **Okufre** | Solution architect | Turns my rough ideas and every new GitHub issue into user stories with a solution. Tags each story visual or not, marks hard stories, sets merge order when stories overlap. | Opus |
-| **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch and opens its pull request into the release branch. Fixes what QA, design or checks send back. Never makes or updates saved screenshots. | Sonnet; Opus only on a story Okufre marked hard |
+| **Jesse** _(planned)_ | Developer | Builds one approved story at a time on its own branch (from Marie's design when the story has one) and opens its pull request into the release branch. Fixes what QA, design or checks send back. Never makes or updates saved screenshots. | Sonnet; Opus only on a story Okufre marked hard |
 | **Hyma** _(planned)_ | QA | Checks every scenario of a story on Jesse's pull request, plus its GitHub checks; her report goes on the pull request (section 5). Starts each check in a fresh session with only the story, its scenarios, the code diff and the check results. Never opens a pull request it checks. Confirms the screenshot check passes on visual pull requests. Sends failures back to Jesse. | Sonnet |
-| **Marie** _(planned)_ | Design | Reviews visual stories with the Impeccable design tool against the project's design file. Owns the saved (baseline) screenshots: makes them for a new screen's screenshot test and updates them when a story is meant to change a screen. | Sonnet |
+| **Marie** _(planned)_ | Design | Designs a `# Design first` story on its branch before Jesse builds it, never touching code. Reviews visual stories with the Impeccable design tool against the project's design file and sends fixes to Jesse instead of editing his files. Owns the saved (baseline) screenshots: makes them for a new screen's screenshot test and updates them when a story is meant to change a screen. | Sonnet |
 | **Justin** | Release manager | Cuts release branches, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks with a summary. Merges each checked feature pull request into the release branch with a merge commit (section 5). Gets merge conflicts on open pull requests fixed by Claude (section 7). Never merges into `main`. More jobs may come later. | Haiku; Sonnet only to write a rollback summary |
 | **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
@@ -33,9 +33,10 @@ No agent ever uses the Fable model (cost).
 ## 3. Story flow and status
 
 ```
-Intent → Okufre writes story → I merge it (approval) ─┐
-Issue (no decision needed) → Okufre writes fix story ──┴→ ordered by priorities.md (Dan reports it)
-→ Jesse builds and opens a pull request into the release branch → Marie reviews (visual only) → Hyma checks it
+Intent → Okufre writes story ─────────────────────┬→ I merge it (approval) → ordered by priorities.md (Dan reports it)
+Issue (no decision needed) → Okufre writes fix story ─┘
+→ Marie designs first (design-first stories only) → Jesse builds and opens a pull request into the release branch
+→ Marie reviews (visual only) → Hyma checks it
 → release gate checks, then Justin merges it → Justin's release pull request → I merge into main → Done
 ```
 
@@ -61,6 +62,7 @@ These six are the only statuses. There is no "In review".
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no` _(planned)_: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
    - `# Labels: needs-approval, visual-change` _(planned)_: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
+   - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
    - `# Hard: yes` _(planned)_: lets Jesse use Opus.
    - `# Files:` _(planned)_: files the story expects to touch.
    - `# From:` and `# Why:` _(planned)_: where it came from and why it's needed.
@@ -71,7 +73,11 @@ These six are the only statuses. There is no "In review".
 
 1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. Starting him doesn't run Claude inside GitHub Actions.
    Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
-2. Visual stories go to Marie, who reviews the screens with Impeccable; her findings go back to Jesse. Non-visual stories skip her.
+2. **Marie and Jesse take turns, never side by side** (my call, 2026-12-15), so a story that needs both never gets a merge conflict. One story, one branch, one of them on it at a time:
+   - **Okufre flags it:** a story that needs a new look gets `# Design first: yes`, which says Marie goes first.
+   - **Marie designs first:** on the story's `feature/<story-name>` branch, before Jesse starts, she adds the design to the story file as a `# Design:` block (layout, colors, a sketch), plus any sketch image under `docs/design/`. She never touches code. Her commit message says the branch is Jesse's now.
+   - **Jesse builds from it** on that same branch, after Marie's commit, and nobody else works there meanwhile.
+   - **Marie checks after:** visual stories go to Marie, who reviews the screens with Impeccable against her design and the project's design file. She sends her findings to Jesse as fixes to make; she never edits his files. Non-visual stories skip her.
    **Saved screenshots are Marie's.** When a story is meant to change a screen, or adds a screenshot test for a new screen, Marie makes or updates its saved (baseline) screenshot on the same branch after her review. Jesse never touches them, so a screen that broke by accident can't be hidden by overwriting its screenshot. A pull request with new or updated saved screenshots is a visual change and still waits for my approval.
 3. **Jesse opens the pull request** into the release branch once his own tests pass, with the `.feature` file linked (as `/start-feature` already does). The author is always Jesse, so no agent checks its own pull request.
 4. **Hyma starts fresh.** Jesse and Hyma use the same model, so they share blind spots. Hyma checks each pull request in a new session and is given only the story file, its scenarios, the code diff and the GitHub check results. She never sees Jesse's session, reasoning or notes, and the pull request description's claims are not evidence.
