@@ -81,7 +81,7 @@ Feature: Agents file labeled GitHub issues, and Okufre turns them into stories
 # 3. Manual: run the morning check with open labeled issues -> expect the backlog counts.
 # 3b. Manual: open a test "bug" and a test "process" issue, run the next morning check -> expect both listed with what Okufre did, no Saturday wait.
 # 4. Manual: run the agent review -> expect the two-week list.
-# 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story built by Jesse and linked from the first, and the
+# 5-6. Manual: open one plain issue and one that needs a choice in a test repo -> expect a story pull request linked from the first (Jesse builds it once it's on main, see 6c), and the
 #      "needs-decision" label with a question on the second.
 # 6b. Manual: open a test issue the evening before -> expect a story pull request on feature/issue-<n> in the next morning brief, and none for an issue opened by another account.
 # 6c. Manual: merge a test story into main, run the next morning check -> expect Jesse handed it after the brief, on its own feature branch.
