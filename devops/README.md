@@ -32,7 +32,13 @@ How the process works: `template/DEVOPS.md`.
 
 **1. Review it.** This folder arrives in agent-hub through a PR. Read it there and merge when happy.
 
-**2. Copy the global files** (PowerShell). Check for name clashes first:
+**2. Run the update script** (PowerShell, in the agent-hub folder). Run it again after every Agent Hub release:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\devops\claude-global\update-my-pc.ps1
+```
+It copies the commands and the git-guard hook into `~/.claude`, adds the hook to `~/.claude/settings.json` if it's missing, and brings the DevOps baseline and Tools sections of your global CLAUDE.md in step. It asks (y/n) before it replaces anything of yours and keeps the old file as `<name>.bak-<date>`. It never deletes a file, and leaves a file that's already the same alone. Then it runs the git-guard test (it should print `All git-guard tests passed.`) and reminds you to restart Claude Code. Skills aren't copied: step 7 links them.
+
+**3. By hand, only if the script can't run.** Copy the global files (PowerShell). Check for name clashes first:
 ```powershell
 $kit = "$HOME\Documents\Repositories\agent-hub\devops\claude-global"
 Get-ChildItem "$kit\commands" | Where-Object { Test-Path "$HOME\.claude\commands\$($_.Name)" }
@@ -44,10 +50,10 @@ Copy-Item "$kit\commands\*.md" "$HOME\.claude\commands\"
 Copy-Item "$kit\hooks\git-guard.sh" "$HOME\.claude\hooks\"
 ```
 
-**3. Wire up the hook and CLAUDE.md.** In Claude Code, in agent-hub:
+Wire up the hook and CLAUDE.md. In Claude Code, in agent-hub:
 > Merge `devops/claude-global/hooks/settings-snippet.json` into my `~/.claude/settings.json` without removing any existing settings or hooks. Then add `devops/claude-global/claude-md-addition.md` to my global CLAUDE.md as its own section, without duplicating rules already there. Show me both diffs before saving.
 
-**4. Test the hook** (Git Bash, in agent-hub). It should print `All git-guard tests passed.`:
+**4. By hand: test the hook** (after step 3; Git Bash, in agent-hub). It should print `All git-guard tests passed.`:
 ```bash
 bash devops/claude-global/hooks/test-git-guard.sh ~/.claude/hooks/git-guard.sh
 ```

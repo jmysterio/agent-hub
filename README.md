@@ -174,7 +174,7 @@ flowchart TB
 | `agents/qa.md` | Hyma. Checks every pull request Jesse opens against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
-| `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md. |
+| `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md, plus `update-my-pc.ps1`, which copies them onto my PC. |
 | `devops/template/` | Files `/adopt-devops` copies into each app repo, including `DEVOPS.md`. |
 | `.github/` | The daily project check: a workflow and its script. |
 | `docs/requirements/` | Agent Hub's own user stories and their list. Every other project keeps its stories in the same folder in its own repo. |
