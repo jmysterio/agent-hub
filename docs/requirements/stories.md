@@ -17,6 +17,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Review ready | 2026-12-17 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
 | Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Review ready | 2026-12-16 |
+| Tests can't be quietly loosened | Release gate | docs/requirements/features/protect-tests.feature | Backlog | 2026-12-17 |
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Review ready | 2026-12-16 |
 | Process diagram in the README | Agile build process | docs/requirements/features/process-diagram.feature | Done | 2026-12-15 |
 | Agent Hub first in my priorities | none | docs/requirements/features/agent-hub-first.feature | Ready to build | 2026-12-16 |
