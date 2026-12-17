@@ -118,6 +118,8 @@ Board statuses in order: Planning, Backlog, Ready to build, In progress, Review 
 
 Who owns what, who hands work to whom, and which model each agent runs on. No agent ever uses Fable.
 
+Open [docs/agent-map.html](docs/agent-map.html) in a browser for the one-page version (from your laptop copy; GitHub shows the file's code, not the page).
+
 ```mermaid
 flowchart TB
   ME(["👤 Me · product owner<br/>approve stories · set the order · merge into main · make decisions"])
