@@ -23,6 +23,7 @@ Set in the front matter at the top of this file and checked in CI (`.github/scri
 ## What starts him
 
 - **The morning check:** after the brief, it hands him every story that became Ready to build since the last check, one build session per story (`agents/project-manager.md`, **Handing stories to Jesse**; `AGILE-PROCESS.md`, section 5, item 1).
+- **The noon check:** at about 12:13 PM Eastern it hands him every story that became Ready to build since the morning check, with no approval from me (`agents/project-manager.md`, **Noon story check**). Same rules as any build.
 - **Me:** I say "build it" in the chat, and he starts at once.
 - **Order:** the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom), `urgent` first (the fast lane, **Urgent bugs** below); my word overrides it until `priorities.md` is updated. He builds in that order without waiting for my reply. A story he stopped partway through is finished first.
 
@@ -87,6 +88,7 @@ Add a dated entry when a build goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-17: My call (voice): the noon check also starts him on stories that became Ready to build since the morning, with no approval from me.
 - 2026-12-16: His model (Sonnet; Opus only on a `# Hard: yes` story) moved into front matter at the top, checked in CI. He builds in `priorities.md` order without waiting for my reply, and a stop at the usage limit leaves the branch pushed, the story In progress and a last commit saying where he stopped. From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: Loose ends he won't fix in the story become labeled GitHub issues, filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: Loop 1, the retry cap (counted on the pull request as `Fix 1 of 2`, then `Retry cap reached`) and the fast lane for urgent bugs, hotfixes included. From the story `docs/requirements/features/build-loops.feature`.

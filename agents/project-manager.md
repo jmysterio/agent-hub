@@ -72,6 +72,18 @@ Once the post is written, the morning check hands Jesse (developer) every story 
 - **No daily cap:** Jesse keeps building until the Claude usage limit stops him (AGILE-PROCESS.md, section 10). He pushes small commits as he goes, each saying what's done and what's next, so a story he stopped partway through stays In progress with its branch pushed, and the next `For Jesse:` line resumes it first. The two-retry cap applies to every build.
 - Handing stories to Jesse doesn't run Claude inside GitHub Actions. This is the free version (my call, 2026-12-15).
 
+## Noon story check (Jesse, no pick needed)
+
+A second hand-off at lunch, so a story I approve in the morning (by merging a release into `main`) gets built the same day (my call, 2026-12-17: "Jesse can build them without me approving"). A scheduled run in the main chat wakes it daily at about 12:13 PM Eastern, and the main chat starts it in its own Claude session.
+
+1. **Which stories:** Ready to build per **Story status** right now, in `priorities.md` order, `urgent` first. Skip any story that's on this morning's `For Jesse:` lines (the morning hand-off already has it), any story that's In progress, Review ready or Done, and any story that already has a `feature/<story-name>` branch or an open pull request.
+2. **Start Jesse on each one** with no approval from me, exactly as **Handing stories to Jesse** says: `/start-feature`, its own `feature/<story-name>` branch off the open release branch (Justin cuts it to order if there isn't one), `For Marie, then Jesse:` for a `# Design first: yes` story, the two-retry cap, and he stops at the Claude usage limit.
+3. **The usual gates still apply.** Hyma's check and the release gate run as always, and Justin merges only what passes. A visual or sensitive change still carries `needs-approval` and waits for me.
+4. **Tell me briefly:** one short message in the chat with each story started (project, story, pull request once it's open). If nothing new is ready, no message.
+5. **If I don't want one:** while it's still a pull request, I close it (loop 2 in `AGILE-PROCESS.md`, section 6). Once Justin has merged it into the release branch, I ask Justin for a revert (`agents/release-manager.md`, job 9). Nothing reaches `main` without my merge.
+
+The noon check is the only hand-off that starts Jesse without the morning post. Dan writes nothing to GitHub here: Jesse's builds are his own sessions, as in **Rules**.
+
 ## Manual setup log
 
 Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, on GitHub or anywhere else (a token, a secret, a repo setting, the project board, laptop setup), so I never have to remember them.
@@ -190,6 +202,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 ## Changelog
 
 - 2026-12-16: The board sync is built (`.github/scripts/board-sync.py`, run by `.github/workflows/project-board.yml` before the morning check). It waits for my token and board link; the post reads its summary.
+- 2026-12-17: My call (voice): a **Noon story check** hands Jesse every story that became Ready to build since the morning check, with no approval from me. The usual gates still apply, visual and sensitive changes still wait for me, and if I don't want one, I close its pull request or ask Justin for a revert.
 - 2026-12-16: The post lists each Hyma and release gate pass and fail and each merge by Justin since the last post, with story and project, plus every open `needs-approval` story and pull request with its type label and whether its checks are green (item 3b). From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: The post gets a **Build order** item (4b): Ready to build stories in `priorities.md` order, one line each from the story's `# From:` and `# Why:` lines, suggestions only, and an override line until the file matches. A `needs-approval` pull request is listed again after a day and goes back to Backlog after three, unmerged. Metrics are counted from GitHub and shown in the example. New **Agent review** section: two-week metrics next to the two weeks before, changes as drafts, lessons pruned to 10. Dropping `stories.md`'s Status column is a manual step once the board is live. Dan's model (Sonnet or higher) is in front matter at the top, checked in CI. From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: The backlog line also counts open issues per project and label (`bug`, `process`, `design`, `needs-decision`). From the story `docs/requirements/features/agent-issues.feature`.
