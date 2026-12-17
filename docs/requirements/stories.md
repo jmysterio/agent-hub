@@ -46,3 +46,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
 | Hyma matches every scenario to what the PR really does | Agile build process | docs/requirements/features/hyma-scenario-match.feature | Backlog | 2026-12-17 |
 | Take Agent Hub back out of a repo | Agent Hub in every repo | docs/requirements/features/uninstall-agent-hub.feature | Ready to build | 2026-12-17 |
+| Hyma's pass shows as a GitHub check | Agile build process | docs/requirements/features/hyma-pass-check.feature | Ready to build | 2026-12-17 |
