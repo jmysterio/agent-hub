@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-16
 # Epic: none
 # Out of scope: live updates straight from GitHub, a web address, paid services or a hosted dashboard, Dan's daily Lessons line (already in the daily-lessons rule change), changing or deleting any lesson
 # Sensitive (DEVOPS.md list): none (one plain script outside .github/, one new page, a README section; no CI, no secrets, no data)
