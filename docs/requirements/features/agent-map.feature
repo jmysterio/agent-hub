@@ -1,5 +1,5 @@
 # From issue: #82
-# Status: draft
+# Status: approved 2026-12-16
 # Epic: none
 # Out of scope: live statuses (a later version), publishing the page on the web, any change to the agent files or AGILE-PROCESS.md
 # Sensitive (DEVOPS.md list): none (one new HTML file and a link in the README; no data, no secrets, no CI)
