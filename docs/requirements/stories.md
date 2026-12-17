@@ -10,6 +10,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Practice stories rerun when a rulebook changes | none | docs/requirements/features/practice-stories.feature | Backlog | 2026-12-17 |
 | Proof of reviews | Release gate | docs/requirements/features/proof-of-reviews.feature | Done | 2026-12-16 |
 | Screenshot checks on visual PRs | Release gate | docs/requirements/features/screenshot-checks.feature | Done | 2026-12-16 |
+| Each lesson counts how often it helped | none | docs/requirements/features/lesson-helped-count.feature | Backlog | 2026-12-17 |
 | Current with the release branch | Release gate | docs/requirements/features/current-with-release.feature | Done | 2026-12-16 |
 | Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | Done | 2026-12-16 |
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | Done | 2026-12-16 |
