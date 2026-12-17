@@ -40,6 +40,9 @@ jobs:
       - name: Merge conflict check tests
         run: bash .github/scripts/test-merge-conflict-check.sh
 
+      - name: Hyma (QA) check tests
+        run: bash .github/scripts/test-qa-status.sh
+
       - name: Adopt Agent Hub tests
         run: bash tests/adopt-agent-hub.sh
       - name: Uninstall Agent Hub tests

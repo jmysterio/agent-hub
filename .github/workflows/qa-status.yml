@@ -1,0 +1,42 @@
+# Hyma (QA) check: shows on every pull request into a release branch whether Hyma has checked its
+# newest commit. Each new commit starts yellow ("Waiting for Hyma (QA)"). qa-result.yml then
+# turns it green or red from her report, on the commit she checked (agents/qa.md, "Her report").
+# Story: docs/requirements/features/hyma-pass-check.feature.
+# Free: GitHub's built-in token, a commit status only. It never checks out or runs the pull
+# request's code, and the release gate doesn't read it (the gate reads her report).
+name: Hyma (QA) check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: ["release/**"]
+
+permissions: {}
+
+jobs:
+  waiting:
+    # This job's own run shows green once it has set the yellow check. The yellow one is Hyma's.
+    name: Set Hyma's check to waiting
+    # A pull request from a fork gets a read-only token, so it can't set the check: skip it.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Mark the newest commit as waiting for Hyma
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        # A reopened pull request, or a re-run, keeps a green or red result already on this commit.
+        run: |
+          now=$(gh api "repos/$REPO/commits/$SHA/status" --jq '.statuses[] | select(.context == "Hyma (QA)") | .state')
+          if [ "$now" = success ] || [ "$now" = failure ]; then
+            echo "Hyma (QA) is already $now on $SHA. Left as it is."
+            exit 0
+          fi
+          gh api "repos/$REPO/statuses/$SHA" \
+            -f state=pending \
+            -f context="Hyma (QA)" \
+            -f description="Waiting for Hyma (QA) to check this commit"
