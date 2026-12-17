@@ -36,3 +36,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
 | Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-16 |
 | Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
+| Take Agent Hub back out of a repo | Agent Hub in every repo | docs/requirements/features/uninstall-agent-hub.feature | Ready to build | 2026-12-17 |
