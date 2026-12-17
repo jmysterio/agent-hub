@@ -7,12 +7,16 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | Done | 2026-12-16 |
 | CI runs on feature PRs before the merge | Release gate | docs/requirements/features/ci-on-feature-prs.feature | Done | 2026-12-16 |
 | No CI, no auto-merge | Release gate | docs/requirements/features/no-ci-no-auto-merge.feature | Done | 2026-12-16 |
+| Practice stories rerun when a rulebook changes | none | docs/requirements/features/practice-stories.feature | Backlog | 2026-12-17 |
 | Proof of reviews | Release gate | docs/requirements/features/proof-of-reviews.feature | Done | 2026-12-16 |
 | Screenshot checks on visual PRs | Release gate | docs/requirements/features/screenshot-checks.feature | Done | 2026-12-16 |
+| Each lesson counts how often it helped | none | docs/requirements/features/lesson-helped-count.feature | Backlog | 2026-12-17 |
 | Current with the release branch | Release gate | docs/requirements/features/current-with-release.feature | Done | 2026-12-16 |
 | Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | Done | 2026-12-16 |
+| Dan finds the lessons nobody logged | none | docs/requirements/features/missed-lessons.feature | Backlog | 2026-12-17 |
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | Done | 2026-12-16 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | Done | 2026-12-16 |
+| A monthly fire drill with a planted failure | none | docs/requirements/features/fire-drill.feature | Backlog | 2026-12-17 |
 | Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
 | The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Review ready | 2026-12-17 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
@@ -33,9 +37,11 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
 | Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Ready to build | 2026-12-16 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Review ready | 2026-12-16 |
+| Test stories say whether to keep or throw away their changes | none | docs/requirements/features/test-keep-throwaway.feature | Backlog | 2026-12-17 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Ready to build | 2026-12-16 |
 | Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Backlog | 2026-12-16 |
 | Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Backlog | 2026-12-16 |
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
 | Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-16 |
 | Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
+| Hyma matches every scenario to what the PR really does | Agile build process | docs/requirements/features/hyma-scenario-match.feature | Backlog | 2026-12-17 |
