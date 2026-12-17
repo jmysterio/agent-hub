@@ -168,4 +168,6 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 Nothing on this list is ever approved for me by waiting: after three days it goes back to Backlog (section 10).
 
+**Workaround first** (my ask, 2026-12-17, voice: "I might not know that it's possible to work around"): before any agent hands me a manual step (a setting, a secret, a script to run on my PC, a click on GitHub), it first looks for a way to automate the step or avoid it, and uses that instead. Only steps that truly need me reach me, like saving a secret or merging a release into `main`, and each one comes with one line on why it can't be automated. I don't have to know a workaround exists to get it.
+
 What doesn't wait for me: Justin's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and handing Ready to build stories to Jesse, in the morning and at the noon check. If I don't want something Jesse built, I close its pull request or ask Justin for a revert.
