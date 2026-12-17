@@ -73,7 +73,7 @@ These six are the only statuses. There is no "In review".
 
 ## 5. Building (Jesse, Marie, Hyma)
 
-1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. Starting him doesn't run Claude inside GitHub Actions.
+1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. At about 12:13 PM Eastern the noon check hands him every story that became Ready to build since the morning, with no approval from me (`agents/project-manager.md`, **Noon story check**; my call, 2026-12-17). Starting him doesn't run Claude inside GitHub Actions.
    Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), builds it on `feature/<story-name>` off the release branch (that branch name is how its status is found), with tests named after the scenarios.
 2. **Marie and Jesse take turns, never side by side** (my call, 2026-12-15), so a story that needs both never gets a merge conflict. One story, one branch, one of them on it at a time:
    - **Okufre flags it:** a story that needs a new look gets `# Design first: yes`, which says Marie goes first.
@@ -115,7 +115,7 @@ These six are the only statuses. There is no "In review".
 - **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next; `agents/developer.md`, **Urgent bugs**). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, Justin merges `main` into the open release branch so the fix isn't lost (`agents/release-manager.md`, job 8).
-- **Rollback**: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do (`agents/release-manager.md`, job 9).
+- **Rollback**: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do (`agents/release-manager.md`, job 9). A feature that's only on the open release branch is taken back by a revert pull request into that branch, which I ask Justin for; one that's still an open pull request I just close.
 
 ## 9. Issues
 
@@ -167,4 +167,4 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 Nothing on this list is ever approved for me by waiting: after three days it goes back to Backlog (section 10).
 
-What doesn't wait for me: Justin's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and handing Ready to build stories to Jesse.
+What doesn't wait for me: Justin's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and handing Ready to build stories to Jesse, in the morning and at the noon check. If I don't want something Jesse built, I close its pull request or ask Justin for a revert.
