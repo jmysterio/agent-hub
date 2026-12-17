@@ -13,6 +13,11 @@ on:
 
 permissions: {}
 
+# Reports on the same pull request are handled one at a time, in order, so the newest one wins.
+concurrency:
+  group: qa-result-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
 jobs:
   result:
     name: Set Hyma's check from her report
@@ -35,19 +40,23 @@ jobs:
           BODY: ${{ github.event.comment.body }}
         run: |
           report=$(printf '%s\n' "$BODY" | tr -d '\r')
-          if [ "$(printf '%s\n' "$report" | head -1)" != '**Hyma (QA)**' ]; then
+          # Her report's first three lines, exactly: name, result, full commit SHA (agents/qa.md).
+          if [ "$(printf '%s\n' "$report" | sed -n 1p)" != '**Hyma (QA)**' ]; then
             echo "Not Hyma's report. Nothing set."; exit 0
           fi
-          result=$(printf '%s\n' "$report" | sed -nE 's/^QA result: (pass|fail)[[:space:]]*$/\1/p' | head -1)
-          sha=$(printf '%s\n' "$report" | sed -nE 's/^Commit checked: ([0-9a-f]{40})[[:space:]]*$/\1/p' | head -1)
+          result=$(printf '%s\n' "$report" | sed -n 2p | sed -nE 's/^QA result: (pass|fail)[[:space:]]*$/\1/p')
+          sha=$(printf '%s\n' "$report" | sed -n 3p | sed -nE 's/^Commit checked: ([0-9a-f]{40})[[:space:]]*$/\1/p')
           if [ -z "$result" ] || [ -z "$sha" ]; then
-            echo "The report has no result line or no full commit SHA. Nothing set."; exit 0
+            echo "Line 2 isn't a QA result or line 3 isn't a full commit SHA. Nothing set."; exit 0
           fi
-          case "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" in
+          # A failed GitHub call stops the run red (set -e), so a dropped result is never silent.
+          base=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
+          case "$base" in
             release/*) ;;
             *) echo "Not a pull request into a release branch. Nothing set."; exit 0 ;;
           esac
-          if ! gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '.[].sha' | grep -qx "$sha"; then
+          commits=$(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '.[].sha')
+          if ! grep -qx "$sha" <<<"$commits"; then
             echo "Commit $sha isn't on this pull request. Nothing set."; exit 0
           fi
           if [ "$result" = pass ]; then

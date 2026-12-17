@@ -43,7 +43,7 @@ exit 0
 STUB
   chmod +x "$dir/gh"
   : >"$dir/log"
-  PATH="$dir:$PATH" REPO=owner/repo SHA=abc123 bash "$dir/step.sh" >/dev/null
+  PATH="$dir:$PATH" REPO=owner/repo SHA=abc123 bash -eo pipefail "$dir/step.sh" >/dev/null
   cat "$dir/log"
   rm -rf "$dir"
 }
@@ -60,6 +60,7 @@ run_result() {
   cat >"$dir/gh" <<STUB
 #!/usr/bin/env bash
 echo "gh \$*" >>"$dir/log"
+[ -n "${GH_FAILS:-}" ] && exit 1
 case "\$*" in
   *"pulls/7/commits"*) printf '%s\n%s\n' $old $new ;;
   *"pulls/7 --jq"*) echo "${BASE:-release/2026-12-17c}" ;;
@@ -68,8 +69,8 @@ exit 0
 STUB
   chmod +x "$dir/gh"
   : >"$dir/log"
-  PATH="$dir:$PATH" REPO=owner/repo PR=7 BODY="$1" bash "$dir/step.sh" >/dev/null
-  cat "$dir/log"
+  PATH="$dir:$PATH" REPO=owner/repo PR=7 BODY="$1" bash -eo pipefail "$dir/step.sh" >"$dir/said" 2>&1 || echo "step exit $?" >>"$dir/log"
+  cat "$dir/log" "$dir/said"
   rm -rf "$dir"
 }
 report_on() { printf '**Hyma (QA)**\nQA result: %s\nCommit checked: %s\n\n- Scenario: x: passed\n' "$1" "$2"; }
@@ -78,8 +79,15 @@ sets() { # sets <report result> <commit> <state> <description>
   grep -qF -- "statuses/$2 -f state=$3 -f context=Hyma (QA) -f description=$4" <<<"$log" ||
     { echo "expected statuses/$2 $3 \"$4\"; gh calls were:"; echo "$log"; return 1; }
 }
-sets_nothing() { # sets_nothing <report text>
-  ! run_result "$1" | grep 'statuses/' || { echo "set a status it shouldn't have"; return 1; }
+sets_nothing() { # sets_nothing <report text> <the reason it must give>
+  local log; log="$(run_result "$1")"
+  ! grep 'statuses/' <<<"$log" || { echo "set a status it shouldn't have"; return 1; }
+  grep -qF -- "$2" <<<"$log" || { echo "stopped, but not with \"$2\"; it said:"; echo "$log"; return 1; }
+}
+into_main() { BASE=main sets_nothing "$(report_on pass $new)" 'Not a pull request into a release branch'; }
+fails_loudly() { # a failed GitHub call ends the run red, with no status set
+  local log; log="$(GH_FAILS=1 run_result "$(report_on pass $new)")"
+  grep -q 'step exit' <<<"$log" && ! grep 'statuses/' <<<"$log" || { echo "a failed GitHub call didn't stop the run red:"; echo "$log"; return 1; }
 }
 only_on() { # only_on <commit>: a report on it touches no other commit
   ! run_result "$(report_on pass "$1")" | grep 'statuses/' | grep -v "statuses/$1 " ||
@@ -140,11 +148,13 @@ a_report_for_an_older_commit_doesnt_clear_the_newest_one() {
   scenario_ok=1
   check "a report on an older commit sets only that commit" only_on $old
   check "and it does set that one" sets pass $old success "QA result: pass"
-  check "a commit that isn't on this pull request is left alone" sets_nothing "$(report_on pass 3333333333333333333333333333333333333333)"
-  check "a short commit id is left alone" sets_nothing "$(report_on pass 2222222)"
-  check "a comment that isn't her report is left alone" sets_nothing "$(printf 'Looks good\nQA result: pass\nCommit checked: %s\n' $new)"
-  check "a report with no result line is left alone" sets_nothing "$(printf '**Hyma (QA)**\nCommit checked: %s\n' $new)"
-  check "a pull request into main is left alone" bash -c "BASE=main; $(declare -f run_result report_on sets_nothing); old=$old new=$new rw='$rw' sets_nothing \"\$(report_on pass $new)\""
+  check "a commit that isn't on this pull request is left alone" sets_nothing "$(report_on pass 3333333333333333333333333333333333333333)" "isn't on this pull request"
+  check "a short commit id is left alone" sets_nothing "$(report_on pass 2222222)" "isn't a full commit SHA"
+  check "a comment that isn't her report is left alone" sets_nothing "$(printf 'Looks good\nQA result: pass\nCommit checked: %s\n' $new)" "Not Hyma's report"
+  check "a report with no result line is left alone" sets_nothing "$(printf '**Hyma (QA)**\nCommit checked: %s\n' $new)" "isn't a QA result"
+  check "a result line further down (like a quoted older report) doesn't count" sets_nothing "$(printf '**Hyma (QA)**\nQA result:pass\nCommit checked: %s\n\nQA result: pass\n' $new)" "isn't a QA result"
+  check "a failed GitHub call ends the run red instead of dropping her result quietly" fails_loudly
+  check "a pull request into main is left alone" into_main
   check "only her own report, posted from the owner's account, counts" has "$rw" 'github.event.comment.user.login == github.repository_owner'
   echo "    MANUAL (once this is on main): post a pass naming an older commit; the newest commit stays yellow."
   report "A report for an older commit doesn't clear the newest one"

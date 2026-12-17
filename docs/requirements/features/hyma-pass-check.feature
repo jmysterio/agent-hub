@@ -5,12 +5,12 @@
 # Out of scope: changing the release gate script (it already reads Hyma's comment, and a commit status isn't a check run, so the gate's required_checks list can't see it); making "Hyma (QA)" a required check in GitHub's branch protection (a paid feature on private repos); Marie's design review as a check; changing Justin's job 7 (he still merges on Hyma's comment); edited reports (each new check posts a new report); other repos (Agent Hub isn't rolled out until the owner says it's finalized)
 # Sensitive (DEVOPS.md list): yes, CI: a new workflow in .github/workflows/ and a line in .github/workflows/ci.yml. Waits for the owner's okay.
 # Branch: feature/hyma-pass-check off the open release branch (DEVOPS.md)
-# Files: .github/workflows/qa-status.yml (new), .github/scripts/test-qa-status.sh (new), .github/workflows/ci.yml, agents/qa.md
+# Files: .github/workflows/qa-status.yml (new), .github/workflows/qa-result.yml (new), .github/scripts/test-qa-status.sh (new), .github/workflows/ci.yml, agents/qa.md, AGILE-PROCESS.md
 # Merge after: none
 # From: the owner's voice call, 2026-12-17: PRs 126 and 135 were merged a few minutes before Hyma finished re-checking their newest commits, because nothing on the PR page showed she was still working. Owner's yes: "Yeah, definitely, because otherwise I'm gonna forget." Then: "let's just write that up for today."
 # Why: so a pull request stays yellow on GitHub until Hyma has passed its newest commit, and I can't merge it too early by mistake.
 # Okufre's call (a guess, not the owner's): the yellow light comes from a small free workflow on every push; the green or red light is set by the same session that posts Hyma's report, from the owner's account, right after it posts. A workflow that reads her comment would only run from main's copy (GitHub runs comment-triggered workflows from the default branch), so it wouldn't work until this release reaches main. If she's never posted, the light just stays yellow, which is the safe way to fail.
-# Changed in the build (2026-12-17, after Hyma's first check): cloud sessions can't set commit statuses (GitHub's proxy refuses it), so the green or red light comes from the workflow that reads her report (.github/workflows/qa-result.yml, new). It works once this release reaches main. Files add .github/workflows/qa-result.yml and an AGILE-PROCESS.md line.
+# Changed in the build (2026-12-17, after Hyma's first check): cloud sessions can't set commit statuses (GitHub's proxy refuses it), so the green or red light comes from the workflow that reads her report (.github/workflows/qa-result.yml, new). It works once this release reaches main. The Files line now lists qa-result.yml and AGILE-PROCESS.md.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Hyma's pass shows as a GitHub check
