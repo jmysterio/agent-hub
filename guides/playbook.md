@@ -70,6 +70,11 @@ Jesse, Hyma and Marie write their lessons here until they have their own ruleboo
 - **Fix:** the date scenario now compares the "Updated:" line with the date of the last commit that changed priorities.md, and the morning-post scenario checks the rules that make Dan's post lead with item 1. Only the real post stays a MANUAL look for the owner. Retry 1 of 2.
 - **Takeaway:** a scenario that only prints MANUAL is "not verified", never PASS. Before calling a scenario manual, look for the rule or file a script can check.
 
+### 2026-12-17: Jesse: the gate stopped a pull request over its description headings (Agent Hub)
+- **What happened:** the release gate said "not merged" on PR #110 because its "Tests that actually ran" section was empty. The tests were listed, but under a heading I wrote myself ("Tests that ran"), so the gate couldn't find them.
+- **Fix:** rewrote the description with the template's headings (What changed, Tests that actually ran, Scenarios with no automated test, Review) and re-ran the PR's own gate run, which then said "would merge".
+- **Takeaway:** write every pull request description from the template's headings, word for word; the gate reads them by name.
+
 ### 2026-12-12: The phone kept reloading during a check (XR Fieldbook)
 - **What happened:** during the owner's iPhone check, the login page reloaded halfway through typing the password, and the Next.js "N" badge kept blinking "Compiling" and "1 issue". The dev server printed "Compiled in 1ms" after every page load and reloaded every open page about 4 times a second.
 - **Root cause:** not found for certain. The log file, the branch's code and a build-then-dev sequence were each tested and ruled out. The likely cause is a bad state in the dev server's on-disk cache, which cleared when a branch switch changed the source files. The "1 issue" was a separate, harmless warning about Chrome's autofill attributes.

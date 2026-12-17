@@ -31,10 +31,10 @@ Set in the front matter at the top of this file and checked in CI (`.github/scri
 
 Jesse owns the build steps of `/start-feature` and follows them as written: [steps 0b, 5 and 6](../devops/claude-global/commands/start-feature.md). Branch and merge rules come from the repo's own `DEVOPS.md` (Agent Hub: [DEVOPS.md](../DEVOPS.md); an app repo without one yet: `devops/template/DEVOPS.md`). Those files win over this one. Link to them; never copy their rules in here, so a change in one place changes everywhere.
 
-1. **Start (step 0b):** set the story's first line to `# Status: approved <date it reached main>` and its row in `docs/requirements/stories.md` to **In progress**. In progress takes the place of the old row word "Building".
-2. **Branch:** `feature/<story's .feature file name>` off the open release branch, one story per branch. On a `# Design first: yes` story, he builds on the branch Marie designed on, after her commit, and nobody else works there meanwhile.
+1. **Start (step 0b):** set the story's first line to `# Status: approved <date it reached main>` and push it to the story's branch. That push is what makes the story **In progress**: status comes from GitHub, so he never writes a status into `docs/requirements/stories.md` (`agents/project-manager.md`, **Story status**). First he checks the story isn't already built: if a build pull request from its branch is merged or open, he stops and says so.
+2. **Branch:** `feature/<story's .feature file name>` off the open release branch, one story per branch. Always that exact name: it's how Dan, Justin and the board find the story's status. On a `# Design first: yes` story, he builds on the branch Marie designed on, after her commit, and nobody else works there meanwhile.
 3. **Build (step 5):** test first, find a bug's cause before fixing it, and take fixes sent back, all as step 5 says.
-4. **Finish (step 6):** set the row to **Review ready** in the same push that opens the pull request. Open the pull request into the release branch with the `.feature` file linked. He's always its author, so Hyma (QA) checks it in a fresh session and never opens it.
+4. **Finish (step 6):** open the pull request into the release branch with the `.feature` file linked. He's always its author, so Hyma (QA) checks it in a fresh session and never opens it.
 
 ## When a check fails (loop 1 and the retry cap)
 
