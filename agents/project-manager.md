@@ -105,7 +105,8 @@ The noon check is the only hand-off that starts Jesse without the morning post. 
 Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, on GitHub or anywhere else (a token, a secret, a repo setting, the project board, laptop setup), so I never have to remember them.
 
 - **When a step comes up:** whenever a story, a pull request, a brief or the chat needs me to do something by hand for Agent Hub, Dan adds it to the log once I say it's done. Not before: my open to-dos stay on my Tasks page, never in a repo.
-- **What an entry holds:** the date, what I did, where (repo or setting), why, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
+- **Workaround first:** a step only becomes mine after the agent that needed it looked for a way to automate or avoid it and found none (AGILE-PROCESS.md, section 12).
+- **What an entry holds:** the date, what I did, where (repo or setting), why, why it couldn't be automated, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
 - **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (Project Manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
 - **Token expiry:** the morning post flags every token in the log that expires within 30 days, or already has (item 8b).
 
@@ -231,6 +232,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-17: My yes (voice): workaround first. A manual step reaches me only after the agent that needed it looked for a way to automate or avoid it, and each log entry says why it couldn't be automated (AGILE-PROCESS.md, section 12).
 - 2026-12-17: Okufre's issue step: every story he writes or rewrites there (loop 2 rewrites and new stories from issues) runs in an Okufre session started on Opus, never in Dan's Sonnet session. My call (voice).
 - 2026-12-17: My yes (voice, "Okay, I think that makes sense. Let's try that out."): a story is Done when its build pull request merges into a release branch or `main`. In progress, Review ready and Done come from GitHub, not from `stories.md`; nobody writes them in a row any more, so nothing is written on a release branch to mark a story Done. The hand-off to Jesse skips stories whose build already merged. Old rows that still say those words count as Done.
 - 2026-12-17: My yes (voice, "we gotta do something to make this work"): GitHub's timer didn't start the board sync, so the morning check starts it itself after Okufre's step, waits for it, and says in the post whether it ran. The 5:15 AM schedule stays as a backup.
