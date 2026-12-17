@@ -50,7 +50,7 @@ Feature: Hyma's pass shows as a GitHub check
     Given agents/qa.md
     When I read which GitHub checks must be green before her pass
     Then it says her own "Hyma (QA)" check is left out, like the release gate
-    And her report section says the session that posts her report then sets the "Hyma (QA)" check on the commit she checked
+    And her report section says a workflow sets the "Hyma (QA)" check from her report, on the commit she checked
 
   Scenario: It stays free
     Given .github/workflows/qa-status.yml
