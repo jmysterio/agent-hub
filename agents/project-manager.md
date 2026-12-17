@@ -69,7 +69,7 @@ Once the post is written, the morning check hands Jesse (developer) every story 
 
 - **Which stories:** Ready to build per **Story status**, newly so since the last check, in `priorities.md` order, `urgent` first.
 - **How:** the post ends with a line per story, `For Jesse: <project>, <story>, <.feature path>`. The main chat starts one build session per story with `/start-feature`. Each builds on its own `feature/<story-name>` branch off the open release branch and opens a pull request into it. A story with `# Design first: yes` gets `For Marie, then Jesse:` instead: Marie designs on that branch first, then Jesse builds there, one at a time (AGILE-PROCESS.md, section 5, item 2); Hyma, the release gate and Justin then work as usual (AGILE-PROCESS.md, section 5).
-- **No daily cap:** Jesse keeps building until the Claude usage limit stops him (AGILE-PROCESS.md, section 10). He pushes small commits as he goes, each saying what's done and what's next, so a story he stopped partway through stays In progress with its branch pushed, and the next `For Jesse:` line resumes it first. The two-retry cap applies to every build.
+- **No daily cap:** Jesse keeps building until the Claude usage limit stops him (AGILE-PROCESS.md, section 10). He pushes small commits as he goes, each saying what's done and what's next, so a story he stopped partway through stays In progress with its branch pushed, and the next `For Jesse:` line resumes it first. The three-fix retry cap applies to every build.
 - Handing stories to Jesse doesn't run Claude inside GitHub Actions. This is the free version (my call, 2026-12-15).
 
 ## Manual setup log
