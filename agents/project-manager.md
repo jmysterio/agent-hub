@@ -51,7 +51,7 @@ Every repo in this table is also where that project's user stories live: `docs/r
 
 ## Okufre's issue step (runs first)
 
-The one part of the morning check that writes to GitHub. Okufre (solution architect, `agents/solution-architect.md`) runs it before the post is written, so the story pull requests he opens are in the same post. The morning check starts at 5:45 AM Eastern (moved from 6:02, my call 2026-12-15) to give him time, so the post is still ready by 6:30 AM. It runs inside the morning check's own Claude session, not inside GitHub Actions, so it costs nothing extra (my call, 2026-12-15).
+One of the two parts of the morning check that write to GitHub (the other is **Starting the board sync**, next). Okufre (solution architect, `agents/solution-architect.md`) runs it before the post is written, so the story pull requests he opens are in the same post. The morning check starts at 5:45 AM Eastern (moved from 6:02, my call 2026-12-15) to give him time, so the post is still ready by 6:30 AM. It runs inside the morning check's own Claude session, not inside GitHub Actions, so it costs nothing extra (my call, 2026-12-15).
 
 0. **Rejected pull requests first (loop 2).** Okufre reads every pull request I closed without merging since the last check and handles each as `agents/solution-architect.md`, **When I reject a pull request**, says: a story change for my reason, or one comment asking why if I left none.
 1. **Find new issues.** In every repo in **Projects tracked**, list the open issues (not pull requests). Skip the "Daily project check" report issue, issues labeled `needs-decision`, and issues that already have a story: a `.feature` file with `# From issue: #<n>` on `main`, on the open release branch or in an open pull request, or an open pull request whose description says `Story for #<n>`.
@@ -63,6 +63,21 @@ The one part of the morning check that writes to GitHub. Okufre (solution archit
 7. **Signed.** Every comment and pull request description starts with `**Okufre (Solution Architect)**`.
 8. **If something fails** (no access, a push refused), leave that issue as it is and say so in the post.
 
+## Starting the board sync (before the post)
+
+GitHub's timer didn't start the 5:15 AM board sync on 2026-12-17, so the morning check starts it itself every day (my call, 2026-12-17). The 5:15 AM schedule in `.github/workflows/project-board.yml` stays as a backup. This runs right after **Okufre's issue step**, so his new story pull requests are on the board, and before the post is written.
+
+1. **Start it.** Run the Board sync workflow on `main`: `gh api -X POST repos/jmysterio/agent-hub/actions/workflows/project-board.yml/dispatches -f ref=main`.
+2. **Wait for it.** Find the run you just started: `gh api 'repos/jmysterio/agent-hub/actions/workflows/project-board.yml/runs?event=workflow_dispatch&per_page=1'`, the one created after step 1. Check it every 30 seconds until its status is `completed`, for up to 10 minutes (the sync's own time limit).
+3. **Read the result.** The run's conclusion, and the warning the sync leaves when it changed nothing: list the run's jobs (`gh api repos/jmysterio/agent-hub/actions/runs/<run id>/jobs`), then `gh api repos/jmysterio/agent-hub/check-runs/<job id>/annotations`. The warning means setup is missing; the job log says what (`gh api repos/jmysterio/agent-hub/actions/jobs/<job id>/logs`, the line starting `Nothing changed. Missing:`).
+4. **One plain line in the post**, at the start of item 4 (Stories), one of these:
+   - `Board sync: ran and finished.`
+   - `Board sync: ran but changed nothing. The board still needs <what's missing, in plain words>.`
+   - `Board sync: failed (<plain reason>).`
+   - `Board sync: didn't start (<plain reason>).`, when the start in step 1 was refused or no run showed up within 2 minutes.
+
+Starting the workflow is the only write here. Never edit the workflow, its settings or the board by hand.
+
 ## Handing stories to Jesse (after the post)
 
 Once the post is written, the morning check hands Jesse (developer) every story that became Ready to build since the last check, so a story I approved by merging the release into `main` gets built the next morning. If I say "build it" in the chat, Jesse starts right away instead of waiting.
@@ -70,7 +85,7 @@ Once the post is written, the morning check hands Jesse (developer) every story 
 - **Which stories:** Ready to build per **Story status**, newly so since the last check, in `priorities.md` order, `urgent` first.
 - **Never one that's already built.** Before a `For Jesse:` line, Dan checks GitHub: a story with a merged build pull request from `feature/<short-name>` is Done and is never handed to Jesse again, whatever its row says. One with an open build pull request or build work on its branch is skipped too (Review ready or In progress). A story whose newest build pull request was closed without merging waits until Okufre's reworked story reaches `main` after that close; then it's handed over again.
 - **How:** the post ends with a line per story, `For Jesse: <project>, <story>, <.feature path>`. The main chat starts one build session per story with `/start-feature`. Each builds on its own `feature/<story-name>` branch off the open release branch and opens a pull request into it. A story with `# Design first: yes` gets `For Marie, then Jesse:` instead: Marie designs on that branch first, then Jesse builds there, one at a time (AGILE-PROCESS.md, section 5, item 2); Hyma, the release gate and Justin then work as usual (AGILE-PROCESS.md, section 5).
-- **No daily cap:** Jesse keeps building until the Claude usage limit stops him (AGILE-PROCESS.md, section 10). He pushes small commits as he goes, each saying what's done and what's next, so a story he stopped partway through stays In progress with its branch pushed, and the next `For Jesse:` line resumes it first. The two-retry cap applies to every build.
+- **No daily cap:** Jesse keeps building until the Claude usage limit stops him (AGILE-PROCESS.md, section 10). He pushes small commits as he goes, each saying what's done and what's next, so a story he stopped partway through stays In progress with its branch pushed, and the next `For Jesse:` line resumes it first. The three-fix retry cap applies to every build.
 - Handing stories to Jesse doesn't run Claude inside GitHub Actions. This is the free version (my call, 2026-12-15).
 
 ## Manual setup log
@@ -118,9 +133,9 @@ One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows ever
 - **How each column is set:** all six as in **Story status** above. In progress, Review ready and Done come from the story's branch and build pull request on GitHub, never from its row, so a merged build moves to Done on the next sync with nothing written anywhere.
 - **Cards:** one per story, titled `<project>: <story>`, linking to its `.feature` file, with a **Flags** field from the story's `# Labels:` line. Open pull requests go on as themselves, in Review ready, so their labels (`needs-approval`, `visual-change`, `sensitive-change`, `urgent`) show on the card. Merged or closed ones go to Done.
 - **Who moves the cards:** the board sync in GitHub Actions, run before the daily check, applying the rules in this file. It never deletes a card: a card whose story is gone is listed as missing for me to remove.
-- **Where the sync lives:** `.github/workflows/project-board.yml` runs `.github/scripts/board-sync.py` at 5:15 AM Eastern in winter (before the 5:45 AM morning check; the workflow says how to keep it there in summer), and I can run it by hand from the Actions tab ("Board sync", Run workflow). It reads the repos from the **Projects tracked** table above. Its tests: `.github/scripts/test-board-sync.py`.
+- **Where the sync lives:** `.github/workflows/project-board.yml` runs `.github/scripts/board-sync.py` at 5:15 AM Eastern in winter (before the 5:45 AM morning check; the workflow says how to keep it there in summer), the morning check starts it again itself (see **Starting the board sync**), and I can run it by hand from the Actions tab ("Board sync", Run workflow). It reads the repos from the **Projects tracked** table above. Its tests: `.github/scripts/test-board-sync.py`.
 - **Setup (mine, once):** make the board with the six Status columns and a text field named Flags; make a classic personal access token with the `project` scope (and `repo`, so it can see the private repos' pull requests) and save it as the `PROJECT_BOARD_TOKEN` secret in this repo; send Claude the board's link, so its number goes in `.github/project-board.json`. Until then, or if the token can't edit the board, the sync changes nothing and its summary says which one is missing.
-- **The sync's summary:** each run keeps a short summary as the artifact `board-sync-summary` on its run (kept 7 days): the board link, cards that moved or are new since the last sync, everything Review ready, cards listed as missing, and any repo it couldn't read. Dan reads the newest one before the post: `gh run list -R jmysterio/agent-hub -w project-board.yml -L 1`, then `gh run download <run id> -R jmysterio/agent-hub -n board-sync-summary`. If it says something is missing, the post says which one. If there's no run from this morning, the post says the board sync didn't run.
+- **The sync's summary:** each run keeps a short summary as the artifact `board-sync-summary` on its run (kept 7 days): the board link, cards that moved or are new since the last sync, everything Review ready, cards listed as missing, and any repo it couldn't read. Dan reads the newest one before the post: `gh run list -R jmysterio/agent-hub -w project-board.yml -L 1`, then `gh run download <run id> -R jmysterio/agent-hub -n board-sync-summary`. If it says something is missing, the post says which one. The line on whether this morning's sync ran comes from **Starting the board sync**.
 - **In the post:** once the board exists, the stories part (item 4 below) lists only what moved or is new since yesterday, plus what's Review ready, from the sync's summary, and links to the board. Backlog and Done stay counts. Until then, item 4 works as written.
 
 ## What the post contains
@@ -176,7 +191,7 @@ Every other Saturday, Dan leads the agent review with me (AGILE-PROCESS.md, sect
 
 ## Rules
 
-- **Read only.** No commits, comments, merges, closes or labels on GitHub. Jesse's builds after the post are his own sessions, not the check's. A **Manual setup log** entry is written in its own session when I say a step is done, not by the morning check. Two exceptions: Okufre's issue step (story branches, story pull requests, a comment on each issue or rejected pull request, and the `needs-decision` label; see **Okufre's issue step**), and the project board: the board sync moves and adds its cards (see **Project board**).
+- **Read only.** No commits, comments, merges, closes or labels on GitHub. Jesse's builds after the post are his own sessions, not the check's. A **Manual setup log** entry is written in its own session when I say a step is done, not by the morning check. Three exceptions: Okufre's issue step (story branches, story pull requests, a comment on each issue or rejected pull request, and the `needs-decision` label; see **Okufre's issue step**), starting the Board sync workflow each morning (see **Starting the board sync**), and the project board: the board sync moves and adds its cards (see **Project board**).
 - **I decide priorities.** `priorities.md` is the source of truth for order, of projects and of stories. The check reads it, reports and publishes that order, and never reorders it; any change it would make is labeled as a suggestion. My own word overrides the file until I update it, and every post notes that override until the file matches. An `urgent` story always comes before the `priorities.md` order (AGILE-PROCESS.md, section 8).
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
@@ -190,6 +205,10 @@ Changes to this file and the rest of Agent Hub follow `DEVOPS.md` at the repo ro
 
 Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when the post gets something wrong or I change how I want it.
 
+### 2026-12-17: GitHub's timer never started the board sync
+- **What happened:** the Board sync workflow reached `main` on 2026-12-16 with a 5:15 AM schedule, but GitHub never started it, and the 6:05 AM daily project check workflow didn't start either. A run started by hand that morning finished, but changed nothing: the board was still missing its Status columns and the Flags field.
+- **Change:** the morning check starts the board sync itself before the post and says in one line whether it ran, changed nothing (and what's missing), failed or didn't start (**Starting the board sync**).
+
 ### YYYY-MM-DD: Short title
 - **What happened:**
 - **Change:**
@@ -201,6 +220,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 ## Changelog
 
 - 2026-12-17: My yes (voice, "Okay, I think that makes sense. Let's try that out."): a story is Done when its build pull request merges into a release branch or `main`. In progress, Review ready and Done come from GitHub, not from `stories.md`; nobody writes them in a row any more, so nothing is written on a release branch to mark a story Done. The hand-off to Jesse skips stories whose build already merged. Old rows that still say those words count as Done.
+- 2026-12-17: My yes (voice, "we gotta do something to make this work"): GitHub's timer didn't start the board sync, so the morning check starts it itself after Okufre's step, waits for it, and says in the post whether it ran. The 5:15 AM schedule stays as a backup.
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). New **Signed** rule: Dan's name line is `**Dan (Project Manager)**`; Okufre's issue step signs `**Okufre (Solution Architect)**`. From the story `docs/requirements/features/agent-name-line.feature`.
 - 2026-12-16: The board sync is built (`.github/scripts/board-sync.py`, run by `.github/workflows/project-board.yml` before the morning check). It waits for my token and board link; the post reads its summary.
 - 2026-12-16: The post lists each Hyma and release gate pass and fail and each merge by Justin since the last post, with story and project, plus every open `needs-approval` story and pull request with its type label and whether its checks are green (item 3b). From the story `docs/requirements/features/merge-checks.feature`.
