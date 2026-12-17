@@ -75,7 +75,7 @@ developer_opens_the_pull_request_and_qa_checks_it() {
   need "$dev" '[Nn]ever hands Hyma (\(QA\) )?his session, reasoning or notes' 'his session, reasoning and notes never go to Hyma'
   need "$dev" 'Every scenario needs a test Hyma can run' 'every scenario needs a test Hyma can run'
   need "$dev" 'without one is marked "not verified"' 'a scenario without a test is "not verified"'
-  need "$dev" 'starts with `\*\*Jesse \(developer\)\*\*`' 'every comment starts with **Jesse (developer)**'
+  need "$dev" 'starts with `\*\*Jesse \(Developer\)\*\*`' 'every comment starts with **Jesse (Developer)** (its name line, story agent-name-line)'
   report "Developer opens the pull request and QA checks it"
   echo "MANUAL Developer opens the pull request and QA checks it: a real build's PR into the release branch, opened by Jesse, then Hyma's check on it in a fresh session (Hyma's rulebook comes with the QA agent story)."
 }

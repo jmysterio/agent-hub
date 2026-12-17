@@ -1,5 +1,5 @@
 # From issue: #64
-# Status: draft
+# Status: approved 2026-12-16
 # Epic: Agile build process
 # Out of scope: GitHub accounts or a GitHub App for agents (owner's decision: no); changing what the release gate trusts
 # Sensitive (DEVOPS.md list): none (rulebook text only)
