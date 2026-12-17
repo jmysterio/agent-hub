@@ -87,8 +87,8 @@ Add a dated entry when a build goes wrong or I change how I want it.
 
 ## Changelog
 
-- 2026-12-17: The retry cap is three fixes, not two (my ask, voice: "can we bump Jesse's reattempt from two to three?"). He counts them as `Fix 1 of 3` to `Fix 3 of 3`, then `Retry cap reached`.
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). His name line is `**Jesse (Developer)**`, the role in title case. From the story `docs/requirements/features/agent-name-line.feature`.
+- 2026-12-17: The retry cap is three fixes, not two (my ask, voice: "can we bump Jesse's reattempt from two to three?"). He counts them as `Fix 1 of 3` to `Fix 3 of 3`, then `Retry cap reached`.
 - 2026-12-16: His model (Sonnet; Opus only on a `# Hard: yes` story) moved into front matter at the top, checked in CI. He builds in `priorities.md` order without waiting for my reply, and a stop at the usage limit leaves the branch pushed, the story In progress and a last commit saying where he stopped. From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: Loose ends he won't fix in the story become labeled GitHub issues, filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: Loop 1, the retry cap (counted on the pull request as `Fix 1 of 2`, then `Retry cap reached`) and the fast lane for urgent bugs, hotfixes included. From the story `docs/requirements/features/build-loops.feature`.
