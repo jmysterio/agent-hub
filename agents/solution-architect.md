@@ -273,6 +273,10 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 
 Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong.
 
+### 2026-12-17: A scenario that needs main can't pass before main
+- **What happened:** the agent-hub-first story (PR #108) had a scenario whose Given was "this change is on main", so Hyma failed it twice: nothing on the branch could show the morning post.
+- **Change:** a scenario must be one a run on the feature branch can prove. What can only be seen after main (a real post, a live page) goes in the test script as a look for the owner, not as a scenario. I rewrote it to check Dan's rules on the branch, on the owner's word.
+
 ### YYYY-MM-DD: Short title
 - **What happened:**
 - **Change:**
