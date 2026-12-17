@@ -19,7 +19,10 @@ REPOS=(
 SINCE=$(TZ=America/New_York date -d 'yesterday 00:00' -u +%Y-%m-%dT%H:%M:%SZ)
 TODAY=$(TZ=America/New_York date '+%A, %B %-d, %Y')
 
-readable() { gh api "repos/$1" --jq .full_name >/dev/null 2>&1; }
+# ghq: "gh api" that prints nothing when the call fails. gh writes GitHub's error message
+# (JSON) to stdout on a failed call, which used to land in the brief. The exit code is kept.
+ghq() { local out; out=$(gh api "$@" 2>/dev/null) || return 1; [ -z "$out" ] || printf '%s\n' "$out"; }
+readable() { ghq "repos/$1" --jq .full_name >/dev/null; }
 cant_read="Couldn't read this repo. If it's private, the PROJECT_CHECK_TOKEN secret needs read access to it."
 
 echo "## Daily project check, $TODAY"
@@ -28,14 +31,17 @@ echo
 # 1. Open pull requests, across every repo.
 echo "### Open pull requests"
 echo
-any_pr=0
+any_pr=0; unread=0
 for entry in "${REPOS[@]}"; do
   repo=${entry%%|*}
-  prs=$(gh api "repos/$repo/pulls?state=open&per_page=50" \
-    --jq '.[] | "- **'"${repo#*/}"'**: [#\(.number) \(.title)](\(.html_url)) (`\(.head.ref)` → `\(.base.ref)`)"' 2>/dev/null) || continue
+  if ! prs=$(ghq "repos/$repo/pulls?state=open&per_page=50" \
+    --jq '.[] | "- **'"${repo#*/}"'**: [#\(.number) \(.title)](\(.html_url)) (`\(.head.ref)` → `\(.base.ref)`)"'); then
+    echo "- **${repo#*/}**: couldn't read its pull requests, so it may have open ones."
+    unread=1; continue
+  fi
   if [ -n "$prs" ]; then echo "$prs"; any_pr=1; fi
 done
-[ "$any_pr" -eq 0 ] && echo "No open pull requests."
+if [ "$any_pr" -eq 0 ] && [ "$unread" -eq 0 ]; then echo "No open pull requests."; fi
 echo
 
 # 2. Done yesterday: merged pull requests, then commits on the default branch.
@@ -47,11 +53,12 @@ for entry in "${REPOS[@]}"; do
   echo
   if ! readable "$repo"; then echo "$cant_read"; echo; continue; fi
 
-  merged=$(gh api "repos/$repo/pulls?state=closed&sort=updated&direction=desc&per_page=30" \
+  merged=$(ghq "repos/$repo/pulls?state=closed&sort=updated&direction=desc&per_page=30" \
     --jq '.[] | select(.merged_at != null and .merged_at >= "'"$SINCE"'")
-          | "- Merged [#\(.number) \(.title)](\(.html_url))"' 2>/dev/null)
+          | "- Merged [#\(.number) \(.title)](\(.html_url))"') \
+    || merged="- Couldn't read the merged pull requests."
   # Commits are shown only when nothing was merged, since merged PRs already list that work.
-  commits=$(gh api "repos/$repo/commits?since=$SINCE&per_page=15" \
+  commits=$(ghq "repos/$repo/commits?since=$SINCE&per_page=15" \
     --jq '.[] | .commit.message | split("\n")[0] | select(startswith("Merge ") | not) | "- \(.)"' 2>/dev/null)
 
   if [ -n "$merged" ]; then
@@ -59,7 +66,7 @@ for entry in "${REPOS[@]}"; do
   elif [ -n "$commits" ]; then
     echo "$commits"
   else
-    last=$(gh api "repos/$repo/commits?per_page=1" --jq '.[0].commit.author.date[0:10]' 2>/dev/null)
+    last=$(ghq "repos/$repo/commits?per_page=1" --jq '.[0].commit.author.date[0:10]' 2>/dev/null)
     echo "Nothing pushed. Last commit: ${last:-unknown}."
   fi
   echo
@@ -76,7 +83,7 @@ for entry in "${REPOS[@]}"; do
   echo
   if ! readable "$repo"; then echo "$cant_read"; echo; continue; fi
   # The issues endpoint also returns PRs; drop them, and drop this check's own issue.
-  issues=$(gh api "repos/$repo/issues?state=open&per_page=50" \
+  issues=$(ghq "repos/$repo/issues?state=open&per_page=50" \
     --jq '[.[] | select(.pull_request | not) | select(.title != "Daily project check")]
           | if length == 0 then "No open issues."
             else (.[:10] | map("- [#\(.number) \(.title)](\(.html_url))") | join("\n")) end' 2>/dev/null)
@@ -100,14 +107,14 @@ HUB="jmysterio/agent-hub"
 REQ="docs/requirements/"
 # Table rows: | Story | Epic | File | Status | Updated |  ->  file, story, status, updated, row order
 story_rows() {
-  gh api "repos/$1/contents/docs/requirements/stories.md?ref=$2" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
+  ghq "repos/$1/contents/docs/requirements/stories.md?ref=$2" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
     | awk -F'|' 'NF >= 6 && $2 !~ /^ *Story *$/ && $2 !~ /^ *-+ *$/ && $4 !~ /\/_/ {
         for (i = 2; i <= 6; i++) gsub(/^ +| +$/, "", $i); print $4 "\t" $2 "\t" $5 "\t" $6 "\t" ++n }'
 }
 # Every branch name, a page at a time (a repo can have more than 100).
 all_branches() {
   local page=1 names
-  while names=$(gh api "repos/$1/branches?per_page=100&page=$page" --jq '.[].name' 2>/dev/null) && [ -n "$names" ]; do
+  while names=$(ghq "repos/$1/branches?per_page=100&page=$page" --jq '.[].name' 2>/dev/null) && [ -n "$names" ]; do
     echo "$names"; page=$((page + 1))
   done
 }
@@ -116,7 +123,7 @@ newest_release() { all_branches "$1" | grep '^release/' | sort | tail -n 1; }
 # Every page is read: a busy repo has more than 100 closed pull requests. Each page's first line is its size.
 feature_prs() {
   local page=1 out
-  while out=$(gh api "repos/$1/pulls?state=$2&per_page=100&page=$page" --jq '(length | tostring), (.[]
+  while out=$(ghq "repos/$1/pulls?state=$2&per_page=100&page=$page" --jq '(length | tostring), (.[]
     | select((.head.ref | startswith("feature/")) and (.base.ref == "main" or (.base.ref | startswith("release/"))))
     | select(.state == "open" or .merged_at != null)
     | "\(.head.ref)\t\(.number)\t\(.merged_at // "" | .[0:10])")' 2>/dev/null) && [ "${out%%$'\n'*}" != 0 ]; do
@@ -127,13 +134,13 @@ feature_prs() {
 # True when pull request $2 changes a file outside docs/requirements/.
 is_build_pr() {
   local n
-  n=$(gh api "repos/$1/pulls/$2/files?per_page=100" --jq "[.[].filename | select(startswith(\"$REQ\") | not)] | length" 2>/dev/null)
+  n=$(ghq "repos/$1/pulls/$2/files?per_page=100" --jq "[.[].filename | select(startswith(\"$REQ\") | not)] | length" 2>/dev/null)
   [ "${n:-0}" -gt 0 ]
 }
 # True when branch $3 changes a file outside docs/requirements/ since $2, or edits the story's own file $4.
 has_build_work() {
   local n
-  n=$(gh api "repos/$1/compare/${2//\//%2F}...${3//\//%2F}" \
+  n=$(ghq "repos/$1/compare/${2//\//%2F}...${3//\//%2F}" \
     --jq "[.files[]? | select((.filename | startswith(\"$REQ\") | not) or (.filename == \"$4\" and .status == \"modified\"))] | length" 2>/dev/null)
   [ "${n:-0}" -gt 0 ]
 }
@@ -145,7 +152,7 @@ for entry in "${REPOS[@]}"; do
   repo=${entry%%|*}; project=${repo#*/}
   readable "$repo" || continue
   main_ref=main
-  gh api "repos/$repo/branches/main" --jq .name >/dev/null 2>&1 || main_ref=$(newest_release "$repo")
+  ghq "repos/$repo/branches/main" --jq .name >/dev/null 2>&1 || main_ref=$(newest_release "$repo")
   [ -n "$main_ref" ] || continue
   main=$(story_rows "$repo" "$main_ref")
   rel=$(newest_release "$repo"); rel_rows=""
@@ -154,7 +161,7 @@ for entry in "${REPOS[@]}"; do
   branches=$(all_branches "$repo")
   open_prs=$(feature_prs "$repo" open)
   merged_prs=$(feature_prs "$repo" closed)
-  prs=$(gh api "repos/$repo/pulls?state=open&per_page=50" --jq '.[] | "\(.head.ref)\t\(.head.sha)"' 2>/dev/null)
+  prs=$(ghq "repos/$repo/pulls?state=open&per_page=50" --jq '.[] | "\(.head.ref)\t\(.head.sha)"' 2>/dev/null)
   pr_rows=""
   while IFS=$'\t' read -r _ sha; do
     [ -n "$sha" ] && pr_rows+=$(story_rows "$repo" "$sha")$'\n'
@@ -193,7 +200,7 @@ for entry in "${REPOS[@]}"; do
     }' <<< "$main")$'\n'
   [ "$b" -gt 0 ] && backlog+="${backlog:+, }$project $b"
 done
-ideas=$(gh api "repos/$HUB/contents/ideas.md?ref=main" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -c '^## ')
+ideas=$(ghq "repos/$HUB/contents/ideas.md?ref=main" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -c '^## ')
 
 echo "### Stories"
 echo
