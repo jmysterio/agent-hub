@@ -17,6 +17,8 @@ jobs:
   waiting:
     # This job's own run shows green once it has set the yellow check. The yellow one is Hyma's.
     name: Set Hyma's check to waiting
+    # A pull request from a fork gets a read-only token, so it can't set the check: skip it.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -27,7 +29,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
+        # A reopened pull request, or a re-run, keeps a green or red result already on this commit.
         run: |
+          now=$(gh api "repos/$REPO/commits/$SHA/status" --jq '.statuses[] | select(.context == "Hyma (QA)") | .state')
+          if [ "$now" = success ] || [ "$now" = failure ]; then
+            echo "Hyma (QA) is already $now on $SHA. Left as it is."
+            exit 0
+          fi
           gh api "repos/$REPO/statuses/$SHA" \
             -f state=pending \
             -f context="Hyma (QA)" \

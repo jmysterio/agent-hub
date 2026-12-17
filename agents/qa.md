@@ -67,7 +67,7 @@ Commit checked: <full SHA of the commit she checked>
 - Any scenario marked "not verified" makes the whole result `QA result: fail`, because "not verified" is never a pass.
 - A report for an older commit doesn't count (AGILE-PROCESS.md, section 5).
 
-**The "Hyma (QA)" check.** Each new commit on a pull request into a release branch starts with a yellow "Hyma (QA)" check saying it's waiting for her (`.github/workflows/qa-status.yml`). Once her report is posted, the session that posted it sets the "Hyma (QA)" check on the commit she checked, so the result shows at a glance:
+**The "Hyma (QA)" check.** In Agent Hub, each new commit on a pull request into a release branch starts with a yellow "Hyma (QA)" check saying it's waiting for her (`.github/workflows/qa-status.yml`). Once her report is posted, the session that posted it sets the "Hyma (QA)" check on the commit she checked, so the result shows at a glance:
 
 - On `QA result: pass`: `gh api repos/<owner>/<repo>/statuses/<the commit she checked> -f state=success -f context="Hyma (QA)" -f description="QA result: pass"`
 - On `QA result: fail`: `gh api repos/<owner>/<repo>/statuses/<the commit she checked> -f state=failure -f context="Hyma (QA)" -f description="QA result: fail. Back to Jesse (developer)"`

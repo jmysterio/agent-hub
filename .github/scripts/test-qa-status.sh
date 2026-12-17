@@ -11,12 +11,14 @@ wf="$root/.github/workflows/qa-status.yml"
 qa="$root/agents/qa.md"
 failed=0
 ran=0
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
 
 check() {
   local what="$1"; shift
-  if "$@" >/tmp/qa-status-test.out 2>&1; then return 0; fi
+  if "$@" >"$out" 2>&1; then return 0; fi
   echo "    not ok: $what"
-  sed 's/^/      /' /tmp/qa-status-test.out
+  sed 's/^/      /' "$out"
   scenario_ok=0
 }
 has() { grep -qF -- "$2" "$1" || { echo "not found in $(basename "$1"): $2"; return 1; }; }
@@ -25,6 +27,26 @@ report() {
   ran=$((ran + 1))
   if [ "$scenario_ok" = 1 ]; then echo "PASS: $1"; else echo "FAIL: $1"; failed=$((failed + 1)); fi
 }
+
+# Runs the workflow's step with a stand-in gh that answers the status read with $1 ("" = no
+# Hyma (QA) status yet) and logs every call. Prints the log.
+run_step() {
+  local dir; dir="$(mktemp -d)"
+  sed -n '/^        run: |$/,$p' "$wf" | sed '1d;s/^          //' >"$dir/step.sh"
+  cat >"$dir/gh" <<STUB
+#!/usr/bin/env bash
+echo "gh \$*" >>"$dir/log"
+case "\$*" in *"/status --jq"*) [ -n "$1" ] && echo "$1" ;; esac
+exit 0
+STUB
+  chmod +x "$dir/gh"
+  : >"$dir/log"
+  PATH="$dir:$PATH" REPO=owner/repo SHA=abc123 bash "$dir/step.sh" >/dev/null
+  cat "$dir/log"
+  rm -rf "$dir"
+}
+sets_pending() { run_step "$1" | grep -q 'statuses/abc123 -f state=pending' || { echo "didn't set pending with \"$1\" already there"; return 1; }; }
+keeps_result() { ! run_step "$1" | grep 'statuses/abc123' || { echo "overwrote \"$1\" with pending"; return 1; }; }
 
 # Scenario: A new pull request starts yellow
 a_new_pull_request_starts_yellow() {
@@ -66,6 +88,11 @@ a_new_push_turns_it_yellow_again() {
   check "it runs on every push to the pull request" has_re "$wf" 'types: \[.*synchronize'
   check "and when a closed one reopens" has_re "$wf" 'types: \[.*reopened'
   check "it sets the newest commit (the pull request's head)" has "$wf" 'SHA: ${{ github.event.pull_request.head.sha }}'
+  check "a new commit with no result yet is set yellow" sets_pending ""
+  check "one already yellow stays yellow" sets_pending pending
+  check "a reopened pull request or a re-run keeps a green result" keeps_result success
+  check "and keeps a red one" keeps_result failure
+  check "pull requests from forks are skipped (their token can't set it)" has "$wf" 'if: github.event.pull_request.head.repo.full_name == github.repository'
   echo "    MANUAL: push a commit to the test pull request; the newest commit's check is yellow, the older one keeps its color."
   report "A new push turns it yellow again"
 }
@@ -84,6 +111,7 @@ hyma_doesnt_wait_on_her_own_check() {
   scenario_ok=1
   check "her GitHub checks rule leaves out her own check, like the release gate" \
     has_re "$qa" '^10\. \*\*The GitHub checks\.\*\*.*except the release gate.*and her own "Hyma \(QA\)" check'
+  check "AGILE-PROCESS.md says the posting session sets it too" has "$root/AGILE-PROCESS.md" 'that session turns the "Hyma (QA)" check on that commit green or red'
   check "her report section says the session that posts it sets the check" \
     has "$qa" 'the session that posted it sets the "Hyma (QA)" check on the commit she checked'
   report "Hyma doesn't wait on her own check"
