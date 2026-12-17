@@ -101,8 +101,8 @@ flowchart TD
   L -- "no" --> JM["Justin merges it into the release branch<br/>(merge commit)"]
   L -- "yes" --> MA["⏸ waits for my approval<br/>(I take the label off)"]
   MA --> JM
-  JM --> REL["⏸ I merge the release pull request into main"]
-  REL --> DONE(["✅ <b>Done</b>"])
+  JM --> DONE(["✅ <b>Done</b><br/>(its pull request merged)"])
+  DONE --> REL["⏸ I merge the release pull request into main"]
   J -. "after 2 failed fixes" .-> CAP["⏸ comes to me<br/>and becomes a bug issue"]
   PR -. "⏸ I reject it, with a reason" .-> O
 
@@ -112,7 +112,7 @@ flowchart TD
   class DONE done
 ```
 
-Board statuses in order: Planning, Backlog, Ready to build, In progress, Review ready, Done. There is no "In review". A rejected pull request goes back to Okufre, who updates the story.
+Board statuses in order: Planning, Backlog, Ready to build, In progress, Review ready, Done. There is no "In review". In progress, Review ready and Done come from GitHub (the story's branch and pull request), so nobody writes them by hand. A rejected pull request goes back to Okufre, who updates the story.
 
 ### 4. Agent map
 
@@ -170,7 +170,7 @@ flowchart TB
 | `agents/solution-architect.md` | Okufre. Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
 | `agents/design.md` | Marie. Reviews every visual story with Impeccable against the project's design file before QA, designs design-first stories, and owns the saved screenshots. |
 | `agents/developer.md` | Jesse. Builds one approved story at a time on its own feature branch, following `/start-feature`'s build steps, and opens its pull request into the release branch. |
-| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`, marks stories Done. |
+| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`. A story is Done when its build pull request merges; nobody marks it. |
 | `agents/qa.md` | Hyma. Checks every pull request Jesse opens against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
@@ -183,8 +183,8 @@ flowchart TB
 
 - **Order:** `priorities.md` decides. The project manager reads it and never reorders it.
 - **Intent to story:** the solution architect writes stories into the project's own repo (`docs/requirements/features/`) and lists them in its `docs/requirements/stories.md`. Merging a story into `main` makes it Ready to build. The morning post lists each project's stories by status (Review ready, Ready to build, Planning), with a backlog count.
-- **Story to code:** `/start-feature` (in `devops/claude-global/commands/`) finds a merged story in the project's list, marks it In progress, and builds it on a feature branch with a PR into the release branch.
-- **Code to release:** the release manager cuts the release branch when work needs one, opens the release pull request once the first feature merges, keeps its notes, tells me when it's ready for `main`, and marks the stories Done after I merge.
+- **Story to code:** `/start-feature` (in `devops/claude-global/commands/`) finds a merged story in the project's list and builds it on `feature/<story-name>` (GitHub shows it In progress) with a PR into the release branch.
+- **Code to release:** the release manager cuts the release branch when work needs one, opens the release pull request once the first feature merges, keeps its notes, and tells me when it's ready for `main`. Each story is Done once its build pull request merges, read from GitHub.
 - **Tools:** `tools.md` says which tools load on their own. The global CLAUDE.md's Tools section (from `devops/claude-global/claude-md-addition.md`) says when to use each.
 - **Rules come from one place:** branches and releases follow each repo's `DEVOPS.md` (this repo's is at the root; the app template is `devops/template/DEVOPS.md`). Agents link to those rules instead of copying them.
 

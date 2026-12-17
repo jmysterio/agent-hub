@@ -47,39 +47,48 @@ def feature(labels=None):
 
 MAIN_ROWS = [
     ("Parked one", "parked", "Backlog"),
-    ("Shipped one", "shipped", "Done"),
+    ("Shipped one", "shipped", "Done"),          # an old row word from before 2026-12-17
+    ("Old one", "old", "In progress"),           # built and released under another branch name
     ("Fresh one", "fresh", ""),
     ("Busy one", "busy", ""),
     ("Waiting one", "waiting", ""),
-    ("Merged one", "merged", ""),
+    ("Merged one", "merged", "Review ready"),    # the 2026-12-17 miss: the row still says Review ready
+    ("Story-only one", "story-only", ""),
 ]
 
 
+def pr(number, head, base="release/2026-12-15", labels=(), title="Build"):
+    return {"number": number, "title": title, "url": f"https://github.com/me/app/pull/{number}",
+            "node_id": f"PR_{number}", "head_ref": head, "base_ref": base, "labels": list(labels),
+            "draft": False}
+
+
 def app_repo():
-    """A repo with one story in every status (Planning lives only on the release branch)."""
+    """A repo with one story in every status (Planning lives only on the release branch).
+    In progress, Review ready and Done come from branches and pull requests, not from the rows."""
     main = {"docs/requirements/stories.md": stories_md(*MAIN_ROWS)}
     for _, short, _ in MAIN_ROWS:
         main[F + short + ".feature"] = feature()
     main[F + "fresh.feature"] = feature("needs-approval, visual-change")
     release = dict(main)
-    release["docs/requirements/stories.md"] = stories_md(
-        *[(s, sh, "Review ready" if sh == "merged" else st) for s, sh, st in MAIN_ROWS],
-        ("Idea one", "idea", ""))
+    release["docs/requirements/stories.md"] = stories_md(*MAIN_ROWS, ("Idea one", "idea", ""))
     release[F + "idea.feature"] = feature()
-    busy = dict(main)
-    busy["docs/requirements/stories.md"] = stories_md(
-        *[(s, sh, "In progress" if sh == "busy" else st) for s, sh, st in MAIN_ROWS])
-    waiting = dict(busy)
-    waiting["docs/requirements/stories.md"] = stories_md(
-        *[(s, sh, "Review ready" if sh == "waiting" else st) for s, sh, st in MAIN_ROWS])
-    # An old story-writing branch for "fresh" whose row was never set to In progress: still Ready to build.
-    fresh_branch = dict(main)
     return {
-        "branches": {"main": main, "release/2026-12-15": release, "feature/busy": busy,
-                     "feature/waiting": waiting, "feature/fresh": fresh_branch},
-        "prs": [{"number": 7, "title": "Build the waiting one", "url": "https://github.com/me/app/pull/7",
-                 "node_id": "PR_7", "head_ref": "feature/waiting", "labels": ["visual-change"],
-                 "draft": False}],
+        "branches": {"main": main, "release/2026-12-15": release, "feature/busy": dict(main),
+                     "feature/waiting": dict(main), "feature/fresh": dict(main), "feature/merged": dict(main),
+                     "feature/story-only": dict(main)},
+        "prs": [dict(pr(7, "feature/waiting", labels=["visual-change"]), title="Build the waiting one")],
+        "merged": [pr(5, "feature/merged", labels=["user story"]),  # docs-only builds carry the label too
+                   # Pull requests that only wrote or updated a story never make it Done.
+                   pr(3, "feature/story-only", labels=["user story"]),
+                   pr(4, "feature/story-only")],
+        "files": {7: ["src/waiting.js", F + "waiting.feature"], 5: ["src/merged.js"],
+                  3: [F + "story-only.feature", "docs/requirements/stories.md"],
+                  4: ["docs/requirements/stories.md"]},
+        # What each branch changes since it split from the release branch.
+        "compare": {"feature/busy": [(F + "busy.feature", "modified"), ("src/busy.js", "added")],
+                    # An old story-writing branch: it only added the story. Still Ready to build.
+                    "feature/fresh": [(F + "fresh.feature", "added"), ("docs/requirements/stories.md", "modified")]},
     }
 
 
@@ -105,6 +114,15 @@ class FakeGitHub:
 
     def open_prs(self, repo):
         return [dict(p, head_sha=p["head_ref"]) for p in self._repo(repo)["prs"]]
+
+    def merged_prs(self, repo):
+        return [dict(p, head_sha=p["head_ref"]) for p in self._repo(repo).get("merged", [])]
+
+    def pr_files(self, repo, number):
+        return self._repo(repo).get("files", {}).get(number, ["src/app.js"])
+
+    def compare_files(self, repo, base, head):
+        return self._repo(repo).get("compare", {}).get(head, [])
 
 
 STATUSES = ["Planning", "Backlog", "Ready to build", "In progress", "Review ready", "Done"]
@@ -186,8 +204,8 @@ def every_story_has_one_card_in_the_right_column(sync):
     summary, code = run_sync(sync, {"me/app": app_repo()}, board)
     assert code == 0, summary
     want = {"Parked one": "Backlog", "Shipped one": "Done", "Fresh one": "Ready to build",
-            "Busy one": "In progress", "Waiting one": "Review ready", "Merged one": "Review ready",
-            "Idea one": "Planning"}
+            "Busy one": "In progress", "Waiting one": "Review ready", "Merged one": "Done",
+            "Story-only one": "Ready to build", "Old one": "Done", "Idea one": "Planning"}
     for story, status in want.items():
         found = card(board, f"My App: {story}")
         assert len(found) == 1, f"{story}: {len(found)} cards"
@@ -245,17 +263,45 @@ def cards_move_when_status_changes_and_closed_prs_go_to_done(sync):
     # The PR card for #7 is on the board; now it merges, and "Fresh one" starts being built.
     pr7 = next(i for i in board.items if i.get("pr_url", "").endswith("/pull/7"))
     pr7["pr_state"] = "MERGED"
-    repo["prs"] = []
-    fresh = dict(repo["branches"]["main"])
-    fresh["docs/requirements/stories.md"] = stories_md(
-        *[(s, sh, "In progress" if sh == "fresh" else st) for s, sh, st in MAIN_ROWS])
-    repo["branches"]["feature/fresh"] = fresh
+    repo["merged"].append(repo["prs"].pop())
+    repo["compare"]["feature/fresh"].append(("src/fresh.js", "added"))
     summary, code = run_sync(sync, {"me/app": repo}, board)
     assert code == 0, summary
     assert card(board, "My App: Fresh one")[0]["status"] == "In progress"
     assert pr7["status"] == "Done", pr7
     assert "My App: Fresh one: Ready to build -> In progress" in summary, summary
     assert "pull/7" in summary and "-> Done" in summary, summary
+    # Nobody touched the Waiting one's row: its merged build pull request alone makes it Done.
+    assert card(board, "My App: Waiting one")[0]["status"] == "Done"
+    assert "My App: Waiting one: Review ready -> Done" in summary, summary
+
+
+def done_comes_from_the_merged_pull_request(sync):
+    repo = app_repo()
+    board = FakeBoard()
+    run_sync(sync, {"me/app": repo}, board)
+    # A row word never makes a story In progress or Review ready any more: the branch does.
+    repo["compare"]["feature/fresh"].append(("src/fresh.js", "added"))
+    repo["branches"]["main"]["docs/requirements/stories.md"] = stories_md(
+        *[(s, sh, "Review ready" if sh == "fresh" else st) for s, sh, st in MAIN_ROWS])
+    summary, code = run_sync(sync, {"me/app": repo}, board)
+    assert code == 0, summary
+    assert card(board, "My App: Fresh one")[0]["status"] == "In progress", summary
+    repo["compare"]["feature/fresh"].pop()
+    repo["branches"]["main"]["docs/requirements/stories.md"] = stories_md(*MAIN_ROWS)
+    # A build merged straight into main counts too; one into any other branch doesn't.
+    repo["merged"].append(pr(11, "feature/fresh", base="feature/other"))
+    repo["files"][11] = ["src/fresh.js"]
+    run_sync(sync, {"me/app": repo}, board)
+    assert card(board, "My App: Fresh one")[0]["status"] == "Ready to build"
+    repo["merged"].append(pr(12, "feature/fresh", base="main"))
+    repo["files"][12] = ["src/fresh.js"]
+    run_sync(sync, {"me/app": repo}, board)
+    assert card(board, "My App: Fresh one")[0]["status"] == "Done"
+    # Nothing in the sync writes to a repo: it only reads them.
+    with open(SCRIPT, encoding="utf-8") as f:
+        code_text = f.read().split("class GitHub", 1)[1].split("class Board", 1)[0]
+    assert "data=" not in code_text and "method=" not in code_text, "the repo reader writes"
 
 
 def nothing_is_deleted_missing_cards_listed(sync):
@@ -293,8 +339,8 @@ def brief_reports_changes_only(sync):
     assert "https://github.com/users/me/projects/1" in summary, summary
     assert "My App: Fresh one: Ready to build -> Backlog" in summary, summary
     rr = summary.split("Review ready", 1)[1]
-    assert "Waiting one" in rr and "Merged one" in rr and "pull/7" in rr, summary
-    for quiet in ("Parked one", "Shipped one", "Busy one", "Idea one"):
+    assert "Waiting one" in rr and "pull/7" in rr, summary
+    for quiet in ("Parked one", "Shipped one", "Busy one", "Idea one", "Merged one"):
         assert quiet not in summary, f"{quiet} unchanged but named in the summary"
     with open(os.path.join(ROOT, "agents/project-manager.md"), encoding="utf-8") as f:
         dan = f.read()
@@ -362,6 +408,7 @@ SCENARIOS = [
     ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
     ("Labels on story cards", labels_on_story_cards),
     ("Cards move when a status changes", cards_move_when_status_changes_and_closed_prs_go_to_done),
+    ("Done comes from the merged build pull request", done_comes_from_the_merged_pull_request),
     ("Nothing is deleted", nothing_is_deleted_missing_cards_listed),
     ("The brief reports changes, not the whole board", brief_reports_changes_only),
     ("Sync runs before the brief", sync_runs_before_the_brief),

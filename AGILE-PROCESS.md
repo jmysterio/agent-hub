@@ -37,21 +37,23 @@ Intent → Okufre writes story ────────────────�
 Issue (no decision needed) → Okufre writes fix story ─┘
 → Marie designs first (design-first stories only) → Jesse builds and opens a pull request into the release branch
 → Marie reviews (visual only) → Hyma checks it
-→ release gate checks, then Justin merges it → Justin's release pull request → I merge into main → Done
+→ release gate checks, then Justin merges it (now Done) → Justin's release pull request → I merge into main
 ```
 
 **One home for status** _(planned)_: once the board is live (the "Agent Hub stories" board exists and Dan's board sync, `.github/workflows/project-board.yml`, has my token and board link; the sync itself is built), the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped (a manual follow-up I approve, once the board is live). A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays. A story on `main` is approved even if that line still says draft; Jesse sets it to `approved <date it reached main>` when he starts building (`/start-feature`, step 0b).
 
-Until then, a story's status lives in its repo's `docs/requirements/stories.md`:
+Until then, the row in each repo's `docs/requirements/stories.md` holds only the early words (Backlog, or Ready to build on a new row). Everything after Ready to build comes from GitHub, so nobody writes it and nothing changes on a release branch to mark a story Done (my yes, 2026-12-17):
 
-| Status | Meaning | Who sets it |
+| Status | Meaning | Where it comes from |
 |---|---|---|
-| Planning | Story written, not yet on `main` (waiting for my approval). | Comes from where the file is |
-| Backlog | Approved but parked by me. | Me (the only manual status) |
-| Ready to build | Approved (merged into `main`), not started. | Comes from the merge |
-| In progress | Being built right now on its feature branch; no pull request yet, not ready for my review. | Jesse (row word, set when work starts; old rows may say "Building") |
-| Review ready | Built and waiting for my review: its pull request is open, or it's merged into the release branch but not yet into `main`. | Jesse, in the same push that opens the pull request (until the board is live) |
-| Done | Released: the release with it reached `main`. | Justin |
+| Planning | Story written, not yet on `main` (waiting for my approval). | Where the file is |
+| Backlog | Approved but parked by me. | Me (the only word written by hand) |
+| Ready to build | Approved (merged into `main`), not started. | The merge |
+| In progress | Being built right now on `feature/<story-name>`; no pull request yet, not ready for my review. | GitHub: the branch has build work on it |
+| Review ready | Built and waiting for my review: its build pull request is open. | GitHub: the open pull request |
+| Done | Its build pull request merged into a release branch or `main`. | GitHub: the merge |
+
+A build pull request changes something outside `docs/requirements/`; one that only writes the story never counts. Old rows that still say In progress, Building, Review ready or Done count as Done. Dan never hands a Done story to Jesse again. The full rule is under **Story status** in `agents/project-manager.md`.
 
 These six are the only statuses. There is no "In review".
 
@@ -72,7 +74,7 @@ These six are the only statuses. There is no "In review".
 ## 5. Building (Jesse, Marie, Hyma)
 
 1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. Starting him doesn't run Claude inside GitHub Actions.
-   Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
+   Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), builds it on `feature/<story-name>` off the release branch (that branch name is how its status is found), with tests named after the scenarios.
 2. **Marie and Jesse take turns, never side by side** (my call, 2026-12-15), so a story that needs both never gets a merge conflict. One story, one branch, one of them on it at a time:
    - **Okufre flags it:** a story that needs a new look gets `# Design first: yes`, which says Marie goes first.
    - **Marie designs first:** on the story's `feature/<story-name>` branch, before Jesse starts, she adds the design to the story file as a `# Design:` block (layout, colors, a sketch), plus any sketch image under `docs/design/`. She never touches code. Her commit message says the branch is Jesse's now.
