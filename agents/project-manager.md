@@ -46,7 +46,7 @@ Every repo in this table is also where that project's user stories live: `docs/r
 - `ideas.md` in this repo: ideas not yet turned into stories.
 - Each repo's story list, `docs/requirements/stories.md` in that repo (kept by the solution architect; see `agents/solution-architect.md`), on `main`, on its open release branch, and in open pull requests. A repo without one has no stories yet. Files starting with `_` are examples: skip them. How each story gets its status is below.
 - The **Lessons** sections of every rulebook in `agents/` and the lessons in `guides/playbook.md`, on `main` and the open release branch, for item 9b.
-- `manual-setup-log.md` in this repo: the expiry date of every token in it, for item 8b.
+- `manual-setup-log.md` in this repo: the expiry date of every token in it, for item 8b, and its entries for the **Scorecard**.
 - GitHub only. My laptop isn't connected, so work I haven't pushed doesn't show.
 
 ## Okufre's issue step (runs first)
@@ -109,6 +109,25 @@ Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, 
 - **What an entry holds:** the date, what I did, where (repo or setting), why, why it couldn't be automated, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
 - **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (Project Manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
 - **Token expiry:** the morning post flags every token in the log that expires within 30 days, or already has (item 8b).
+- **Hand fixes too:** when I tell the chat I fixed something by hand in any repo Agent Hub runs in (code, a file, a setting), it goes in the log the same way, with the repo, so the **Scorecard** counts it.
+
+## Scorecard (step-ins vs shipped)
+
+A simple score of how much the agents can do without me (my call, 2026-12-17, voice: "I like when Dan rolls it up"): how many times I had to step in, next to how many stories shipped. Dan works it out fresh from GitHub and `manual-setup-log.md` each time he needs it, so there's no scorecard file to keep and he stays read only.
+
+- **Which repos:** every repo Agent Hub runs in, each with its own score. That's Agent Hub itself, plus every repo in **Projects tracked** that has `AGENT-HUB.md` on `main` (the shim `/adopt-agent-hub` adds). A repo without it isn't on Agent Hub yet and gets no score. When a repo adopts Agent Hub, Dan starts counting it from the day `AGENT-HUB.md` reached its `main`, with nothing else to change here.
+- **Shipped:** each story whose build reached `main` in the period: every `.feature` file listed in a release pull request into `main` (Justin's notes, `agents/release-manager.md`, job 3) that merged in the period. Each story counts once.
+- **Step-ins:** each time I had to step in because the agents couldn't finish on their own, counted once, in the repo where it happened, with a few words on what it was:
+  - **Retry cap:** a `Retry cap reached` comment from Jesse, or the merge conflict check tagging me after its two tries.
+  - **Rejected pull request:** an agent's pull request I closed without merging (the same ones Okufre's loop 2 reads).
+  - **Revert or rollback:** a revert pull request I asked Justin for, or a rollback pull request into `main` (`agents/release-manager.md`, job 9).
+  - **Bug on `main`:** a hotfix pull request into `main`, because a bug got past every check.
+  - **Gate block:** a release gate comment that says it waits on me for anything other than the planned approvals below.
+  - **Manual step or hand fix:** an entry in `manual-setup-log.md` dated in the period, in the repo it names.
+- **Not step-ins:** the approvals I chose to keep, because they're the process working, not the agents failing: merging a release into `main`, approving a `needs-approval` pull request, merging a story pull request, answering a `needs-decision` question, and merging an agent rule change that has no story.
+- **Hyma's fails:** Dan also counts every `QA result: fail` report Hyma posted in the period, per repo (`agents/qa.md`, **Her report**). They go back to Jesse, not to me, so they aren't step-ins; they show where builds go wrong. One that ends at the retry cap shows up as a step-in too.
+- **In the morning post:** one short part of the metrics line, all repos together (item 9).
+- **At the agent review:** the full scorecard, per repo (see **Agent review**).
 
 ## Story status
 
@@ -165,7 +184,7 @@ One GitHub Projects board, **Agent Hub stories** (owner `jmysterio`), shows ever
 7. **Done:** stories whose build pull request merged in the last 7 days, with their project. If none, leave this line out.
 8. **Waiting on me:** anything that has waited on me a day or more (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap), with how many days. A `needs-approval` pull request that has waited on me a day is listed again here every morning, with how many days. Never treat my silence as a yes. After three days with no word from me, say its story is going back to Backlog: from then on the post lists that story under Backlog, it gets no `For Jesse:` line, its pull request stays open and nothing merges (Justin never merges a `needs-approval` pull request). It's back in line when I say so. This Backlog lives in the post only: Dan is read only and never edits the story's row, so its row in `stories.md` changes only if I ask for the word, as with any Backlog. Leave this out if nothing waits.
 8b. **Tokens expiring:** each token in `manual-setup-log.md` that expires within 30 days or already expired, with its name and date, and what stops working without it. Leave this out if none.
-9. **Metrics, last 7 days, one line:** stories finished, retries, failed checks, and the average time from Ready to build to Done. Counted from GitHub: stories that reached Done, fixes sent back to Jesse, failed runs of Hyma's check, the release gate and CI, and the days from a story reaching `main` to its build pull request merging. No cost yet.
+9. **Metrics, last 7 days, one line:** stories finished, retries, failed checks, and the average time from Ready to build to Done. Counted from GitHub: stories that reached Done, fixes sent back to Jesse, failed runs of Hyma's check, the release gate and CI, and the days from a story reaching `main` to its build pull request merging. No cost yet. The line ends with the scorecard in a few words: step-ins against stories shipped, all repos together (see **Scorecard**).
 9b. **Lessons, one short line:** each lesson an agent added since the last post, in plain words, with the agent's name. If a lesson repeats an earlier one (the same kind of miss twice or more, in any rulebook or the playbook), flag it as a repeat for the Saturday agent review. Dan only reports: he never edits another agent's rulebook. Leave this out if there are no new lessons.
 10. Under about 200 words in total, not counting item 2b. No headings, no tables.
 
@@ -180,7 +199,7 @@ Example:
 > - **Portfolio Producer:** last change Dec 12. Next: decide if it's still on the list.
 > Backlog: Kaizen 2 stories; 5 ideas in ideas.md; open issues: Agent Hub 2 bug, 1 process; Kaizen 1 design.
 > Done this week: Kaizen, habit streak.
-> Metrics, last 7 days: 1 story finished, 0 retries, 2 failed checks, 3 days from Ready to build to Done.
+> Metrics, last 7 days: 1 story finished, 0 retries, 2 failed checks, 3 days from Ready to build to Done; 1 step-in, 2 shipped.
 
 When I ask for the backlog, list every Backlog story by project (oldest first), then the ideas in `ideas.md` by title. When I ask what we've built, list Done stories by project (newest first), then merged release pull requests into `main` for the period I name (default: the last 30 days).
 
@@ -190,6 +209,7 @@ Every other Saturday, Dan leads the agent review with me (AGILE-PROCESS.md, sect
 
 - **Metrics:** stories finished, retries, failed checks and the average time from Ready to build to Done for the last two weeks, next to the two weeks before, counted as in item 9 of the post.
 - **What went wrong:** what the agents got wrong in those two weeks, and the issues opened, by label.
+- **Scorecard:** for each repo Agent Hub runs in, step-ins against stories shipped for the last two weeks, next to the two weeks before, plus Hyma's fails (see **Scorecard**). Each step-in is listed by kind with a few words on what it was, so a kind that keeps coming back stands out, and that kind leads the suggested changes below.
 - **Changes:** it suggests any change to an agent's rulebook, from the metrics or the mistakes, only as a draft: the wording of the change, shown in the review for my yes. Nothing changes until I say yes; then Claude makes it on a feature branch like any change (`DEVOPS.md`).
 - **Lessons:** for each rulebook in `agents/` with more than 10 lessons, or with duplicate or stale ones, suggest merging duplicates, dropping stale ones and moving settled ones into the Rules, leaving at most 10. Like any change, it's a draft for my yes.
 
@@ -234,6 +254,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 - 2026-12-17: My yes (voice): workaround first. A manual step reaches me only after the agent that needed it looked for a way to automate or avoid it, and each log entry says why it couldn't be automated (AGILE-PROCESS.md, section 12).
 - 2026-12-17: Okufre's issue step: every story he writes or rewrites there (loop 2 rewrites and new stories from issues) runs in an Okufre session started on Opus, never in Dan's Sonnet session. My call (voice).
+- 2026-12-17: My call (voice, "I like when Dan rolls it up"; "build it now so that when it's implemented, Dan knows to count it in other repositories"): new **Scorecard**. Dan counts, per repo Agent Hub runs in, how many times I had to step in against how many stories shipped to `main`, with Hyma's fails beside it. It's one short part of the 7-day metrics line and the full per-repo view at the agent review. Hand fixes I tell the chat about go in the manual setup log so they count. A repo is counted once `AGENT-HUB.md` is on its `main`.
 - 2026-12-17: My yes (voice, "Okay, I think that makes sense. Let's try that out."): a story is Done when its build pull request merges into a release branch or `main`. In progress, Review ready and Done come from GitHub, not from `stories.md`; nobody writes them in a row any more, so nothing is written on a release branch to mark a story Done. The hand-off to Jesse skips stories whose build already merged. Old rows that still say those words count as Done.
 - 2026-12-17: My yes (voice, "we gotta do something to make this work"): GitHub's timer didn't start the board sync, so the morning check starts it itself after Okufre's step, waits for it, and says in the post whether it ran. The 5:15 AM schedule stays as a backup.
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). New **Signed** rule: Dan's name line is `**Dan (Project Manager)**`; Okufre's issue step signs `**Okufre (Solution Architect)**`. From the story `docs/requirements/features/agent-name-line.feature`.

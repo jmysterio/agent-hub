@@ -3,6 +3,7 @@
 The steps I've done by hand (on GitHub, on my laptop, or in settings) to make Agent Hub work, so I don't have to remember them.
 Dan (project manager) keeps this file current: `agents/project-manager.md`, section **Manual setup log**.
 
+- **Hand fixes too.** A fix I made by hand in any repo Agent Hub runs in goes here once I say it's done, with the repo, so Dan's scorecard counts it (`agents/project-manager.md`, **Scorecard**).
 - **Only steps I've done.** My open to-dos stay on my Tasks page, not in a repo. A step goes in here once I've said it's done.
 - **Never a secret's value.** A token or secret is logged by its name, where it lives, what it's for and when it expires. Nothing else.
 - Newest first. Each entry: the date, what I did, where (repo or setting), and why.
