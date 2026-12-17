@@ -13,6 +13,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Each lesson counts how often it helped | none | docs/requirements/features/lesson-helped-count.feature | Backlog | 2026-12-17 |
 | Current with the release branch | Release gate | docs/requirements/features/current-with-release.feature | Done | 2026-12-16 |
 | Sensitive changes always wait for me | Release gate | docs/requirements/features/sensitive-changes-wait.feature | Done | 2026-12-16 |
+| Dan finds the lessons nobody logged | none | docs/requirements/features/missed-lessons.feature | Backlog | 2026-12-17 |
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | Done | 2026-12-16 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | Done | 2026-12-16 |
 | Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
