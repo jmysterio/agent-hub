@@ -78,6 +78,10 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 Add a dated entry when a build goes wrong or I change how I want it.
 
+### 2026-12-17: The TEST retry cap story hit the cap, as planned
+- **What happened:** the TEST story in PR 112 failed the Rulebook check on the first build and after both fixes, because it required a link to a page it also forbade. I stopped at two fixes, posted "Retry cap reached" and opened issue 118.
+- **Change:** when a story asks for two things that can't both be true, say so on the pull request before the first fix, instead of spending both fixes on it.
+
 ### 2026-12-16: PR 91 hit the retry cap, and the owner allowed a third fix
 - **What happened:** Hyma failed PR 91 three times. Each fix covered only the gap her last check found, so the next check found another (last: `/start-feature` step 2's "every time" and its questions weren't tested). The owner then said by voice: "Go ahead and try more fixes for 91 if you need to."
 - **Change:** before the first fix, list every promise the rule makes (each file, each question, each limit) and write one test per promise, then break each one in a scratch copy to see the test fail.
