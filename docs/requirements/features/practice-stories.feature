@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none for the practice set and rulebook text. If Jesse adds a workflow under .github/ for it, that part is CI and waits for your approval.
 # Branch: feature/practice-stories off the open release branch (DEVOPS.md)
 # Files: tests/practice/ (new), agents/qa.md, agents/solution-architect.md, AGILE-PROCESS.md, tests/practice-stories.sh
+# Merge after: hyma-pass-check
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 2, a practice set that reruns when a rulebook changes)
 # Why: a rulebook edit can quietly break how an agent behaves; a small practice set shows it before the change merges.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
