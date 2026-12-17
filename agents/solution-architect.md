@@ -271,7 +271,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong.
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### YYYY-MM-DD: Short title
 - **What happened:**

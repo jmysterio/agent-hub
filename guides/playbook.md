@@ -62,7 +62,7 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 ## Lessons (newest first)
 
-Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10).
+Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10). A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### 2026-12-12: The phone kept reloading during a check (XR Fieldbook)
 - **What happened:** during the owner's iPhone check, the login page reloaded halfway through typing the password, and the Next.js "N" badge kept blinking "Compiling" and "1 issue". The dev server printed "Compiled in 1ms" after every page load and reloaded every open page about 4 times a second.

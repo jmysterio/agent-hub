@@ -53,7 +53,7 @@ Those files win over this one. Link to them; never copy their rules in here, so 
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when a release goes wrong or I change how I want it.
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when a release goes wrong or I change how I want it. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### 2026-12-16: The release pull request didn't open with the first merge
 - **What happened:** feature pull requests merged into `release/2026-12-15d` all day, from the morning on, but no release pull request into `main` was open until the owner asked for it that evening (#105). The sessions that merged them did job 7 and skipped job 3.
