@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)
 # Branch: feature/lesson-root-cause-link off the open release branch (DEVOPS.md)
 # Files: agents/developer.md, agents/qa.md, agents/design.md, agents/project-manager.md, agents/release-manager.md, agents/solution-architect.md, guides/playbook.md, AGILE-PROCESS.md, tests/lesson-root-cause-link.sh
+# Merge after: hyma-pass-check
 # From: your voice call, 2026-12-17, picking idea 4 ("root cause plus a link") from the research on how others build self-healing agents
 # Why: so the Saturday review can see why each miss happened and open the proof, instead of guessing.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
