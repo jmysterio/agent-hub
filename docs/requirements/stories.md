@@ -28,6 +28,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
+| Tests can't be quietly loosened | Release gate | docs/requirements/features/protect-tests.feature | Backlog | 2026-12-17 |
 | Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Ready to build | 2026-12-16 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Review ready | 2026-12-16 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Ready to build | 2026-12-16 |
