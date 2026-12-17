@@ -47,3 +47,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Hyma matches every scenario to what the PR really does | Agile build process | docs/requirements/features/hyma-scenario-match.feature | Backlog | 2026-12-17 |
 | Take Agent Hub back out of a repo | Agent Hub in every repo | docs/requirements/features/uninstall-agent-hub.feature | Ready to build | 2026-12-17 |
 | Hyma's pass shows as a GitHub check | Agile build process | docs/requirements/features/hyma-pass-check.feature | Ready to build | 2026-12-17 |
+| Repo design rules win, and Marie flags every clash | none | docs/requirements/features/marie-design-rule-clashes.feature | Backlog | 2026-12-17 |
