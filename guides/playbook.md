@@ -64,6 +64,12 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10).
 
+### 2026-12-17: Jesse: a test printed PASS for a scenario it only marked MANUAL (Agent Hub)
+- **What happened:** Hyma failed the agent-hub-first build (PR #108). Two of its four scenarios only printed a MANUAL line, and the script still printed PASS for one of them, so a scenario looked checked when nothing ran.
+- **Root cause:** the story's test plan called both scenarios manual, and I copied that into the script instead of finding a check a run could make.
+- **Fix:** the date scenario now compares the "Updated:" line with the date of the last commit that changed priorities.md, and the morning-post scenario checks the rules that make Dan's post lead with item 1. Only the real post stays a MANUAL look for the owner. Retry 1 of 2.
+- **Takeaway:** a scenario that only prints MANUAL is "not verified", never PASS. Before calling a scenario manual, look for the rule or file a script can check.
+
 ### 2026-12-12: The phone kept reloading during a check (XR Fieldbook)
 - **What happened:** during the owner's iPhone check, the login page reloaded halfway through typing the password, and the Next.js "N" badge kept blinking "Compiling" and "1 issue". The dev server printed "Compiled in 1ms" after every page load and reloaded every open page about 4 times a second.
 - **Root cause:** not found for certain. The log file, the branch's code and a build-then-dev sequence were each tested and ruled out. The likely cause is a bad state in the dev server's on-disk cache, which cleared when a branch switch changed the source files. The "1 issue" was a separate, harmless warning about Chrome's autofill attributes.
