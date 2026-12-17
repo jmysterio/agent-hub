@@ -81,10 +81,10 @@ A story's status comes from where it lives (Planning, Backlog, Ready to build, I
 
 - **Ready to build:** what a new row says. It means nothing until the story is merged into `main`.
 - **Backlog:** I asked for the story to wait. It stays parked after it merges.
-- **In progress:** `/start-feature` sets it on the build branch when work starts. (Old rows may still say `Building`, which means the same.)
-- **Done:** meets the definition of done below. The release manager sets it on the release branch, so the change lands in `main` with the release.
 
-The solution architect writes the row (with `/start-feature` setting In progress and the release manager setting Done), on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
+In progress, Review ready and Done are never written in the row: they come from the story's `feature/<short-name>` branch and build pull request on GitHub, and a merged build pull request is Done. (Old rows may still say `In progress`, `Building`, `Review ready` or `Done`; those count as Done.)
+
+The solution architect writes the row, on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
 
 ### Questions worth asking
 
@@ -279,6 +279,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-17: The Status column holds only Ready to build (a new row) or Backlog. In progress, Review ready and Done come from GitHub; a merged build pull request is Done. My yes (voice, "Let's try that out").
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). His name line is `**Okufre (Solution Architect)**`, the role in title case. From the story `docs/requirements/features/agent-name-line.feature`.
 - 2026-12-16: A story that names anything on the sensitive list gets `# Labels: needs-approval, sensitive-change` (all three labels when it's visual too); the release gate puts the same labels on its pull request. From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: Every story gets `# Files:`, `# From:` and `# Why:` lines, and `# Hard: yes` when it needs Opus. Up to three open stories may name the same file; a fourth gives all of them `# Merge after:` lines. His model (Opus) is in front matter at the top, checked in CI. From the story `docs/requirements/features/process-guardrails.feature`.

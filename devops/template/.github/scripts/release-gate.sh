@@ -575,7 +575,7 @@ report() {
   if (( ${#problems[@]} > 0 )); then
     local list="" p
     for p in "${problems[@]}"; do list+="- $p"$'\n'; done
-    post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so re-run the **Release gate** workflow for this PR after one, or merge it yourself."
+    post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
     log "Not merged: ${#problems[@]} problem(s)."
     return 0
   fi
