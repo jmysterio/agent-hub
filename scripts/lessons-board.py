@@ -33,14 +33,21 @@ CHART = """flowchart TD
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   class R me"""
 
-LESSON = re.compile(r"^### (\d{4}-\d{2}-\d{2}): (.+?)\s*$")
-REPEAT = "(repeat)"
+# "### 2026-12-16: Title" (a dash in place of the colon also counts).
+LESSON = re.compile(r"^### (\d{4}-\d{2}-\d{2})\s*[:\-–]\s*(.+?)\s*$")
+# A title ending with "(repeat)", in any case, counts as a repeat.
+REPEAT = re.compile(r"\(repeat\)\W*$", re.I)
 
 
 def lessons_in(path):
     """(date, title) for each dated lesson under the file's "## Lessons" heading."""
-    found, on = [], False
+    found, on, fence = [], False, False
     for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence  # headings inside a code sample don't count
+            continue
+        if fence:
+            continue
         if line.startswith("## "):
             on = line.startswith("## Lessons")
             continue
@@ -61,7 +68,7 @@ def collect(root):
         name = agent_name(f)
         if name in per:
             per[name].extend(lessons_in(f))
-    unsigned = 0
+    unsigned = []
     playbook = root / "guides" / "playbook.md"
     if playbook.exists():
         for date, title in lessons_in(playbook):
@@ -70,17 +77,17 @@ def collect(root):
             if name:
                 per[name].append((date, title))
             else:
-                unsigned += 1
+                unsigned.append(date)
     return per, unsigned
 
 
 def board(per, unsigned):
-    dates = [d for lessons in per.values() for d, _ in lessons]
+    dates = [d for lessons in per.values() for d, _ in lessons] + unsigned
     newest = max(dates) if dates else "none yet"
     rows = []
     for name, role in TEAM:
         lessons = per[name]
-        repeats = sum(1 for _, t in lessons if t.endswith(REPEAT))
+        repeats = sum(1 for _, t in lessons if REPEAT.search(t))
         last = max(d for d, _ in lessons) if lessons else "none yet"
         if repeats:
             rows.append(f"| **{name}** | {role} | {len(lessons)} | **{repeats}** ⟲ | {last} |")
@@ -103,7 +110,7 @@ def board(per, unsigned):
         "|---|---|---|---|---|",
         *rows,
         "",
-        f"Not signed: {unsigned} (playbook lessons that don't start with an agent's name).",
+        f"Not signed: {len(unsigned)} (playbook lessons that don't start with an agent's name).",
         "",
     ])
 
@@ -118,7 +125,9 @@ def main():
     text = board(per, unsigned)
     if not out.exists() or out.read_text(encoding="utf-8") != text:
         out.write_text(text, encoding="utf-8")
-    print(f"Wrote {out.relative_to(root)}")
+        print(f"Wrote {out.relative_to(root)}: commit it.")
+    else:
+        print(f"No change: {out.relative_to(root)} is already current.")
 
 
 if __name__ == "__main__":

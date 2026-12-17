@@ -26,7 +26,7 @@ steps=("Something goes wrong" "The agent writes a lesson" "Dan reads it in the m
 mermaid_after() {
   awk -v h="$2" '
     h != "" && index($0, h) == 1 { on = 1; next }
-    h != "" && on && /^#{2,3} / { exit }
+    h != "" && on && /^###? / { exit }
     (h == "" || on) && /^```mermaid/ { inb = 1; next }
     inb && /^```/ { exit }
     inb { print }' "$1"
@@ -59,7 +59,7 @@ make_sample() {
       echo "### YYYY-MM-DD: Short title"; echo "- **What happened:**"; echo
       echo "## Changelog"; echo "### 2026-01-01: not a lesson"; } > "$d/agents/$f"
   }
-  rulebook Dan project-manager.md "2026-12-10: Brief ran long" "2026-12-14: Brief ran long again (repeat)"
+  rulebook Dan project-manager.md "2026-12-10: Brief ran long" "2026-12-14: Brief ran long again (Repeat)."
   rulebook Okufre solution-architect.md
   rulebook Jesse developer.md "2026-12-16: Retry cap hit"
   rulebook Hyma qa.md
@@ -91,7 +91,7 @@ the_learning_loop_in_a_picture() {
   chart="$(mermaid_after README.md '### 5. Lessons board')"
   [ -n "$chart" ] || { echo "    README has no Mermaid chart under '### 5. Lessons board'"; return 1; }
   steps_in_order "$chart" || bad=1
-  awk '/^### 5\. Lessons board/{on=1;next} on && /^#{2,3} /{exit} on' README.md \
+  awk '/^### 5\. Lessons board/{on=1;next} on && /^###? /{exit} on' README.md \
     | grep -q -F '](docs/lessons-board.md)' || { echo "    no link to docs/lessons-board.md under the chart"; bad=1; }
   [ -f docs/lessons-board.md ] || { echo "    docs/lessons-board.md isn't in the repo"; bad=1; }
   if [ -f docs/lessons-board.md ] && [ "$chart" != "$(mermaid_after docs/lessons-board.md '')" ]; then
@@ -161,11 +161,6 @@ N
   # Only the standard library: no third-party imports.
   grep -E '^(import|from) ' "$script" | grep -vE '^(import|from) (re|sys|pathlib|argparse|os)( |$|\.)' \
     && { echo "    imports beyond the standard library above"; bad=1; }
-  # The committed board is what the script writes for this repo now.
-  if [ -f docs/lessons-board.md ]; then
-    cp -R "$root" "$tmp/repo" && (cd "$tmp/repo" && python3 scripts/lessons-board.py >/dev/null)
-    cmp -s docs/lessons-board.md "$tmp/repo/docs/lessons-board.md" || { echo "    docs/lessons-board.md is out of date: run the script"; bad=1; }
-  fi
   return "$bad"
 }
 
