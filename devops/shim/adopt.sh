@@ -21,7 +21,7 @@ if [ -e "$repo/AGENT-HUB.md" ]; then
   exit 1
 fi
 if [ -f "$repo/CLAUDE.md" ] && grep -q '^## Process' "$repo/CLAUDE.md"; then
-  echo "$repo/CLAUDE.md already has a \"## Process\" section. Moving it onto Agent Hub is its own story. Nothing changed." >&2
+  echo "$repo/CLAUDE.md already has a \"## Process\" section. To move it onto Agent Hub, use devops/shim/move.sh (or /adopt-agent-hub). Nothing changed." >&2
   exit 1
 fi
 
