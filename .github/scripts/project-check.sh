@@ -113,11 +113,16 @@ all_branches() {
 }
 newest_release() { all_branches "$1" | grep '^release/' | sort | tail -n 1; }
 # Pull requests from feature/ branches into main or a release branch: head, number, merged date (Eastern).
+# Every page is read: a busy repo has more than 100 closed pull requests. Each page's first line is its size.
 feature_prs() {
-  gh api "repos/$1/pulls?state=$2&per_page=100" --jq '.[]
+  local page=1 out
+  while out=$(gh api "repos/$1/pulls?state=$2&per_page=100&page=$page" --jq '(length | tostring), (.[]
     | select((.head.ref | startswith("feature/")) and (.base.ref == "main" or (.base.ref | startswith("release/"))))
     | select(.state == "open" or .merged_at != null)
-    | "\(.head.ref)\t\(.number)\t\(.merged_at // "" | .[0:10])"' 2>/dev/null
+    | "\(.head.ref)\t\(.number)\t\(.merged_at // "" | .[0:10])")' 2>/dev/null) && [ "${out%%$'\n'*}" != 0 ]; do
+    sed 1d <<< "$out"
+    page=$((page + 1))
+  done
 }
 # True when pull request $2 changes a file outside docs/requirements/.
 is_build_pr() {
