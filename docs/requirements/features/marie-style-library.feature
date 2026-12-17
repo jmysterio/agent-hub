@@ -12,7 +12,8 @@
 #
 # Okufre's calls (my guesses, not the owner's words):
 # - The library is one written file, guides/style-library.md: words and hex codes only, no pictures, so the repo stays small.
-# - Two kinds of card: page styles and gradients. A gradient card is its name and its colors; a page style card has every field.
+# - Three kinds of card: page styles, navigation styles and gradients. A gradient card is its name and its colors; page and navigation style cards have every field.
+# - The good-practice rules are a separate checklist section, not cards: each rule has a name, the "don't" and the "do".
 # - A style that goes against my default look (guides/design-taste.md) still goes in, with a "Clashes with my default look" line, so Marie warns me before I pick it.
 # - Marie offers matching cards during her interview, at "How should it feel?" and "Which apps or sites do I like the look of?".
 # - A new card is a small docs change: a pull request into the open release branch, no story of its own.
@@ -33,6 +34,24 @@
 # - Retro Future: Onyx #0A0A0A, Magenta #FF00FF, Yellow #FFFF00
 # - Electric Tundra: Prussian Blue #050A30, Blue #0000FF, Cyan #00FFFF
 # - Classic Crimson: Carbon Black #1C1C1C, Classic Crimson #DB123C, Tan #D2B48C
+# Navigation styles
+# - Floating pill nav: a rounded bottom bar with a big center "+" button. Playful, mobile-feel.
+# - Modern sidebar nav: a left menu in three looks (light, icon-only, dark), with an upgrade card at the bottom. Dashboard-ready.
+# - Expandable nav: an icon-only rail that opens into a full menu. Compact.
+# - Animated dropdown menu: simple, nested (multi-level) and mega (big panel with a feature card) dropdowns.
+# - Bento navigation menu: the menu laid out as tiles, each with an icon, a title and a one-line subtitle.
+# - Dark luxury nav: black with gold accents and a pill-shaped active item. Premium feel.
+# Good-practice rules (each from a "don't vs do" example)
+# - 60-30-10 color rule: 60% main color, 30% second color, 10% accent for the key action.
+# - Short navigation labels: "Home, Search, Save, Profile", not long phrases.
+# - Not too minimal: give the context people need, like "Episode 1" instead of "#1", and "Downloading 76%".
+# - Input masks: show the format inside the field, like MM/DD/YYYY or a phone pattern.
+# - Clear, actionable button text: "Submit / Cancel", not "Yes / No".
+# - Spacing groups things: tight inside a group, bigger gaps between groups and before the main button.
+# - Type to search long lists, like countries, as well as scroll.
+# - Long forms split into steps with a progress bar.
+# - Color psychology: destructive actions like Delete use red, not the brand color.
+# - Miller's law: people hold only a few things at once, so break content into small groups.
 
 Feature: Marie's style library
   As the product owner who can picture a look but not name it
@@ -42,8 +61,8 @@ Feature: Marie's style library
   Scenario: The library holds the seed cards from my screenshots
     Given the story is built
     When I open guides/style-library.md
-    Then it lists the 7 page styles and 6 gradients from this story's seed cards
-    And every page style card has a name, a plain description, when to use it, its key traits and its colors
+    Then it lists the 7 page styles, 6 navigation styles and 6 gradients from this story's seed cards
+    And every page and navigation style card has a name, a plain description, when to use it, its key traits and its colors
     And every gradient card has a name and each color's name with its hex code
 
   Scenario: No pictures in the repo
@@ -58,6 +77,13 @@ Feature: Marie's style library
     Then it tells her to match my words to cards in guides/style-library.md
     And to show me two or three matching cards by name, each with one plain line on what it is
     And to write the card I pick into the story by its name, so Jesse builds that style
+
+  Scenario: Marie checks designs against the good-practice rules
+    Given the story is built
+    When I open guides/style-library.md
+    Then its "Good-practice rules" section lists the 10 rules from this story's seed list, each with its "don't" and its "do"
+    And Marie's rulebook tells her to check every design-first block and every visual review against those rules
+    And to name any rule a screen breaks in her findings to Jesse
 
   Scenario: A style that clashes with my default look
     Given a card goes against guides/design-taste.md, like Neo brutalism's loud flat colors
@@ -78,11 +104,14 @@ Feature: Marie's style library
     And a style already in the library gets its card updated, not a second card with the same name
 
 # Test script
-# 1. The library holds the seed cards from my screenshots: tests/style-library.sh checks all 13 names are in the file,
-#    each page style card has its five fields, and each gradient color has a hex code in #RRGGBB form.
+# 1. The library holds the seed cards from my screenshots: tests/style-library.sh checks all 19 card names are in the file,
+#    each page and navigation style card has its five fields, and each gradient color has a hex code in #RRGGBB form.
 # 2. No pictures in the repo: tests/style-library.sh fails if the branch adds a .png, .jpg, .jpeg, .gif, .webp or .heic file.
 # 3. Marie names the look I describe: tests/style-library.sh checks agents/design.md links guides/style-library.md
 #    and says "two or three" cards. Manual: on a call, describe "boxes of different sizes" -> expect Marie to offer Bento grid among two or three cards.
+# 4a. Marie checks designs against the good-practice rules: tests/style-library.sh checks all 10 rule names are in the
+#    "Good-practice rules" section, each with a "Don't" and a "Do" line, and that agents/design.md points her jobs 1 and 2 at it.
+#    Manual: ask Marie to review a screen with a "Yes / No" dialog -> expect a finding naming "Clear, actionable button text".
 # 4. A style that clashes with my default look: tests/style-library.sh checks the Neo brutalism card has a "Clashes with my default look" line.
 # 5. Nothing in the library fits: tests/style-library.sh checks agents/design.md has the no-match rule. Manual: describe a look no card covers -> expect one question and an offer to add a card.
 # 6. I add a new style from a screenshot: tests/style-library.sh checks the "Adding a style" section exists and says no screenshots in the repo.
