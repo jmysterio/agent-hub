@@ -79,19 +79,19 @@ loop_1_a_failed_check_goes_back_to_jesse() {
 
 retry_cap() {
   local bad=0
-  check "section 6: two fixes, a third failure stops the work and comes to me with what failed each time" \
-    says "$process" "## 6." "Retry cap" "two fixes" "third time" "what failed each time" || bad=1
-  check "Jesse counts his fixes on the pull request ('Fix 1 of 2')" \
-    says "$jesse" "## When a check fails" "counts his fixes" "Fix 1 of 2" || bad=1
-  check "a third failure stops him: no third fix" \
-    says "$jesse" "## When a check fails" "fails a third time" "stops" "no third fix" || bad=1
+  check "section 6: three fixes, a fourth failure stops the work and comes to me with what failed each time" \
+    says "$process" "## 6." "Retry cap" "three fixes" "fourth time" "what failed each time" || bad=1
+  check "Jesse counts his fixes on the pull request ('Fix 1 of 3')" \
+    says "$jesse" "## When a check fails" "counts his fixes" "Fix 1 of 3" || bad=1
+  check "a fourth failure stops him: no fourth fix" \
+    says "$jesse" "## When a check fails" "fails a fourth time" "stops" "no fourth fix" || bad=1
   check "he reports each failure in order ('Retry cap reached')" \
     says "$jesse" "## When a check fails" "Retry cap reached" "each failure" || bad=1
   check "his Rules point the retry cap at that section" \
     says "$jesse" "## Rules" "Retry cap" "When a check fails" || bad=1
-  check "Hyma: after two failed fixes the work comes to me" \
-    says "$hyma" "## Rules" "two failed fixes" "comes to me" || bad=1
-  echo "    MANUAL: on a test branch, make a check fail three times -> two 'Fix n of 2' comments, then 'Retry cap reached' listing each failure."
+  check "Hyma: after three failed fixes the work comes to me" \
+    says "$hyma" "## Rules" "three failed fixes" "comes to me" || bad=1
+  echo "    MANUAL: on a test branch, make a check fail four times -> three 'Fix n of 3' comments, then 'Retry cap reached' listing each failure."
   return "$bad"
 }
 
@@ -136,18 +136,20 @@ rejection_with_no_reason() {
 
 story_status_follows_the_work() {
   local bad=0
-  check "Dan: Ready to build -> In progress when Jesse starts -> Review ready when the PR opens -> Done when the release reaches main" \
-    says "$dan" "## Story status" "Ready to build" "In progress" "when Jesse starts it" "Review ready" "pull request opens" "Done" "release with it reaches \`main\`" || bad=1
-  check "Dan: nobody writes Building or In review" \
+  check "Dan: Ready to build -> In progress when Jesse pushes -> Review ready when the PR opens -> Done when Justin merges it" \
+    says "$dan" "## Story status" "Ready to build" "In progress" "when Jesse pushes his first work" "Review ready" "pull request opens" "Done" "when Justin merges it" || bad=1
+  check "Dan: In progress, Review ready and Done come from GitHub, nobody writes them" \
+    says "$dan" "## Story status" "come from GitHub" "nobody writes them" || bad=1
+  check "Dan: nobody writes Building or In review either" \
     says "$dan" "## Story status" "Nobody writes" "\`Building\`" "\`In review\`" || bad=1
-  check "Jesse sets In progress when he starts" \
-    says "$jesse" "## How he builds" "Start (step 0b)" "**In progress**" || bad=1
-  check "Jesse sets Review ready in the push that opens the pull request" \
-    says "$jesse" "## How he builds" "**Review ready**" "opens the pull request" || bad=1
-  check "Justin sets Done on the release branch" \
-    says "$justin" "## Jobs" "**Done**" "release branch" || bad=1
+  check "Jesse writes no status row when he starts" \
+    says "$jesse" "## How he builds" "Start (step 0b)" "**In progress**" "never writes a status" || bad=1
+  check "Jesse's pull request is what shows Review ready" \
+    says "$jesse" "## How he builds" "Finish (step 6)" "open the pull request" || bad=1
+  check "Justin writes nothing to mark Done" \
+    says "$justin" "## Jobs" "Nothing is written to mark a story **Done**" "release branch" || bad=1
   check "Dan's Changelog names the story" changelog_names_story "$dan" || bad=1
-  echo "    MANUAL: walk a test story through start, pull request and release -> In progress, Review ready, Done in that order."
+  echo "    MANUAL: walk a test story through first push, pull request and merge -> In progress, Review ready, Done in that order."
   return "$bad"
 }
 

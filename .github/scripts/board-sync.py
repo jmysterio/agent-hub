@@ -4,6 +4,8 @@ open pull request in the repos in Dan's "Projects tracked" table (agents/project
 
 - One card per story, titled "<project>: <story>", linking to its .feature file, in the column
   Dan's "Story status" rules give it, with a Flags field from the story's "# Labels:" line.
+  In progress, Review ready and Done come from GitHub (the story's build branch and build pull
+  request), never from a word in stories.md: a merged build pull request means Done.
 - Open pull requests go on as themselves, in Review ready, with their labels in Flags.
   Merged or closed ones move to Done.
 - Never deletes a card. A card whose story is gone is listed as missing, for the owner to remove.
@@ -81,9 +83,34 @@ def card_body(repo, ref, path):
 
 
 # ---------- working out each story's status (agents/project-manager.md, "Story status") ----------
+# The row in stories.md only says Backlog (or nothing). Everything after Ready to build comes from GitHub:
+#   Done          - a build pull request from feature/<short-name> merged into a release branch or main
+#   Review ready  - a build pull request from feature/<short-name> is open
+#   In progress   - feature/<short-name> has build work on it and no pull request yet
+# A build pull request changes something outside docs/requirements/, so a pull request that only
+# writes or updates the story never counts. (Not the "user story" label: docs-only builds carry it too.)
+# Old rows from before 2026-12-17 may still say In progress, Building, Review ready or Done. Nobody
+# writes those words any more, so on main they can only mean the build already merged: they count as Done.
 
-def norm(word):
-    return "In progress" if word == "Building" else word
+REQ = "docs/requirements/"
+OLD_WORDS = ("In progress", "Building", "Review ready", "Done")
+
+
+def into_release_or_main(pr):
+    return pr["base_ref"] == "main" or pr["base_ref"].startswith("release/")
+
+
+def is_build_pr(pr, repo, gh):
+    if not into_release_or_main(pr):
+        return False
+    return any(not f.startswith(REQ) for f in gh.pr_files(repo, pr["number"]))
+
+
+def has_build_work(repo, gh, base, branch, path):
+    """The branch changes something besides story-writing: a file outside docs/requirements/,
+    or an edit to the story's own .feature file (Jesse's start step sets its # Status: line)."""
+    return any(not f.startswith(REQ) or (f == path and st == "modified")
+               for f, st in gh.compare_files(repo, base, branch))
 
 
 def collect(project, repo, gh):
@@ -93,6 +120,7 @@ def collect(project, repo, gh):
     main_ref = "main" if "main" in branches else (releases[-1] if releases else None)
     release = releases[-1] if releases and releases[-1] != main_ref else None
     prs = gh.open_prs(repo)
+    merged = gh.merged_prs(repo)
     rows_cache = {}
 
     def rows(ref):
@@ -101,24 +129,22 @@ def collect(project, repo, gh):
         return rows_cache[ref]
 
     main = rows(main_ref) if main_ref else {}
-    rel = rows(release) if release else {}
-    pr_by_head = {p["head_ref"]: p for p in prs}
     cards = []
     for path, row in main.items():
-        m = norm(row["status"])
-        short = short_name(path)
-        branch = "feature/" + short
+        word = row["status"]
+        branch = "feature/" + short_name(path)
         ref = main_ref
-        if m in ("Backlog", "Done"):
-            status = m
-        elif branch in pr_by_head:
-            status, ref = "Review ready", pr_by_head[branch]["head_sha"]
-        elif (r := norm(rel.get(path, {}).get("status", ""))) in ("In progress", "Review ready", "Done") and r != m:
-            status, ref = "Review ready", release
-        elif m == "In progress":
-            status = "In progress"
-        elif branch in branches and norm(rows(branch).get(path, {}).get("status", "")) in ("In progress", "Review ready"):
+        open_build = next((p for p in prs if p["head_ref"] == branch and is_build_pr(p, repo, gh)), None)
+        if any(p["head_ref"] == branch and is_build_pr(p, repo, gh) for p in merged):
+            status = "Done"
+        elif word == "Backlog":
+            status = "Backlog"
+        elif open_build:
+            status, ref = "Review ready", open_build["head_sha"]
+        elif branch in branches and has_build_work(repo, gh, release or main_ref, branch, path):
             status, ref = "In progress", branch
+        elif word in OLD_WORDS:
+            status = "Done"
         else:
             status = "Ready to build"
         cards.append(story_card(project, repo, row, status, ref, gh))
@@ -306,6 +332,7 @@ class GitHub:
 
     def __init__(self, token):
         self.token = token
+        self._merged, self._files = {}, {}
 
     def _all(self, url):
         out = []
@@ -322,11 +349,36 @@ class GitHub:
     def branches(self, repo):
         return [b["name"] for b in self._all(f"{API}/repos/{repo}/branches?per_page=100")]
 
+    @staticmethod
+    def _pr(p):
+        return {"number": p["number"], "title": p["title"], "url": p["html_url"], "node_id": p["node_id"],
+                "head_ref": p["head"]["ref"], "head_sha": p["head"]["sha"], "base_ref": p["base"]["ref"],
+                "labels": [lb["name"] for lb in p["labels"]], "draft": p.get("draft", False)}
+
     def open_prs(self, repo):
-        return [{"number": p["number"], "title": p["title"], "url": p["html_url"], "node_id": p["node_id"],
-                 "head_ref": p["head"]["ref"], "head_sha": p["head"]["sha"],
-                 "labels": [lb["name"] for lb in p["labels"]], "draft": p.get("draft", False)}
-                for p in self._all(f"{API}/repos/{repo}/pulls?state=open&per_page=100")]
+        return [self._pr(p) for p in self._all(f"{API}/repos/{repo}/pulls?state=open&per_page=100")]
+
+    def merged_prs(self, repo):
+        """Closed pull requests that were merged (a pull request closed without merging never counts)."""
+        if repo not in self._merged:
+            self._merged[repo] = [self._pr(p) for p in self._all(f"{API}/repos/{repo}/pulls?state=closed&per_page=100")
+                                  if p.get("merged_at")]
+        return self._merged[repo]
+
+    def pr_files(self, repo, number):
+        key = (repo, number)
+        if key not in self._files:
+            self._files[key] = [f["filename"] for f in self._all(f"{API}/repos/{repo}/pulls/{number}/files?per_page=100")]
+        return self._files[key]
+
+    def compare_files(self, repo, base, head):
+        """[(file, status)] for what head changes since it split from base."""
+        q = urllib.request.quote
+        try:
+            page, _ = request(f"{API}/repos/{repo}/compare/{q(base, safe='')}...{q(head, safe='')}", self.token)
+        except urllib.error.URLError as e:
+            raise ReadError(f"compare {base}...{head} in {repo}: {e}") from e
+        return [(f["filename"], f["status"]) for f in page.get("files", [])]
 
     def file(self, repo, ref, path):
         url = f"{API}/repos/{repo}/contents/{path}?ref={urllib.request.quote(ref, safe='')}"

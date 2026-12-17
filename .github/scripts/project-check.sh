@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Daily project check: reads the repos below (read-only) and prints a Markdown brief:
 # open pull requests, what was done yesterday, what's planned today, and the stories
-# (Review ready, Ready to build, Planning, a backlog count, and done).
+# (Review ready, In progress, Ready to build, Planning, a backlog count, and done).
 # Used by .github/workflows/daily-project-check.yml. Needs GH_TOKEN set for the reads.
 # Every call here is a GET. Posting the brief happens in the workflow, not here.
 set -uo pipefail
@@ -85,23 +85,57 @@ for entry in "${REPOS[@]}"; do
   echo
 done
 
-# 4. Stories. Status comes from where each story lives (agents/project-manager.md, "Story status"):
+# 4. Stories. Status (agents/project-manager.md, "Story status"). The row in stories.md only says
+# Backlog or nothing; everything after Ready to build comes from GitHub, never from a word in the row:
 #   Planning       - its file isn't on main yet (open release branch or an open pull request)
 #   Backlog        - on main, row says Backlog (counted, never named)
-#   Ready to build - on main, row doesn't say Backlog, Building or Done
-#   Review ready   - built and waiting for review: open PR from feature/<short-name>, or the
-#                    release branch row says Building or Done while main's doesn't say Done
-#   Done           - row on main says Done
+#   Done           - a build pull request from feature/<short-name> merged into a release branch or main
+#   Review ready   - a build pull request from feature/<short-name> is open
+#   In progress    - feature/<short-name> has build work on it and no pull request yet
+#   Ready to build - on main, none of the above
+# A build pull request changes something outside docs/requirements/ (a story-only pull request never counts).
+# Rows from before 2026-12-17 that still say In progress, Building, Review ready or Done count as Done.
 # Rows come from docs/requirements/stories.md. Files starting with _ are examples.
 HUB="jmysterio/agent-hub"
+REQ="docs/requirements/"
 # Table rows: | Story | Epic | File | Status | Updated |  ->  file, story, status, updated, row order
 story_rows() {
   gh api "repos/$1/contents/docs/requirements/stories.md?ref=$2" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
     | awk -F'|' 'NF >= 6 && $2 !~ /^ *Story *$/ && $2 !~ /^ *-+ *$/ && $4 !~ /\/_/ {
         for (i = 2; i <= 6; i++) gsub(/^ +| +$/, "", $i); print $4 "\t" $2 "\t" $5 "\t" $6 "\t" ++n }'
 }
-newest_release() {
-  gh api "repos/$1/branches?per_page=100" --jq '[.[].name | select(startswith("release/"))] | sort | last // empty' 2>/dev/null
+# Every branch name, a page at a time (a repo can have more than 100).
+all_branches() {
+  local page=1 names
+  while names=$(gh api "repos/$1/branches?per_page=100&page=$page" --jq '.[].name' 2>/dev/null) && [ -n "$names" ]; do
+    echo "$names"; page=$((page + 1))
+  done
+}
+newest_release() { all_branches "$1" | grep '^release/' | sort | tail -n 1; }
+# Pull requests from feature/ branches into main or a release branch: head, number, merged date (Eastern).
+# Every page is read: a busy repo has more than 100 closed pull requests. Each page's first line is its size.
+feature_prs() {
+  local page=1 out
+  while out=$(gh api "repos/$1/pulls?state=$2&per_page=100&page=$page" --jq '(length | tostring), (.[]
+    | select((.head.ref | startswith("feature/")) and (.base.ref == "main" or (.base.ref | startswith("release/"))))
+    | select(.state == "open" or .merged_at != null)
+    | "\(.head.ref)\t\(.number)\t\(.merged_at // "" | .[0:10])")' 2>/dev/null) && [ "${out%%$'\n'*}" != 0 ]; do
+    sed 1d <<< "$out"
+    page=$((page + 1))
+  done
+}
+# True when pull request $2 changes a file outside docs/requirements/.
+is_build_pr() {
+  local n
+  n=$(gh api "repos/$1/pulls/$2/files?per_page=100" --jq "[.[].filename | select(startswith(\"$REQ\") | not)] | length" 2>/dev/null)
+  [ "${n:-0}" -gt 0 ]
+}
+# True when branch $3 changes a file outside docs/requirements/ since $2, or edits the story's own file $4.
+has_build_work() {
+  local n
+  n=$(gh api "repos/$1/compare/${2//\//%2F}...${3//\//%2F}" \
+    --jq "[.files[]? | select((.filename | startswith(\"$REQ\") | not) or (.filename == \"$4\" and .status == \"modified\"))] | length" 2>/dev/null)
+  [ "${n:-0}" -gt 0 ]
 }
 week_ago=$(TZ=America/New_York date -d '7 days ago' +%Y-%m-%d)
 stories=""   # status, project, story, row order
@@ -116,39 +150,56 @@ for entry in "${REPOS[@]}"; do
   main=$(story_rows "$repo" "$main_ref")
   rel=$(newest_release "$repo"); rel_rows=""
   [ -n "$rel" ] && [ "$rel" != "$main_ref" ] && rel_rows=$(story_rows "$repo" "$rel")
+  base=${rel:-$main_ref}
+  branches=$(all_branches "$repo")
+  open_prs=$(feature_prs "$repo" open)
+  merged_prs=$(feature_prs "$repo" closed)
   prs=$(gh api "repos/$repo/pulls?state=open&per_page=50" --jq '.[] | "\(.head.ref)\t\(.head.sha)"' 2>/dev/null)
   pr_rows=""
   while IFS=$'\t' read -r _ sha; do
     [ -n "$sha" ] && pr_rows+=$(story_rows "$repo" "$sha")$'\n'
   done <<< "$prs"
-  heads=$(printf '%s\n' "$prs" | cut -f1)
-  stories+=$(HEADS="$heads" REL="$rel_rows" OTHER="$rel_rows"$'\n'"$pr_rows" awk -F'\t' -v p="$project" '
-    BEGIN {
-      split(ENVIRON["HEADS"], h, "\n"); for (i in h) open_head[h[i]] = 1
-      split(ENVIRON["REL"], r, "\n"); for (i in r) { split(r[i], f, "\t"); rel_status[f[1]] = f[3] }
-    }
-    $1 == "" { next }
-    { on_main[$1] = 1; st = $3; short = $1; sub(/.*\//, "", short); sub(/\.feature$/, "", short)
-      if (st == "Backlog" || st == "Done") next
-      if (open_head["feature/" short] || ((rel_status[$1] == "Building" || rel_status[$1] == "Done") && st != "Done"))
-        print "Review ready\t" p "\t" $2 "\t" $5
-      else if (st != "Building") print "Ready to build\t" p "\t" $2 "\t" $5 }
+  b=0
+  while IFS=$'\t' read -r file story word updated order; do
+    [ -n "$file" ] || continue
+    short=${file##*/}; short=${short%.feature}; branch="feature/$short"
+    status=""; merged_on=""
+    while IFS=$'\t' read -r head num day; do
+      if [ "$head" = "$branch" ] && is_build_pr "$repo" "$num"; then status="Done"; merged_on=$day; break; fi
+    done <<< "$merged_prs"
+    if [ -z "$status" ] && [ "$word" = "Backlog" ]; then b=$((b + 1)); continue; fi
+    if [ -z "$status" ]; then
+      while IFS=$'\t' read -r head num _; do
+        if [ "$head" = "$branch" ] && is_build_pr "$repo" "$num"; then status="Review ready"; break; fi
+      done <<< "$open_prs"
+    fi
+    if [ -z "$status" ] && grep -qxF "$branch" <<< "$branches" && has_build_work "$repo" "$base" "$branch" "$file"; then
+      status="In progress"
+    fi
+    case "$word" in "In progress"|Building|"Review ready"|Done) [ -z "$status" ] && { status="Done"; merged_on=$updated; } ;; esac
+    [ -n "$status" ] || status="Ready to build"
+    if [ "$status" = "Done" ]; then
+      [ -n "$merged_on" ] && [[ ! "$merged_on" < "$week_ago" ]] && done_week+="- $project, $story ($merged_on)"$'\n'
+    else
+      stories+="$status"$'\t'"$project"$'\t'"$story"$'\t'"$order"$'\n'
+    fi
+  done <<< "$main"
+  stories+=$(OTHER="$rel_rows"$'\n'"$pr_rows" awk -F'\t' -v p="$project" '
+    $1 != "" { on_main[$1] = 1 }
     END {
       n = split(ENVIRON["OTHER"], o, "\n")
       for (i = 1; i <= n; i++) { split(o[i], f, "\t")
         if (f[1] != "" && !on_main[f[1]] && !seen[f[1]]++) print "Planning\t" p "\t" f[2] "\t" i }
     }' <<< "$main")$'\n'
-  b=$(printf '%s\n' "$main" | awk -F'\t' '$3 == "Backlog"' | grep -c .)
   [ "$b" -gt 0 ] && backlog+="${backlog:+, }$project $b"
-  done_week+=$(printf '%s\n' "$main" | awk -F'\t' -v p="$project" -v w="$week_ago" '$3 == "Done" && $4 >= w { print "- " p ", " $2 " (" $4 ")" }')
 done
 ideas=$(gh api "repos/$HUB/contents/ideas.md?ref=main" --jq .content 2>/dev/null | base64 -d 2>/dev/null | grep -c '^## ')
 
 echo "### Stories"
 echo
-echo "From each repo's \`docs/requirements/stories.md\`. Status comes from where the story lives."
+echo "From each repo's \`docs/requirements/stories.md\`. Done, Review ready and In progress come from the story's build pull request and branch."
 echo
-for status in "Review ready" "Ready to build" "Planning"; do
+for status in "Review ready" "In progress" "Ready to build" "Planning"; do
   # More than three in one project: give the count and the next one in build order.
   list=$(printf '%s\n' "$stories" | awk -F'\t' -v s="$status" '$1 == s' | sort -t$'\t' -k2,2 -k4,4n \
     | awk -F'\t' '{ n[$2]++; if (n[$2] == 1) first[$2] = $3; names[$2] = names[$2] "- " $2 ", " $3 "\n" }

@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Hub map</title>
+<style>
+  :root {
+    color-scheme: dark light;
+    --page: #0e0f11;
+    --surface: #1a1c20;
+    --line: #2a2d33;
+    --ink: #ecedef;
+    --muted: #9a9ea6;
+    --accent: #fde68a;
+    --on-accent: #1a1406;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --page: #f6f6f4;
+      --surface: #ececea;
+      --line: #e2e2de;
+      --ink: #17181a;
+      --muted: #5c6068;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--ink);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 1100px; margin: 0 auto; padding: 72px 32px 56px; }
+  h1 { font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1.05; letter-spacing: -0.02em; margin: 0; }
+  .lede { color: var(--muted); font-size: 1.125rem; margin: 12px 0 0; }
+  h2 {
+    font: 500 0.8125rem/1 var(--mono);
+    text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin: 0 0 20px;
+  }
+  section { margin-top: 72px; }
+
+  /* The flow: six steps joined by arrows, left to right. */
+  .flow {
+    list-style: none; margin: 0; padding: 0;
+    display: flex; align-items: stretch; gap: 10px;
+  }
+  .step {
+    flex: 1 1 0;
+    display: flex; align-items: center;
+    padding: 18px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    font-weight: 500; line-height: 1.3; text-wrap: balance;
+  }
+  .step.me { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .arrow {
+    flex: 0 0 auto; align-self: center;
+    color: var(--muted); font-size: 1.25rem;
+  }
+  .arrow::before { content: "→"; }
+
+  /* The team: six cards. */
+  .cards {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .card h3 { margin: 0; font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.01em; }
+  .role, .model {
+    margin: 0; font: 0.8125rem/1.4 var(--mono); color: var(--muted);
+  }
+  .job { margin: 0; flex: 1; }
+  .model::before { content: "Model  "; opacity: 0.7; white-space: pre; }
+  code { font: 0.9em var(--mono); }
+
+  footer { margin-top: 56px; color: var(--muted); font-size: 0.875rem; }
+
+  @media (max-width: 860px) {
+    main { padding: 48px 20px 40px; }
+    .flow { flex-direction: column; gap: 6px; }
+    .arrow::before { content: "↓"; }
+    .arrow { padding-left: 16px; align-self: flex-start; }
+    .cards { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Agent Hub</h1>
+    <p class="lede">How a feature moves through the six agents</p>
+  </header>
+
+  <section aria-labelledby="path">
+    <h2 id="path">From issue to main</h2>
+    <ol class="flow">
+      <li class="step">An issue</li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li class="step">Okufre writes the story</li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li class="step">Jesse builds it</li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li class="step">Hyma checks it</li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li class="step">Justin merges it into the release branch</li>
+      <li class="arrow" aria-hidden="true"></li>
+      <li class="step me">I sign off on main</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="team">
+    <h2 id="team">The team</h2>
+    <div class="cards">
+      <article class="card" data-agent="Okufre">
+        <h3 class="name">Okufre</h3>
+        <p class="role">Solution architect</p>
+        <p class="job">Turns my rough ideas and every new GitHub issue into user stories with a solution.</p>
+        <p class="model">Opus</p>
+      </article>
+      <article class="card" data-agent="Jesse">
+        <h3 class="name">Jesse</h3>
+        <p class="role">Developer</p>
+        <p class="job">Builds one approved story at a time on its own branch (from Marie's design when the story has one) and opens its pull request into the release branch.</p>
+        <p class="model">Sonnet; Opus only on a story Okufre marked hard</p>
+      </article>
+      <article class="card" data-agent="Hyma">
+        <h3 class="name">Hyma</h3>
+        <p class="role">QA</p>
+        <p class="job">Checks every scenario of a story on Jesse's pull request, plus its GitHub checks; her report goes on the pull request (section 5).</p>
+        <p class="model">Sonnet</p>
+      </article>
+      <article class="card" data-agent="Marie">
+        <h3 class="name">Marie</h3>
+        <p class="role">Design</p>
+        <p class="job">Designs a <code># Design first</code> story on its branch before Jesse builds it, never touching code.</p>
+        <p class="model">Sonnet</p>
+      </article>
+      <article class="card" data-agent="Justin">
+        <h3 class="name">Justin</h3>
+        <p class="role">Release manager</p>
+        <p class="job">Cuts release branches, opens the release pull request into <code>main</code> after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks with a summary.</p>
+        <p class="model">Haiku; Sonnet only to write a rollback summary</p>
+      </article>
+      <article class="card" data-agent="Dan">
+        <h3 class="name">Dan</h3>
+        <p class="role">Project manager</p>
+        <p class="job">Writes my morning brief: the order from <code>priorities.md</code>, story status, backlog, issues.</p>
+        <p class="model">Sonnet or higher</p>
+      </article>
+    </div>
+  </section>
+
+  <footer>
+    <p>Cards come from the team table in AGILE-PROCESS.md, section 1. Update this page when that table changes.</p>
+  </footer>
+</main>
+</body>
+</html>

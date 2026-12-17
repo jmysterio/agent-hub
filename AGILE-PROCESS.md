@@ -37,21 +37,23 @@ Intent → Okufre writes story ────────────────�
 Issue (no decision needed) → Okufre writes fix story ─┘
 → Marie designs first (design-first stories only) → Jesse builds and opens a pull request into the release branch
 → Marie reviews (visual only) → Hyma checks it
-→ release gate checks, then Justin merges it → Justin's release pull request → I merge into main → Done
+→ release gate checks, then Justin merges it (now Done) → Justin's release pull request → I merge into main
 ```
 
 **One home for status** _(planned)_: once the board is live (the "Agent Hub stories" board exists and Dan's board sync, `.github/workflows/project-board.yml`, has my token and board link; the sync itself is built), the board's Status field is the only place a story's status is kept. Dan's sync works out each status (from the table below) and writes it to the board; the morning brief, the README and every rulebook read status from the board and keep no copy. Each repo's `docs/requirements/stories.md` then lists stories and their files only, and its Status column is dropped (a manual follow-up I approve, once the board is live). A story file's `# Status: draft` / `approved` line is not a story status: it only says whether I've approved the spec, and stays. A story on `main` is approved even if that line still says draft; Jesse sets it to `approved <date it reached main>` when he starts building (`/start-feature`, step 0b).
 
-Until then, a story's status lives in its repo's `docs/requirements/stories.md`:
+Until then, the row in each repo's `docs/requirements/stories.md` holds only the early words (Backlog, or Ready to build on a new row). Everything after Ready to build comes from GitHub, so nobody writes it and nothing changes on a release branch to mark a story Done (my yes, 2026-12-17):
 
-| Status | Meaning | Who sets it |
+| Status | Meaning | Where it comes from |
 |---|---|---|
-| Planning | Story written, not yet on `main` (waiting for my approval). | Comes from where the file is |
-| Backlog | Approved but parked by me. | Me (the only manual status) |
-| Ready to build | Approved (merged into `main`), not started. | Comes from the merge |
-| In progress | Being built right now on its feature branch; no pull request yet, not ready for my review. | Jesse (row word, set when work starts; old rows may say "Building") |
-| Review ready | Built and waiting for my review: its pull request is open, or it's merged into the release branch but not yet into `main`. | Jesse, in the same push that opens the pull request (until the board is live) |
-| Done | Released: the release with it reached `main`. | Justin |
+| Planning | Story written, not yet on `main` (waiting for my approval). | Where the file is |
+| Backlog | Approved but parked by me. | Me (the only word written by hand) |
+| Ready to build | Approved (merged into `main`), not started. | The merge |
+| In progress | Being built right now on `feature/<story-name>`; no pull request yet, not ready for my review. | GitHub: the branch has build work on it |
+| Review ready | Built and waiting for my review: its build pull request is open. | GitHub: the open pull request |
+| Done | Its build pull request merged into a release branch or `main`. | GitHub: the merge |
+
+A build pull request changes something outside `docs/requirements/`; one that only writes the story never counts. Old rows that still say In progress, Building, Review ready or Done count as Done. Dan never hands a Done story to Jesse again. The full rule is under **Story status** in `agents/project-manager.md`.
 
 These six are the only statuses. There is no "In review".
 
@@ -71,8 +73,8 @@ These six are the only statuses. There is no "In review".
 
 ## 5. Building (Jesse, Marie, Hyma)
 
-1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. Starting him doesn't run Claude inside GitHub Actions.
-   Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), sets it In progress, and builds it on `feature/<story-name>` off the release branch, with tests named after the scenarios.
+1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. At about 12:13 PM Eastern the noon check hands him every story that became Ready to build since the morning, with no approval from me (`agents/project-manager.md`, **Noon story check**; my call, 2026-12-17). Starting him doesn't run Claude inside GitHub Actions.
+   Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), builds it on `feature/<story-name>` off the release branch (that branch name is how its status is found), with tests named after the scenarios.
 2. **Marie and Jesse take turns, never side by side** (my call, 2026-12-15), so a story that needs both never gets a merge conflict. One story, one branch, one of them on it at a time:
    - **Okufre flags it:** a story that needs a new look gets `# Design first: yes`, which says Marie goes first.
    - **Marie designs first:** on the story's `feature/<story-name>` branch, before Jesse starts, she adds the design to the story file as a `# Design:` block (layout, colors, a sketch), plus any sketch image under `docs/design/`. She never touches code. Her commit message says the branch is Jesse's now.
@@ -95,7 +97,7 @@ These six are the only statuses. There is no "In review".
 ## 6. The two loops and the retry cap
 
 - **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch and pull request (`agents/developer.md`, **When a check fails**). The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
-- **Retry cap:** Jesse gets two fixes and counts them on the pull request. If the check fails a third time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
+- **Retry cap:** Jesse gets three fixes and counts them on the pull request (my call, 2026-12-17; it was two). If the check fails a fourth time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
 - **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment, word for word), the reason goes to Okufre, who updates the story (`agents/solution-architect.md`, **When I reject a pull request**). If I give no reason, Claude asks me why first.
 
 ## 7. Release and versioning
@@ -113,7 +115,7 @@ These six are the only statuses. There is no "In review".
 - **The fast lane:** an `urgent` story jumps the `priorities.md` order (Jesse builds it next; `agents/developer.md`, **Urgent bugs**). Nothing else is skipped: Jesse opens the pull request, Hyma checks it in a fresh context with real test runs, and the release gate's checks must be green. Dan lists every open `urgent` story first in the morning brief, with where it stands.
 - **Bug not live yet** (only on the open release branch): fixed on `feature/<name>` off the release branch, and Justin merges it when every check passes, like any feature.
 - **Hotfix, bug already live on `main`:** fixed on `hotfix/<name>` off `main`, with a pull request into `main` that I review and merge. Justin never merges it and Claude never pushes to `main`. After it merges, Justin merges `main` into the open release branch so the fix isn't lost (`agents/release-manager.md`, job 8).
-- **Rollback**: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do (`agents/release-manager.md`, job 9).
+- **Rollback**: Justin can suggest one as a revert pull request into `main` that I merge. Its description says what happened, what broke, why the rollback is needed and what it will do (`agents/release-manager.md`, job 9). A feature that's only on the open release branch is taken back by a revert pull request into that branch, which I ask Justin for; one that's still an open pull request I just close.
 
 ## 9. Issues
 
@@ -125,14 +127,15 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 2. **A signed body:** the body starts with the agent's name and role in bold, for example `**Hyma (QA)**`, says in a sentence or two what's wrong, and links where it was found: the story's `.feature` file, the pull request or the check run.
 3. **In the repo where it was found:** `gh issue create --repo <owner>/<repo> --label <label> --title "<short title>" --body-file <file>`, with the body written to a file first, so quotes and line breaks in it come through as written.
 4. **No label in that repo yet:** `gh` refuses. Open the issue without it, put `Label needed: <label>` on the line under the signature, and tell me, so I make the labels in that repo. Agents never make a label.
-5. **When Justin closes out a release:** a story that came back to me after the two-fix cap, or a rejected pull request that was never reworked, gets a `bug` issue linking the story's `.feature` file (`agents/release-manager.md`, job 5).
+5. **When Justin closes out a release:** a story that came back to me after the three-fix cap, or a rejected pull request that was never reworked, gets a `bug` issue linking the story's `.feature` file (`agents/release-manager.md`, job 5).
 
 ### Signing, labels and what happens next
 
-- **Every agent signs its words.** All agents post on GitHub from my account, so each comment, issue and pull request description an agent writes starts with its name and role in bold, for example `**Hyma (QA)**`. A signature is a label, not proof: until agents post from an account of their own, GitHub can't tell an agent's comment from mine.
+- **Every agent signs its words.** All agents post on GitHub from my account. That's my choice (2026-12-16): no agent gets a GitHub account or app, because there could be dozens of agents. So the bold name line is how I tell an agent's words from mine: each comment, issue and pull request description an agent writes starts with its name, then its role from the team table (section 1) in parentheses, all in bold, the role in title case, for example `**Hyma (QA)**`. The six: `**Dan (Project Manager)**`, `**Okufre (Solution Architect)**`, `**Jesse (Developer)**`, `**Hyma (QA)**`, `**Marie (Design)**`, `**Justin (Release Manager)**`. A name line is a label, not proof: GitHub can't tell an agent's comment from mine.
 - Issue labels: `bug` (defects, and stories stuck past the retry cap), `process` (gaps in how the agents work), `design` (design findings left for later), `needs-decision` (waits on me).
 - Pull request and story labels: `needs-approval` (waits for my approval), plus `visual-change` or `sensitive-change` for what kind of change it is (both if it's both; see section 5).
 - `user story` (my call, 2026-12-15): on every pull request that holds only a user story or docs, no code. Okufre adds it to each story pull request he opens; any agent who opens a story-only or docs-only pull request (Marie, Jesse, Justin) adds it too. It goes on the pull request only, never on a story's `# Labels:` line.
+- `lessons` (my call, 2026-12-17): on every pull request that only adds or edits lessons, nothing else. Any agent who opens one adds it, instead of `user story`.
 - `urgent` (on an issue, story and pull request): a bug that takes the fast lane (section 8). Okufre adds it when he writes the fix story, or I do. It goes with `bug`.
 - Okufre reviews every new issue by the next morning check: either writes a fix story with a proposed solution, links it on the issue and opens it for my review, or labels it `needs-decision` with the question and options and brings it to me. He does this each morning as the first step of the daily check, before Dan's brief: the story only, no code, on its own `feature/issue-<n>-<short-name>` branch with a pull request into the open release branch, so it's in the brief (`agents/project-manager.md`, **Okufre's issue step**). Only issues opened by my account, with no daily cap (my call, 2026-12-15): he keeps going until the Claude usage limit stops him, and the next morning check picks up the issues he didn't reach. The story pull request is labeled `needs-approval` and `user story`; Dan reads its story and every scenario to me in the brief, I merge it, and it's Ready to build once it reaches `main`. This step doesn't run Claude inside GitHub Actions.
 - The release pull request that ships the fix says `Closes #<n>`, so the issue closes when the fix reaches `main`.
@@ -142,9 +145,9 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 - **Work in progress:** up to three open stories may touch the same file (their `# Files:` lines). From the fourth, Okufre gives each of them a `# Merge after:` line, so they merge one after another in a set order.
 - **No daily cap on stories started** (my call, 2026-12-15): Jesse keeps building Ready to build stories, in order, until the Claude usage limit stops him. He pushes small commits as he goes, each saying what's done and what's next, so a stop partway through leaves the branch pushed, the story In progress, and a note of where he stopped. The next run finishes that story first.
-- **Retry cap:** two failed fixes, then it comes to me (section 6).
+- **Retry cap:** three failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, the brief lists its story under Backlog and its pull request stays open but out of the build line; I bring it back whenever I like. Nobody edits the story's row for this: the `Backlog` word in `stories.md` is still only set when I ask.
-- **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned.
+- **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned. A pull request that only adds or edits lessons gets the `lessons` label (section 9).
 
 ## 11. Rhythm
 
@@ -157,7 +160,7 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 - Approving stories, both from my own ideas and fix stories written from issues (my call, 2026-12-15).
 - Merging anything into `main`: releases, hotfixes, rollbacks, version updates.
-- Work that failed two fixes.
+- Work that failed three fixes.
 - The reason when I reject a pull request.
 - Issues marked `needs-decision`.
 - Visual and sensitive changes into the release branch (labeled `needs-approval` plus `visual-change` or `sensitive-change`), after they pass every check.
@@ -165,4 +168,4 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 Nothing on this list is ever approved for me by waiting: after three days it goes back to Backlog (section 10).
 
-What doesn't wait for me: Justin's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and handing Ready to build stories to Jesse.
+What doesn't wait for me: Justin's merges of checked feature pull requests into the release branch, the build order from `priorities.md`, and handing Ready to build stories to Jesse, in the morning and at the noon check. If I don't want something Jesse built, I close its pull request or ask Justin for a revert.

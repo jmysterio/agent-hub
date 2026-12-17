@@ -53,10 +53,11 @@ developer_starts_an_approved_story() {
   need "$dev" 'steps 0b, 5 and 6' 'which /start-feature steps he owns'
   need "$dev" '\]\(\.\./DEVOPS\.md\)' 'a link to DEVOPS.md'
   never "$dev" 'watch it fail for the right reason' 'a copy of /start-feature step 5 (link it instead)'
-  # Starting sets the row to In progress, which replaces Building.
-  need "$dev" 'row in `docs/requirements/stories\.md` to \*\*In progress\*\*' 'the row says In progress when he starts'
-  need "$dev" 'In progress.*old row word "Building"' 'In progress replaces the old "Building"'
-  need "$start" 'its row to \*\*In progress\*\*' '/start-feature step 0b sets the row to In progress'
+  # Starting writes no status: his first push to the branch is what shows In progress (from GitHub).
+  need "$dev" 'That push is what makes the story \*\*In progress\*\*' 'his first push makes the story In progress'
+  need "$dev" 'never writes a status into `docs/requirements/stories\.md`' 'he never writes a status row'
+  never "$start" 'its row to \*\*In progress\*\*' '/start-feature step 0b writing In progress in the row'
+  need "$start" 'Never write a status into the row' '/start-feature step 0b leaves the row alone'
   # The branch: feature/<story's file name> off the open release branch.
   need "$dev" '`feature/<story.s \.feature file name>` off the open release branch' 'the feature branch off the open release branch'
   # The process and the command name him.
@@ -65,17 +66,17 @@ developer_starts_an_approved_story() {
   need "$agile" '\[`agents/developer\.md`\]\(agents/developer\.md\)' 'a link to his rulebook'
   need "$start" 'Jesse \(developer\) runs these steps.*`agents/developer\.md`' 'that Jesse runs /start-feature, rulebook agents/developer.md'
   report "Developer starts an approved story"
-  echo "MANUAL Developer starts an approved story: on a test repo, start a merged story and see its row say In progress on a feature/<name> branch off the release branch."
+  echo "MANUAL Developer starts an approved story: on a test repo, start a merged story and see it show In progress once a feature/<name> branch off the release branch has his first push."
 }
 
 developer_opens_the_pull_request_and_qa_checks_it() {
   need "$dev" 'pull request into the release branch with the `\.feature` file linked' 'opens the PR into the release branch with the .feature linked'
-  need "$dev" '\*\*Review ready\*\* in the same push that opens the pull request' 'Review ready in the same push that opens the PR'
+  never "$dev" '\*\*Review ready\*\* in the same push that opens the pull request' 'a Review ready row written with the PR'
   need "$dev" 'Hyma \(QA\) checks it in a fresh session and never opens it' 'Hyma checks it fresh and never opens it'
   need "$dev" '[Nn]ever hands Hyma (\(QA\) )?his session, reasoning or notes' 'his session, reasoning and notes never go to Hyma'
   need "$dev" 'Every scenario needs a test Hyma can run' 'every scenario needs a test Hyma can run'
   need "$dev" 'without one is marked "not verified"' 'a scenario without a test is "not verified"'
-  need "$dev" 'starts with `\*\*Jesse \(developer\)\*\*`' 'every comment starts with **Jesse (developer)**'
+  need "$dev" 'starts with `\*\*Jesse \(Developer\)\*\*`' 'every comment starts with **Jesse (Developer)** (its name line, story agent-name-line)'
   report "Developer opens the pull request and QA checks it"
   echo "MANUAL Developer opens the pull request and QA checks it: a real build's PR into the release branch, opened by Jesse, then Hyma's check on it in a fresh session (Hyma's rulebook comes with the QA agent story)."
 }
