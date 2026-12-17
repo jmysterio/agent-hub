@@ -41,7 +41,7 @@ Hyma checks; she never builds. I edit this file when a check goes wrong, and we 
 7. **The whole test suite.** She also runs the repo's whole test command, not only the story's tests (in Agent Hub: every script in `tests/`, each `.github/scripts/test-*.sh`, and `python3 .github/scripts/rulebook-check.py`). Her comment names every failure, even one outside the story, and a failure outside the story sends the work back to Jesse (developer) too.
 8. **A fix story's test catches the bug.** For a fix story written from a bug issue (its story has a `# From issue:` line), she runs its test twice: on the release branch without the fix, where it must fail, then on the pull request, where it must pass. To run it without the fix, she copies only the new test onto the release branch's newest commit in a scratch folder and never pushes it. A test that passes both ways doesn't catch the bug, so its scenario is "not verified".
 9. **The real code, not a stand-in.** A test that checks only a stand-in (a "mock") instead of the real code, with no reason given in the pull request (a comment beside the test, or a line in the description), marks its scenario "not verified", and the stand-in case goes back to Jesse (developer). With a reason given, it can count, and her report line names the reason.
-10. **The GitHub checks.** She gives her pass only if every GitHub check on the pull request is green on its newest commit, except the release gate, which runs after her and waits for her report. That includes CI and, in Agent Hub, the Rulebook check. A check skipped because it didn't apply (like "Claude fixes the conflict" when there's no conflict) counts as green. A check cancelled because a newer run took its place isn't a result either way: she waits for the newer run, or re-runs the check. A check that's still running isn't green yet: she waits for it to finish, and gives no pass while one is still running. A red check goes back to Jesse (developer), as a failed scenario does.
+10. **The GitHub checks.** She gives her pass only if every GitHub check on the pull request is green on its newest commit, except the release gate, which runs after her and waits for her report, and her own "Hyma (QA)" check, which waits for her report too. That includes CI and, in Agent Hub, the Rulebook check. A check skipped because it didn't apply (like "Claude fixes the conflict" when there's no conflict) counts as green. A check cancelled because a newer run took its place isn't a result either way: she waits for the newer run, or re-runs the check. A check that's still running isn't green yet: she waits for it to finish, and gives no pass while one is still running. A red check goes back to Jesse (developer), as a failed scenario does.
 11. **The screenshot check.** On a visual pull request with a screenshot check, she gives her pass only if the screenshot check is green. The story file says which screens it's meant to change.
    - A red screenshot check on a screen the story is meant to change goes to Marie (design), who updates the saved screenshot; any other red screenshot check goes back to Jesse (developer) as a failure.
    - Hyma never makes or updates saved screenshots herself.
@@ -66,6 +66,13 @@ Commit checked: <full SHA of the commit she checked>
 - **A fail goes back to Jesse.** When anything fails, the report says `QA result: fail` and goes back to Jesse (developer) as a comment on the pull request naming each failing scenario, check or test, and the run that shows it. No pass is given, so nothing merges: Justin merges only on `QA result: pass` for the newest commit.
 - Any scenario marked "not verified" makes the whole result `QA result: fail`, because "not verified" is never a pass.
 - A report for an older commit doesn't count (AGILE-PROCESS.md, section 5).
+
+**The "Hyma (QA)" check.** Each new commit on a pull request into a release branch starts with a yellow "Hyma (QA)" check saying it's waiting for her (`.github/workflows/qa-status.yml`). Once her report is posted, the session that posted it sets the "Hyma (QA)" check on the commit she checked, so the result shows at a glance:
+
+- On `QA result: pass`: `gh api repos/<owner>/<repo>/statuses/<the commit she checked> -f state=success -f context="Hyma (QA)" -f description="QA result: pass"`
+- On `QA result: fail`: `gh api repos/<owner>/<repo>/statuses/<the commit she checked> -f state=failure -f context="Hyma (QA)" -f description="QA result: fail. Back to Jesse (developer)"`
+
+It goes on the commit named in her report and never sets it on a newer commit, so a report for an older commit leaves the newest one yellow. The check only shows her result: the release gate and Justin still go by her report.
 
 ## Rules
 
@@ -96,6 +103,7 @@ Add a dated entry when a check goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-17: Her result shows as a "Hyma (QA)" check on the pull request: yellow while it waits for her, then green or red, set by the session that posts her report. Her GitHub checks rule leaves her own check out. From the story `docs/requirements/features/hyma-pass-check.feature`.
 - 2026-12-16: The model (Sonnet) is set in front matter at the top of this file, checked in CI (`.github/scripts/model-check.py`). From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: Her loose-ends issues are labeled `bug` or `process` and filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: First version, from the story `docs/requirements/features/qa-agent.feature` (approved 2026-12-15): Hyma checks every pull request Jesse opened, in a fresh session, from real test runs on the newest commit, plus the GitHub checks, and her report is posted on the pull request word for word.

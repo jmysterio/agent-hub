@@ -1,0 +1,34 @@
+# Hyma (QA) check: shows on every pull request into a release branch whether Hyma has checked its
+# newest commit. Each new commit starts yellow ("Waiting for Hyma (QA)"). The session that posts
+# her report then turns it green or red on the commit she checked (agents/qa.md, "Her report").
+# Story: docs/requirements/features/hyma-pass-check.feature.
+# Free: GitHub's built-in token, a commit status only. It never checks out or runs the pull
+# request's code, and the release gate doesn't read it (the gate reads her report).
+name: Hyma (QA) check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: ["release/**"]
+
+permissions: {}
+
+jobs:
+  waiting:
+    # This job's own run shows green once it has set the yellow check. The yellow one is Hyma's.
+    name: Set Hyma's check to waiting
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+    steps:
+      - name: Mark the newest commit as waiting for Hyma
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/$REPO/statuses/$SHA" \
+            -f state=pending \
+            -f context="Hyma (QA)" \
+            -f description="Waiting for Hyma (QA) to check this commit"
