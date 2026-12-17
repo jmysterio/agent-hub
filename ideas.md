@@ -26,7 +26,7 @@ An AI release manager that looks at repos, PRs, deployments, risks and release r
 - Create executive-level release reports.
 - Recommend improvements from historical deployment data.
 
-**Example prompt:** "Are we ready to deploy OCC 5.1 this Friday? Identify anything that could prevent a successful release." The agent checks open PRs, CI results, branch status, dependencies, test coverage and outstanding approvals, then gives an evidence-based assessment.
+**Example prompt:** "Are we ready to deploy Project Falcon 2.3 this Friday? Identify anything that could prevent a successful release." The agent checks open PRs, CI results, branch status, dependencies, test coverage and outstanding approvals, then gives an evidence-based assessment.
 
 **Reference:** [Launch Control (Devpost)](https://devpost.com/software/launch-control-bgp8az)
 
