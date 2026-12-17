@@ -79,19 +79,19 @@ loop_1_a_failed_check_goes_back_to_jesse() {
 
 retry_cap() {
   local bad=0
-  check "section 6: two fixes, a third failure stops the work and comes to me with what failed each time" \
-    says "$process" "## 6." "Retry cap" "two fixes" "third time" "what failed each time" || bad=1
-  check "Jesse counts his fixes on the pull request ('Fix 1 of 2')" \
-    says "$jesse" "## When a check fails" "counts his fixes" "Fix 1 of 2" || bad=1
-  check "a third failure stops him: no third fix" \
-    says "$jesse" "## When a check fails" "fails a third time" "stops" "no third fix" || bad=1
+  check "section 6: three fixes, a fourth failure stops the work and comes to me with what failed each time" \
+    says "$process" "## 6." "Retry cap" "three fixes" "fourth time" "what failed each time" || bad=1
+  check "Jesse counts his fixes on the pull request ('Fix 1 of 3')" \
+    says "$jesse" "## When a check fails" "counts his fixes" "Fix 1 of 3" || bad=1
+  check "a fourth failure stops him: no fourth fix" \
+    says "$jesse" "## When a check fails" "fails a fourth time" "stops" "no fourth fix" || bad=1
   check "he reports each failure in order ('Retry cap reached')" \
     says "$jesse" "## When a check fails" "Retry cap reached" "each failure" || bad=1
   check "his Rules point the retry cap at that section" \
     says "$jesse" "## Rules" "Retry cap" "When a check fails" || bad=1
-  check "Hyma: after two failed fixes the work comes to me" \
-    says "$hyma" "## Rules" "two failed fixes" "comes to me" || bad=1
-  echo "    MANUAL: on a test branch, make a check fail three times -> two 'Fix n of 2' comments, then 'Retry cap reached' listing each failure."
+  check "Hyma: after three failed fixes the work comes to me" \
+    says "$hyma" "## Rules" "three failed fixes" "comes to me" || bad=1
+  echo "    MANUAL: on a test branch, make a check fail four times -> three 'Fix n of 3' comments, then 'Retry cap reached' listing each failure."
   return "$bad"
 }
 
