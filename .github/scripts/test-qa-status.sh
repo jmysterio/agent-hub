@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Tests for the "Hyma's pass shows as a GitHub check" story
-# (docs/requirements/features/hyma-pass-check.feature): .github/workflows/qa-status.yml and the
-# lines in agents/qa.md that set the "Hyma (QA)" check. One function per scenario.
+# (docs/requirements/features/hyma-pass-check.feature): .github/workflows/qa-status.yml (yellow on
+# each new commit), .github/workflows/qa-result.yml (green or red from her report) and agents/qa.md.
+# Both workflows' real step scripts run here with a stand-in gh. One function per scenario.
 # What needs a real pull request on GitHub is printed as MANUAL lines.
 # Run from the repo root: bash .github/scripts/test-qa-status.sh
 set -u
 
 root="$(pwd)"
 wf="$root/.github/workflows/qa-status.yml"
+rw="$root/.github/workflows/qa-result.yml"
 qa="$root/agents/qa.md"
 failed=0
 ran=0
@@ -48,6 +50,42 @@ STUB
 sets_pending() { run_step "$1" | grep -q 'statuses/abc123 -f state=pending' || { echo "didn't set pending with \"$1\" already there"; return 1; }; }
 keeps_result() { ! run_step "$1" | grep 'statuses/abc123' || { echo "overwrote \"$1\" with pending"; return 1; }; }
 
+# Runs qa-result.yml's step for pull request 7 (base $BASE, default release/2026-12-17c; commits
+# old111… and new222…) on the report text in $1, with a stand-in gh. Prints the gh calls.
+old=1111111111111111111111111111111111111111
+new=2222222222222222222222222222222222222222
+run_result() {
+  local dir; dir="$(mktemp -d)"
+  sed -n '/^        run: |$/,$p' "$rw" | sed '1d;s/^          //' >"$dir/step.sh"
+  cat >"$dir/gh" <<STUB
+#!/usr/bin/env bash
+echo "gh \$*" >>"$dir/log"
+case "\$*" in
+  *"pulls/7/commits"*) printf '%s\n%s\n' $old $new ;;
+  *"pulls/7 --jq"*) echo "${BASE:-release/2026-12-17c}" ;;
+esac
+exit 0
+STUB
+  chmod +x "$dir/gh"
+  : >"$dir/log"
+  PATH="$dir:$PATH" REPO=owner/repo PR=7 BODY="$1" bash "$dir/step.sh" >/dev/null
+  cat "$dir/log"
+  rm -rf "$dir"
+}
+report_on() { printf '**Hyma (QA)**\nQA result: %s\nCommit checked: %s\n\n- Scenario: x: passed\n' "$1" "$2"; }
+sets() { # sets <report result> <commit> <state> <description>
+  local log; log="$(run_result "$(report_on "$1" "$2")")"
+  grep -qF -- "statuses/$2 -f state=$3 -f context=Hyma (QA) -f description=$4" <<<"$log" ||
+    { echo "expected statuses/$2 $3 \"$4\"; gh calls were:"; echo "$log"; return 1; }
+}
+sets_nothing() { # sets_nothing <report text>
+  ! run_result "$1" | grep 'statuses/' || { echo "set a status it shouldn't have"; return 1; }
+}
+only_on() { # only_on <commit>: a report on it touches no other commit
+  ! run_result "$(report_on pass "$1")" | grep 'statuses/' | grep -v "statuses/$1 " ||
+    { echo "set a status on a commit other than $1"; return 1; }
+}
+
 # Scenario: A new pull request starts yellow
 a_new_pull_request_starts_yellow() {
   scenario_ok=1
@@ -67,18 +105,18 @@ a_new_pull_request_starts_yellow() {
 # Scenario: Hyma's pass turns it green
 hymas_pass_turns_it_green() {
   scenario_ok=1
-  check "qa.md says how to set the check green on a pass" has "$qa" '-f state=success -f context="Hyma (QA)"'
-  check "the green text names the pass" has "$qa" 'description="QA result: pass"'
-  echo "    MANUAL: post a test report with \"QA result: pass\" and set the status as agents/qa.md says; the check is green on that commit."
+  check "a workflow reads her report when it's posted" test -f "$rw"
+  check "it runs on new comments" has_re "$rw" 'types: \[created\]'
+  check "a pass on the newest commit turns it green" sets pass $new success "QA result: pass"
+  echo "    MANUAL (once this is on main): post a report with \"QA result: pass\"; the check turns green on that commit."
   report "Hyma's pass turns it green"
 }
 
 # Scenario: Hyma's fail turns it red
 hymas_fail_turns_it_red() {
   scenario_ok=1
-  check "qa.md says how to set the check red on a fail" has "$qa" '-f state=failure -f context="Hyma (QA)"'
-  check "the red text says the work goes back to Jesse" has "$qa" 'description="QA result: fail. Back to Jesse (developer)"'
-  echo "    MANUAL: the same with \"QA result: fail\"; the check is red and says it goes back to Jesse."
+  check "a fail turns it red and says it goes back to Jesse" sets fail $new failure "QA result: fail. Back to Jesse (developer)"
+  echo "    MANUAL (once this is on main): the same with \"QA result: fail\"; the check is red and says it goes back to Jesse."
   report "Hyma's fail turns it red"
 }
 
@@ -100,9 +138,15 @@ a_new_push_turns_it_yellow_again() {
 # Scenario: A report for an older commit doesn't clear the newest one
 a_report_for_an_older_commit_doesnt_clear_the_newest_one() {
   scenario_ok=1
-  check "the status goes on the commit named in her report" has "$qa" 'statuses/<the commit she checked>'
-  check "qa.md says an older commit's color never reaches the newest one" has "$qa" 'never sets it on a newer commit'
-  echo "    MANUAL: set a pass on an older commit of the test pull request; the newest commit stays yellow."
+  check "a report on an older commit sets only that commit" only_on $old
+  check "and it does set that one" sets pass $old success "QA result: pass"
+  check "a commit that isn't on this pull request is left alone" sets_nothing "$(report_on pass 3333333333333333333333333333333333333333)"
+  check "a short commit id is left alone" sets_nothing "$(report_on pass 2222222)"
+  check "a comment that isn't her report is left alone" sets_nothing "$(printf 'Looks good\nQA result: pass\nCommit checked: %s\n' $new)"
+  check "a report with no result line is left alone" sets_nothing "$(printf '**Hyma (QA)**\nCommit checked: %s\n' $new)"
+  check "a pull request into main is left alone" bash -c "BASE=main; $(declare -f run_result report_on sets_nothing); old=$old new=$new rw='$rw' sets_nothing \"\$(report_on pass $new)\""
+  check "only her own report, posted from the owner's account, counts" has "$rw" 'github.event.comment.user.login == github.repository_owner'
+  echo "    MANUAL (once this is on main): post a pass naming an older commit; the newest commit stays yellow."
   report "A report for an older commit doesn't clear the newest one"
 }
 
@@ -111,9 +155,9 @@ hyma_doesnt_wait_on_her_own_check() {
   scenario_ok=1
   check "her GitHub checks rule leaves out her own check, like the release gate" \
     has_re "$qa" '^10\. \*\*The GitHub checks\.\*\*.*except the release gate.*and her own "Hyma \(QA\)" check'
-  check "AGILE-PROCESS.md says the posting session sets it too" has "$root/AGILE-PROCESS.md" 'that session turns the "Hyma (QA)" check on that commit green or red'
-  check "her report section says the session that posts it sets the check" \
-    has "$qa" 'the session that posted it sets the "Hyma (QA)" check on the commit she checked'
+  check "AGILE-PROCESS.md says the posting session sets it too" has "$root/AGILE-PROCESS.md" 'turns the "Hyma (QA)" check on that commit green or red'
+  check "her report section says a workflow sets it from her report" \
+    has "$qa" '`.github/workflows/qa-result.yml` sets the "Hyma (QA)" check on the commit she checked'
   report "Hyma doesn't wait on her own check"
 }
 
@@ -126,6 +170,13 @@ it_stays_free() {
   check "the job asks only for statuses: write" bash -c "grep -E '^ +[a-z-]+: (read|write)$' '$wf' | tr -d ' ' | sort -u | tr '\n' ' ' | grep -qx 'statuses:write '"
   check "no auto-merge" lacks_re "$wf" '(auto[-_ ]?merge|pulls/[^ ]*/merge|gh pr merge)'
   check "it never checks out or runs the pull request's code" lacks_re "$wf" 'actions/checkout'
+  check "the result workflow uses GitHub's built-in token" has "$rw" 'GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'
+  check "it names no other secret" lacks_re "$rw" 'secrets\.[A-Za-z_]*' -v
+  check "nothing is granted by default there either" has_re "$rw" '^permissions: \{\}'
+  check "its job asks only to set statuses and read pull requests" bash -c "grep -E '^ +[a-z-]+: (read|write)$' '$rw' | tr -d ' ' | sort -u | tr '\n' ' ' | grep -qx 'pull-requests:read statuses:write '"
+  check "it never checks out code" lacks_re "$rw" 'actions/checkout'
+  check "her report's text reaches the script only as data (an env value)" has "$rw" 'BODY: ${{ github.event.comment.body }}'
+  check "and is never pasted into the script" bash -c "sed -n '/run: |/,\$p' '$rw' | grep -q 'github.event' && exit 1 || exit 0"
   check "the workflow is in CI's test list" has "$root/.github/workflows/ci.yml" 'bash .github/scripts/test-qa-status.sh'
   report "It stays free"
 }

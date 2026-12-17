@@ -67,12 +67,7 @@ Commit checked: <full SHA of the commit she checked>
 - Any scenario marked "not verified" makes the whole result `QA result: fail`, because "not verified" is never a pass.
 - A report for an older commit doesn't count (AGILE-PROCESS.md, section 5).
 
-**The "Hyma (QA)" check.** In Agent Hub, each new commit on a pull request into a release branch starts with a yellow "Hyma (QA)" check saying it's waiting for her (`.github/workflows/qa-status.yml`). Once her report is posted, the session that posted it sets the "Hyma (QA)" check on the commit she checked, so the result shows at a glance:
-
-- On `QA result: pass`: `gh api repos/<owner>/<repo>/statuses/<the commit she checked> -f state=success -f context="Hyma (QA)" -f description="QA result: pass"`
-- On `QA result: fail`: `gh api repos/<owner>/<repo>/statuses/<the commit she checked> -f state=failure -f context="Hyma (QA)" -f description="QA result: fail. Back to Jesse (developer)"`
-
-It goes on the commit named in her report and never sets it on a newer commit, so a report for an older commit leaves the newest one yellow. The check only shows her result: the release gate and Justin still go by her report.
+**The "Hyma (QA)" check.** In Agent Hub, each new commit on a pull request into a release branch starts with a yellow "Hyma (QA)" check saying it's waiting for her (`.github/workflows/qa-status.yml`). When her report is posted, `.github/workflows/qa-result.yml` sets the "Hyma (QA)" check on the commit she checked: green on `QA result: pass`, red on `QA result: fail` with "Back to Jesse (developer)". It reads the report's first three lines, so they must be exactly as above, with the full SHA. It only sets the commit her report names, and only if that commit is on the pull request, so a report for an older commit leaves the newest one yellow. Nobody sets the check by hand. GitHub runs this workflow only from main's copy, so it works once it's on main. The check only shows her result: the release gate and Justin still go by her report.
 
 ## Rules
 
@@ -103,7 +98,7 @@ Add a dated entry when a check goes wrong or I change how I want it.
 
 ## Changelog
 
-- 2026-12-17: Her result shows as a "Hyma (QA)" check on the pull request: yellow while it waits for her, then green or red, set by the session that posts her report. Her GitHub checks rule leaves her own check out. From the story `docs/requirements/features/hyma-pass-check.feature`.
+- 2026-12-17: Her result shows as a "Hyma (QA)" check on the pull request: yellow while it waits for her, then green or red, set from her report by `.github/workflows/qa-result.yml`. Her GitHub checks rule leaves her own check out. From the story `docs/requirements/features/hyma-pass-check.feature`.
 - 2026-12-16: The model (Sonnet) is set in front matter at the top of this file, checked in CI (`.github/scripts/model-check.py`). From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: Her loose-ends issues are labeled `bug` or `process` and filed as AGILE-PROCESS.md section 9 says. From the story `docs/requirements/features/agent-issues.feature`.
 - 2026-12-16: First version, from the story `docs/requirements/features/qa-agent.feature` (approved 2026-12-15): Hyma checks every pull request Jesse opened, in a fresh session, from real test runs on the newest commit, plus the GitHub checks, and her report is posted on the pull request word for word.

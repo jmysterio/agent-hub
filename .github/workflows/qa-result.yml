@@ -1,0 +1,59 @@
+# Hyma (QA) result: turns the "Hyma (QA)" check green or red when her report is posted on a pull
+# request into a release branch. qa-status.yml sets it yellow on each new commit; this sets her
+# result on the commit her report names, and on no other. Rules: agents/qa.md, "Her report".
+# Story: docs/requirements/features/hyma-pass-check.feature.
+# GitHub runs comment-triggered workflows only from the default branch's copy, so this works
+# once it's on main.
+# Free: GitHub's built-in token. It never checks out code. Her report's text is read as data only.
+name: Hyma (QA) result
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  result:
+    name: Set Hyma's check from her report
+    # Only a report on a pull request, posted from the owner's account (agents post from it).
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.user.login == github.repository_owner &&
+      startsWith(github.event.comment.body, '**Hyma (QA)**')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      statuses: write
+      pull-requests: read
+    steps:
+      - name: Turn the check green or red on the commit she checked
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          BODY: ${{ github.event.comment.body }}
+        run: |
+          report=$(printf '%s\n' "$BODY" | tr -d '\r')
+          if [ "$(printf '%s\n' "$report" | head -1)" != '**Hyma (QA)**' ]; then
+            echo "Not Hyma's report. Nothing set."; exit 0
+          fi
+          result=$(printf '%s\n' "$report" | sed -nE 's/^QA result: (pass|fail)[[:space:]]*$/\1/p' | head -1)
+          sha=$(printf '%s\n' "$report" | sed -nE 's/^Commit checked: ([0-9a-f]{40})[[:space:]]*$/\1/p' | head -1)
+          if [ -z "$result" ] || [ -z "$sha" ]; then
+            echo "The report has no result line or no full commit SHA. Nothing set."; exit 0
+          fi
+          case "$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)" in
+            release/*) ;;
+            *) echo "Not a pull request into a release branch. Nothing set."; exit 0 ;;
+          esac
+          if ! gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '.[].sha' | grep -qx "$sha"; then
+            echo "Commit $sha isn't on this pull request. Nothing set."; exit 0
+          fi
+          if [ "$result" = pass ]; then
+            state=success; text="QA result: pass"
+          else
+            state=failure; text="QA result: fail. Back to Jesse (developer)"
+          fi
+          gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context="Hyma (QA)" -f description="$text"
+          echo "Hyma (QA) set to $state on $sha."
