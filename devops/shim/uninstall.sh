@@ -30,15 +30,15 @@ strip_trailing_blanks() {
   awk '{ lines[NR] = $0 } /[^[:space:]]/ { last = NR } END { for (i = 1; i <= last; i++) print lines[i] }'
 }
 
-# process_section <CLAUDE.md>: prints the "## Process" section (to the next "# " or "## " heading), trailing blanks dropped.
+# process_section <CLAUDE.md>: prints the "## Process" section (to the next "# " or "## " heading outside a code block), trailing blanks dropped.
 process_section() {
-  awk '/^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } inside' "$1" | strip_trailing_blanks
+  awk '/^```/{ fence = !fence } !fence && /^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } inside' "$1" | strip_trailing_blanks
 }
 
 # without_process <CLAUDE.md>: prints CLAUDE.md with the "## Process" section taken out.
 without_process() {
   local rest
-  rest="$(awk '/^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } !inside' "$1")"
+  rest="$(awk '/^```/{ fence = !fence } !fence && /^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } !inside' "$1")"
   # When the section was the last one, the blank line before it goes too.
   printf '%s\n' "$rest" | strip_trailing_blanks
 }
@@ -102,7 +102,7 @@ look() {
       remove+=("$f")
     else
       ask+=("$f")
-      why["$f"]="it differs from Agent Hub's copy (now and at $version), so it was probably changed by hand"
+      why["$f"]="it differs from Agent Hub's copy (now${version:+ and at $version}), so it was probably changed by hand"
     fi
   done
 }

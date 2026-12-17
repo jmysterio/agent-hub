@@ -200,6 +200,16 @@ a_file_i_changed_by_hand() {
   check "apply runs with an appendix" bash "$uninstall" apply "$repo"
   check "the appendix stays" grep -q '^My notes.' "$repo/CLAUDE.md"
   check "the Process section goes" bash -c "! grep -q '^## Process' '$repo/CLAUDE.md'"
+
+  # A "# " line inside a code block in the section is a comment, not a heading: the whole section still goes.
+  repo="$(new_repo fenced)"
+  bash "$adopt" "$repo" v2026.12.17 >/dev/null
+  printf '```bash\n# a shell comment\n```\n' >>"$repo/CLAUDE.md"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "code block"
+  bash "$uninstall" plan "$repo" >"$work/plan" 2>&1
+  check "the code block counts as an edit to the section" grep -q 'ASK: the "## Process" section' "$work/plan"
+  check "apply with a yes for CLAUDE.md runs" bash "$uninstall" apply "$repo" --also CLAUDE.md
+  check "none of the section is left behind" bash -c "! grep -q 'a shell comment' '$repo/CLAUDE.md' 2>/dev/null"
   report "A file I changed by hand"
 }
 
