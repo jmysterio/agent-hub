@@ -27,7 +27,7 @@ No agent ever uses the Fable model (cost). Each agent's model is set by family n
 
 - **Intent:** my rough idea, in any form (a voice note, a few bullets).
 - **User story:** an intent made precise: "As a … I want … so that …", acceptance criteria in Gherkin (Given / When / Then), and a test script with one line per scenario.
-- **Release branch:** `release/YYYY-MM-DD`, cut from `main` when work needs one. All feature work merges into it first. A second one cut the same day, after the first already merged into `main`, gets a letter: `release/YYYY-MM-DDb`, then `c`.
+- **Release branch:** `release/YYYY-MM-DD`, cut from `main` when work needs one and none is open. Only one is open at a time, and it can stay open for several days: all feature work merges into it first, even while its release pull request waits for my review, until I merge that pull request into `main`. A second one cut the same day, after the first already merged into `main`, gets a letter: `release/YYYY-MM-DDb`, then `c`.
 - **Feature branch:** `feature/<story-name>`, off the release branch, one per story.
 
 ## 3. Story flow and status

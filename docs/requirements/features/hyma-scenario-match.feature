@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none. It changes only Hyma's rulebook and adds a test for it.
 # Branch: feature/hyma-scenario-match off the open release branch (DEVOPS.md)
 # Files: agents/qa.md, tests/hyma-scenario-match.sh
+# Merge after: hyma-pass-check
 # From: your voice call, 2026-12-17: "Let's add a backlog story to sharpen Haima's ability to check acceptance criteria against the actual outcome and build. From a technical standpoint."
 # Why: today a scenario can pass because a test named after it passes, even when the test doesn't check what the scenario's Then says, or the code change doesn't do it.
 # Definition of done: see "Definition of done" in agents/solution-architect.md

@@ -64,6 +64,12 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10). A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
+### 2026-12-17: Jesse: a test printed PASS for a scenario it only marked MANUAL (Agent Hub)
+- **What happened:** Hyma failed the agent-hub-first build (PR #108). Two of its four scenarios only printed a MANUAL line, and the script still printed PASS for one of them, so a scenario looked checked when nothing ran.
+- **Root cause:** the story's test plan called both scenarios manual, and I copied that into the script instead of finding a check a run could make.
+- **Fix:** the date scenario now compares the "Updated:" line with the date of the last commit that changed priorities.md, and the morning-post scenario checks the rules that make Dan's post lead with item 1. Only the real post stays a MANUAL look for the owner. Retry 1 of 2.
+- **Takeaway:** a scenario that only prints MANUAL is "not verified", never PASS. Before calling a scenario manual, look for the rule or file a script can check.
+
 ### 2026-12-17: Jesse: the gate stopped a pull request over its description headings (Agent Hub)
 - **What happened:** the release gate said "not merged" on PR #110 because its "Tests that actually ran" section was empty. The tests were listed, but under a heading I wrote myself ("Tests that ran"), so the gate couldn't find them.
 - **Fix:** rewrote the description with the template's headings (What changed, Tests that actually ran, Scenarios with no automated test, Review) and re-ran the PR's own gate run, which then said "would merge".

@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)
 # Branch: feature/lesson-helped-count off the open release branch (DEVOPS.md)
 # Files: agents/developer.md, agents/qa.md, agents/design.md, agents/project-manager.md, agents/release-manager.md, agents/solution-architect.md, guides/playbook.md, AGILE-PROCESS.md, tests/lesson-helped-count.sh
+# Merge after: hyma-pass-check
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 3, each lesson counts how often it helped)
 # Why: the 10-lesson limit should keep the lessons that earn their place, not just the newest ones.
 # Definition of done: see "Definition of done" in agents/solution-architect.md

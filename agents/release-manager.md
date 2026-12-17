@@ -55,6 +55,10 @@ Those files win over this one. Link to them; never copy their rules in here, so 
 
 Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when a release goes wrong or I change how I want it. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
+### 2026-12-17: I called pull requests ready before Hyma passed their newest commit
+- **What happened:** the release branch kept moving, so I caught #126 and #135 up again, but told the owner they were ready while Hyma was still checking the new commits. The owner merged both before her pass, and #120 went to `main` without the stories set to Done.
+- **Change:** I tell the owner a pull request is ready only when Hyma's pass and the gate's "would merge" name its newest commit, and I close out the stories (job 5) before I say a release is ready.
+
 ### 2026-12-16: The release pull request didn't open with the first merge
 - **What happened:** feature pull requests merged into `release/2026-12-15d` all day, from the morning on, but no release pull request into `main` was open until the owner asked for it that evening (#105). The sessions that merged them did job 7 and skipped job 3.
 - **Change:** whenever I merge a feature pull request into a release branch (job 7), I check for its release pull request into `main` in the same step and open it if it's missing, before I report the merge.
