@@ -151,7 +151,7 @@ a_file_i_changed_by_hand() {
   bash "$uninstall" plan "$repo" >"$work/plan" 2>&1
   check "the plan asks about the edited Process section" grep -q 'ASK: the "## Process" section in CLAUDE.md was changed by hand' "$work/plan"
   check "the plan shows the edits" grep -q '^ *+Small tweaks: my own wording here.' "$work/plan"
-  check "the plan lists the edited script as kept" grep -q 'ASK: .github/scripts/next-version-tag.sh was changed by hand' "$work/plan"
+  check "the plan lists the edited script as kept" grep -q 'ASK: .github/scripts/next-version-tag.sh stays: it differs from Agent Hub' "$work/plan"
   check "the plan changed nothing" same "$(changes "$repo")" ""
 
   # Without an answer, apply leaves both edited things in place.
@@ -166,6 +166,40 @@ a_file_i_changed_by_hand() {
   check "the edited section goes" bash -c "! grep -q '^## Process' '$repo/CLAUDE.md'"
   check "the script still stays" test -f "$repo/.github/scripts/next-version-tag.sh"
   check_not "apply refuses a path that isn't in the plan" bash "$uninstall" apply "$repo" --also src/app.js
+
+  # A version-tag file that matches Agent Hub's copy at the repo's version (Agent Hub changed it since) isn't "changed by hand".
+  local hub
+  hub="$(new_repo old-hub)"
+  mkdir -p "$hub/devops/template/.github/workflows" "$hub/devops/template/.github/scripts" "$hub/devops/shim"
+  printf 'old workflow\n' >"$hub/devops/template/.github/workflows/version-tag.yml"
+  printf 'old script\n' >"$hub/devops/template/.github/scripts/next-version-tag.sh"
+  git -C "$hub" add -A && git -C "$hub" commit -q -m "old copies" && git -C "$hub" tag v2026.12.17
+  printf 'new workflow\n' >"$hub/devops/template/.github/workflows/version-tag.yml"
+  git -C "$hub" commit -q -am "newer workflow"
+  repo="$(new_repo older-copy)"
+  bash "$adopt" "$repo" v2026.12.17 >/dev/null
+  mkdir -p "$repo/.github/workflows"
+  printf 'old workflow\n' >"$repo/.github/workflows/version-tag.yml"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "adopt at v2026.12.17"
+  AGENT_HUB_DIR="$hub" bash "$uninstall" plan "$repo" >"$work/plan" 2>&1
+  check "an older Agent Hub copy counts as Agent Hub's" grep -q 'Remove .github/workflows/version-tag.yml' "$work/plan"
+
+  # A repo that also has DEVOPS.md: its version-tag files may be the DevOps baseline's, so they're asked about.
+  repo="$(adopted_repo with-devops)"
+  printf '# DEVOPS.md\n' >"$repo/DEVOPS.md"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "devops too"
+  bash "$uninstall" plan "$repo" >"$work/plan" 2>&1
+  check "with DEVOPS.md, the workflow is asked about" grep -q 'ASK: .github/workflows/version-tag.yml stays: it may have come with /adopt-devops' "$work/plan"
+  check "with DEVOPS.md, nothing says remove the workflow" bash -c "! grep -q 'Remove .github/workflows/version-tag.yml' '$work/plan'"
+
+  # A "# " heading after the Process section is the repo's own, never part of the section.
+  repo="$(new_repo appendix)"
+  bash "$adopt" "$repo" v2026.12.17 >/dev/null
+  printf '\n# Appendix\nMy notes.\n' >>"$repo/CLAUDE.md"
+  git -C "$repo" add -A && git -C "$repo" commit -q -m "appendix"
+  check "apply runs with an appendix" bash "$uninstall" apply "$repo"
+  check "the appendix stays" grep -q '^My notes.' "$repo/CLAUDE.md"
+  check "the Process section goes" bash -c "! grep -q '^## Process' '$repo/CLAUDE.md'"
   report "A file I changed by hand"
 }
 

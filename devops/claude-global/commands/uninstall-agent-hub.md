@@ -26,14 +26,15 @@ Show me the script's plan as it printed it, plus the two pull requests this make
 - It has none: cut `release/<today>` from `origin/main` and push it with `-u`, then make `feature/uninstall-agent-hub` from it. The pull request goes into `release/<today>`.
 
 ## 4. Take it out (after my OK)
-1. Run `bash ~/Documents/Repositories/agent-hub/devops/shim/uninstall.sh apply .` from the repo root, with `--also <path>` for each `ASK:` item I said yes to.
-2. `git status` must show only the files from the plan. If anything else changed, stop and tell me.
-3. Commit as `chore: take Agent Hub out`, push with `-u`, and open the pull request with `gh pr create` into the branch from step 3. Plain-English bullets first: what came out, what stayed (and why, for anything changed by hand), and that version tags and old commits are still there.
-4. Don't merge it. I review and merge it, with a merge commit, never a squash.
+1. On the new branch, run the `plan` again. If it says anything different from the plan I said OK to (the release branch can differ from where step 1 ran), show me the new plan and wait for my OK again.
+2. Run `bash ~/Documents/Repositories/agent-hub/devops/shim/uninstall.sh apply .` from the repo root, with `--also <path>` for each `ASK:` item I said yes to.
+3. `git status` must show only the files from the plan. If anything else changed, stop and tell me.
+4. Commit as `chore: take Agent Hub out`, push with `-u`, and open the pull request with `gh pr create` into the release branch from section 3. Plain-English bullets first: what came out, what stayed (and why, for anything changed by hand), and that version tags and old commits are still there.
+5. Don't merge it. I review and merge it, with a merge commit, never a squash.
 
 ## 5. Take the repo off Agent Hub's lists
 In Agent Hub, through its own process (its `DEVOPS.md`): a `feature/unlist-<repo>` branch off its open release branch (Justin cuts one to order if none is open).
-1. Run `bash devops/shim/uninstall.sh unlist . <owner>/<repo>` from Agent Hub's root. It takes the repo off `.github/agent-hub-repos.json` (the update list), the `REPOS` list in `.github/scripts/project-check.sh` and Dan's project table in `agents/project-manager.md`. If it says the repo isn't on any of them, say so and skip the rest of this step.
+1. Run `bash devops/shim/uninstall.sh unlist . <owner>/<repo>` from Agent Hub's root. It needs `jq` (on Windows: `winget install jqlang.jq`) and stops, changing nothing, without it. It takes the repo off `.github/agent-hub-repos.json` (the update list), the `REPOS` list in `.github/scripts/project-check.sh` and Dan's project table in `agents/project-manager.md`. If it says the repo isn't on any of them, say so and skip the rest of this step.
 2. `git status` must show only those files. Commit as `chore: take <repo> off Agent Hub's lists`, push with `-u`, and open the pull request with `gh pr create` into Agent Hub's release branch. It changes `.github/`, so it's on the sensitive list: label it `needs-approval` and `sensitive-change`, so Justin waits for me.
 3. Don't merge it. I merge it.
 

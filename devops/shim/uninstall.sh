@@ -30,15 +30,15 @@ strip_trailing_blanks() {
   awk '{ lines[NR] = $0 } /[^[:space:]]/ { last = NR } END { for (i = 1; i <= last; i++) print lines[i] }'
 }
 
-# process_section <CLAUDE.md>: prints the "## Process" section (to the next "## " heading), trailing blanks dropped.
+# process_section <CLAUDE.md>: prints the "## Process" section (to the next "# " or "## " heading), trailing blanks dropped.
 process_section() {
-  awk '/^## /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } inside' "$1" | strip_trailing_blanks
+  awk '/^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } inside' "$1" | strip_trailing_blanks
 }
 
 # without_process <CLAUDE.md>: prints CLAUDE.md with the "## Process" section taken out.
 without_process() {
   local rest
-  rest="$(awk '/^## /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } !inside' "$1")"
+  rest="$(awk '/^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } !inside' "$1")"
   # When the section was the last one, the blank line before it goes too.
   printf '%s\n' "$rest" | strip_trailing_blanks
 }
@@ -75,6 +75,8 @@ remove=()         # paths to delete
 ask=()            # paths changed by hand (CLAUDE.md here means its Process section)
 claude_action=""  # "", "section" (remove the section) or "file" (remove CLAUDE.md, nothing else in it)
 section_edited=0
+version=""        # the Agent Hub version named in AGENT-HUB.md
+declare -A why    # why each non-CLAUDE.md ASK item is asked about
 look() {
   local repo="$1" f section
   remove=("AGENT-HUB.md")
@@ -89,17 +91,33 @@ look() {
     fi
     if only_heading_left "$(without_process "$repo/CLAUDE.md")"; then claude_action="file"; else claude_action="section"; fi
   fi
+  version="$(sed -n 's/^Agent Hub version: \[\([^]]*\)\].*/\1/p' "$repo/AGENT-HUB.md" | head -n 1)"
   for f in "${tag_files[@]}"; do
     [ -f "$repo/$f" ] || continue
-    if cmp -s "$repo/$f" "$hub/devops/template/$f"; then remove+=("$f"); else ask+=("$f"); fi
+    if [ -e "$repo/DEVOPS.md" ]; then
+      # /adopt-devops copies these too, so in a repo with DEVOPS.md they may not be Agent Hub's.
+      ask+=("$f")
+      why["$f"]="it may have come with /adopt-devops (this repo has DEVOPS.md)"
+    elif matches_hub_copy "$repo/$f" "$f"; then
+      remove+=("$f")
+    else
+      ask+=("$f")
+      why["$f"]="it differs from Agent Hub's copy (now and at $version), so it was probably changed by hand"
+    fi
   done
 }
 
+# matches_hub_copy <file> <path>: true when the file is the same as Agent Hub's copy, now or at the repo's version.
+matches_hub_copy() {
+  cmp -s "$1" "$hub/devops/template/$2" && return 0
+  [ -n "$version" ] && git -C "$hub" cat-file -e "$version:devops/template/$2" 2>/dev/null \
+    && cmp -s "$1" <(git -C "$hub" show "$version:devops/template/$2")
+}
+
 plan() {
-  local repo="$1" f version
+  local repo="$1" f
   check_repo "$repo"
   look "$repo"
-  version="$(sed -n 's/^Agent Hub version: \[\([^]]*\)\].*/\1/p' "$repo/AGENT-HUB.md" | head -n 1)"
   echo "Plan to take Agent Hub out of $repo:"
   echo "- Remove AGENT-HUB.md (Agent Hub ${version:-version not found})."
   if [ -n "$claude_action" ] && [ "$section_edited" = 0 ]; then
@@ -117,7 +135,7 @@ plan() {
       echo "- ASK: the \"## Process\" section in CLAUDE.md was changed by hand. It stays unless you say to remove it (--also CLAUDE.md). Your edits (- Agent Hub's text, + yours):"
       diff <(strip_trailing_blanks <"$process_template") <(process_section "$repo/CLAUDE.md") | sed -n 's/^< /    -/p; s/^> /    +/p' || true
     else
-      echo "- ASK: $f was changed by hand. It stays unless you say to remove it (--also $f)."
+      echo "- ASK: $f stays: ${why[$f]}. Say if you want it removed (--also $f)."
     fi
   done
   echo "Version tags and old commits stay. Nothing has changed yet."
@@ -160,6 +178,10 @@ apply() {
 
 unlist() {
   local hub_dir="$1" name="$2" json pm check tmp changed=0
+  if ! command -v jq >/dev/null 2>&1; then
+    echo "jq isn't installed here, and it's needed to edit .github/agent-hub-repos.json. Nothing changed. Install it (on Windows: winget install jqlang.jq) and run this again." >&2
+    exit 1
+  fi
   if ! [[ "$name" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]]; then
     echo "\"$name\" isn't an owner/repo name, like jmysterio/kaizen. Nothing changed." >&2
     exit 2
