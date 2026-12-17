@@ -23,7 +23,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Review ready | 2026-12-16 |
 | Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Review ready | 2026-12-16 |
 | Okufre and Marie interview me first, Marie uses the Vibe coding cheat sheet | Agile build process | docs/requirements/features/interview-first.feature | Review ready | 2026-12-16 |
-| Lessons board: see how the agents learn from their misses | none | docs/requirements/features/lessons-board.feature | Ready to build | 2026-12-16 |
+| Lessons board: see how the agents learn from their misses | none | docs/requirements/features/lessons-board.feature | Review ready | 2026-12-17 |
 | Repeat lessons become automatic checks | none | docs/requirements/features/repeat-lessons-become-checks.feature | Backlog | 2026-12-17 |
 | Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Review ready | 2026-12-16 |
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |

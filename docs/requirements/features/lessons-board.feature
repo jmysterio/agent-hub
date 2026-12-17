@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-16
 # Epic: none
 # Out of scope: live updates straight from GitHub, a web address, paid services or a hosted dashboard, Dan's daily Lessons line (already in the daily-lessons rule change), changing or deleting any lesson
 # Sensitive (DEVOPS.md list): none (one plain script outside .github/, one new page, a README section; no CI, no secrets, no data)
@@ -6,6 +6,20 @@
 # Design first: yes
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Proposed solution: a plain Python script, scripts/lessons-board.py (no Claude, nothing to install, no internet), reads the Lessons section of every rulebook in agents/ and the lessons in guides/playbook.md, and writes docs/lessons-board.md: a flow chart in Mermaid (GitHub draws it for free) and a table with one row per agent. The README shows the same flow chart and links to the board. Justin runs the script when he closes out a release (agents/release-manager.md, job 5), so the board lands with each release.
+# Design: (Marie, 2026-12-17)
+# - Interview: not asked live. The owner was away and asked for all of today's stories to be built; the story already settles the main questions (a GitHub page, read on phone or computer; the main thing is the flow chart, then the table). Feel, liked looks and no-gos fall back to guides/design-taste.md (calm, few elements, one quiet warm accent). Open for the owner to change at review.
+# - README: a new graphic "### 5. Lessons board" after "### 4. Agent map", in the same style as the others: one short line on what it shows, a Mermaid flowchart, then the link "See the lessons board: docs/lessons-board.md".
+# - Chart: flowchart TD (top to bottom), so it reads on a phone without sideways scrolling. Four boxes in order, each with one emoji like the README's other charts:
+#     ⚠️ Something goes wrong<br/>(a check fails, a retry, a rejected pull request, a process miss)
+#     ✍️ The agent writes a lesson<br/>(dated, in its rulebook or the playbook)
+#     ☀️ Dan reads it in the morning post<br/>(and flags repeats)
+#     🗓️ Saturday review<br/>trims the lessons, lasting ones become rules
+#   Plain arrows between them, and one dotted arrow from the review back to the first box labeled "fewer repeats". Only the review box gets the README's warm "me" style (fill #fde68a), since that's where the owner decides; every other box stays plain so GitHub's light or dark theme colors it.
+# - docs/lessons-board.md: a title, one line saying it's built by scripts/lessons-board.py and when (date of the newest lesson, not today's date, so a rerun changes nothing), the same chart, then the table.
+# - Table, in team order (Dan, Okufre, Jesse, Hyma, Marie, Justin): Agent | Role | Lessons | Repeats | Newest lesson. Dates in YYYY-MM-DD. A row with no lessons shows 0 and "none yet".
+# - Repeats stand out with one quiet mark, not color (a GitHub table can't be colored and the taste guide keeps the accent quiet): the agent's name and the Repeats count in bold, with "⟲" after the count. Rows with no repeats stay plain.
+# - Under the table, one line: lessons in the playbook that don't start with an agent's name, counted as "Not signed: N", so nothing is silently dropped.
+# - The branch is Jesse's now.
 # Okufre's calls (guesses, not the owner's): a lesson that repeats an earlier one ends its title with "(repeat)", which is what the board counts, because a script can't judge sameness on its own and Dan already flags repeats in the morning post. Jesse, Hyma and Marie are counted from playbook lessons whose title starts with their name, until they have rulebooks. Asked on a call (2026-12-16) to be its own thing, separate from the one-page agent map.
 
 Feature: Lessons board: see how the agents learn from their misses
