@@ -95,7 +95,7 @@ These six are the only statuses. There is no "In review".
 ## 6. The two loops and the retry cap
 
 - **Loop 1, failed check:** a failure from Hyma, Marie or the release gate goes back to Jesse, who fixes it on the same branch and pull request (`agents/developer.md`, **When a check fails**). The one exception: a red screenshot check on a screen the story is meant to change goes to Marie, who updates the saved screenshot.
-- **Retry cap:** Jesse gets two fixes and counts them on the pull request. If the check fails a third time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
+- **Retry cap:** Jesse gets three fixes and counts them on the pull request (my call, 2026-12-17; it was two). If the check fails a fourth time, the work stops and comes to me with what failed each time. The story becomes a `bug` issue.
 - **Loop 2, I reject:** if I close a pull request with a comment on GitHub, or tell Claude by voice (Claude posts my reason as a comment, word for word), the reason goes to Okufre, who updates the story (`agents/solution-architect.md`, **When I reject a pull request**). If I give no reason, Claude asks me why first.
 
 ## 7. Release and versioning
@@ -125,7 +125,7 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 2. **A signed body:** the body starts with the agent's name and role in bold, for example `**Hyma (QA)**`, says in a sentence or two what's wrong, and links where it was found: the story's `.feature` file, the pull request or the check run.
 3. **In the repo where it was found:** `gh issue create --repo <owner>/<repo> --label <label> --title "<short title>" --body-file <file>`, with the body written to a file first, so quotes and line breaks in it come through as written.
 4. **No label in that repo yet:** `gh` refuses. Open the issue without it, put `Label needed: <label>` on the line under the signature, and tell me, so I make the labels in that repo. Agents never make a label.
-5. **When Justin closes out a release:** a story that came back to me after the two-fix cap, or a rejected pull request that was never reworked, gets a `bug` issue linking the story's `.feature` file (`agents/release-manager.md`, job 5).
+5. **When Justin closes out a release:** a story that came back to me after the three-fix cap, or a rejected pull request that was never reworked, gets a `bug` issue linking the story's `.feature` file (`agents/release-manager.md`, job 5).
 
 ### Signing, labels and what happens next
 
@@ -142,7 +142,7 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 - **Work in progress:** up to three open stories may touch the same file (their `# Files:` lines). From the fourth, Okufre gives each of them a `# Merge after:` line, so they merge one after another in a set order.
 - **No daily cap on stories started** (my call, 2026-12-15): Jesse keeps building Ready to build stories, in order, until the Claude usage limit stops him. He pushes small commits as he goes, each saying what's done and what's next, so a stop partway through leaves the branch pushed, the story In progress, and a note of where he stopped. The next run finishes that story first.
-- **Retry cap:** two failed fixes, then it comes to me (section 6).
+- **Retry cap:** three failed fixes, then it comes to me (section 6).
 - **Waiting on me:** nothing is ever approved for me because I didn't answer. Anything that waits on me (a `needs-approval` pull request, a `needs-decision` issue, a story to approve, work past the retry cap) is flagged again in the brief after one day. After three days with no word from me, the brief lists its story under Backlog and its pull request stays open but out of the build line; I bring it back whenever I like. Nobody edits the story's row for this: the `Backlog` word in `stories.md` is still only set when I ask.
 - **Lessons** (my ask, 2026-12-16: "I just want to make sure we're capturing our daily lessons", so the agents keep improving themselves): an agent writes a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up. It's a dated entry in the **Lessons** section of its own rulebook in `agents/`, with one line for what happened and one for the change. Each rulebook keeps at most 10 lessons. They're pruned at the agent review (section 11). Lessons sit beside decisions: a decision is what I chose, a lesson is what went wrong or what we learned.
 
@@ -157,7 +157,7 @@ Hyma (QA), Jesse (developer), Marie (design) and Justin (release manager) open a
 
 - Approving stories, both from my own ideas and fix stories written from issues (my call, 2026-12-15).
 - Merging anything into `main`: releases, hotfixes, rollbacks, version updates.
-- Work that failed two fixes.
+- Work that failed three fixes.
 - The reason when I reject a pull request.
 - Issues marked `needs-decision`.
 - Visual and sensitive changes into the release branch (labeled `needs-approval` plus `visual-change` or `sensitive-change`), after they pass every check.

@@ -97,12 +97,12 @@ an_agent_opens_a_labeled_issue() {
 
 unresolved_story_becomes_a_bug() {
   local bad=0
-  check "Justin's close-out: a story past the two-fix cap gets a bug issue linking its .feature file" \
-    in_section "$justin" "## Jobs" "Close out the stories" "two-fix cap" '`bug` issue' ".feature" || bad=1
+  check "Justin's close-out: a story past the three-fix cap gets a bug issue linking its .feature file" \
+    in_section "$justin" "## Jobs" "Close out the stories" "three-fix cap" '`bug` issue' ".feature" || bad=1
   check "the same for a rejected pull request never reworked" \
     in_section "$justin" "## Jobs" "Close out the stories" "rejected" "never reworked" '`bug` issue' || bad=1
   check "section 9 says the same" \
-    in_section "$process" "$filing" "Justin" "closes out a release" "two-fix cap" "never reworked" '`bug`' || bad=1
+    in_section "$process" "$filing" "Justin" "closes out a release" "three-fix cap" "never reworked" '`bug`' || bad=1
   echo "    MANUAL: leave a test story stuck past the cap, have Justin close out the release -> a bug issue linking its .feature file."
   return "$bad"
 }

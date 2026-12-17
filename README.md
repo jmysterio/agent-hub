@@ -103,7 +103,7 @@ flowchart TD
   MA --> JM
   JM --> REL["⏸ I merge the release pull request into main"]
   REL --> DONE(["✅ <b>Done</b>"])
-  J -. "after 2 failed fixes" .-> CAP["⏸ comes to me<br/>and becomes a bug issue"]
+  J -. "after 3 failed fixes" .-> CAP["⏸ comes to me<br/>and becomes a bug issue"]
   PR -. "⏸ I reject it, with a reason" .-> O
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111

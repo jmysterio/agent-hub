@@ -20,8 +20,8 @@ Feature: Build loops, retry cap and hotfixes
     Then Jesse (developer) gets the failure and fixes it on the same feature branch
 
   Scenario: Retry cap
-    Given Jesse (developer) has made two fixes and the check still fails
-    When it fails a third time
+    Given Jesse (developer) has made three fixes and the check still fails
+    When it fails a fourth time
     Then the work stops and comes to me with what failed each time
 
   Scenario: Loop 2, I reject a pull request on GitHub
@@ -73,7 +73,7 @@ Feature: Build loops, retry cap and hotfixes
     Then it lists each urgent item first, with its project and where it stands
 
 # Test script
-# 1-2. Manual: on a test branch, make a check fail three times -> expect two fixes, then a message to me listing each failure.
+# 1-2. Manual: on a test branch, make a check fail four times -> expect three fixes, then a message to me listing each failure.
 # 3-5. Manual: close a test PR with a comment; reject one by voice; reject one with no reason
 #      -> expect Okufre to get the reason, a PR comment with my words, and a question asking why.
 # 6. Manual: walk a test story through start, PR and release -> expect the three row words in order.
