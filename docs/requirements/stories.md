@@ -14,7 +14,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Merge commits only | Release gate | docs/requirements/features/merge-commits-only.feature | Done | 2026-12-16 |
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | Done | 2026-12-16 |
 | Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
-| The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Ready to build | 2026-12-16 |
+| The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Review ready | 2026-12-17 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
 | Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Review ready | 2026-12-16 |
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Review ready | 2026-12-16 |
