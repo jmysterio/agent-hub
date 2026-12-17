@@ -1,4 +1,4 @@
-# Status: backlog
+# Status: approved 2026-12-16
 # Epic: Agent Hub in every repo (story 3 of 5)
 # Visual: no (Agent Hub has no screens)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
