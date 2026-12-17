@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Tests for the story docs/requirements/features/gate-rerun.feature
+# (re-run the gate on the pull request itself).
+# Scenarios 2 and 3 read the repo's files. Scenario 1 reads a real pull request on GitHub
+# (needs `gh` signed in): pass its number as the first argument, or GATE_RERUN_PR.
+# Run from the repo root: bash tests/gate-rerun.sh [pr-number]
+set -u
+
+pr="${1:-${GATE_RERUN_PR:-}}"
+repo="${GATE_RERUN_REPO:-jmysterio/agent-hub}"
+failed=0
+
+result() {
+  case "$2" in
+    0) echo "PASS: $1" ;;
+    2) echo "NOT VERIFIED: $1"; failed=1 ;;
+    *) echo "FAIL: $1"; failed=1 ;;
+  esac
+}
+
+# Job 7 of Justin's rulebook (one long line starting "7. ").
+job7() { grep -m1 -E '^7\. \*\*Merge checked feature pull requests' agents/release-manager.md; }
+
+# The gate's "not merged" comment line in the script.
+not_merged_line() { grep -m1 -F 'post_comment "Release gate: not merged. Checked commit $sha."' devops/template/.github/scripts/release-gate.sh; }
+
+second_look_after_hymas_report() {
+  # A real PR whose own Release gate run was re-run after a comment: its run shows a second attempt,
+  # it finished, and no Release gate check on the PR's newest commit is cancelled.
+  if [ -z "$pr" ]; then echo "    NOT VERIFIED: give a pull request number (bash tests/gate-rerun.sh <pr>)"; return 2; fi
+  if ! command -v gh >/dev/null || ! command -v jq >/dev/null; then echo "    NOT VERIFIED: needs gh and jq"; return 2; fi
+  local sha runs checks bad=0
+  sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || { echo "    NOT VERIFIED: can't read PR $pr"; return 2; }
+  runs="$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=100" --jq '[.workflow_runs[] | select(.name=="Release gate")]')"
+  checks="$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.name=="Release gate")]')"
+  echo "    PR $pr, commit ${sha:0:7}: $(jq length <<<"$runs") gate run(s), attempts $(jq -r '[.[].run_attempt] | map(tostring) | join(",")' <<<"$runs")"
+  if [ "$(jq '[.[] | select(.event=="pull_request" and .run_attempt > 1)] | length' <<<"$runs")" = 0 ]; then
+    echo "    the PR's own gate run (event pull_request) was never run again"; bad=1
+  fi
+  if [ "$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")" != 0 ]; then
+    echo "    NOT VERIFIED: a gate run is still going; run again when it finishes"; return 2
+  fi
+  if [ "$(jq '[.[] | select(.conclusion=="cancelled")] | length' <<<"$checks")" != 0 ]; then
+    echo "    a Release gate check on the PR shows as cancelled"; bad=1
+  fi
+  return "$bad"
+}
+
+rulebook_says_how() {
+  local line bad=0
+  line="$(job7)"
+  [ -n "$line" ] || { echo "    no job 7 in agents/release-manager.md"; return 1; }
+  [[ "$line" == *"re-run the pull request's own **Release gate** run"* ]] \
+    || { echo "    job 7 doesn't say to re-run the pull request's own Release gate run"; bad=1; }
+  [[ "$line" == *"Re-run all jobs"* ]] \
+    || { echo "    job 7 doesn't say Re-run all jobs (re-run failed jobs does nothing: the gate's run ends green)"; bad=1; }
+  [[ "$line" == *"actions/workflows/release-gate.yml/dispatches"* ]] \
+    && { echo "    job 7 still tells Justin to start a new run by hand (dispatch)"; bad=1; }
+  return "$bad"
+}
+
+the_gates_comment_says_how() {
+  local line bad=0
+  line="$(not_merged_line)"
+  [ -n "$line" ] || { echo "    no \"not merged\" comment line in release-gate.sh"; return 1; }
+  [[ "$line" == *"re-run this PR's own **Release gate** check"* ]] \
+    || { echo "    the comment doesn't say to re-run this PR's own Release gate check"; bad=1; }
+  [[ "$line" == *"Re-run all jobs"* ]] \
+    || { echo "    the comment doesn't say Re-run all jobs"; bad=1; }
+  [[ "$line" == *"re-run the **Release gate** workflow for this PR"* ]] \
+    && { echo "    the comment still says to re-run the workflow (a new run)"; bad=1; }
+  return "$bad"
+}
+
+for scenario in \
+  second_look_after_hymas_report \
+  rulebook_says_how \
+  the_gates_comment_says_how
+do
+  "$scenario"
+  result "$scenario" "$?"
+done
+
+exit "$failed"
