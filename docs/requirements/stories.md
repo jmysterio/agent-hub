@@ -19,7 +19,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Review ready | 2026-12-16 |
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Review ready | 2026-12-16 |
 | Process diagram in the README | Agile build process | docs/requirements/features/process-diagram.feature | Done | 2026-12-15 |
-| Agent Hub first in my priorities | none | docs/requirements/features/agent-hub-first.feature | Ready to build | 2026-12-16 |
+| Agent Hub first in my priorities | none | docs/requirements/features/agent-hub-first.feature | In progress | 2026-12-17 |
 | Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Review ready | 2026-12-16 |
 | Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Review ready | 2026-12-16 |
 | Okufre and Marie interview me first, Marie uses the Vibe coding cheat sheet | Agile build process | docs/requirements/features/interview-first.feature | Review ready | 2026-12-16 |

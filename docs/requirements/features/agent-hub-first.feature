@@ -1,5 +1,5 @@
 # From issue: #69
-# Status: draft
+# Status: approved 2026-12-16
 # Epic: none
 # Out of scope: deciding when Agent Hub counts as a stable build (the owner says when to move it down); any other change to the order
 # Sensitive (DEVOPS.md list): none (one line in priorities.md, the owner's own file, which the owner approves by merging)
