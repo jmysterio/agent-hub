@@ -26,6 +26,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Lessons board: see how the agents learn from their misses | none | docs/requirements/features/lessons-board.feature | Ready to build | 2026-12-16 |
 | Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Review ready | 2026-12-16 |
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |
+| Every lesson says why it happened and links the proof | none | docs/requirements/features/lesson-root-cause-link.feature | Backlog | 2026-12-17 |
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
 | Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Ready to build | 2026-12-16 |
