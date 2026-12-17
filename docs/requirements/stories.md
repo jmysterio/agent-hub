@@ -18,27 +18,27 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Release notes after the merge | Release gate | docs/requirements/features/release-notes-after-merge.feature | Done | 2026-12-16 |
 | A monthly fire drill with a planted failure | none | docs/requirements/features/fire-drill.feature | Backlog | 2026-12-17 |
 | Developer agent (Jesse) | Agile build process | docs/requirements/features/developer-agent.feature | Review ready | 2026-12-16 |
-| The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Review ready | 2026-12-17 |
+| The agent name line is the rule | Agile build process | docs/requirements/features/agent-name-line.feature | Done | 2026-12-17 |
 | QA agent (Hyma) | Agile build process | docs/requirements/features/qa-agent.feature | Review ready | 2026-12-16 |
 | Design agent (Marie) | Agile build process | docs/requirements/features/design-agent.feature | Review ready | 2026-12-16 |
 | Tests can't be quietly loosened | Release gate | docs/requirements/features/protect-tests.feature | Backlog | 2026-12-17 |
 | Build loops, retry cap and hotfixes | Agile build process | docs/requirements/features/build-loops.feature | Review ready | 2026-12-16 |
 | Process diagram in the README | Agile build process | docs/requirements/features/process-diagram.feature | Done | 2026-12-15 |
-| Agent Hub first in my priorities | none | docs/requirements/features/agent-hub-first.feature | Review ready | 2026-12-17 |
+| Agent Hub first in my priorities | none | docs/requirements/features/agent-hub-first.feature | Done | 2026-12-17 |
 | Adopt Agent Hub, with versions | Agile build process | docs/requirements/features/adopt-agent-hub.feature | Review ready | 2026-12-16 |
 | Agents file labeled GitHub issues, Okufre turns them into stories | Agile build process | docs/requirements/features/agent-issues.feature | Review ready | 2026-12-16 |
 | Okufre and Marie interview me first, Marie uses the Vibe coding cheat sheet | Agile build process | docs/requirements/features/interview-first.feature | Review ready | 2026-12-16 |
-| Lessons board: see how the agents learn from their misses | none | docs/requirements/features/lessons-board.feature | Review ready | 2026-12-17 |
+| Lessons board: see how the agents learn from their misses | none | docs/requirements/features/lessons-board.feature | Done | 2026-12-17 |
 | Repeat lessons become automatic checks | none | docs/requirements/features/repeat-lessons-become-checks.feature | Backlog | 2026-12-17 |
 | Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Review ready | 2026-12-16 |
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |
 | Every lesson says why it happened and links the proof | none | docs/requirements/features/lesson-root-cause-link.feature | Backlog | 2026-12-17 |
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
-| Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Review ready | 2026-12-17 |
+| Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Done | 2026-12-17 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Review ready | 2026-12-16 |
 | Test stories say whether to keep or throw away their changes | none | docs/requirements/features/test-keep-throwaway.feature | Backlog | 2026-12-17 |
-| One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Review ready | 2026-12-17 |
+| One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Done | 2026-12-17 |
 | Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Backlog | 2026-12-16 |
 | Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Backlog | 2026-12-16 |
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
