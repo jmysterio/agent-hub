@@ -7,6 +7,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | Done | 2026-12-16 |
 | CI runs on feature PRs before the merge | Release gate | docs/requirements/features/ci-on-feature-prs.feature | Done | 2026-12-16 |
 | No CI, no auto-merge | Release gate | docs/requirements/features/no-ci-no-auto-merge.feature | Done | 2026-12-16 |
+| Practice stories rerun when a rulebook changes | none | docs/requirements/features/practice-stories.feature | Backlog | 2026-12-17 |
 | Proof of reviews | Release gate | docs/requirements/features/proof-of-reviews.feature | Done | 2026-12-16 |
 | Screenshot checks on visual PRs | Release gate | docs/requirements/features/screenshot-checks.feature | Done | 2026-12-16 |
 | Current with the release branch | Release gate | docs/requirements/features/current-with-release.feature | Done | 2026-12-16 |
