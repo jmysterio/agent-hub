@@ -45,6 +45,8 @@ jobs:
 
       - name: Adopt Agent Hub tests
         run: bash tests/adopt-agent-hub.sh
+      - name: Uninstall Agent Hub tests
+        run: bash tests/uninstall-agent-hub.sh
       - name: Board sync tests
         run: python3 .github/scripts/test-board-sync.py
 

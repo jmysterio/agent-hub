@@ -59,6 +59,7 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 - `/ponytail-audit` at each phase end. Kaizen's two audits each found two real bugs the tests missed.
 - Side sessions open the PR and report back. Claude merges a feature PR into a release branch only when the owner asks. A release PR into `main` is always the owner's to merge.
 - Merging two PRs back to back cancels the first deploy run. Check that the last run passed.
+- **Workaround first:** before handing the owner a manual step (a setting, a secret, a script to run, a click on GitHub), look for a way to automate it or avoid it. Only steps that truly need the owner reach them, each with one line on why it can't be automated (`AGILE-PROCESS.md`, section 12).
 
 ## Lessons (newest first)
 
