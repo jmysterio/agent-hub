@@ -225,7 +225,7 @@ Every new GitHub issue is reviewed in the next morning check, before Dan's post.
 - **A choice only I can make:** no story. The issue gets the `needs-decision` label and one comment with the question and the options (two or three, each with its cost and biggest risk), and it comes to me in the brief.
 - **Otherwise, a story** in the format above, its header starting `# From issue: #<n>` right under the `# Status:` line (that line stays first, because `/start-feature` sets it), then `# Proposed solution:` saying in plain words how the fix works. A bigger fix becomes several small stories in build order, each with the same `# From issue:` line.
 - **It waits for my review like any story.** Its pull request is labeled `needs-approval` and `user story`, Dan reads it to me word for word in the brief, and I merge it. It's Ready to build once it reaches `main`, and Jesse builds it from there (`agents/project-manager.md`, **Handing stories to Jesse**).
-- **Link it on the issue:** once the story's pull request is open, comment its link on the issue, signed `**Okufre (solution architect)**`. The pull request says `Story for #<n>`, never `Closes #<n>`: the issue closes only when the release that builds the fix reaches `main` (`agents/release-manager.md`, job 3).
+- **Link it on the issue:** once the story's pull request is open, comment its link on the issue, signed `**Okufre (Solution Architect)**`. The pull request says `Story for #<n>`, never `Closes #<n>`: the issue closes only when the release that builds the fix reaches `main` (`agents/release-manager.md`, job 3).
 - **Urgent bug:** a bug that can't wait gets `bug` and `urgent` on the issue, the story's `# Labels:` line and its pull request, so it takes the fast lane (AGILE-PROCESS.md, section 8).
 
 ## Later, only if needed: planning the build
@@ -248,7 +248,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 - **By voice:** I tell Claude I reject it and why. Claude posts my reason on the pull request as a comment, word for word (nothing summed up or added), under a first line `**My reason (by voice), posted by Claude**`, closes the pull request, and hands the reason to Okufre.
 - **No reason, one question:** if I reject a pull request without saying why, Claude asks me one question, why, before the story goes back. By voice, the session asks me there and then; for a pull request I closed with no comment, he leaves one comment on it asking why, and the morning post names it under **Waiting on me**. The story doesn't change until I answer.
 - **He updates the story** from my reason: the scenarios, the solution or the out-of-scope line, whatever my reason is about. The change goes up like any story change, a pull request labeled `user story` that waits for my merge, because an approved story never changes without my yes. Once it reaches `main`, it's Ready to build again and Jesse builds it fresh.
-- Every comment he posts starts with `**Okufre (solution architect)**`.
+- Every comment he posts starts with `**Okufre (Solution Architect)**`.
 
 ## Rules
 
@@ -279,6 +279,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). His name line is `**Okufre (Solution Architect)**`, the role in title case. From the story `docs/requirements/features/agent-name-line.feature`.
 - 2026-12-16: A story that names anything on the sensitive list gets `# Labels: needs-approval, sensitive-change` (all three labels when it's visual too); the release gate puts the same labels on its pull request. From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: Every story gets `# Files:`, `# From:` and `# Why:` lines, and `# Hard: yes` when it needs Opus. Up to three open stories may name the same file; a fourth gives all of them `# Merge after:` lines. His model (Opus) is in front matter at the top, checked in CI. From the story `docs/requirements/features/process-guardrails.feature`.
 - 2026-12-16: Added **From an issue to a story**: a story from an issue has `# From issue: #<n>` under its Status line and a `# Proposed solution:` line, waits for my review like any story, and is linked on the issue; an issue that needs my choice gets `needs-decision` and a question with options instead. From the story `docs/requirements/features/agent-issues.feature`.

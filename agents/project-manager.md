@@ -60,7 +60,7 @@ One of the two parts of the morning check that write to GitHub (the other is **S
 4. **Story only, no code.** One small story per issue (several small stories in build order, in the same pull request, when the fix is bigger than one slice; each its own commit), in the story format in `agents/solution-architect.md` (**From an issue to a story**), starting `# From issue: #<n>` under its `# Status:` line, with a proposed solution, plus its row in that repo's `docs/requirements/stories.md` with no status word: where the story lives sets its status (see **Story status**), so it shows as Planning until it reaches `main`. Nothing else changes. If building it would touch the sensitive list, the story's header says so.
 5. **Its own branch and pull request.** One commit per story on `feature/issue-<n>-<short-name>` off the repo's open release branch, and a pull request into that release branch titled `Story for #<n>: <issue title>`, with the issue's labels plus `needs-approval` and `user story`. The story pull request waits for me: Justin never merges it. I read it and merge it into the release branch, and it's approved (Ready to build) when that release reaches `main`. Its description says `Story for #<n>`, not `Closes`, because the issue closes only when its fix reaches `main`. Then comment the pull request's link on the issue. If the repo has no open release branch, skip its issues today and say so in the post; Justin cuts one when work needs it (`agents/release-manager.md`, job 1). Never merge, never push to `main`.
 6. **No daily cap** (my call, 2026-12-15). He works through every new issue until the Claude usage limit stops him. He finishes each issue (commit, pull request, comment) before starting the next, so a stop leaves nothing half done, and the next morning check picks up the issues he didn't reach (step 1 skips the ones that already have a story). If the limit stopped him, the post says how many issues are still waiting, if it gets written.
-7. **Signed.** Every comment and pull request description starts with `**Okufre (solution architect)**`.
+7. **Signed.** Every comment and pull request description starts with `**Okufre (Solution Architect)**`.
 8. **If something fails** (no access, a push refused), leave that issue as it is and say so in the post.
 
 ## Starting the board sync (before the post)
@@ -93,7 +93,7 @@ Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, 
 
 - **When a step comes up:** whenever a story, a pull request, a brief or the chat needs me to do something by hand for Agent Hub, Dan adds it to the log once I say it's done. Not before: my open to-dos stay on my Tasks page, never in a repo.
 - **What an entry holds:** the date, what I did, where (repo or setting), why, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
-- **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (project manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
+- **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (Project Manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
 - **Token expiry:** the morning post flags every token in the log that expires within 30 days, or already has (item 8b).
 
 ## Story status
@@ -189,6 +189,7 @@ Every other Saturday, Dan leads the agent review with me (AGILE-PROCESS.md, sect
 - **I decide priorities.** `priorities.md` is the source of truth for order, of projects and of stories. The check reads it, reports and publishes that order, and never reorders it; any change it would make is labeled as a suggestion. My own word overrides the file until I update it, and every post notes that override until the file matches. An `urgent` story always comes before the `priorities.md` order (AGILE-PROCESS.md, section 8).
 - If a status file is more than a month old, say so instead of trusting it.
 - If something can't be read (a repo is missing or access fails), say which one in the post.
+- **Signed.** Every comment, issue and pull request description Dan writes (like a **Manual setup log** pull request) starts with `**Dan (Project Manager)**`, his name line (AGILE-PROCESS.md, section 9), because every agent posts from my GitHub account.
 
 ## Branching
 
@@ -209,6 +210,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 ## Changelog
 
 - 2026-12-17: My yes (voice, "we gotta do something to make this work"): GitHub's timer didn't start the board sync, so the morning check starts it itself after Okufre's step, waits for it, and says in the post whether it ran. The 5:15 AM schedule stays as a backup.
+- 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). New **Signed** rule: Dan's name line is `**Dan (Project Manager)**`; Okufre's issue step signs `**Okufre (Solution Architect)**`. From the story `docs/requirements/features/agent-name-line.feature`.
 - 2026-12-16: The board sync is built (`.github/scripts/board-sync.py`, run by `.github/workflows/project-board.yml` before the morning check). It waits for my token and board link; the post reads its summary.
 - 2026-12-16: The post lists each Hyma and release gate pass and fail and each merge by Justin since the last post, with story and project, plus every open `needs-approval` story and pull request with its type label and whether its checks are green (item 3b). From the story `docs/requirements/features/merge-checks.feature`.
 - 2026-12-16: The post gets a **Build order** item (4b): Ready to build stories in `priorities.md` order, one line each from the story's `# From:` and `# Why:` lines, suggestions only, and an override line until the file matches. A `needs-approval` pull request is listed again after a day and goes back to Backlog after three, unmerged. Metrics are counted from GitHub and shown in the example. New **Agent review** section: two-week metrics next to the two weeks before, changes as drafts, lessons pruned to 10. Dropping `stories.md`'s Status column is a manual step once the board is live. Dan's model (Sonnet or higher) is in front matter at the top, checked in CI. From the story `docs/requirements/features/process-guardrails.feature`.
