@@ -2,8 +2,8 @@
 # Tests for the story docs/requirements/features/agent-hub-first.feature
 # (Agent Hub first in my priorities, until it's a stable build).
 # Each test reads the numbered list in priorities.md. The date is checked against git history (needs a full clone).
-# The morning post itself can only be seen after the change reaches main, so its test checks the rules that make
-# Dan's post lead with item 1 of priorities.md, and the real post stays a MANUAL look for the owner.
+# The morning-post scenario checks Dan's rules on this branch (Okufre's rewrite, 2026-12-17): the real post only
+# exists after main, so it isn't part of these tests.
 # Run from the repo root: bash tests/agent-hub-first.sh
 set -u
 
@@ -60,7 +60,7 @@ the_date_shows_the_change() {
   fi
 }
 
-the_morning_brief_leads_with_agent_hub() {
+dans_rules_put_agent_hub_first() {
   # Dan's post lists one line per project in priorities.md order, and Agent Hub is in his project table,
   # so with Agent Hub as item 1 it is the first project line.
   local bad=0 pm="agents/project-manager.md"
@@ -71,7 +71,6 @@ the_morning_brief_leads_with_agent_hub() {
   grep -qE '^\| Agent Hub \| `jmysterio/agent-hub`' "$pm" \
     || { echo "    Agent Hub isn't in Dan's project table, so the post wouldn't list it"; bad=1; }
   [[ "$(item 1)" == "1. **Agent Hub**"* ]] || { echo "    item 1 of priorities.md isn't Agent Hub"; bad=1; }
-  [ "$bad" -eq 0 ] && echo "    MANUAL (owner, after main): the next morning post names Agent Hub first in the one-line-per-project part."
   return "$bad"
 }
 
@@ -79,7 +78,7 @@ for scenario in \
   agent_hub_is_first \
   the_rest_keep_their_order \
   the_date_shows_the_change \
-  the_morning_brief_leads_with_agent_hub
+  dans_rules_put_agent_hub_first
 do
   "$scenario"
   result "$scenario" "$?"
