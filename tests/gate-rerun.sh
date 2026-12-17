@@ -25,17 +25,23 @@ job7() { grep -m1 -E '^7\. \*\*Merge checked feature pull requests' agents/relea
 not_merged_line() { grep -m1 -F 'post_comment "Release gate: not merged. Checked commit $sha."' devops/template/.github/scripts/release-gate.sh; }
 
 second_look_after_hymas_report() {
-  # A real PR whose own Release gate run was re-run after a comment: its run shows a second attempt,
-  # it finished, and no Release gate check on the PR's newest commit is cancelled.
+  # A real PR whose own Release gate run was re-run after Hyma's report: its run shows a later attempt
+  # started after her newest report, it finished, and no Release gate check on the PR's newest commit is cancelled.
   if [ -z "$pr" ]; then echo "    NOT VERIFIED: give a pull request number (bash tests/gate-rerun.sh <pr>)"; return 2; fi
   if ! command -v gh >/dev/null || ! command -v jq >/dev/null; then echo "    NOT VERIFIED: needs gh and jq"; return 2; fi
-  local sha runs checks bad=0
+  local sha runs checks qa bad=0
   sha="$(gh api "repos/$repo/pulls/$pr" --jq .head.sha 2>/dev/null)" || { echo "    NOT VERIFIED: can't read PR $pr"; return 2; }
-  runs="$(gh api "repos/$repo/actions/runs?head_sha=$sha&per_page=100" --jq '[.workflow_runs[] | select(.name=="Release gate")]')"
-  checks="$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.name=="Release gate")]')"
+  runs="$(gh api "repos/$repo/actions/workflows/release-gate.yml/runs?head_sha=$sha&per_page=100" --jq '.workflow_runs' 2>/dev/null)" \
+    || { echo "    NOT VERIFIED: can't read the gate runs"; return 2; }
+  checks="$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '[.check_runs[] | select(.name=="Release gate")]' 2>/dev/null)" \
+    || { echo "    NOT VERIFIED: can't read the checks"; return 2; }
+  # Hyma's newest report on the PR (a comment with a "QA result:" line).
+  qa="$(gh api "repos/$repo/issues/$pr/comments?per_page=100" --jq '[.[] | select(.body | test("(^|\\n)QA result: "))] | last | .created_at // ""' 2>/dev/null)" \
+    || { echo "    NOT VERIFIED: can't read the comments"; return 2; }
+  if [ -z "$qa" ]; then echo "    NOT VERIFIED: PR $pr has no report from Hyma yet"; return 2; fi
   echo "    PR $pr, commit ${sha:0:7}: $(jq length <<<"$runs") gate run(s), attempts $(jq -r '[.[].run_attempt] | map(tostring) | join(",")' <<<"$runs")"
-  if [ "$(jq '[.[] | select(.event=="pull_request" and .run_attempt > 1)] | length' <<<"$runs")" = 0 ]; then
-    echo "    the PR's own gate run (event pull_request) was never run again"; bad=1
+  if [ "$(jq --arg qa "$qa" '[.[] | select(.event=="pull_request" and .run_attempt > 1 and .run_started_at > $qa)] | length' <<<"$runs")" = 0 ]; then
+    echo "    the PR's own gate run (event pull_request) wasn't run again after Hyma's report ($qa)"; bad=1
   fi
   if [ "$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")" != 0 ]; then
     echo "    NOT VERIFIED: a gate run is still going; run again when it finishes"; return 2
@@ -54,6 +60,10 @@ rulebook_says_how() {
     || { echo "    job 7 doesn't say to re-run the pull request's own Release gate run"; bad=1; }
   [[ "$line" == *"Re-run all jobs"* ]] \
     || { echo "    job 7 doesn't say Re-run all jobs (re-run failed jobs does nothing: the gate's run ends green)"; bad=1; }
+  [[ "$line" == *"actions/workflows/release-gate.yml/runs?head_sha="*"event=pull_request"* ]] \
+    || { echo "    job 7 doesn't say how to find the gate's own pull_request run (not another workflow's)"; bad=1; }
+  [[ "$line" == *"wait for it to finish first"* ]] \
+    || { echo "    job 7 doesn't say to wait while the gate's run is still going"; bad=1; }
   [[ "$line" == *"actions/workflows/release-gate.yml/dispatches"* ]] \
     && { echo "    job 7 still tells Justin to start a new run by hand (dispatch)"; bad=1; }
   return "$bad"
