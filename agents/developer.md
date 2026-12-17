@@ -78,6 +78,14 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 Add a dated entry when a build goes wrong or I change how I want it.
 
+### 2026-12-17: Hyma failed PR 135 because the release branch moved during her check
+- **What happened:** I caught PR 135 up with the release branch, but another story merged into it while Hyma checked. The PR clashed again, so the required checks never ran on the new commit and she failed it.
+- **Change:** right before I ask Hyma, I look at the PR's mergeable state on GitHub. If it says it clashes or is behind, I catch it up first.
+
+### 2026-12-17: The release gate held PR 134 because its description didn't link the story
+- **What happened:** the lessons board PR passed Hyma and every check, but the gate said "not merged": the PR description named the story in words and never linked its `.feature` file.
+- **Change:** every PR description links its story file (`docs/requirements/features/<story>.feature`) before I ask Hyma to check it.
+
 ### 2026-12-17: The TEST retry cap story hit the cap, as planned
 - **What happened:** the TEST story in PR 112 failed the Rulebook check on the first build and after both fixes, because it required a link to a page it also forbade. I stopped at two fixes, posted "Retry cap reached" and opened issue 118.
 - **Change:** when a story asks for two things that can't both be true, say so on the pull request before the first fix, instead of spending both fixes on it.
