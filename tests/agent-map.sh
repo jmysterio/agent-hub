@@ -21,7 +21,13 @@ result() {
 
 team=(Okufre Jesse Hyma Marie Justin Dan)
 path=("An issue" "Okufre writes the story" "Jesse builds it" "Hyma checks it" \
-  "Justin merges it into the release branch" "You sign off on main")
+  "Justin merges it into the release branch" "I sign off on main")
+
+# Print field k (1-based, tab-separated) of the first line whose field 2 is name n.
+# awk keeps empty fields in place, which `read` with IFS=tab doesn't.
+field() { awk -F'\t' -v n="$1" -v k="$2" '$2 == n { print $k; exit }'; }
+# The same, keyed on field 1 (the team table's lines).
+tfield() { awk -F'\t' -v n="$1" -v k="$2" '$1 == n { print $k; exit }'; }
 
 # Reads the page and prints tab-separated lines:
 #   card <agent> <name> <role> <job> <model>
@@ -43,7 +49,11 @@ class Page(HTMLParser):
         self.step = None
         self.out = []
 
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
     def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return  # no end tag, so it never goes on the stack
         a = dict(attrs)
         classes = (a.get("class") or "").split()
         self.stack.append((tag, classes))
@@ -117,15 +127,26 @@ six_agent_cards() {
   cards="$(read_page | grep '^card' || true)"
   [ "$(printf '%s\n' "$cards" | grep -c '^card')" -eq 6 ] || { echo "    expected 6 cards, found $(printf '%s\n' "$cards" | grep -c '^card')"; bad=1; }
   for name in "${team[@]}"; do
-    IFS=$'\t' read -r _ agent shown role job model < <(printf '%s\n' "$cards" | awk -F'\t' -v n="$name" '$2 == n' | head -1)
+    agent="$(printf '%s\n' "$cards" | field "$name" 2)"
+    shown="$(printf '%s\n' "$cards" | field "$name" 3)"
+    role="$(printf '%s\n' "$cards" | field "$name" 4)"
+    job="$(printf '%s\n' "$cards" | field "$name" 5)"
+    model="$(printf '%s\n' "$cards" | field "$name" 6)"
     [ "${agent:-}" = "$name" ] || { echo "    no card for $name"; bad=1; continue; }
     [ "$shown" = "$name" ] || { echo "    $name's card shows the name \"$shown\""; bad=1; }
     [ -n "$job" ] || { echo "    $name's card has no job line"; bad=1; }
     [ -n "$model" ] || { echo "    $name's card has no model"; bad=1; }
     [ -n "$role" ] || { echo "    $name's card has no role"; bad=1; }
   done
-  # One line each: no line breaks inside a card's job or model.
-  grep -qiE 'class="(job|model)"[^>]*>[^<]*<br' "$page" && { echo "    a job or model line is split with <br>"; bad=1; }
+  # One line each: no line break anywhere inside a card's job or model.
+  python3 -I - "$page" <<'PY' || bad=1
+import re, sys
+html = open(sys.argv[1], encoding="utf-8").read()
+for m in re.finditer(r'<p class="(job|model)">(.*?)</p>', html, re.S):
+    if re.search(r"<br", m.group(2), re.I):
+        print("    a " + m.group(1) + " line is split with <br>")
+        sys.exit(1)
+PY
   return "$bad"
 }
 
@@ -136,8 +157,10 @@ card_details_match_the_rulebook() {
   cards="$(read_page | grep '^card' || true)"
   [ "$(printf '%s\n' "$rows" | grep -c .)" -eq 6 ] || { echo "    the team table doesn't have six rows"; bad=1; }
   for name in "${team[@]}"; do
-    IFS=$'\t' read -r _ want_job want_model < <(printf '%s\n' "$rows" | awk -F'\t' -v n="$name" '$1 == n' | head -1)
-    IFS=$'\t' read -r _ _ _ _ got_job got_model < <(printf '%s\n' "$cards" | awk -F'\t' -v n="$name" '$2 == n' | head -1)
+    want_job="$(printf '%s\n' "$rows" | tfield "$name" 2)"
+    want_model="$(printf '%s\n' "$rows" | tfield "$name" 3)"
+    got_job="$(printf '%s\n' "$cards" | field "$name" 5)"
+    got_model="$(printf '%s\n' "$cards" | field "$name" 6)"
     [ "${got_job:-}" = "${want_job:-}" ] || { printf '    %s job differs\n      card:  %s\n      table: %s\n' "$name" "${got_job:-}" "${want_job:-}"; bad=1; }
     [ "${got_model:-}" = "${want_model:-}" ] || { printf '    %s model differs\n      card:  %s\n      table: %s\n' "$name" "${got_model:-}" "${want_model:-}"; bad=1; }
   done
