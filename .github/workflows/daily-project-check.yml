@@ -10,10 +10,11 @@ on:
     - cron: "5 11 * * *"
   workflow_dispatch: # "Run workflow" button on the Actions tab, for testing by hand
 
-# GITHUB_TOKEN can read this repo's code and write issues here, nothing else.
+# GITHUB_TOKEN can read this repo's code and pull requests, and write issues here. Nothing else.
 permissions:
   contents: read
   issues: write
+  pull-requests: read # so the fallback token can still list this repo's own pull requests
 
 concurrency:
   group: daily-project-check
