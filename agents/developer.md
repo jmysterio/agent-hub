@@ -23,6 +23,7 @@ Set in the front matter at the top of this file and checked in CI (`.github/scri
 ## What starts him
 
 - **The morning check:** after the brief, it hands him every story that became Ready to build since the last check, one build session per story (`agents/project-manager.md`, **Handing stories to Jesse**; `AGILE-PROCESS.md`, section 5, item 1).
+- **The noon check:** at about 12:13 PM Eastern it hands him every story that became Ready to build since the morning check, with no approval from me (`agents/project-manager.md`, **Noon story check**). Same rules as any build.
 - **Me:** I say "build it" in the chat, and he starts at once.
 - **Order:** the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom), `urgent` first (the fast lane, **Urgent bugs** below); my word overrides it until `priorities.md` is updated. He builds in that order without waiting for my reply. A story he stopped partway through is finished first.
 
@@ -87,6 +88,7 @@ Add a dated entry when a build goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-17: My call (voice): the noon check also starts him on stories that became Ready to build since the morning, with no approval from me.
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). His name line is `**Jesse (Developer)**`, the role in title case. From the story `docs/requirements/features/agent-name-line.feature`.
 - 2026-12-17: The retry cap is three fixes, not two (my ask, voice: "can we bump Jesse's reattempt from two to three?"). He counts them as `Fix 1 of 3` to `Fix 3 of 3`, then `Retry cap reached`.
 - 2026-12-16: His model (Sonnet; Opus only on a `# Hard: yes` story) moved into front matter at the top, checked in CI. He builds in `priorities.md` order without waiting for my reply, and a stop at the usage limit leaves the branch pushed, the story In progress and a last commit saying where he stopped. From the story `docs/requirements/features/process-guardrails.feature`.
