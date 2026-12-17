@@ -40,3 +40,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
 | Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-16 |
 | Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
+| Hyma matches every scenario to what the PR really does | Agile build process | docs/requirements/features/hyma-scenario-match.feature | Backlog | 2026-12-17 |
