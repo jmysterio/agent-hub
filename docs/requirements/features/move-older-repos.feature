@@ -48,5 +48,5 @@ Feature: Move older repos onto Agent Hub
 
 # Test script
 # Hold. Automated: test "Other repos wait for my word" with the priorities.md line missing -> nothing changes.
-# 1-4. Automated: tests/adopt-agent-hub.sh cases of those names, on a copy shaped like Fitness Tracker.
+# 1-4. Automated: tests/move-older-repos.sh, one function per scenario, on a copy shaped like Fitness Tracker.
 # First real test: run it on Fitness Tracker -> expect one pull request into release/YYYY-MM-DD there with only those files.

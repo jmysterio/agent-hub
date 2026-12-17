@@ -130,6 +130,9 @@ fitness_tracker_moves_over() {
   check "it points to the repo's own rules in DEVOPS.md" bash -c "awk '/^##? /{ inside = (\$0 == \"## Process\") } inside' '$repo/CLAUDE.md' | grep -q \"What's different here\""
   check "it stays where the old one was, before the repo's own sections" bash -c "[ \"\$(grep -n '^## Process' '$repo/CLAUDE.md' | cut -d: -f1)\" -lt \"\$(grep -n '^## Notes' '$repo/CLAUDE.md' | cut -d: -f1)\" ]"
   check "the repo's own CLAUDE.md rules stay" grep -q 'This repo only: keep answers short.' "$repo/CLAUDE.md"
+  check_not "a version Agent Hub has no tag for is refused" env AGENT_HUB_DIR="$hub" bash "$move" apply "$(old_repo moves-typo)" v2026.12.71
+  check "  and nothing changed" same "$(changed_files "$work/moves-typo")" ""
+  git -C "$hub" tag v2026.12.20
   check "a version given by hand is used" env AGENT_HUB_DIR="$hub" bash "$move" apply "$(old_repo moves-version)" v2026.12.20
   check "  and named in AGENT-HUB.md" grep -q '^Agent Hub version: \[v2026\.12\.20\]' "$work/moves-version/AGENT-HUB.md"
 
@@ -137,6 +140,7 @@ fitness_tracker_moves_over() {
   check "/adopt-agent-hub runs move.sh for a repo with a Process section" grep -q 'devops/shim/move.sh' "$command_file"
   check "/adopt-agent-hub no longer stops at a Process section" bash -c "! grep -q 'moving it onto the shim is a story of its own' '$command_file'"
   check "the move's pull request goes into the open release branch" grep -q 'pull request goes into that release branch' "$command_file"
+  check "/adopt-agent-hub applies the move after my OK" grep -q 'move.sh apply' "$command_file"
 
   echo "    MANUAL: run /adopt-agent-hub in Fitness Tracker (after \"Other repos: ready\"); expect one pull request into its open release branch."
   report "Fitness Tracker moves over"
@@ -202,6 +206,7 @@ nothing_else_changes() {
   repo="$(old_repo nothing)"
   check "plan runs" env AGENT_HUB_DIR="$hub" bash "$move" plan "$repo"
   cp "$work/out" "$work/said"
+  check "plan doesn't list the kept section as one that goes" bash -c "! grep -q \"^    ## What's different here\" '$work/said'"
   check "plan names every file it would change" bash -c "for f in AGENT-HUB.md CLAUDE.md DEVOPS.md docs/requirements/stories.md .github/workflows/version-tag.yml .github/scripts/next-version-tag.sh; do grep -qF \"\$f\" '$work/said' || { echo \"plan doesn't name \$f\"; exit 1; }; done"
   check "plan shows the Process section it replaces" grep -q 'Follow DEVOPS.md for branches' "$work/said"
   check "plan changes nothing" same "$(changed_files "$repo")" ""
@@ -220,7 +225,10 @@ nothing_else_changes() {
   check "the repo's own version-tag workflow is kept" same "$(cat "$repo/.github/workflows/version-tag.yml")" "name: my own"
 
   # Refusals change nothing.
-  check_not "a second move is refused (AGENT-HUB.md is there now)" env AGENT_HUB_DIR="$hub" bash "$move" apply "$work/nothing"
+  git -C "$work/nothing" add -A && git -C "$work/nothing" commit -q -m "moved"
+  check_not "a second move is refused" env AGENT_HUB_DIR="$hub" bash "$move" apply "$work/nothing"
+  cp "$work/out" "$work/said"
+  check "  because AGENT-HUB.md is there now" grep -q 'already has AGENT-HUB.md' "$work/said"
   repo="$(old_repo dirty)"
   printf 'half done\n' >>"$repo/README.md"
   check_not "uncommitted work is refused" env AGENT_HUB_DIR="$hub" bash "$move" apply "$repo"
@@ -248,6 +256,12 @@ other_repos_wait_for_my_word() {
   check "  and says Agent Hub isn't released to other repos yet" grep -q "isn't released to other repos yet" "$work/said"
   check "  and nothing changed" same "$(changed_files "$repo")" ""
   check_not "plan stops too" env AGENT_HUB_DIR="$hub" bash "$move" plan "$repo"
+
+  # A note that only mentions it isn't the word.
+  printf '\nOther repos: ready when Fitness Tracker passes\n' >>"$hub/priorities.md"
+  git -C "$hub" commit -q -am "a note"
+  check_not "a note like \"Other repos: ready when ...\" doesn't count" env AGENT_HUB_DIR="$hub" bash "$move" apply "$repo"
+  check "  and nothing changed" same "$(changed_files "$repo")" ""
 
   # The word counts once it's on Agent Hub's main: a line only in a local copy doesn't.
   clone="$work/hub-hold-clone"
