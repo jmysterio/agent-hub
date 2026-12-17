@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-17
 # Epic: Agent Hub in every repo (story 6, an add-on to the five)
 # Visual: no (Agent Hub has no screens)
 # Labels: needs-approval, sensitive-change

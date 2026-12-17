@@ -6,7 +6,7 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 |---|---|---|
 | `template/` | Files copied into each app repo by `/adopt-devops` | Stays here. It's the master copy. |
 | `shim/` | The Agent Hub shim that `/adopt-agent-hub` adds to a repo: `AGENT-HUB.md` and a Process section for its `CLAUDE.md` | Stays here. It's the master copy. |
-| `claude-global/commands/` | `/adopt-agent-hub` (replaces `/adopt-devops`), `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
+| `claude-global/commands/` | `/adopt-agent-hub` (replaces `/adopt-devops`), `/uninstall-agent-hub` (takes Agent Hub back out), `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
 | `claude-global/claude-md-addition.md` | Two short sections for the global CLAUDE.md: DevOps baseline and Tools | Merged into `~/.claude/CLAUDE.md` |
 | `claude-global/skills/` | Skills kept here as the master copy (`update-tools-list`) | `~/.claude/skills/` |
@@ -83,7 +83,7 @@ The release gate (`template/.github/workflows/release-gate.yml`) merges feature 
 
 ## Agent Hub versions
 
-A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request.
+A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request. `/uninstall-agent-hub` takes it back out the same way: a plan I OK, then a pull request in the repo and one in Agent Hub that takes the repo off its lists. Tags and old commits stay.
 
 - **Version tags.** When a release or hotfix merges into `main`, `.github/workflows/version-tag.yml` tags it: `v2026.12.15`, then `v2026.12.15b` for a second one that day. Project repos can have the same workflow (`template/.github/workflows/version-tag.yml`).
 - **Update pull requests.** When Agent Hub gets a new tag, `.github/workflows/agent-hub-update.yml` opens a pull request in each repo listed in `.github/agent-hub-repos.json`, changing only the version line in its `AGENT-HUB.md`. Review and merge each one.
