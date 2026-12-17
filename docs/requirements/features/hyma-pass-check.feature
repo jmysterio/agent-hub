@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-17
 # Epic: Agile build process
 # Visual: no (visual_paths in .github/release-gate.json is empty)
 # Labels: needs-approval, sensitive-change
