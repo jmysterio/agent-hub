@@ -38,6 +38,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Done | 2026-12-17 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Review ready | 2026-12-16 |
 | Test stories say whether to keep or throw away their changes | none | docs/requirements/features/test-keep-throwaway.feature | Backlog | 2026-12-17 |
+| Hyma says when a failure was planted on purpose | none | docs/requirements/features/hyma-planted-failure.feature | Backlog | 2026-12-17 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Done | 2026-12-17 |
 | Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Backlog | 2026-12-16 |
 | Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Backlog | 2026-12-16 |
