@@ -78,6 +78,10 @@ My answers and the design terms go into the story: Okufre adds them as my words 
 
 Add a dated entry after each story Marie works on, about what the design step got right or wrong.
 
+### 2026-12-17: The design review on the agent map came after Hyma's check
+- **What happened:** PR 135 (a visual test story) went to Hyma before Marie posted her review. Hyma caught it, and Marie's review then found the light-mode cards too close to the page colour.
+- **Change:** on any pull request labeled `visual-change`, Marie posts her review on the newest commit before Jesse asks Hyma to check it, even when Impeccable can't run (then she says so and reviews from screenshots).
+
 ### YYYY-MM-DD: Short title
 - **What happened:**
 - **Change:**
