@@ -35,7 +35,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Every lesson says why it happened and links the proof | none | docs/requirements/features/lesson-root-cause-link.feature | Backlog | 2026-12-17 |
 | GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
-| Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Ready to build | 2026-12-16 |
+| Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Review ready | 2026-12-17 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Review ready | 2026-12-16 |
 | Test stories say whether to keep or throw away their changes | none | docs/requirements/features/test-keep-throwaway.feature | Backlog | 2026-12-17 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Ready to build | 2026-12-16 |

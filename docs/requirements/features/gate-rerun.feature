@@ -1,5 +1,5 @@
 # From issue: #77
-# Status: draft
+# Status: approved 2026-12-16
 # Epic: Release gate
 # Out of scope: changing the gate's concurrency setting (fix 2 in the issue, only if this one isn't enough); any other gate check
 # Sensitive (DEVOPS.md list): yes, CI: the gate script's comment wording in devops/template/.github/scripts/release-gate.sh. Waits for the owner's okay.
