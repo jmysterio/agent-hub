@@ -9,7 +9,7 @@
 # Merge after: draft-until-ready.feature (same epic: drafts need these checks to skip them)
 # From: the owner's voice calls, 2026-12-18. On the slow checks (7:52 AM): "let's add it as part of the efficiency story... the checks were getting run on the same PRs multiple times when they didn't need to." On Claude's ideas to run checks only on pull requests, skip docs-only changes and cancel an older run when a newer push lands: "Let's do both." And: keep checks "safe and secure".
 # Why: we ran out of the free 2,000 GitHub minutes for private repos on 2026-12-17; most minutes went to runs nobody looked at.
-# Okufre's calls (guesses, not the owner's words): no check is removed, only when it runs; from the workflow files, the slow checks are the template CI's build and end-to-end tests (Agent Hub's own CI is two quick script jobs, and no Agent Hub workflow has a screenshot check: an app repo's own screenshot check moves to release pull requests when Agent Hub moves into that repo); the gate's dispatch of CI and security on the release branch after each merge stops, since the release pull request runs them; the security scan is never skipped (it's the safe-and-secure part); docs-only skipping goes in the app repos' template only, because in Agent Hub the markdown is the product (the rulebook check reads it); a pull request into main still runs every check, so nothing reaches main unchecked.
+# Okufre's calls (guesses, not the owner's words): no check is removed, only when it runs; from the workflow files, the slow check is the template CI's build (the template runs no end-to-end tests today; an app repo adds those and its screenshot check to the same slow job) (Agent Hub's own CI is two quick script jobs, and no Agent Hub workflow has a screenshot check: an app repo's own screenshot check moves to release pull requests when Agent Hub moves into that repo); the gate's dispatch of CI and security on the release branch after each merge stops, since the release pull request runs them; the security scan is never skipped (it's the safe-and-secure part); docs-only skipping goes in the app repos' template only, because in Agent Hub the markdown is the product (the rulebook check reads it); a pull request into main still runs every check, so nothing reaches main unchecked.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Checks run only when they count
@@ -48,7 +48,7 @@ Feature: Checks run only when they count
     Given the template's CI workflow
     When a feature pull request into a release branch is ready
     Then only the quick checks run: format, lint, type check and unit tests
-    And the build and the end-to-end tests run only on pull requests into main
+    And the build, and any end-to-end or screenshot check an app repo adds next to it, run only on pull requests into main and on main itself
     And Agent Hub keeps its two CI jobs on every pull request, because they're the quick checks the gate needs
 
   Scenario: Main is still fully checked
