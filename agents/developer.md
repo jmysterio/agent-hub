@@ -78,6 +78,10 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 Add a dated entry when a build goes wrong or I change how I want it.
 
+### 2026-12-17: Moving Fitness Tracker onto Agent Hub hit four snags
+- **What happened:** (1) I was asked to run `/update-agent-hub`, a command that doesn't exist yet (backlog story), and `/adopt-agent-hub` refused the repo because it was an older one. Neither was clear until I read the story and the script. (2) The agent-hub checkout was sitting on an old feature branch, 18 commits behind, so I had to switch to `main` before `update-my-pc.ps1`. (3) A freshly installed command isn't loaded until Claude Code restarts, so I followed its file by hand. (4) I wrote a PR body with a `cat > "$TMP/..." || cat > /tmp/...` fallback; `$TMP` was unset, `cat` waited on stdin and `gh pr create` hung for two minutes.
+- **Change:** when asked to run a command, look for its file under `~/.claude/commands` and its story first, and say right away if it isn't built. Check the branch and how far behind it is before pulling Agent Hub. Write PR bodies with one plain `--body-file` path in the scratchpad, no fallbacks.
+
 ### 2026-12-17: Hyma failed PR 135 because the release branch moved during her check
 - **What happened:** I caught PR 135 up with the release branch, but another story merged into it while Hyma checked. The PR clashed again, so the required checks never ran on the new commit and she failed it.
 - **Change:** right before I ask Hyma, I look at the PR's mergeable state on GitHub. If it says it clashes or is behind, I catch it up first.
