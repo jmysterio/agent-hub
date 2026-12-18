@@ -6,16 +6,12 @@
 name: Merge conflict check
 
 on:
-  # A merge into a release branch or main can leave other open pull requests in conflict.
+  # Any push can bring a conflict: a merge into a release branch or main can leave other
+  # open pull requests in conflict, and a push to a pull request's own branch can too.
+  # This used "pull_request_target" for pull request pushes until GitHub started blocking
+  # that trigger by default in public repos (every such run failed at startup from
+  # 2026-12-17). A push to any branch covers the same cases, so no setting needs changing.
   push:
-    branches: [main, "release/**"]
-  # A push to a pull request's own branch can bring a conflict too. GitHub doesn't start
-  # "pull_request" runs for a pull request with a conflict, so this uses
-  # "pull_request_target", which runs this file as it is on the base branch.
-  # The check job reads and comments only; it never runs the pull request's code.
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
-    branches: [main, "release/**"]
   workflow_dispatch: # "Run workflow" on the Actions tab checks every open pull request now
 
 permissions: {}
@@ -23,6 +19,9 @@ permissions: {}
 jobs:
   check:
     name: Find conflicts
+    # Skip a branch being deleted (nothing to check out) and Dependabot's pushes
+    # (its runs can't comment; the next push anywhere checks its pull requests too).
+    if: github.event.deleted != true && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -37,7 +36,7 @@ jobs:
     outputs:
       fix: ${{ steps.check.outputs.fix }}
     steps:
-      # The base branch (pull_request_target) or the pushed branch, never a pull request's own code.
+      # The pushed branch. The check job only reads pull requests and comments; it runs no pull request's code.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
