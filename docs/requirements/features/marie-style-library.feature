@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-18 (the owner's voice ask: "Add the style library for Marie as well", for Jesse to build today)
 # Epic: none
 # Visual: no (Agent Hub has no screens; this adds a written guide and Marie's rules)
 # Out of scope: saving screenshots or any image files in the repo; copying pictures or text from TikTok or other sites; a picture gallery page; changing any app's DESIGN.md; Marie picking a style for me without asking
