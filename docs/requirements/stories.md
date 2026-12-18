@@ -51,3 +51,9 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Hyma's pass shows as a GitHub check | Agile build process | docs/requirements/features/hyma-pass-check.feature | Ready to build | 2026-12-17 |
 | Marie's style library | none | docs/requirements/features/marie-style-library.feature | Backlog | 2026-12-17 |
 | Repo design rules win, and Marie flags every clash | none | docs/requirements/features/marie-design-rule-clashes.feature | Backlog | 2026-12-17 |
+| One branch per epic, one commit per story | Fewer GitHub minutes | docs/requirements/features/epic-one-branch.feature | Ready to build | 2026-12-18 |
+| Draft until I say it's ready | Fewer GitHub minutes | docs/requirements/features/draft-until-ready.feature | Ready to build | 2026-12-18 |
+| Hyma checks each story where it's built | Fewer GitHub minutes | docs/requirements/features/hyma-local-checks.feature | Ready to build | 2026-12-18 |
+| Pull request descriptions I can digest | Fewer GitHub minutes | docs/requirements/features/readable-pr-descriptions.feature | Ready to build | 2026-12-18 |
+| Checks run only when they count | Fewer GitHub minutes | docs/requirements/features/checks-only-when-they-count.feature | Ready to build | 2026-12-18 |
+| Warn me before the GitHub minutes run out | Fewer GitHub minutes | docs/requirements/features/usage-alerts.feature | Ready to build | 2026-12-18 |
