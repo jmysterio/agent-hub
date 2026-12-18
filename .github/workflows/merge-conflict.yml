@@ -12,6 +12,7 @@ on:
   # that trigger by default in public repos (every such run failed at startup from
   # 2026-12-17). A push to any branch covers the same cases, so no setting needs changing.
   push:
+    branches: ["**"] # branches only, not tags
   workflow_dispatch: # "Run workflow" on the Actions tab checks every open pull request now
 
 permissions: {}
