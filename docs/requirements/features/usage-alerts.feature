@@ -8,8 +8,9 @@
 # Files: .github/workflows/usage-alerts.yml, .github/scripts/usage-check.sh, .github/usage-alerts.json, .github/scripts/project-check.sh, agents/project-manager.md, manual-setup-log.md, tests/usage-alerts.sh
 # Merge after: none
 # From: the owner's voice call, 2026-12-18: "I would love to get emails about my usage from Dan or GitHub, however that works. I would also love Dan to ... tell me when the usage for GitHub is at 50%, and then 75%, and then 90%."
+# Also from (12:54 UTC, voice): "I might keep it public, but I think if maybe we can just collect um data points on the next couple of days or weeks until January on how many minutes we use in the public repo. That would help me make a decision on if I should switch it back to private or just keep it public."
 # Why: we found out we were out of minutes only when checks stopped, on 2026-12-17.
-# Okufre's calls (guesses, not the owner's words): the check runs in Agent Hub, which is public, so it costs no minutes; it reads GitHub's billing usage for the owner's account (the Actions minutes used this month) with the existing "Project Check" token, which needs one more read-only permission (Plan) that only the owner can add; each alert is an issue opened by the github-actions bot, so GitHub emails it; one issue per level per month, never repeated; 2,000 minutes is the free amount and lives in a config file so it's easy to change. GitHub's own emails (at 90% and 100%) are a setting only the owner can turn on.
+# Okufre's calls (guesses, not the owner's words): the check runs in Agent Hub, which is public, so it costs no minutes; it reads GitHub's billing usage for the owner's account (the Actions minutes used this month) with the existing "Project Check" token, which needs one more read-only permission (Plan) that only the owner can add; each alert is an issue opened by the github-actions bot, so GitHub emails it; one issue per level per month, never repeated; 2,000 minutes is the free amount and lives in a config file so it's easy to change. GitHub's own emails (at 90% and 100%) are a setting only the owner can turn on. Agent Hub stays public; nothing here changes who can see it. A public repo's runs show no billed minutes, so Dan counts Agent Hub's minutes from its run times instead: each job's time, rounded up to the minute, the way GitHub bills a private repo. The usage check logs one comment a day on a single tracking issue, with that day's minutes and the running total, until the end date in the config (2026-12-31, easy to move).
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Warn me before the GitHub minutes run out
@@ -55,7 +56,25 @@ Feature: Warn me before the GitHub minutes run out
     When I change its free minutes or levels
     Then the check uses the new numbers
 
+  Scenario: Dan counts Agent Hub's own minutes until January
+    Given Agent Hub is public, so GitHub shows no billed minutes for it
+    When the usage check runs on a new day before the end date in .github/usage-alerts.json
+    Then it adds up yesterday's Agent Hub job times, each rounded up to a whole minute
+    And it adds one comment to the issue "Agent Hub minutes log", with that day's minutes and the running total
+    And it never logs the same day twice
+
+  Scenario: Dan's brief has the running total
+    Given the minutes log has comments
+    When the daily project check writes its report
+    Then the report has a line "Agent Hub minutes (if it were private): <total> so far, <day> yesterday"
+
+  Scenario: The log stops after the end date
+    Given today is past the end date
+    When the usage check runs
+    Then it logs nothing new
+
 # Test script
+# 8-10: automated tests of those names in tests/usage-alerts.sh (a stand-in gh returns sample runs and jobs).
 # 1-3, 5-7: automated tests of those names in tests/usage-alerts.sh (a stand-in gh returns sample usage and lists issues).
 # 4: automated test of that name in tests/usage-alerts.sh (reads the workflow's schedule).
 # Manual: after the owner adds the Plan permission, run "Usage alerts" by hand in the Actions tab and check Dan's report line.
