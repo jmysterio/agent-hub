@@ -1,0 +1,7 @@
+{
+  "owner": "jmysterio",
+  "included_minutes": 2000,
+  "thresholds": [50, 75, 90],
+  "log_repo": "jmysterio/agent-hub",
+  "log_until": "2026-12-31"
+}

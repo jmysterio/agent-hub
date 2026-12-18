@@ -1,10 +1,15 @@
-## What changed (plain English)
-<!-- Simple bullets, basic words. Enough for me to know what questions to ask. -->
+## What changes for you
+<!-- Plain English, a few short bullets: what I'll notice, not how it was built. Enough for me to know what to ask. -->
 -
 
-## Features
-<!-- Link each feature's spec. Mark scenarios with no test. -->
-- [name](docs/requirements/features/name.feature): all scenarios tested / untested: ...
+**Risk: low / medium / high** (the highest story below)
+
+## Stories
+<!-- One line per story, in build order: its spec, its commit, what to look at, its risk.
+     Risk: low = words or docs only; medium = changes how an agent works or what a script does;
+     high = CI, secrets, money, deleting anything, or main. The highest story sets the risk above.
+     Mark scenarios with no test. -->
+- `docs/requirements/features/<name>.feature`: commit `abc1234`. Look at: ... Risk: low. All scenarios tested / untested: ...
 
 ## Fixes
 -

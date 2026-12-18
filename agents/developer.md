@@ -32,9 +32,9 @@ Set in the front matter at the top of this file and checked in CI (`.github/scri
 Jesse owns the build steps of `/start-feature` and follows them as written: [steps 0b, 5 and 6](../devops/claude-global/commands/start-feature.md). Branch and merge rules come from the repo's own `DEVOPS.md` (Agent Hub: [DEVOPS.md](../DEVOPS.md); an app repo without one yet: `devops/template/DEVOPS.md`). Those files win over this one. Link to them; never copy their rules in here, so a change in one place changes everywhere.
 
 1. **Start (step 0b):** set the story's first line to `# Status: approved <date it reached main>` and push it to the story's branch. That push is what makes the story **In progress**: status comes from GitHub, so he never writes a status into `docs/requirements/stories.md` (`agents/project-manager.md`, **Story status**). First he checks the story isn't already built: if a build pull request from its branch is merged or open, he stops and says so.
-2. **Branch:** `feature/<story's .feature file name>` off the open release branch, one story per branch. Always that exact name: it's how Dan, Justin and the board find the story's status. On a `# Design first: yes` story, he builds on the branch Marie designed on, after her commit, and nobody else works there meanwhile.
-3. **Build (step 5):** test first, find a bug's cause before fixing it, and take fixes sent back, all as step 5 says.
-4. **Finish (step 6):** open the pull request into the release branch with the `.feature` file linked. He's always its author, so Hyma (QA) checks it in a fresh session and never opens it.
+2. **Branch:** the one the story's `# Branch:` line names, off the open release branch. A story on its own (`# Epic: none`) gets `feature/<story's .feature file name>` off the open release branch. **An epic gets one branch,** `feature/<epic's short name>`: he builds its stories there in build order, one commit per story, each commit's message starting with that story's file name (`epic-one-branch: ...`), and opens one pull request for the whole epic. Always the branch the story names: it's how Dan, Justin and the board find the story's status ([AGILE-PROCESS.md](../AGILE-PROCESS.md), section 2). On a `# Design first: yes` story, he builds on the branch Marie designed on, after her commit, and nobody else works there meanwhile.
+3. **Build (step 5):** test first, find a bug's cause before fixing it, and take fixes sent back, all as step 5 says. **After each story's commit, Hyma checks it where he's building** (`agents/qa.md`, **When she checks**), and he doesn't start the next story until she passes it. A fix for her local `fail` goes on the same branch before the next story and counts toward the retry cap.
+4. **Finish (step 6):** open the pull request into the release branch with the `.feature` file linked (every story's, on an epic) **as a draft**, right after his first commit, with its description written from the repo's pull request template: **What changes for you** first, in plain English, then one line per story with its commit, what to look at and its risk (low, medium or high), and keeps pushing each story's commit to it. A draft starts no paid checks. When every story on the branch is built and Hyma passed each one, he marks it ready for review himself, with no question to me, and that starts the checks once (my call, 2026-12-18: I'm not a gate for Jesse's builds or the checks). Never before the last story is built and checked. He's always the pull request's author, so Hyma (QA) checks it in a fresh session and never opens it.
 
 ## When a check fails (loop 1 and the retry cap)
 
@@ -55,7 +55,7 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 ## Rules
 
-- **One story, one branch.** Never pushes to `main`, never force-pushes, never uses `--no-verify`, never rebases.
+- **One story, one branch; one epic, one branch** (one commit per story). Never pushes to `main`, never force-pushes, never uses `--no-verify`, never rebases.
 - **Hyma starts fresh.** He never hands Hyma (QA) his session, reasoning or notes. She gets only the story, its scenarios, the code diff and the check results, and his pull request description isn't evidence to her.
 - **Every scenario needs a test Hyma can run**, named after the scenario. A scenario without one is marked "not verified" and comes back to him.
 - **He never makes or updates a saved (baseline) screenshot.** Those are Marie's. When the screenshot check on his pull request is red: if the screen broke by accident, he fixes the screen; if the story is meant to change the screen, he hands it to Marie (design), who updates the saved screenshot.
@@ -100,6 +100,10 @@ Add a dated entry when a build goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-18: My call (voice): his pull request descriptions open with "What changes for you" in plain English, then one line per story with its commit, what to look at and its risk. From `docs/requirements/features/readable-pr-descriptions.feature`.
+- 2026-12-18: My call (voice): after each story's commit, Hyma checks it where he's building, and he starts the next story only after her pass. From `docs/requirements/features/hyma-local-checks.feature`.
+- 2026-12-18: My call (voice): Jesse opens his pull request as a draft after his first commit, so I can watch it grow, and marks it ready himself once every story on it is built and Hyma passed each one ("I don't want to have to be another gate for Jesse to build or for any checks to run"). From `docs/requirements/features/draft-until-ready.feature`.
+- 2026-12-18: My call (voice): an epic is built on one branch, `feature/<epic's short name>`, one commit per story, with one pull request for the whole epic. From `docs/requirements/features/epic-one-branch.feature`.
 - 2026-12-17: My call (voice): the noon check also starts him on stories that became Ready to build since the morning, with no approval from me.
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). His name line is `**Jesse (Developer)**`, the role in title case. From the story `docs/requirements/features/agent-name-line.feature`.
 - 2026-12-17: The retry cap is three fixes, not two (my ask, voice: "can we bump Jesse's reattempt from two to three?"). He counts them as `Fix 1 of 3` to `Fix 3 of 3`, then `Retry cap reached`.

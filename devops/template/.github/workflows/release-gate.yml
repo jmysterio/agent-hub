@@ -9,8 +9,9 @@ on:
   pull_request:
     # Looks first_look_minutes after the PR opens, then again on every push
     # ("synchronize"), so fixes pushed after a failed look get checked, and when a
-    # label comes off ("unlabeled"), so taking needs-approval off is looked at again.
-    types: [opened, reopened, synchronize, unlabeled]
+    # label comes off ("unlabeled"), so taking needs-approval off is looked at again. A draft is
+    # skipped until it's marked ready ("ready_for_review"), which is when its checks run.
+    types: [opened, reopened, synchronize, unlabeled, ready_for_review]
     branches: ["release/**", main]
   workflow_dispatch:
     inputs:
@@ -33,7 +34,9 @@ concurrency:
 jobs:
   gate:
     name: Release gate
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'feature/')
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.head_ref, 'feature/') && !github.event.pull_request.draft)
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
