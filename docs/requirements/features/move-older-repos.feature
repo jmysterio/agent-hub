@@ -1,4 +1,4 @@
-# Status: backlog
+# Status: approved 2026-12-16
 # Epic: Agent Hub in every repo (story 3 of 5)
 # Visual: no (Agent Hub has no screens)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
@@ -48,5 +48,5 @@ Feature: Move older repos onto Agent Hub
 
 # Test script
 # Hold. Automated: test "Other repos wait for my word" with the priorities.md line missing -> nothing changes.
-# 1-4. Automated: tests/adopt-agent-hub.sh cases of those names, on a copy shaped like Fitness Tracker.
+# 1-4. Automated: tests/move-older-repos.sh, one function per scenario, on a copy shaped like Fitness Tracker.
 # First real test: run it on Fitness Tracker -> expect one pull request into release/YYYY-MM-DD there with only those files.
