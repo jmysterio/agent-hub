@@ -19,9 +19,6 @@
     "scripts/deploy*",
     "DEVOPS.md"
   ],
-  "dispatch_workflows": [
-    "ci.yml",
-    "security.yml"
-  ],
+  "dispatch_workflows": [],
   "dry_run": true
 }

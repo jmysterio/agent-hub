@@ -664,5 +664,21 @@ if grep -q '^- Three-per-file limit: `AGILE-PROCESS.md` is changed by 4 open pul
   else fail "$t" "the third story on a file was stopped: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "a fourth story with no merge order passed: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# --- Story: Checks run only when they count (checks-only-when-they-count.feature)
+t="A draft is skipped until it's marked ready"
+new_case draft-skipped
+pr_fixture feature/x release/2026-01-01
+sed -i 's/"state": "open"/"state": "open", "draft": true/' "$FIXTURES/repos_me_app_pulls_7.json"
+run_gate
+if [ ! -s "$GH_LOG" ]; then pass "$t"; else fail "$t" "the gate wrote to GitHub for a draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A check skipped while it was a draft isn't a pass"
+new_case skipped-from-draft
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:skipped" "Secret scan (blocking):completed:success"
+run_gate
+if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

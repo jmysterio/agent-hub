@@ -8,7 +8,8 @@ name: Hyma (QA) check
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # A draft gets only Hyma's local checks; her check starts once it's marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: ["release/**"]
 
 permissions: {}
@@ -18,7 +19,7 @@ jobs:
     # This job's own run shows green once it has set the yellow check. The yellow one is Hyma's.
     name: Set Hyma's check to waiting
     # A pull request from a fork gets a read-only token, so it can't set the check: skip it.
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:

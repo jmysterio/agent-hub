@@ -5,7 +5,7 @@
 # Out of scope: the merge conflict check (it runs as pull_request_target and is free in a public repo); the weekly security scan schedule; the daily project check; removing any check
 # Sensitive (DEVOPS.md list): yes, CI: changes when the workflows in .github/workflows/ and devops/template/.github/workflows/ run. Waits for the owner's okay.
 # Branch: feature/fewer-github-minutes off the open release branch (the epic's branch)
-# Files: .github/workflows/ci.yml, .github/workflows/security.yml, .github/workflows/release-gate.yml, .github/workflows/qa-status.yml, devops/template/.github/workflows/ci.yml, devops/template/.github/workflows/security.yml, devops/template/.github/workflows/release-gate.yml, devops/template/.github/workflows/qa-status.yml, DEVOPS.md, .github/release-gate.json, devops/template/.github/release-gate.json, tests/checks-only-when-they-count.sh
+# Files: .github/workflows/ci.yml, .github/workflows/security.yml, .github/workflows/release-gate.yml, .github/workflows/qa-status.yml, devops/template/.github/workflows/ci.yml, devops/template/.github/workflows/security.yml, devops/template/.github/workflows/release-gate.yml, devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, DEVOPS.md, devops/template/DEVOPS.md, .github/release-gate.json, devops/template/.github/release-gate.json, tests/checks-only-when-they-count.sh
 # Merge after: draft-until-ready.feature (same epic: drafts need these checks to skip them)
 # From: the owner's voice calls, 2026-12-18. On the slow checks (7:52 AM): "let's add it as part of the efficiency story... the checks were getting run on the same PRs multiple times when they didn't need to." On Claude's ideas to run checks only on pull requests, skip docs-only changes and cancel an older run when a newer push lands: "Let's do both." And: keep checks "safe and secure".
 # Why: we ran out of the free 2,000 GitHub minutes for private repos on 2026-12-17; most minutes went to runs nobody looked at.
@@ -19,15 +19,17 @@ Feature: Checks run only when they count
 
   Scenario: No checks on a plain push
     Given the CI and security workflows, in Agent Hub and in the template
-    When someone pushes to a release, hotfix or main branch
+    When someone pushes to a release or hotfix branch
     Then no paid run starts for the push itself
     And the pull request that carries the change runs them
+    And a push to main still runs them, because the app repos' deploy script only deploys a commit whose checks passed
 
   Scenario: Drafts skip the checks
     Given a draft pull request
     When it's opened or updated
     Then CI, security, the release gate and Hyma's status check skip it
     And when it's marked ready for review they all run
+    And the gate doesn't count a check skipped while it was a draft as a pass
 
   Scenario: A newer push cancels the older run
     Given a check is running on a pull request

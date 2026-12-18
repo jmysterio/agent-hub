@@ -37,6 +37,8 @@ eligible() {
   [[ "$(pr_field .head.ref)" == feature/* ]] || return 1
   [[ "$base" == release/* || "$base" == main ]] || return 1
   [ "$(pr_field .head.repo.full_name)" = "$REPO" ] || return 1
+  # A draft isn't finished: its checks haven't run. The gate looks once it's marked ready.
+  [ "$(pr_field '.draft // false')" != true ] || return 1
 }
 
 # seconds_until_first_look <opened-at ISO time> <now, epoch seconds> <minutes>
@@ -145,7 +147,8 @@ check_ci() {
     pending=(); failed=(); missing=()
     for name in "${required[@]}"; do
       run="$(jq -c --arg n "$name" '[.check_runs[] | select(.name == $n)] | sort_by(.id) | last // empty' <<<"$runs")"
-      if [ -z "$run" ]; then missing+=("$name")
+      # "skipped" is the run from while it was a draft: the real one hasn't started yet.
+      if [ -z "$run" ] || [ "$(jq -r .conclusion <<<"$run")" = skipped ]; then missing+=("$name")
       elif [ "$(jq -r .status <<<"$run")" != completed ]; then pending+=("$name")
       elif [ "$(jq -r .conclusion <<<"$run")" != success ]; then failed+=("$name|$(jq -r .conclusion <<<"$run")")
       fi
