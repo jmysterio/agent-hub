@@ -6,7 +6,7 @@
 # Sensitive (DEVOPS.md list): yes, CI: the release gate script opens and closes the alert issues. Waits for the owner's okay.
 # Branch: feature/fewer-github-minutes off the open release branch (the epic's branch)
 # Files: devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, agents/release-manager.md, agents/project-manager.md, AGILE-PROCESS.md, tests/merge-ready-alert.sh
-# Merge after: draft-until-ready.feature (same epic)
+# Merge after: none
 # From: the owner's voice call, 2026-12-18, 7:50 AM: "maybe we add in an alert for me when a pull request has already run its checks once, so it gets merged into the release branch and we avoid running extra runs."
 # Why: a pull request that passed everything but sits unmerged picks up new pushes and runs its checks again.
 # Okufre's calls (guesses, not the owner's words): the alert uses the same route as the usage alerts: an issue opened by the github-actions bot, which GitHub emails to me. The release gate opens it when everything passed on the newest commit and the only thing left is a merge (Justin's, while the gate only reports) or my approval (needs-approval). One alert per pull request, never two; it closes itself when the pull request merges through the gate, and Justin closes it when he merges. Dan lists open ones in the brief.

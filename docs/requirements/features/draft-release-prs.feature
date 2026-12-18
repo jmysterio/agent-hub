@@ -6,7 +6,7 @@
 # Sensitive (DEVOPS.md list): yes, CI: the release gate script opens the release pull request as a draft. Waits for the owner's okay.
 # Branch: feature/fewer-github-minutes off the open release branch (the epic's branch)
 # Files: devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, agents/release-manager.md, AGILE-PROCESS.md, tests/draft-release-prs.sh
-# Merge after: checks-only-when-they-count.feature (same epic: drafts need the checks to skip them)
+# Merge after: none
 # From: the owner's voice call, 2026-12-18, 7:50 AM: "maybe release branches should be opened as drafts as well until I'm done adding stuff into them so that those checks don't keep running time and time again as well."
 # Why: every feature merged into the release branch used to start the release pull request's checks again.
 # Okufre's calls (guesses, not the owner's words): the release pull request into main opens as a draft, whether the gate or Justin opens it; I mark it ready when I'm done adding to it, and that runs its checks once (the full ones too, see checks-only-when-they-count.feature); then I merge it, as always.
