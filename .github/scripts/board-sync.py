@@ -92,8 +92,8 @@ def card_body(repo, ref, path):
 # ---------- working out each story's status (agents/project-manager.md, "Story status") ----------
 # The row in stories.md only says Backlog (or nothing). Everything after Ready to build comes from GitHub:
 #   Done          - a build pull request from the story's branch merged into a release branch or main
-#   Review ready  - a build pull request from the story's branch is open
-#   In progress   - the story's branch has build work on it and no pull request yet
+#   Review ready  - a build pull request from the story's branch is open and not a draft
+#   In progress   - the story's branch has build work on it and no pull request yet, or only a draft
 # The story's branch is the one its # Branch: line names (an epic's stories share the epic's branch),
 # else feature/<short-name>.
 # A build pull request changes something outside docs/requirements/, so a pull request that only
@@ -144,12 +144,17 @@ def collect(project, repo, gh):
         branch = story_branch(gh.file(repo, main_ref, path), path)
         ref = main_ref
         open_build = next((p for p in prs if p["head_ref"] == branch and is_build_pr(p, repo, gh)), None)
+        # A draft isn't ready for my review yet: it's still In progress (draft-until-ready.feature).
+        draft_build = open_build if open_build and open_build.get("draft") else None
+        open_build = None if draft_build else open_build
         if any(p["head_ref"] == branch and is_build_pr(p, repo, gh) for p in merged):
             status = "Done"
         elif word == "Backlog":
             status = "Backlog"
         elif open_build:
             status, ref = "Review ready", open_build["head_sha"]
+        elif draft_build:
+            status, ref = "In progress", draft_build["head_sha"]
         elif branch in branches and has_build_work(repo, gh, release or main_ref, branch, path):
             status, ref = "In progress", branch
         elif word in OLD_WORDS:

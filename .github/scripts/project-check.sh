@@ -97,8 +97,8 @@ done
 #   Planning       - its file isn't on main yet (open release branch or an open pull request)
 #   Backlog        - on main, row says Backlog (counted, never named)
 #   Done           - a build pull request from the story's branch merged into a release branch or main
-#   Review ready   - a build pull request from the story's branch is open
-#   In progress    - the story's branch has build work on it and no pull request yet
+#   Review ready   - a build pull request from the story's branch is open and not a draft
+#   In progress    - the story's branch has build work on it and no pull request yet, or only a draft
 # The story's branch is the one its "# Branch:" line names (an epic's stories share the epic's
 # branch), else feature/<short-name>.
 #   Ready to build - on main, none of the above
@@ -135,7 +135,7 @@ feature_prs() {
   while out=$(ghq "repos/$1/pulls?state=$2&per_page=100&page=$page" --jq '(length | tostring), (.[]
     | select((.head.ref | startswith("feature/")) and (.base.ref == "main" or (.base.ref | startswith("release/"))))
     | select(.state == "open" or .merged_at != null)
-    | "\(.head.ref)\t\(.number)\t\(.merged_at // "" | .[0:10])")' 2>/dev/null) && [ "${out%%$'\n'*}" != 0 ]; do
+    | "\(.head.ref)\t\(.number)\t\(.merged_at // "" | .[0:10])\t\(.draft)")' 2>/dev/null) && [ "${out%%$'\n'*}" != 0 ]; do
     sed 1d <<< "$out"
     page=$((page + 1))
   done
@@ -180,13 +180,17 @@ for entry in "${REPOS[@]}"; do
     [ -n "$file" ] || continue
     branch=$(story_branch "$repo" "$main_ref" "$file")
     status=""; merged_on=""
-    while IFS=$'\t' read -r head num day; do
+    while IFS=$'\t' read -r head num day _; do
       if [ "$head" = "$branch" ] && is_build_pr "$repo" "$num"; then status="Done"; merged_on=$day; break; fi
     done <<< "$merged_prs"
     if [ -z "$status" ] && [ "$word" = "Backlog" ]; then b=$((b + 1)); continue; fi
     if [ -z "$status" ]; then
-      while IFS=$'\t' read -r head num _; do
-        if [ "$head" = "$branch" ] && is_build_pr "$repo" "$num"; then status="Review ready"; break; fi
+      while IFS=$'\t' read -r head num _ draft; do
+        if [ "$head" = "$branch" ] && is_build_pr "$repo" "$num"; then
+          # A draft isn't ready for my review yet: it's still In progress (draft-until-ready.feature).
+          if [ "$draft" = true ]; then status="In progress"; else status="Review ready"; fi
+          break
+        fi
       done <<< "$open_prs"
     fi
     if [ -z "$status" ] && grep -qxF "$branch" <<< "$branches" && has_build_work "$repo" "$base" "$branch" "$file"; then

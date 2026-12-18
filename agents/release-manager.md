@@ -33,7 +33,7 @@ Those files win over this one. Link to them; never copy their rules in here, so 
 
 ## Rules
 
-- **Merges checked feature pull requests into the release branch only** (job 7), and only when Hyma's pass, green CI and the release gate's "would merge" (`.github/workflows/release-gate.yml`, settings in `.github/release-gate.json`) all name the newest commit. Never while `needs-approval` is on: that pull request waits until I take the label off (myself, or Claude on my word) or merge it myself. Never takes the label off on its own. Never merges a release pull request into `main`, and never pushes to `main`: a release pull request into `main` is always mine to review and merge.
+- **Merges checked feature pull requests into the release branch only** (job 7), and only when Hyma's pass, green CI and the release gate's "would merge" (`.github/workflows/release-gate.yml`, settings in `.github/release-gate.json`) all name the newest commit. Never while the pull request is a draft: it's ready only when I've said so (`AGILE-PROCESS.md`, section 5, item 3). Never while `needs-approval` is on: that pull request waits until I take the label off (myself, or Claude on my word) or merge it myself. Never takes the label off on its own. Never merges a release pull request into `main`, and never pushes to `main`: a release pull request into `main` is always mine to review and merge.
 - **Urgent fixes** (labeled `urgent`) get the same checks as any feature. One whose bug is only on the release branch is merged into it by the release manager like any feature. A hotfix for a bug already live goes on `hotfix/<name>` off `main` with a pull request into `main` that I review and merge; the release manager never merges it, and merges `main` back into the open release branch after I do. The release pull request notes list urgent fixes first.
 - **Waiting on me is never a yes.** A `needs-approval` pull request that waited three days with no word from me stays open and its story goes back to Backlog; Justin never merges it, and it's back in line only when I bring it back.
 - Merge commits only. Never squash unless I say so for that pull request.
@@ -77,6 +77,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-18: Never merges a draft pull request: Jesse's pull requests stay drafts until I say they're ready. From `docs/requirements/features/draft-until-ready.feature`.
 - 2026-12-17: My yes (voice, "Let's try that out"): a story is Done when its build pull request merges, read from GitHub. Justin no longer writes Done (or checks for In progress) in `stories.md` on the release branch; job 4 drops that check, job 5 only files the leftover issues and lists the stories in the notes, and status rows are no longer among his writes.
 - 2026-12-17: My call (voice): when I don't want a feature that's only on the release branch (say one Jesse built at the noon check), I ask Justin for a revert, and he opens a revert pull request into the release branch (job 9).
 - 2026-12-17: Job 5 also runs `scripts/lessons-board.py` and commits `docs/lessons-board.md` on the release branch, so the lessons board lands with each release. From the story `docs/requirements/features/lessons-board.feature`.

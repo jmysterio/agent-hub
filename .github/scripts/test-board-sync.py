@@ -430,6 +430,19 @@ def epic_story_reads_its_epic_branch(sync):
     assert card(board, "My App: Fresh one")[0]["status"] == "Done"
 
 
+def draft_pr_counts_as_in_progress(sync):
+    """draft-until-ready.feature: a draft build pull request is In progress; marked ready, Review ready."""
+    repo = app_repo()
+    repo["prs"][0]["draft"] = True          # the Waiting one's build pull request, still a draft
+    board = FakeBoard()
+    run_sync(sync, {"me/app": repo}, board)
+    assert card(board, "My App: Waiting one")[0]["status"] == "In progress"
+    repo["prs"][0]["draft"] = False         # I said yes: marked ready for review
+    summary, code = run_sync(sync, {"me/app": repo}, board)
+    assert code == 0, summary
+    assert card(board, "My App: Waiting one")[0]["status"] == "Review ready", summary
+
+
 SCENARIOS = [
     ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),
     ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
@@ -441,6 +454,7 @@ SCENARIOS = [
     ("Sync runs before the brief", sync_runs_before_the_brief),
     ("Missing board or token", missing_board_or_token_changes_nothing),
     ("Epic story reads its epic branch", epic_story_reads_its_epic_branch),
+    ("Draft PR counts as In progress", draft_pr_counts_as_in_progress),
 ]
 
 MANUAL = [
