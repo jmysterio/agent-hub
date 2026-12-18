@@ -5,7 +5,7 @@
 # Out of scope: features of one to three stories (each story keeps its own branch); changing the three-stories-per-file limit; other repos (Agent Hub changes reach them only when the owner asks)
 # Sensitive (DEVOPS.md list): yes, CI: the board sync script (.github/scripts/board-sync.py) learns to find an epic story's status from its epic branch. Waits for the owner's okay.
 # Branch: feature/fewer-github-minutes off the open release branch (the epic's one branch; DEVOPS.md)
-# Files: AGILE-PROCESS.md, agents/developer.md, agents/solution-architect.md, agents/project-manager.md, .github/scripts/board-sync.py, .github/scripts/test-board-sync.py, tests/epic-one-branch.sh
+# Files: AGILE-PROCESS.md, agents/developer.md, agents/solution-architect.md, agents/project-manager.md, .github/scripts/board-sync.py, .github/scripts/project-check.sh, .github/scripts/test-board-sync.py, tests/epic-one-branch.sh
 # Merge after: none
 # From: the owner's voice call, 2026-12-18: "an epic can be built all on one feature branch, and the individual user stories could just be individual commits. Then once Jesse has finished ... the user stories for an epic. That's when Jesse can open the PR."
 # Why: each story's own branch and pull request starts its own round of paid GitHub checks; one branch per epic means one round per epic.

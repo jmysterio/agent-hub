@@ -403,6 +403,33 @@ def missing_board_or_token_changes_nothing(sync):
             assert "Nothing changed" in text and "PROJECT_BOARD_TOKEN" in text, text
 
 
+def epic_story_reads_its_epic_branch(sync):
+    """epic-one-branch.feature: a story whose # Branch: line names its epic's branch takes its status
+    from that branch, not from feature/<short-name>."""
+    repo = app_repo()
+    main = repo["branches"]["main"]
+    main[F + "fresh.feature"] = "# Status: approved 2026-12-18\n# Epic: Big one\n" \
+        "# Branch: feature/big-one off the open release branch (the epic's branch)\nFeature: x\n"
+    assert sync.story_branch(main[F + "fresh.feature"], F + "fresh.feature") == "feature/big-one"
+    assert sync.story_branch(feature(), F + "fresh.feature") == "feature/fresh"
+    board = FakeBoard()
+    # Build work on feature/fresh no longer counts: the story names the epic's branch.
+    repo["compare"]["feature/fresh"].append(("src/fresh.js", "added"))
+    run_sync(sync, {"me/app": repo}, board)
+    assert card(board, "My App: Fresh one")[0]["status"] == "Ready to build"
+    # Build work on the epic's branch makes it In progress.
+    repo["branches"]["feature/big-one"] = dict(main)
+    repo["compare"]["feature/big-one"] = [("src/big.js", "added")]
+    summary, code = run_sync(sync, {"me/app": repo}, board)
+    assert code == 0, summary
+    assert card(board, "My App: Fresh one")[0]["status"] == "In progress", summary
+    # The epic's pull request merging makes it Done.
+    repo["merged"].append(pr(21, "feature/big-one"))
+    repo["files"][21] = ["src/big.js"]
+    run_sync(sync, {"me/app": repo}, board)
+    assert card(board, "My App: Fresh one")[0]["status"] == "Done"
+
+
 SCENARIOS = [
     ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),
     ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
@@ -413,6 +440,7 @@ SCENARIOS = [
     ("The brief reports changes, not the whole board", brief_reports_changes_only),
     ("Sync runs before the brief", sync_runs_before_the_brief),
     ("Missing board or token", missing_board_or_token_changes_nothing),
+    ("Epic story reads its epic branch", epic_story_reads_its_epic_branch),
 ]
 
 MANUAL = [

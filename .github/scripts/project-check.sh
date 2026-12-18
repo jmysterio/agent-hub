@@ -96,9 +96,11 @@ done
 # Backlog or nothing; everything after Ready to build comes from GitHub, never from a word in the row:
 #   Planning       - its file isn't on main yet (open release branch or an open pull request)
 #   Backlog        - on main, row says Backlog (counted, never named)
-#   Done           - a build pull request from feature/<short-name> merged into a release branch or main
-#   Review ready   - a build pull request from feature/<short-name> is open
-#   In progress    - feature/<short-name> has build work on it and no pull request yet
+#   Done           - a build pull request from the story's branch merged into a release branch or main
+#   Review ready   - a build pull request from the story's branch is open
+#   In progress    - the story's branch has build work on it and no pull request yet
+# The story's branch is the one its "# Branch:" line names (an epic's stories share the epic's
+# branch), else feature/<short-name>.
 #   Ready to build - on main, none of the above
 # A build pull request changes something outside docs/requirements/ (a story-only pull request never counts).
 # Rows from before 2026-12-17 that still say In progress, Building, Review ready or Done count as Done.
@@ -117,6 +119,13 @@ all_branches() {
   while names=$(ghq "repos/$1/branches?per_page=100&page=$page" --jq '.[].name' 2>/dev/null) && [ -n "$names" ]; do
     echo "$names"; page=$((page + 1))
   done
+}
+# The branch story file $3 is built on: its "# Branch:" line on ref $2, else feature/<short-name>.
+story_branch() {
+  local short=${3##*/} named
+  named=$(ghq "repos/$1/contents/$3?ref=$2" --jq .content 2>/dev/null | base64 -d 2>/dev/null \
+    | grep -m1 '^# Branch:' | grep -oE 'feature/[A-Za-z0-9_.-]+' | head -n 1)
+  echo "${named:-feature/${short%.feature}}"
 }
 newest_release() { all_branches "$1" | grep '^release/' | sort | tail -n 1; }
 # Pull requests from feature/ branches into main or a release branch: head, number, merged date (Eastern).
@@ -169,7 +178,7 @@ for entry in "${REPOS[@]}"; do
   b=0
   while IFS=$'\t' read -r file story word updated order; do
     [ -n "$file" ] || continue
-    short=${file##*/}; short=${short%.feature}; branch="feature/$short"
+    branch=$(story_branch "$repo" "$main_ref" "$file")
     status=""; merged_on=""
     while IFS=$'\t' read -r head num day; do
       if [ "$head" = "$branch" ] && is_build_pr "$repo" "$num"; then status="Done"; merged_on=$day; break; fi

@@ -76,6 +76,13 @@ def short_name(path):
     return os.path.basename(path).removesuffix(".feature")
 
 
+def story_branch(feature_text, path):
+    """The branch a story is built on: its # Branch: line names it (every story in an epic names
+    the epic's one branch, AGILE-PROCESS.md section 2); otherwise feature/<short-name>."""
+    m = re.search(r"^# Branch:.*?\b(feature/[\w.-]+)", feature_text or "", re.M)
+    return m.group(1) if m else "feature/" + short_name(path)
+
+
 def card_body(repo, ref, path):
     return (f"Story file: [{path}](https://github.com/{repo}/blob/{ref}/{path})\n\n"
             f"Kept by the board sync (.github/scripts/board-sync.py). Don't edit the line below.\n"
@@ -84,9 +91,11 @@ def card_body(repo, ref, path):
 
 # ---------- working out each story's status (agents/project-manager.md, "Story status") ----------
 # The row in stories.md only says Backlog (or nothing). Everything after Ready to build comes from GitHub:
-#   Done          - a build pull request from feature/<short-name> merged into a release branch or main
-#   Review ready  - a build pull request from feature/<short-name> is open
-#   In progress   - feature/<short-name> has build work on it and no pull request yet
+#   Done          - a build pull request from the story's branch merged into a release branch or main
+#   Review ready  - a build pull request from the story's branch is open
+#   In progress   - the story's branch has build work on it and no pull request yet
+# The story's branch is the one its # Branch: line names (an epic's stories share the epic's branch),
+# else feature/<short-name>.
 # A build pull request changes something outside docs/requirements/, so a pull request that only
 # writes or updates the story never counts. (Not the "user story" label: docs-only builds carry it too.)
 # Old rows from before 2026-12-17 may still say In progress, Building, Review ready or Done. Nobody
@@ -132,7 +141,7 @@ def collect(project, repo, gh):
     cards = []
     for path, row in main.items():
         word = row["status"]
-        branch = "feature/" + short_name(path)
+        branch = story_branch(gh.file(repo, main_ref, path), path)
         ref = main_ref
         open_build = next((p for p in prs if p["head_ref"] == branch and is_build_pr(p, repo, gh)), None)
         if any(p["head_ref"] == branch and is_build_pr(p, repo, gh) for p in merged):

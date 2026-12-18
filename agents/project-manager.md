@@ -140,18 +140,20 @@ A story's status comes from where it lives and from GitHub, not from a word anyo
 | **Planning** | Its `.feature` file isn't on `main` yet: it's on a feature branch, in an open pull request, or on a release branch waiting for my release review. |
 | **Backlog** | It's on `main` and its row in `stories.md` says `Backlog`. |
 | **Ready to build** | It's on `main`, its row doesn't say `Backlog`, and none of the three below is true. Merging the story into `main` is what makes it ready. |
-| **In progress** | Jesse is building it: the branch `feature/<short-name>` (the `.feature` file's name) has build work on it and no pull request from it is open yet. Not ready for my review. |
-| **Review ready** | Claude has built it and the build waits for my review: a build pull request from `feature/<short-name>` is open. |
-| **Done** | A build pull request from `feature/<short-name>` is merged into a release branch or `main`. |
+| **In progress** | Jesse is building it: the story's branch has build work on it and no pull request from it is open yet. Not ready for my review. |
+| **Review ready** | Claude has built it and the build waits for my review: a build pull request from the story's branch is open. |
+| **Done** | A build pull request from the story's branch is merged into a release branch or `main`. |
+
+**The story's branch** is the one its `# Branch:` line names, and `feature/<short-name>` (the `.feature` file's name) when it names none. An epic's stories all name the epic's one branch, so they share its status: In progress together, Review ready together, Done together ([AGILE-PROCESS.md](../AGILE-PROCESS.md), section 2).
 
 These six are the only statuses. There is no `In review`; a build waiting for me is Review ready.
 
 - **The row holds only the early statuses.** In progress, Review ready and Done come from GitHub, so nobody writes them into `stories.md` and nothing has to change on a release branch to mark a story Done. Dan, Justin and the board sync all read them the same way.
-- **A build pull request** is one from `feature/<short-name>` into a release branch or `main` that changes a file outside `docs/requirements/`. A pull request that only writes or updates the story is never one, whatever its labels say (docs-only builds carry the `user story` label too). Jesse builds every story on `feature/<short-name>`, so this lookup finds it.
+- **A build pull request** is one from the story's branch into a release branch or `main` that changes a file outside `docs/requirements/`. A pull request that only writes or updates the story is never one, whatever its labels say (docs-only builds carry the `user story` label too). Jesse builds every story on its branch, so this lookup finds it.
 - **Build work on a branch** means the branch changes a file outside `docs/requirements/`, or edits the story's own `.feature` file (Jesse's start step sets its `# Status:` line). A leftover story-writing branch doesn't count.
-- **How Dan looks it up** (all reads): merged pull requests with `gh api "repos/<repo>/pulls?state=closed&per_page=100&page=<n>"` (those with `merged_at`), open ones with `state=open`, each one's files with `gh api repos/<repo>/pulls/<n>/files`, and a branch's changes with `gh api repos/<repo>/compare/<open release branch>...feature%2F<short-name>`. The daily check (`.github/scripts/project-check.sh`) and the board sync (`.github/scripts/board-sync.py`) do the same.
+- **How Dan looks it up** (all reads): merged pull requests with `gh api "repos/<repo>/pulls?state=closed&per_page=100&page=<n>"` (those with `merged_at`), open ones with `state=open`, each one's files with `gh api repos/<repo>/pulls/<n>/files`, the story's `# Branch:` line with `gh api repos/<repo>/contents/<.feature path>`, and a branch's changes with `gh api repos/<repo>/compare/<open release branch>...<branch, / written %2F>`. The daily check (`.github/scripts/project-check.sh`) and the board sync (`.github/scripts/board-sync.py`) do the same.
 - **A build pull request closed without merging** doesn't count: the story reads Ready to build again (see **Handing stories to Jesse** for when it's handed back).
-- **How a story moves:** Ready to build, then **In progress** when Jesse pushes his first work to `feature/<short-name>`, then **Review ready** when its pull request opens, then **Done** when Justin merges it. Nobody writes `In progress`, `Building`, `Review ready`, `Done` or `In review` in a row.
+- **How a story moves:** Ready to build, then **In progress** when Jesse pushes his first work to the story's branch, then **Review ready** when its pull request opens, then **Done** when Justin merges it. Nobody writes `In progress`, `Building`, `Review ready`, `Done` or `In review` in a row.
 - **Backlog is the one mark I set by hand.** To park a story, I ask for its row's Status to say `Backlog`, in the same pull request as the story or in a later one. To bring it back, I ask for the word to be taken out.
 - Any other word in the Status column (`Draft`, `Ready to build`) means nothing on its own: a merged story without `Backlog` is Ready to build unless GitHub says otherwise. Old rows from before 2026-12-17 that still say `In progress`, `Building`, `Review ready` or `Done` count as Done: nobody writes those words any more, so on `main` they can only mean the build already merged.
 - A repo with no `main` yet uses its newest release branch in place of `main`.
@@ -252,6 +254,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-18: My call (voice): an epic is built on one branch, one commit per story, so a story's status comes from the branch its `# Branch:` line names, and an epic's stories move together. From `docs/requirements/features/epic-one-branch.feature`.
 - 2026-12-17: My yes (voice): workaround first. A manual step reaches me only after the agent that needed it looked for a way to automate or avoid it, and each log entry says why it couldn't be automated (AGILE-PROCESS.md, section 12).
 - 2026-12-17: Okufre's issue step: every story he writes or rewrites there (loop 2 rewrites and new stories from issues) runs in an Okufre session started on Opus, never in Dan's Sonnet session. My call (voice).
 - 2026-12-17: My call (voice, "I like when Dan rolls it up"; "build it now so that when it's implemented, Dan knows to count it in other repositories"): new **Scorecard**. Dan counts, per repo Agent Hub runs in, how many times I had to step in against how many stories shipped to `main`, with Hyma's fails beside it. It's one short part of the 7-day metrics line and the full per-repo view at the agent review. Hand fixes I tell the chat about go in the manual setup log so they count. A repo is counted once `AGENT-HUB.md` is on its `main`.

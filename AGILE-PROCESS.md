@@ -28,7 +28,7 @@ No agent ever uses the Fable model (cost). Each agent's model is set by family n
 - **Intent:** my rough idea, in any form (a voice note, a few bullets).
 - **User story:** an intent made precise: "As a … I want … so that …", acceptance criteria in Gherkin (Given / When / Then), and a test script with one line per scenario.
 - **Release branch:** `release/YYYY-MM-DD`, cut from `main` when work needs one and none is open. Only one is open at a time, and it can stay open for several days: all feature work merges into it first, even while its release pull request waits for my review, until I merge that pull request into `main`. A second one cut the same day, after the first already merged into `main`, gets a letter: `release/YYYY-MM-DDb`, then `c`.
-- **Feature branch:** `feature/<story-name>`, off the release branch, one per story.
+- **Feature branch:** off the release branch. A story on its own (`# Epic: none`) gets `feature/<story-name>`. An epic gets one branch, `feature/<epic's short name>`, for all its stories, and each story is one commit on it (my call, 2026-12-18, so an epic starts one round of GitHub checks, not one per story). Every story's `# Branch:` line names its branch.
 
 ## 3. Story flow and status
 
@@ -49,7 +49,7 @@ Until then, the row in each repo's `docs/requirements/stories.md` holds only the
 | Planning | Story written, not yet on `main` (waiting for my approval). | Where the file is |
 | Backlog | Approved but parked by me. | Me (the only word written by hand) |
 | Ready to build | Approved (merged into `main`), not started. | The merge |
-| In progress | Being built right now on `feature/<story-name>`; no pull request yet, not ready for my review. | GitHub: the branch has build work on it |
+| In progress | Being built right now on its branch (its `# Branch:` line); no pull request yet, not ready for my review. An epic's stories share its branch, so they move together. | GitHub: the branch has build work on it |
 | Review ready | Built and waiting for my review: its build pull request is open. | GitHub: the open pull request |
 | Done | Its build pull request merged into a release branch or `main`. | GitHub: the merge |
 
@@ -59,7 +59,7 @@ These six are the only statuses. There is no "In review".
 
 ## 4. Writing stories (Okufre)
 
-1. Take the intent as it comes. Size it: a small fix needs no story; a feature is up to three small stories; a feature that needs four or more stories is an epic (my call, 2026-12-15), with a short name on every story's `# Epic:` line and its stories in build order. **Small slices** (my call, 2026-12-15): every story can be built, tested and merged on its own and leaves the app working; bigger work becomes several small stories in build order, never one big story.
+1. Take the intent as it comes. Size it: a small fix needs no story; a feature is up to three small stories; a feature that needs four or more stories is an epic (my call, 2026-12-15), with a short name on every story's `# Epic:` line, its stories in build order, and the same `# Branch: feature/<epic's short name>` line on every one of them. **Small slices** (my call, 2026-12-15): every story can be built, tested and merged on its own and leaves the app working; bigger work becomes several small stories in build order, never one big story.
 2. Interview first: Okufre's five questions, then Marie's five when it has a screen (`agents/solution-architect.md` and `agents/design.md`, **The interview**), skipping any my request already answers. Then draft, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
@@ -74,7 +74,7 @@ These six are the only statuses. There is no "In review".
 ## 5. Building (Jesse, Marie, Hyma)
 
 1. **Who starts Jesse:** the morning check, after the brief, hands him each story that became Ready to build since the last check (`agents/project-manager.md`, **Handing stories to Jesse**), or I say "build it" in the chat to start him at once. At about 12:13 PM Eastern the noon check hands him every story that became Ready to build since the morning, with no approval from me (`agents/project-manager.md`, **Noon story check**; my call, 2026-12-17). Starting him doesn't run Claude inside GitHub Actions.
-   Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), builds it on `feature/<story-name>` off the release branch (that branch name is how its status is found), with tests named after the scenarios.
+   Jesse picks the next approved story in the order `priorities.md` gives (projects in its order, then the stories it names, then each project's `stories.md` rows top to bottom; my word overrides it; an `urgent` story always comes first, see section 8), builds it on the branch its `# Branch:` line names, off the release branch (that branch is how its status is found), with tests named after the scenarios. **An epic is built on one branch:** every story in build order, one commit per story, its message starting with the story's file name, and one pull request for the whole epic.
 2. **Marie and Jesse take turns, never side by side** (my call, 2026-12-15), so a story that needs both never gets a merge conflict. One story, one branch, one of them on it at a time:
    - **Okufre flags it:** a story that needs a new look gets `# Design first: yes`, which says Marie goes first.
    - **Marie designs first:** on the story's `feature/<story-name>` branch, before Jesse starts, she adds the design to the story file as a `# Design:` block (layout, colors, a sketch), plus any sketch image under `docs/design/`. She never touches code. Her commit message says the branch is Jesse's now.
