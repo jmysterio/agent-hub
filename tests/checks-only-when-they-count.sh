@@ -41,7 +41,9 @@ drafts_skip_the_checks() {
 a_newer_push_cancels_the_older_run() {
   local bad=0 f
   for f in "${CHECKED[@]}"; do
-    wf "$f" "w['concurrency']['group']" | grep -q 'github.event.pull_request.number' || { echo "    $f isn't one run per pull request"; bad=1; }
+    # github.ref is refs/pull/<n>/merge on a pull request, so the group is one per pull request,
+    # and the event name keeps a scheduled or manual run on main apart from a push to main.
+    wf "$f" "w['concurrency']['group']" | grep -q 'github.event_name }}-${{ github.ref' || { echo "    $f isn't one run per pull request"; bad=1; }
     [ "$(wf "$f" "w['concurrency']['cancel-in-progress']")" = True ] || { echo "    $f doesn't cancel the older run"; bad=1; }
   done
   return "$bad"

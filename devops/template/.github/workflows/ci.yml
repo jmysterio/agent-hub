@@ -22,7 +22,7 @@ permissions:
   pull-requests: read # to list a pull request's files for the docs-only check
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
