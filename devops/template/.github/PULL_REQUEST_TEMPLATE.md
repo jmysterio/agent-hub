@@ -9,7 +9,7 @@
      Risk: low = words or docs only; medium = changes how an agent works or what a script does;
      high = CI, secrets, money, deleting anything, or main. The highest story sets the risk above.
      Mark scenarios with no test. -->
-- [name](docs/requirements/features/name.feature): commit `abc1234`. Look at: ... Risk: low. All scenarios tested / untested: ...
+- `docs/requirements/features/<name>.feature`: commit `abc1234`. Look at: ... Risk: low. All scenarios tested / untested: ...
 
 ## Fixes
 -

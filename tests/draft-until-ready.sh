@@ -11,7 +11,7 @@ SF=devops/claude-global/commands/start-feature.md
 
 jesse_opens_a_draft() {
   local bad=0
-  has agents/developer.md "he opens the pull request into the release branch **as a draft** right after his first commit" || bad=1
+  has agents/developer.md "**as a draft**, right after his first commit" || bad=1
   has "$SF" "open a **draft** PR from the story's branch" || bad=1
   return "$bad"
 }

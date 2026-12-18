@@ -686,7 +686,7 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Story: Tell me when a pull request is ready to merge (merge-ready-alert.feature)
 ready_issues() { echo "${1:-[]}" >"$FIXTURES/repos_me_app_issues_state_open_labels_ready-to-merge_per_page_100.json"; }
-alert_posted() { grep -A2 '^POST repos/me/app/issues$' "$GH_LOG" | grep -q '^title=Ready to merge: Add x (#7)$'; }
+alert_posted() { grep -q '^title=Ready to merge: Add x (#7)$' <<<"$(grep -A2 '^POST repos/me/app/issues$' "$GH_LOG")"; }
 
 t="An alert when only my approval is left"
 new_case ready-approval
@@ -729,7 +729,7 @@ pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dispatch_workflows": [], "dry_run": false}' >"$GATE_CONFIG"
 ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
 run_gate
-if grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG" && grep -A1 '^PATCH repos/me/app/issues/30$' "$GH_LOG" | grep -q '^state=closed$'; then pass "$t"
+if grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG" && grep -q '^state=closed$' <<<"$(grep -A1 '^PATCH repos/me/app/issues/30$' "$GH_LOG")"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
