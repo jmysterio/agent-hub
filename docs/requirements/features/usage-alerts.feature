@@ -5,7 +5,7 @@
 # Out of scope: buying more minutes or setting a spending limit (money is the owner's call); alerts for storage or Copilot; other repos' copies of Agent Hub
 # Sensitive (DEVOPS.md list): yes, CI and secrets: a new workflow reads the existing PROJECT_CHECK_TOKEN secret. Waits for the owner's okay.
 # Branch: feature/fewer-github-minutes off the open release branch (the epic's branch)
-# Files: .github/workflows/usage-alerts.yml, .github/scripts/usage-check.sh, .github/usage-alerts.json, .github/scripts/project-check.sh, agents/project-manager.md, manual-setup-log.md, tests/usage-alerts.sh
+# Files: .github/workflows/usage-alerts.yml, .github/scripts/usage-check.sh, .github/usage-alerts.json, .github/scripts/project-check.sh, agents/project-manager.md, tests/usage-alerts.sh (manual-setup-log.md gets the token step only once the owner says it is done)
 # Merge after: none
 # From: the owner's voice call, 2026-12-18: "I would love to get emails about my usage from Dan or GitHub, however that works. I would also love Dan to ... tell me when the usage for GitHub is at 50%, and then 75%, and then 90%."
 # Also from (12:54 UTC, voice): "I might keep it public, but I think if maybe we can just collect um data points on the next couple of days or weeks until January on how many minutes we use in the public repo. That would help me make a decision on if I should switch it back to private or just keep it public."
