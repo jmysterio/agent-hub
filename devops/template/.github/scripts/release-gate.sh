@@ -37,6 +37,8 @@ eligible() {
   [[ "$(pr_field .head.ref)" == feature/* ]] || return 1
   [[ "$base" == release/* || "$base" == main ]] || return 1
   [ "$(pr_field .head.repo.full_name)" = "$REPO" ] || return 1
+  # A draft isn't finished: its checks haven't run. The gate looks once it's marked ready.
+  [ "$(pr_field '.draft // false')" != true ] || return 1
 }
 
 # seconds_until_first_look <opened-at ISO time> <now, epoch seconds> <minutes>
@@ -145,7 +147,8 @@ check_ci() {
     pending=(); failed=(); missing=()
     for name in "${required[@]}"; do
       run="$(jq -c --arg n "$name" '[.check_runs[] | select(.name == $n)] | sort_by(.id) | last // empty' <<<"$runs")"
-      if [ -z "$run" ]; then missing+=("$name")
+      # "skipped" is the run from while it was a draft: the real one hasn't started yet.
+      if [ -z "$run" ] || [ "$(jq -r .conclusion <<<"$run")" = skipped ]; then missing+=("$name")
       elif [ "$(jq -r .status <<<"$run")" != completed ]; then pending+=("$name")
       elif [ "$(jq -r .conclusion <<<"$run")" != success ]; then failed+=("$name|$(jq -r .conclusion <<<"$run")")
       fi
@@ -494,14 +497,15 @@ merge_pr() {
   if declare -F after_merge >/dev/null; then after_merge; fi
   local notes="" n
   for n in "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
+  close_ready_alert
   post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha.${notes:+$'\n'$notes}"
   log "Merged."
 }
 
-# what_changed: the bullets under the PR's "What changed" heading.
+# what_changed: the bullets under the PR's "What changes for you" heading ("What changed" on older PRs).
 what_changed() {
   pr_field '.body // ""' | tr -d '\r' | awk '
-    /^## / { in_section = ($0 ~ /^## What changed/); next }
+    /^## / { in_section = ($0 ~ /^## What chang(ed|es)/); next }
     in_section && /^[[:space:]]*- [^[:space:]]/ { print }'
 }
 
@@ -525,9 +529,10 @@ after_merge() {
   entry="$(release_entry)"
   release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"
   if [ -z "$release" ]; then
-    body="Opened by the release gate when the first feature merged. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
-    if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -f body="$body" >/dev/null 2>&1; then
-      after_notes+=("Opened the release PR into \`main\` with this feature in its notes.")
+    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    # A draft (draft-release-prs.feature): its checks run once, when I mark it ready, not after every merge.
+    if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -F draft=true -f body="$body" >/dev/null 2>&1; then
+      after_notes+=("Opened the release PR into \`main\` as a draft, with this feature in its notes. Mark it ready when you're done adding to it.")
     else
       after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).")
     fi
@@ -559,6 +564,40 @@ after_merge() {
   done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
 }
 
+# Merge-ready alert (merge-ready-alert.feature): when every gate check passed on the newest commit
+# and only a merge is left (Justin's, or mine on a needs-approval pull request), one issue tells me,
+# so it merges before new pushes run the checks again. GitHub emails a new issue to the repo's owner.
+# Never two for one pull request; it's closed when the gate merges it, and Justin closes it when he does.
+ready_title() { printf 'Ready to merge: %s (#%s)' "$(pr_field .title)" "$PR"; }
+open_ready_issues() {
+  gh api "repos/$REPO/issues?state=open&labels=ready-to-merge&per_page=100" 2>/dev/null |
+    jq -r --arg t "$(ready_title)" '.[] | select(.title == $t) | .number' 2>/dev/null
+}
+ready_alert() {
+  local found
+  if ! found="$(open_ready_issues)"; then log "Couldn't read the open ready-to-merge issues, so no alert."; return 0; fi
+  [ -z "$found" ] || return 0
+  gh api -X POST "repos/$REPO/issues" -f title="$(ready_title)" -f 'labels[]=ready-to-merge' \
+    -f body="**Release gate**"$'\n\n'"$(pr_field .html_url) passed every gate check on commit $(pr_field .head.sha). $1 Merging it soon keeps new pushes from running its checks again. This issue is closed when it merges." >/dev/null ||
+    log "Couldn't open the ready-to-merge alert."
+}
+close_ready_alert() {
+  local n
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed >/dev/null || log "Couldn't close the ready-to-merge alert #$n."
+  done < <(open_ready_issues || true)
+}
+
+# only_waits_on_me: every problem is my approval (the needs-approval label, a sensitive change).
+only_waits_on_me() {
+  local p
+  (( ${#problems[@]} > 0 )) || return 1
+  for p in "${problems[@]}"; do
+    [[ "$p" == "Needs approval:"* || "$p" == "Sensitive change:"* ]] || return 1
+  done
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do
@@ -577,11 +616,13 @@ report() {
     for p in "${problems[@]}"; do list+="- $p"$'\n'; done
     post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
     log "Not merged: ${#problems[@]} problem(s)."
+    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
     return 0
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
     post_comment "Release gate: would merge. Checked commit $sha. The gate only reports until every gate check is built ($built of $total so far) and \`dry_run\` is off in \`.github/release-gate.json\`."
     log "Would merge (report only)."
+    ready_alert "Justin can merge it now."
     return 0
   fi
   merge_pr

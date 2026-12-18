@@ -1,16 +1,25 @@
 # Lint, type check, tests and build. A failure shows red on the PR, and deploy.ps1 won't deploy that commit.
 # Detects Node and Python projects. /adopt-devops trims this to what the repo actually uses.
+# Two jobs: "checks" (quick: format, lint, type check, unit tests) on every ready pull request, and
+# "Full checks (release)" (slow: the build, and any end-to-end or screenshot check this repo adds there)
+# only on pull requests into main and on main itself. A pull request into a release branch that changes
+# only markdown or docs/ finishes "checks" at once, green, so the release gate never waits on it.
 name: CI
 
+# When checks run (checks-only-when-they-count.feature): once a pull request is ready, not on
+# drafts and not on pushes to release or hotfix branches. A push to main still runs them, so the
+# commit that's deployed is checked. A newer push to a pull request cancels the older run.
 on:
   push:
-    branches: [main, "release/**", "hotfix/**"]
+    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, "release/**"]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read # to list a pull request's files for the docs-only check
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -18,13 +27,33 @@ concurrency:
 
 jobs:
   checks:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # Docs only: a pull request into a release branch that changes only markdown or docs/ skips the
+      # steps below and ends green. Never on a pull request into main, which is always fully checked.
+      # More than 99 files counts as not docs-only, to be safe. The security scan still runs in full.
+      - name: Docs only?
+        id: docs
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[].filename')"
+          count="$(printf '%s\n' "$files" | grep -c . || true)"
+          other="$(printf '%s\n' "$files" | grep -v -E '\.md$|^docs/' | grep . || true)"
+          if [ "$count" -gt 0 ] && [ "$count" -lt 100 ] && [ -z "$other" ]; then
+            echo "only=true" >> "$GITHUB_OUTPUT"
+            echo "Only markdown or docs/ changed ($count files): nothing to lint, test or build."
+          fi
+
       - name: Detect stack
         id: stack
+        if: steps.docs.outputs.only != 'true'
         run: |
           if [ -f package.json ]; then echo "node=true" >> "$GITHUB_OUTPUT"; fi
           if [ -f pyproject.toml ] || [ -f requirements.txt ]; then echo "python=true" >> "$GITHUB_OUTPUT"; fi
@@ -41,14 +70,13 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
-      - name: Lint, type check, test, build (Node)
+      - name: Lint, type check and test (Node)
         if: steps.stack.outputs.node == 'true'
         run: |
           npm run --if-present format:check
           npm run --if-present lint
           npm run --if-present typecheck
           npm run --if-present test
-          npm run --if-present build
 
       # ---------- Python ----------
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -71,3 +99,36 @@ jobs:
           ruff check .
           # Exit code 5 means "no tests found": allowed until the first test exists.
           pytest -q || [ $? -eq 5 ]
+
+  # The slow checks, once per release: on a ready pull request into main (a release or hotfix),
+  # on main itself (what deploy.ps1 deploys) and when started by hand. Add an app's own
+  # end-to-end or screenshot check here, not in "checks".
+  full:
+    name: Full checks (release)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.base_ref == 'main' && !github.event.pull_request.draft)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Detect stack
+        id: stack
+        run: |
+          if [ -f package.json ]; then echo "node=true" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.stack.outputs.node == 'true'
+        with:
+          node-version: 22
+          cache: ${{ hashFiles('package-lock.json') != '' && 'npm' || '' }}
+
+      - name: Install (Node)
+        if: steps.stack.outputs.node == 'true'
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+
+      - name: Build (Node)
+        if: steps.stack.outputs.node == 'true'
+        run: npm run --if-present build

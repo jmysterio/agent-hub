@@ -51,7 +51,7 @@ If it has a screen, Marie (design) asks her five questions next (`agents/design.
 2. **Size it.**
    - **Small fix, tweak, copy or style change:** no story. The DevOps process says these skip Gherkin. Say so in one line.
    - **Feature:** up to three small stories (see **Small slices** in the rules), each with `# Epic: none`.
-   - **Epic:** a feature that needs four or more stories (my call, 2026-12-15). Give it a short name, split it into small stories in build order, each built, tested and merged on its own, and put `# Epic: <name>` on each. Show me the list and order first: the epic's name, then its stories in build order.
+   - **Epic:** a feature that needs four or more stories (my call, 2026-12-15). Give it a short name, split it into small stories in build order, each built, tested and merged on its own, and put `# Epic: <name>` on each. Every story in it gets the same `# Branch: feature/<epic's short name>` line: Jesse builds the whole epic on that one branch, one commit per story, with one pull request (my call, 2026-12-18). Show me the list and order first: the epic's name, then its stories in build order.
    - **New project:** an epic for v1, plus the optional planning stage at the bottom of this file.
 3. **Look before you ask.** Read the files, stories and decisions (`docs/decisions.md`) my intent touches before you draft. Never ask what the repo already answers, and never reopen a decision I've already made.
 4. **Interview first, then draft, then ask.** For a new feature, story or app, run **The interview** above first. Then write the best draft from my answers, my intent and the repo. Then ask only questions that would change behavior, data or architecture: one at a time, three at most per story, as the DevOps process says. Don't run a questionnaire. If you found something that changes what I asked for (a conflict, a limit, a cheaper way), say it plainly in one line.
@@ -82,7 +82,7 @@ A story's status comes from where it lives (Planning, Backlog, Ready to build, I
 - **Ready to build:** what a new row says. It means nothing until the story is merged into `main`.
 - **Backlog:** I asked for the story to wait. It stays parked after it merges.
 
-In progress, Review ready and Done are never written in the row: they come from the story's `feature/<short-name>` branch and build pull request on GitHub, and a merged build pull request is Done. (Old rows may still say `In progress`, `Building`, `Review ready` or `Done`; those count as Done.)
+In progress, Review ready and Done are never written in the row: they come from the story's branch (its `# Branch:` line) and build pull request on GitHub, and a merged build pull request is Done. (Old rows may still say `In progress`, `Building`, `Review ready` or `Done`; those count as Done.)
 
 The solution architect writes the row, on a branch as that repo's `DEVOPS.md` says. The project manager reads every project's list from its repo (see `agents/project-manager.md`). Files starting with `_` are examples, never real stories.
 
@@ -154,7 +154,7 @@ Before showing me a story, check each line:
 - [ ] Saved in the project's repo as `docs/requirements/features/<short-name>.feature` with a row in `docs/requirements/stories.md`: status Ready to build, or Backlog if I asked it to wait.
 - [ ] Every `Then` is observable, with no invented numbers.
 - [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
-- [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it.
+- [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it; every story in an epic gets `feature/<epic's short name>`.
 - [ ] The definition of done below fits this story.
 - [ ] `# Files:`, `# From:` and `# Why:` are filled in, and a fourth open story on one file has `# Merge after:` lines (see **Three stories per file**).
 - [ ] Read fresh against my intent: every part of my intent has a scenario, or is named in **Out of scope**.
@@ -274,6 +274,10 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 
 Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
+### 2026-12-18: Stories in one epic don't name each other in `# Merge after:`
+- **What happened:** three stories of the Fewer GitHub minutes epic named sister stories in `# Merge after:`, with a note in brackets. The release gate couldn't read them and held PR #161.
+- **Change:** an epic's stories share one branch and one pull request, so their commit order is their order. Toward each other they say `# Merge after: none`, and the line names only pull requests (`#12`) or story names (`habit-streak`), never a note.
+
 ### 2026-12-17: A scenario that needs main can't pass before main
 - **What happened:** the agent-hub-first story (PR #108) had a scenario whose Given was "this change is on main", so Hyma failed it twice: nothing on the branch could show the morning post.
 - **Change:** a scenario must be one a run on the feature branch can prove. What can only be seen after main (a real post, a live page) goes in the test script as a look for the owner, not as a scenario. I rewrote it to check Dan's rules on the branch, on the owner's word.
@@ -284,6 +288,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-18: My call (voice): every story in an epic gets the same `# Branch: feature/<epic's short name>` line, so Jesse builds the epic on one branch with one commit per story. From `docs/requirements/features/epic-one-branch.feature`.
 - 2026-12-17: Every story Okufre writes or rewrites runs on Opus, new stories from issues included. A session on another model, like Dan's Sonnet morning check, hands the work to an Okufre session started on Opus. My call (voice): "if Okufre has to ever rewrite a story, he has to use the Opus model", then yes to covering stories from issues too.
 - 2026-12-17: The Status column holds only Ready to build (a new row) or Backlog. In progress, Review ready and Done come from GitHub; a merged build pull request is Done. My yes (voice, "Let's try that out").
 - 2026-12-17: My call (voice, 2026-12-16): agents keep posting from my account, no agent accounts, and the bold name line with the agent's title is the rule (AGILE-PROCESS.md, section 9). His name line is `**Okufre (Solution Architect)**`, the role in title case. From the story `docs/requirements/features/agent-name-line.feature`.

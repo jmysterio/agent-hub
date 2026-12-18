@@ -73,7 +73,7 @@ Run locally before every push, and in CI (`.github/workflows/`):
 - Never claim a test passed if it didn't run. List untested scenarios in the PR.
 - Don't delete or skip tests to get green.
 - Checks grow with the app. Add end-to-end, accessibility or performance tests only when the app needs them, and log the decision in `decisions.md`.
-- CI stays light to fit GitHub's free monthly minutes.
+- CI stays light to fit GitHub's free monthly minutes: it runs once a pull request is marked ready (never on a draft, never on a push to a release or hotfix branch), a newer push cancels the older run, a docs-only pull request into a release branch finishes at once, and the slow "Full checks (release)" job (the build, plus any end-to-end or screenshot check you add there) runs only on pull requests into `main` and on `main` itself.
 
 ## Releases and deploys
 
