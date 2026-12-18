@@ -191,7 +191,7 @@ unlist() {
   pm="$hub_dir/agents/project-manager.md"
   tmp="$(mktemp)"
   if [ -f "$json" ] && jq -e --arg r "$name" '.repos | index($r)' "$json" >/dev/null; then
-    jq --indent 2 --arg r "$name" '.repos -= [$r]' "$json" >"$tmp" && cat "$tmp" >"$json"
+    jq --indent 2 --arg r "$name" '.repos -= [$r] | if has("joined") then del(.joined[$r]) else . end' "$json" >"$tmp" && cat "$tmp" >"$json"
     echo "Took $name off the update list (.github/agent-hub-repos.json)."
     changed=1
   fi
