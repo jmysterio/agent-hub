@@ -465,7 +465,7 @@ pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nPonytail review: found 0. Reviewed abc123."}' \
   '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123.\n- Scenario 1: bash tests/x.sh PASS"}'
 run_gate
-if grep -q '^body=Release gate: would merge. Checked commit abc123.' "$GH_LOG" && ! grep -q '^POST repos/me/app/issues$' "$GH_LOG" && ! grep -q '/labels$' "$GH_LOG"; then
+if grep -q '^body=Release gate: would merge. Checked commit abc123.' "$GH_LOG" && ! grep -q '^labels\[\]=bug$' "$GH_LOG" && ! grep -q '/labels$' "$GH_LOG"; then
   new_case all-checks-green-live
   pr_fixture feature/x release/2026-01-01
   echo "$live_gate" >"$GATE_CONFIG"
@@ -678,6 +678,54 @@ pr_fixture feature/x release/2026-01-01
 runs_fixture "" "test:completed:skipped" "Secret scan (blocking):completed:success"
 run_gate
 if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Tell me when a pull request is ready to merge (merge-ready-alert.feature)
+ready_issues() { echo "${1:-[]}" >"$FIXTURES/repos_me_app_issues_state_open_labels_ready-to-merge_per_page_100.json"; }
+alert_posted() { grep -A2 '^POST repos/me/app/issues$' "$GH_LOG" | grep -q '^title=Ready to merge: Add x (#7)$'; }
+
+t="An alert when only my approval is left"
+new_case ready-approval
+labels='[{"name": "needs-approval"}]'
+pr_fixture feature/x release/2026-01-01
+labels=""
+ready_issues
+run_gate
+if alert_posted && grep -q '^labels\[\]=ready-to-merge$' "$GH_LOG" && grep -q 'It waits only for your approval' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="An alert when only Justin's merge is left"
+new_case ready-justin
+pr_fixture feature/x release/2026-01-01
+ready_issues
+run_gate
+if alert_posted && grep -q 'Justin can merge it now' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Never two alerts for one pull request"
+new_case ready-twice
+pr_fixture feature/x release/2026-01-01
+ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! alert_posted; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No alert while anything else is wrong"
+new_case ready-not-yet
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"
+ready_issues
+run_gate
+if grep -q '^body=Release gate: not merged' "$GH_LOG" && ! alert_posted; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The alert closes when it merges"
+new_case ready-closes
+pr_fixture feature/x release/2026-01-01
+echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dispatch_workflows": [], "dry_run": false}' >"$GATE_CONFIG"
+ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
+run_gate
+if grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG" && grep -A1 '^PATCH repos/me/app/issues/30$' "$GH_LOG" | grep -q '^state=closed$'; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi

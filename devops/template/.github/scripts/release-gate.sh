@@ -497,6 +497,7 @@ merge_pr() {
   if declare -F after_merge >/dev/null; then after_merge; fi
   local notes="" n
   for n in "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
+  close_ready_alert
   post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha.${notes:+$'\n'$notes}"
   log "Merged."
 }
@@ -562,6 +563,40 @@ after_merge() {
   done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
 }
 
+# Merge-ready alert (merge-ready-alert.feature): when every gate check passed on the newest commit
+# and only a merge is left (Justin's, or mine on a needs-approval pull request), one issue tells me,
+# so it merges before new pushes run the checks again. GitHub emails a new issue to the repo's owner.
+# Never two for one pull request; it's closed when the gate merges it, and Justin closes it when he does.
+ready_title() { printf 'Ready to merge: %s (#%s)' "$(pr_field .title)" "$PR"; }
+open_ready_issues() {
+  gh api "repos/$REPO/issues?state=open&labels=ready-to-merge&per_page=100" 2>/dev/null |
+    jq -r --arg t "$(ready_title)" '.[] | select(.title == $t) | .number' 2>/dev/null
+}
+ready_alert() {
+  local found
+  if ! found="$(open_ready_issues)"; then log "Couldn't read the open ready-to-merge issues, so no alert."; return 0; fi
+  [ -z "$found" ] || return 0
+  gh api -X POST "repos/$REPO/issues" -f title="$(ready_title)" -f 'labels[]=ready-to-merge' \
+    -f body="**Release gate**"$'\n\n'"$(pr_field .html_url) passed every gate check on commit $(pr_field .head.sha). $1 Merging it soon keeps new pushes from running its checks again. This issue is closed when it merges." >/dev/null ||
+    log "Couldn't open the ready-to-merge alert."
+}
+close_ready_alert() {
+  local n
+  while IFS= read -r n; do
+    [ -n "$n" ] || continue
+    gh api -X PATCH "repos/$REPO/issues/$n" -f state=closed >/dev/null || log "Couldn't close the ready-to-merge alert #$n."
+  done < <(open_ready_issues || true)
+}
+
+# only_waits_on_me: every problem is my approval (the needs-approval label, a sensitive change).
+only_waits_on_me() {
+  local p
+  (( ${#problems[@]} > 0 )) || return 1
+  for p in "${problems[@]}"; do
+    [[ "$p" == "Needs approval:"* || "$p" == "Sensitive change:"* ]] || return 1
+  done
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do
@@ -580,11 +615,13 @@ report() {
     for p in "${problems[@]}"; do list+="- $p"$'\n'; done
     post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
     log "Not merged: ${#problems[@]} problem(s)."
+    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
     return 0
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
     post_comment "Release gate: would merge. Checked commit $sha. The gate only reports until every gate check is built ($built of $total so far) and \`dry_run\` is off in \`.github/release-gate.json\`."
     log "Would merge (report only)."
+    ready_alert "Justin can merge it now."
     return 0
   fi
   merge_pr
