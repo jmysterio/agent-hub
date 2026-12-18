@@ -428,6 +428,15 @@ if grep -q '^POST repos/me/app/pulls$' "$GH_LOG" && grep -q '^head=release/2026-
   grep -q '^- Adds x to the home screen.$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="Release notes read the new What changes for you section"
+new_case notes-what-changes-for-you
+pr_body='## What changes for you\n- Adds y to the home screen.\n\n## Stories\n- [x](docs/requirements/features/x.feature): commit abc123, look at the home screen, risk low\n\n## Tests that actually ran\n- npm test: 12 passed'
+pr_fixture feature/x release/2026-01-01
+echo "$live" >"$GATE_CONFIG"
+run_gate
+if grep -q '^- Adds y to the home screen.$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="Later feature merged updates the release PR"
 new_case update-release-pr
 pr_fixture feature/x release/2026-01-01

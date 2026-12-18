@@ -498,10 +498,10 @@ merge_pr() {
   log "Merged."
 }
 
-# what_changed: the bullets under the PR's "What changed" heading.
+# what_changed: the bullets under the PR's "What changes for you" heading ("What changed" on older PRs).
 what_changed() {
   pr_field '.body // ""' | tr -d '\r' | awk '
-    /^## / { in_section = ($0 ~ /^## What changed/); next }
+    /^## / { in_section = ($0 ~ /^## What chang(ed|es)/); next }
     in_section && /^[[:space:]]*- [^[:space:]]/ { print }'
 }
 
