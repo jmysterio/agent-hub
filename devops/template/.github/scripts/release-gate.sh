@@ -529,9 +529,10 @@ after_merge() {
   entry="$(release_entry)"
   release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"
   if [ -z "$release" ]; then
-    body="Opened by the release gate when the first feature merged. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
-    if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -f body="$body" >/dev/null 2>&1; then
-      after_notes+=("Opened the release PR into \`main\` with this feature in its notes.")
+    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    # A draft (draft-release-prs.feature): its checks run once, when I mark it ready, not after every merge.
+    if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -F draft=true -f body="$body" >/dev/null 2>&1; then
+      after_notes+=("Opened the release PR into \`main\` as a draft, with this feature in its notes. Mark it ready when you're done adding to it.")
     else
       after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).")
     fi

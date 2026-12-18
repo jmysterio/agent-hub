@@ -428,6 +428,10 @@ if grep -q '^POST repos/me/app/pulls$' "$GH_LOG" && grep -q '^head=release/2026-
   grep -q '^- Adds x to the home screen.$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="The release PR opens as a draft"
+if grep -q '^draft=true$' < <(awk '/^POST repos\/me\/app\/pulls$/ { on = 1 } on' "$work/open-release-pr/gh.log"); then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$work/open-release-pr/gh.log")"; fi
+
 t="Release notes read the new What changes for you section"
 new_case notes-what-changes-for-you
 pr_body='## What changes for you\n- Adds y to the home screen.\n\n## Stories\n- [x](docs/requirements/features/x.feature): commit abc123, look at the home screen, risk low\n\n## Tests that actually ran\n- npm test: 12 passed'
