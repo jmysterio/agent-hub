@@ -49,7 +49,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Hyma says why each failure happened, in plain words | none | docs/requirements/features/hyma-plain-failure-reason.feature | Backlog | 2026-12-17 |
 | Take Agent Hub back out of a repo | Agent Hub in every repo | docs/requirements/features/uninstall-agent-hub.feature | Ready to build | 2026-12-17 |
 | Hyma's pass shows as a GitHub check | Agile build process | docs/requirements/features/hyma-pass-check.feature | Ready to build | 2026-12-17 |
-| Marie's style library | none | docs/requirements/features/marie-style-library.feature | Backlog | 2026-12-17 |
+| Marie's style library | none | docs/requirements/features/marie-style-library.feature | Ready to build | 2026-12-18 |
 | Repo design rules win, and Marie flags every clash | none | docs/requirements/features/marie-design-rule-clashes.feature | Backlog | 2026-12-17 |
 | One branch per epic, one commit per story | Fewer GitHub minutes | docs/requirements/features/epic-one-branch.feature | Ready to build | 2026-12-18 |
 | Draft until the work is finished | Fewer GitHub minutes | docs/requirements/features/draft-until-ready.feature | Ready to build | 2026-12-18 |
