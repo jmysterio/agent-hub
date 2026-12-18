@@ -254,7 +254,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
-- 2026-12-18: A draft pull request counts as In progress, not Review ready: Jesse's pull requests stay drafts until I say they're ready. A draft waiting for my "mark it ready" is waiting on me. From `docs/requirements/features/draft-until-ready.feature`.
+- 2026-12-18: A draft pull request counts as In progress, not Review ready: Jesse's pull requests stay drafts until he marks them ready, once every story on them is built and checked. From `docs/requirements/features/draft-until-ready.feature`.
 - 2026-12-18: My call (voice): an epic is built on one branch, one commit per story, so a story's status comes from the branch its `# Branch:` line names, and an epic's stories move together. From `docs/requirements/features/epic-one-branch.feature`.
 - 2026-12-17: My yes (voice): workaround first. A manual step reaches me only after the agent that needed it looked for a way to automate or avoid it, and each log entry says why it couldn't be automated (AGILE-PROCESS.md, section 12).
 - 2026-12-17: Okufre's issue step: every story he writes or rewrites there (loop 2 rewrites and new stories from issues) runs in an Okufre session started on Opus, never in Dan's Sonnet session. My call (voice).
