@@ -98,6 +98,10 @@ Add a dated entry when a build goes wrong or I change how I want it.
 - **What happened:** Hyma failed PR 91 three times. Each fix covered only the gap her last check found, so the next check found another (last: `/start-feature` step 2's "every time" and its questions weren't tested). The owner then said by voice: "Go ahead and try more fixes for 91 if you need to."
 - **Change:** before the first fix, list every promise the rule makes (each file, each question, each limit) and write one test per promise, then break each one in a scratch copy to see the test fail.
 
+### 2026-12-19: A check that filters rows can skip the bad ones
+- **What happened:** in the Fitness Tracker story file check (fitness-tracker PR #10), the script only read rows whose path ended in `.feature`, so a typo'd path was skipped and the check passed. Hyma failed it; fix 1 of 3 fixed it.
+- **Change:** a check counts every item it's meant to check and fails on one it can't read, instead of filtering first. Add a test where the bad input is the kind the filter would drop.
+
 ### YYYY-MM-DD: Short title
 - **What happened:**
 - **Change:**
