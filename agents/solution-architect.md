@@ -282,6 +282,10 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 - **What happened:** the agent-hub-first story (PR #108) had a scenario whose Given was "this change is on main", so Hyma failed it twice: nothing on the branch could show the morning post.
 - **Change:** a scenario must be one a run on the feature branch can prove. What can only be seen after main (a real post, a live page) goes in the test script as a look for the owner, not as a scenario. I rewrote it to check Dan's rules on the branch, on the owner's word.
 
+### 2026-12-19: A process test stops at the story
+- **What happened:** Boss asked for a small test story in Fitness Tracker (fitness-tracker PR #10), and the brief asked for Okufre, Jesse and Hyma in one run. Jesse can't build a story before Boss's merge into `main` approves it, and no release branch was open, so Justin cut one first.
+- **Change:** a test of the process runs one step at a time: the story pull request first, then Jesse once the story reaches `main` (or Boss says "build it"). A brief that asks for the whole chain at once gets the story only, with one line on why.
+
 ### YYYY-MM-DD: Short title
 - **What happened:**
 - **Change:**
