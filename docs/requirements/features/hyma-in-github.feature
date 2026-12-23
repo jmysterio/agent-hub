@@ -1,4 +1,4 @@
-# Status: draft
+# Status: Ready to build
 # Epic: none
 # Visual: no (visual_paths in .github/release-gate.json is empty)
 # Labels: needs-approval, sensitive-change
