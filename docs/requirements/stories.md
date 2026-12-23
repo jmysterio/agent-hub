@@ -59,3 +59,5 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Warn me before the GitHub minutes run out | Fewer GitHub minutes | docs/requirements/features/usage-alerts.feature | Ready to build | 2026-12-18 |
 | Tell me when a pull request is ready to merge | Fewer GitHub minutes | docs/requirements/features/merge-ready-alert.feature | Ready to build | 2026-12-18 |
 | Release pull requests stay drafts until I'm done adding | Fewer GitHub minutes | docs/requirements/features/draft-release-prs.feature | Ready to build | 2026-12-18 |
+| Justin's release jobs run as GitHub Actions | none | docs/requirements/features/justin-to-actions.feature | Backlog | 2026-12-23 |
+| Hyma checks pull requests inside GitHub on Sonnet | none | docs/requirements/features/hyma-in-github.feature | Backlog | 2026-12-23 |
