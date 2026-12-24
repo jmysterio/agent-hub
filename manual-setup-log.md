@@ -46,7 +46,7 @@ What each one is for, so a missing or expired one is easy to trace. This is a re
 |---|---|---|
 | `PROJECT_CHECK_TOKEN` secret | Agent Hub → Settings → Secrets and variables → Actions | The daily project check reading private repos. |
 | `PROJECT_BOARD_TOKEN` secret (classic token, `project` scope) | Same place | The board sync editing the "Agent Hub stories" board. |
-| `CLAUDE_CODE_OAUTH_TOKEN` secret (from `claude setup-token` on my PC) | Same place | The merge conflict fixer (`.github/workflows/merge-conflict.yml`). Without it, conflicts are flagged to me. |
+| `CLAUDE_CODE_OAUTH_TOKEN` secret (from `claude setup-token` on my PC) | Same place | The merge conflict fixer (`.github/workflows/merge-conflict.yml`) and Hyma's pull request check (`.github/workflows/qa-check.yml`). Without it, conflicts are flagged to me, and a Claude session has to run Hyma. |
 | `RELEASE_GATE_ALERTS_TOKEN` secret (fine-grained, Dependabot alerts read-only) | Same place | The release gate reading security alerts (`.github/workflows/release-gate.yml`). Without it, the gate never merges. |
 | Allow GitHub Actions to create pull requests | Settings → Actions → General → Workflow permissions | The release gate opening the release pull request (`devops/README.md`). |
 | Automatically delete head branches | Settings → General → Pull Requests | Cleaning up merged branches (`devops/claude-global/commands/deploy.md`). |

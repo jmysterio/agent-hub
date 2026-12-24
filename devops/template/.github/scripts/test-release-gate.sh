@@ -267,10 +267,20 @@ run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="Hyma's report from GitHub (claude[bot]) counts like one from the owner's account"
+new_case qa-bot
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="No Hyma pass on the latest commit"
 ok=1
 for comment in '' \
   '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked 999fff0."}' \
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "Looks fine.\nQA result: pass\nChecked abc123."}' \
   '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
   new_case no-qa
   pr_fixture feature/x release/2026-01-01

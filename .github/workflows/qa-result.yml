@@ -21,10 +21,12 @@ concurrency:
 jobs:
   result:
     name: Set Hyma's check from her report
-    # Only a report on a pull request, posted from the owner's account (agents post from it).
+    # Only a report on a pull request, posted from the owner's account (agents post from it) or by
+    # the Claude GitHub app, which posts it when Hyma checks inside GitHub (qa-check.yml).
     if: >-
       github.event.issue.pull_request &&
-      github.event.comment.user.login == github.repository_owner &&
+      (github.event.comment.user.login == github.repository_owner ||
+      github.event.comment.user.login == 'claude[bot]') &&
       startsWith(github.event.comment.body, '**Hyma (QA)**')
     runs-on: ubuntu-latest
     timeout-minutes: 2
