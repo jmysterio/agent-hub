@@ -4,8 +4,9 @@
 # Story: docs/requirements/features/hyma-in-github.feature. Tests: test-qa-status.sh.
 #
 # Usage:
-#   qa-check.sh decide                            is it time to check, and which commit? (go, pr, sha, base)
-#   qa-check.sh tests <checkout> <base> <out dir> runs every test in that checkout
+#   qa-check.sh decide                            is it time to check, and which commit? (go, pr, sha, base, fix)
+#   qa-check.sh tests <checkout> <base> <out dir> [fix]  runs every test in that checkout; fix=true
+#                                                 also runs its new tests without the fix
 #   qa-check.sh inputs <pr> <sha> <out dir>       writes the story, the diff and the check results
 #   qa-check.sh posted <pr> <sha> [since]         did her report arrive? If not, says so on the pull request
 #
@@ -66,7 +67,7 @@ unfinished() {
 }
 
 decide() {
-  local sha base head waiting deadline p
+  local sha base head waiting deadline p path fix=false
   if [ "$EVENT" = workflow_run ]; then
     PR="$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$HEAD_BRANCH&per_page=100" |
       jq -r --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha)] | first | .number // empty')"
@@ -86,13 +87,15 @@ decide() {
   if [ "$EVENT" != workflow_dispatch ] && has_report "$sha"; then stop "she already reported on $sha."; fi
 
   deadline=$(( $(date +%s) + ${QA_MAX_WAIT:-900} ))
-  while waiting="$(unfinished "$sha")"; [ -n "$waiting" ]; do
+  while :; do
+    waiting="$(unfinished "$sha")" || waiting="GitHub didn't list them"
+    [ -n "$waiting" ] || break
     if (( $(date +%s) >= deadline )); then stuck "$sha" "these checks aren't finished: ${waiting//$'\n'/, }."; fi
     sleep "${QA_POLL:-20}"
   done
 
   # Marie first on a visual change, then Vera on a security story (agents/qa.md, When she checks).
-  if has_label visual-change && ! comments | jq -e --arg owner "$OWNER" --arg sha "$sha" \
+  if has_label visual-change && ! comments | jq -e --arg owner "$OWNER" --arg sha "${sha:0:7}" \
     'any(.[]; .user.login == $owner and (.body | startswith("**Marie (Design)**") and contains($sha)))' >/dev/null; then
     stop "Marie hasn't reviewed $sha yet. Her review starts this again."
   fi
@@ -110,7 +113,10 @@ decide() {
     note "Hyma (QA) couldn't run in GitHub: this repo has no \`CLAUDE_CODE_OAUTH_TOKEN\` secret. So a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
     stop "there's no CLAUDE_CODE_OAUTH_TOKEN secret."
   fi
-  out "pr=$PR"; out "sha=$sha"; out "base=$base"; out "go=true"
+  while IFS= read -r path; do
+    if [ -n "$path" ] && story_at "$path" "$sha" | grep '^# From issue:' >/dev/null; then fix=true; fi
+  done < <(linked_stories)
+  out "pr=$PR"; out "sha=$sha"; out "base=$base"; out "fix=$fix"; out "go=true"
   echo "Hyma checks #$PR at $sha."
 }
 
@@ -139,7 +145,7 @@ run_tests() {
     ran=$((ran + 1))
     [ "$code" != 0 ] || continue
     # A test that only lacked something it needs (like pwsh) says NOT VERIFIED, not FAIL.
-    if grep -q 'NOT VERIFIED' "${f%.code}" && ! grep -q '^ *FAIL' "${f%.code}"; then
+    if grep -q 'NOT VERIFIED' "${f%.code}" && ! grep -qiE '^ *not ok|fail|error|traceback' "${f%.code}"; then
       unsure=$((unsure + 1)); summary+="NOT VERIFIED, part of it couldn't run here: $name"$'\n'
     else
       failed=$((failed + 1)); summary+="FAILED (exit $code): $name"$'\n'
@@ -167,7 +173,7 @@ tests() {
   # A fix story's own tests run once more on the release branch without the fix, where they must
   # fail (agents/qa.md, item 8). Only the test files are copied over.
   changed="$(git diff --name-only --diff-filter=d "$base...HEAD")"
-  if grep '^docs/requirements/features/.*\.feature$' <<<"$changed" | xargs -r grep -lq '^# From issue:'; then
+  if [ "${4:-}" = true ]; then
     old="$(mktemp -d)"
     git worktree add -q --detach "$old" "$base"
     comm -12 <(test_files | sort) <(sort <<<"$changed") | while IFS= read -r f; do

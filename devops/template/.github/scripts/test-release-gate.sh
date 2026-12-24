@@ -281,6 +281,7 @@ ok=1
 for comment in '' \
   '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked 999fff0."}' \
   '{"id": 2, "user": {"login": "claude[bot]"}, "body": "Looks fine.\nQA result: pass\nChecked abc123."}' \
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nSummary\nQA result: pass\nChecked abc123."}' \
   '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
   new_case no-qa
   pr_fixture feature/x release/2026-01-01

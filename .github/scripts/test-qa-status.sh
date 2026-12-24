@@ -300,6 +300,12 @@ hyma_starts_when_the_pull_request_is_ready_and_its_checks_are_done() {
   new_github; change runs '.check_runs[1].status = "in_progress"'
   check "checks that never finish" decides false "aren't finished"
   check "are said on the pull request too" test "$(posts)" = 1
+  new_github; rm "$gh_dir/runs.json"
+  check "GitHub not answering is never read as every check done" decides false "aren't finished"
+  new_github; printf '# Status: approved\n# From issue: #1\n' >"$gh_dir/story"
+  check "a fix story is marked as one, from the story itself" decides true
+  check "so its tests run without the fix too" grep -qx "fix=true" "$gh_dir/out"
+  check "the workflow passes that on" is "[s['env']['FIX'] for s in jobs['tests']['steps'] if 'FIX' in s.get('env', {})]" "['\${{ needs.decide.outputs.fix }}']"
   new_github; change pr '.labels = [{name: "visual-change"}]'
   check "a visual change waits for Marie" decides false "Marie"
   comment_by owner "$(printf '**Marie (Design)**\nReviewed %s\n' "$new")"
@@ -374,9 +380,11 @@ she_runs_on_sonnet_with_only_her_four_things() {
   # The test run, on that repo: every test, with failures counted and shown.
   echo 'echo "FAIL: broken"; exit 1' >"$repo/tests/y.sh"
   echo 'echo "NOT VERIFIED: no pwsh here"; exit 1' >"$repo/tests/z.sh"
+  printf 'echo "NOT VERIFIED: no pwsh"\necho "    not ok: real break"\nexit 1\n' >"$repo/tests/both.sh"
   mkdir -p "$repo/.github/scripts"; echo 'echo "FAIL: hidden"; exit 1' >"$repo/.github/scripts/test-w.sh"
   check "the test run finishes even when a test fails" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t"
-  check "it counts them" grep -q '^4 test scripts ran, 2 failed, 1 partly not verified' "$gh_dir/t/tests.txt"
+  check "it counts them" grep -q '^5 test scripts ran, 3 failed, 1 partly not verified' "$gh_dir/t/tests.txt"
+  check "a failure next to a NOT VERIFIED line is still a failure" grep -q '^FAILED (exit 1): tests/both.sh' "$gh_dir/t/tests.txt"
   check "names the failure" grep -q '^FAILED (exit 1): tests/y.sh' "$gh_dir/t/tests.txt"
   check "a failure under .github/scripts too" grep -q '^FAILED (exit 1): .github/scripts/test-w.sh' "$gh_dir/t/tests.txt"
   check "a test that couldn't run there isn't called failed" grep -q "^NOT VERIFIED, part of it couldn't run here: tests/z.sh" "$gh_dir/t/tests.txt"
@@ -384,9 +392,9 @@ she_runs_on_sonnet_with_only_her_four_things() {
   check "no fix story, no second run" test ! -s "$gh_dir/t/without-fix.txt"
 
   # A fix story's test also runs on the release branch without the fix (agents/qa.md, item 8).
-  ( cd "$repo" && rm -r tests/y.sh tests/z.sh .github/scripts && printf '# Status: approved\n# From issue: #1\n' >"$story" && echo fixed >app
+  ( cd "$repo" && rm -r tests/y.sh tests/z.sh tests/both.sh .github/scripts && echo fixed >app
     echo 'grep -q fixed app' >tests/x.sh && git add . && git commit -q -m fix )
-  check "a fix story runs its test without the fix too" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t2"
+  check "a fix story runs its test without the fix too" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t2" true
   check "where it fails" grep -q '^FAILED (exit [12]): tests/x.sh' "$gh_dir/t2/without-fix.txt"
   check "and passes with the fix" grep -q '^1 test scripts ran, 0 failed' "$gh_dir/t2/tests.txt"
   report "She runs on Sonnet with only her four things"

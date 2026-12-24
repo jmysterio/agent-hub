@@ -48,6 +48,7 @@ jobs:
       pr: ${{ steps.decide.outputs.pr }}
       sha: ${{ steps.decide.outputs.sha }}
       base: ${{ steps.decide.outputs.base }}
+      fix: ${{ steps.decide.outputs.fix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -91,7 +92,8 @@ jobs:
       - name: Run them
         env:
           BASE: ${{ needs.decide.outputs.base }}
-        run: bash .github/scripts/qa-check.sh tests pr "$BASE" results
+          FIX: ${{ needs.decide.outputs.fix }}
+        run: bash .github/scripts/qa-check.sh tests pr "$BASE" results "$FIX"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
