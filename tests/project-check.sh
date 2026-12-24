@@ -52,7 +52,7 @@ REPOS = {
                              pr(20, "claude/ideas", [STORIES])]},
     "me/zebra": {"branches": {"main": one("Zebra story", "zebra")}, "compare": {}, "prs": []},
     "me/apple": {"branches": {"main": one("Apple story", "apple")}, "compare": {}, "prs": []},
-    "me/late": {"branches": {"main": one("Late story", "late")}, "compare": {}, "prs": []},
+    "me/late": {"branches": {"main": {STORIES: table([(f"Late {n}", f"late-{n}", "", "") for n in range(1, 5)])}}, "compare": {}, "prs": []},
 }
 OPTIONS = ["Planning", "Backlog", "Ready to build", "In progress", "Review ready", "Done"]
 cards = {}
@@ -204,16 +204,21 @@ one_set_of_rules() {
   (cd "$hub" && GH_TOKEN=x PROJECT_BOARD_TOKEN=x python3 .github/scripts/board-sync.py --out "$work/sync.md") >"$work/err" 2>&1 || no "the board sync stopped: $(tail -3 "$work/err")"
   # Every story on the board is in the brief under the same status. Backlog is only counted, and an old Done drops off.
   jq -r 'to_entries[] | "\(.value)\t\(.key)"' "$work/cards.json" >"$work/cards"
-  [ "$(wc -l <"$work/cards")" = 15 ] || no "the board has $(wc -l <"$work/cards") stories, not 15"
+  [ "$(wc -l <"$work/cards")" = 18 ] || no "the board has $(wc -l <"$work/cards") stories, not 18"
   while IFS=$'\t' read -r status title; do
     name="${title#*: }"
     case "$status:$name" in
       Backlog:*) grep -q "stories: agent-hub 1\." "$work/brief" || no "the brief doesn't count agent-hub's one Backlog story" ;;
       Done:"Just merged") grep -qE '^- agent-hub, Just merged \([0-9-]{10}\)$' "$work/brief" || no "Just merged isn't in the done list" ;;
       Done:*) if grep -q ", $name" "$work/brief"; then no "$name was done long ago and is still in the brief"; fi ;;
+      *:"Late "*) ;; # four in one status: the brief only counts them (checked just below)
       *) under "$status" | grep -q ", $name\$" || no "the board says $name is $status, and the brief doesn't" ;;
     esac
   done <"$work/cards"
+  # And the brief names no story the board doesn't: Backlog's and the old Done's aside, the counts match.
+  for status in Planning "Ready to build" "In progress" "Review ready"; do
+    [ "$(under "$status" | awk '/: [0-9]+ stories, next is/ { sub(/.*: /, ""); n += $1; next } { n++ } END { print n + 0 }')" = "$(grep -c "^$status" "$work/cards")" ] || no "$status holds other stories in the brief than on the board"
+  done
   # And each status is really there, so the comparison isn't of two empty lists.
   for status in Planning Backlog "Ready to build" "In progress" "Review ready" Done; do
     grep -q "^$status" "$work/cards" || no "no made-up story is $status"
@@ -225,7 +230,7 @@ projects_come_from_dans_table_in_my_order() {
   check
   order="$(sed -n '/^### Planned today/,/^### Stories/p' "$work/brief" | sed -nE 's/^\*\*([^*]+)\*\*: plan in \[([^]]+)\].*/\1=\2/p' | tr '\n' ' ')"
   [ "$order" = "agent-hub=priorities.md zebra=docs/STATUS.md apple=README.md late=README.md " ] || no "the projects came as: $order"
-  [ "$(under "Ready to build" | grep -E 'zebra|apple|late' | tr '\n' ' ')" = "- zebra, Zebra story - apple, Apple story - late, Late story " ] ||
+  [ "$(under "Ready to build" | grep -E 'zebra|apple|late' | tr '\n' ' ')" = "- zebra, Zebra story - apple, Apple story - late: 4 stories, next is Late 1 " ] ||
     no "the stories came as: $(under "Ready to build" | tr '\n' ' ')"
   # Taking a project out means changing only the table.
   cp "$hub/agents/project-manager.md" "$work/table"
