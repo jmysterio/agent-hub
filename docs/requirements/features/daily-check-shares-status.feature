@@ -13,6 +13,7 @@
 # Why: the same status rules are written twice, in bash and in Python, and today they disagree: the emailed brief calls draft pull request #174's five stories "Review ready", and the board script says "In progress". One home for the rules fixes that and removes about 100 lines.
 # Okufre's call (a guess, not the owner's): a project's place in the brief comes from the first numbered line of priorities.md that names its repo or project. Projects that line up nowhere come last, in Dan's table order.
 # Okufre's call (a guess): a workflow that isn't set up stays green, because red would email the owner every few hours. The brief says it once a day instead.
+# Changed while building (Jesse, 2026-12-24, please check): only the part of an item before its first colon counts. Item 1 mentions the Fitness Tracker's test in passing, which put that project second.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: The daily check and the board agree on every story

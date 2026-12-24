@@ -160,7 +160,7 @@ cat >"$hub/priorities.md" <<'MD'
 
 Updated: 2026-12-19. zebra comes up here, but this isn't a numbered line.
 
-1. **Agent Hub** (`agent-hub`): first, then:
+1. **Agent Hub** (`agent-hub`): first. The apple test worked. Then:
    1. The agent-hub-dashboard.
 2. **Zebra**: next.
 3. Apple pie, and zebra again.

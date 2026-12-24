@@ -70,9 +70,10 @@ def parse_projects(text):
 
 
 def in_my_order(projects, priorities):
-    """The projects in priorities.md order: the first numbered line that names a project's repo or
-    name places it, then its place in that line. Ones named nowhere come last, in table order."""
-    lines = [ln for ln in priorities.splitlines() if re.match(r"\s*\d+\. ", ln)]
+    """The projects in priorities.md order. An item is about what it names before its first colon:
+    a project mentioned further on, or in a line under the item, isn't placed there. Then its place
+    in that part. Projects no item is about come last, in table order."""
+    lines = [ln.split(":", 1)[0] for ln in priorities.splitlines() if re.match(r"\d+\. ", ln)]
 
     def place(project):
         name, repo = project[:2]

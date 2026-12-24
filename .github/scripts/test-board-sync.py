@@ -446,7 +446,7 @@ def draft_pr_counts_as_in_progress(sync):
 def the_daily_check_gets_my_order_and_my_dates(sync):
     """daily-check-shares-status.feature: what the daily check asks this script for."""
     projects = [("Late", "me/late", "a.md"), ("Pie", "me/apple", "b.md"), ("Hub", "me/hub", "c.md")]
-    order = "1. hub-dashboard and me/hub-two aren't on the list, so only PIE counts.\n2. `hub`\nlate\n"
+    order = "1. hub-dashboard and me/hub-two aren't on the list, so only PIE counts: `late` is a remark.\n   1. Late\n2. `hub`\nlate\n"
     assert [p[1] for p in sync.in_my_order(projects, order)] == ["me/apple", "me/hub", "me/late"]
     # A merge late in the evening counts for that day, not for the next one in UTC.
     assert sync.eastern_day("2026-12-24T03:00:00Z") == "2026-12-23"
