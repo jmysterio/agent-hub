@@ -866,7 +866,7 @@ ok=1
 for head in 'NAME\nLABEL: fail' '## **NAME**\nLABEL: fail' '**NAME:**\nLABEL: fail' 'LABEL: fail' '**NAME**\n## LABEL: fail' '**NAME**\n> LABEL: fail' \
   '**NAME**\nLABEL : fail' '**NAME** LABEL: fail' '**NAME**\n**LABEL:** fail' '❌ **NAME**\nLABEL: fail' 'Re-check: **NAME**\nLABEL: fail' \
   '## Report\n**NAME**\nLABEL: fail' '<!-- x -->\nLABEL: fail' '\ufeff**NAME**\nLABEL: fail' '1. LABEL: fail' '**NAME**\nLABEL: FAIL' \
-  '**NAME**\nResult: fail' '**NAME**\nFAIL, scenario 2 broke' '**NAME**\nLABEL: pass, with one open risk' '**NAME**\nLABEL: pass\nThen it failed' \
+  '**NAME**\nResult: fail' '**NAME**\nFAIL, scenario 2 broke' '**NAME**\nLABEL: pass, with one open risk' '**NAME**\nLABEL: pass\nThat was last time. Now:\nLABEL: fail' '**NAME**\nLABEL: pass\nThen it failed' \
   "**NAME** re-check after Jesse (Developer)'s fix\\nLABEL: fail" '**NAME**, back to Jesse (Developer)\nLABEL: fail' \
   'One.\nTwo.\nThree.\n**NAME**\nLABEL: fail' '**NAME**\nLABEL: pass ❌' '**NAME**\nLABEL: not verified'; do
   for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do

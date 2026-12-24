@@ -236,10 +236,10 @@ newest_report() {
           | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then "pass"
             elif any($others[]; . as $o | $flat[0] // "" | startswith($o)) then empty
             elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
+            elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
             elif any($top[]; gsub("[*_`#>\\s]"; "") == ("\($label):pass" | gsub("\\s"; ""))) and (any($flat[]; contains("fail")) | not) then empty
             elif any($flat[]; contains($result + ":") or contains($result + "fail") or contains($result + "pass")) then "fail"
             elif any($flat[]; contains($me)) and any($flat[]; test("^(result:?)?fail")) then "fail"
-            elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
             else empty end]
       | last // "none"'
 }
