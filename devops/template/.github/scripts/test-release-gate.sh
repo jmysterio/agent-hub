@@ -267,6 +267,15 @@ run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="Hyma's report from GitHub (claude[bot]) counts like one from the owner's account"
+new_case qa-bot
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123\n\n- all passed"}'
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="No Hyma pass on the latest commit"
 ok=1
 for comment in '' \
@@ -280,6 +289,19 @@ for comment in '' \
   grep -q '^- QA: no report from Hyma names commit abc123.' "$GH_LOG" || { ok=0; break; }
 done
 if (( ok )); then pass "$t"; else fail "$t" "passed with: ${comment:-no QA comment}"; fi
+
+t="A claude[bot] comment that isn't Hyma's exact report is never her pass"
+ok=1
+for body in 'Looks fine.\nQA result: pass\nChecked abc123.' '**Hyma (QA)**\nSummary\nQA result: pass\nCommit checked: abc123' \
+  '**Hyma (QA)**\nQA result: pass\nCommit checked: 999fff0\n\nabc123 is newer.' '**Hyma (QA)**\nQA result: fail\nCommit checked: abc123\n\nQA result: pass'; do
+  new_case qa-bot-unclear
+  pr_fixture feature/x release/2026-01-01
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+    "{\"id\": 2, \"user\": {\"login\": \"claude[bot]\"}, \"body\": \"$body\"}"
+  run_gate
+  grep -q '^- QA: ' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with: $body"; fi
 
 t="Hyma's newest report on the latest commit is a fail"
 new_case qa-fail

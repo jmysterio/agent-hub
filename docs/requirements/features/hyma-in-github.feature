@@ -1,4 +1,4 @@
-# Status: Ready to build
+# Status: approved 2026-12-23
 # Epic: none
 # Visual: no (visual_paths in .github/release-gate.json is empty)
 # Labels: needs-approval, sensitive-change
