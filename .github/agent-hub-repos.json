@@ -3,7 +3,8 @@
   "repos": [
     "jmysterio/fitness-tracker",
     "jmysterio/agent-hub-dashboard",
-    "jmysterio/fieldnotes-ai"
+    "jmysterio/fieldnotes-ai",
+    "jmysterio/kaizen"
   ],
   "joined": {
     "jmysterio/fitness-tracker": {
@@ -17,6 +18,10 @@
     "jmysterio/fieldnotes-ai": {
       "version": "v2026.12.23",
       "date": "2026-12-23"
+    },
+    "jmysterio/kaizen": {
+      "version": "v2026.12.24",
+      "date": "2026-12-24"
     }
   }
 }
