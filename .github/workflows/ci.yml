@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # to ask for a pull request's base branch
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -26,9 +27,29 @@ jobs:
     name: Scripts, hooks and JSON
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10 # normally about 2; one hanging test is stopped after 3 and named
     steps:
+      # Only releases and hotfixes go into main (releases-only-into-main.feature). It asks GitHub for the
+      # base each time, so "Re-run failed jobs" sees one that was changed after the check went red.
+      - name: Only releases and hotfixes go into main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          base="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref)"
+          case "$base:$HEAD" in
+            main:release/* | main:hotfix/*) echo "$HEAD may go into main." ;;
+            main:*)
+              echo "::error::Only release and hotfix branches go into main, and this one is $HEAD. Change the base to the open release branch (Edit, next to the title), then re-run the failed check."
+              exit 1 ;;
+            *) echo "This goes into $base, not main." ;;
+          esac
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tests/agent-hub-first.sh reads when priorities.md last changed
 
       # Warnings and errors fail the run. Info-level notes (like jq filters in single quotes) don't.
       - name: Shellcheck scripts and hooks
@@ -36,30 +57,55 @@ jobs:
           shellcheck --version
           git ls-files -z '*.sh' | xargs -0 -r shellcheck -S warning
 
-      - name: git-guard tests
-        run: bash devops/claude-global/hooks/test-git-guard.sh
+      # Every script in tests/, and every test-*.sh or test-*.py beside the script it tests
+      # (every-test-runs.feature). Nothing to add here for a new one. A test that names GATE_TESTS_OUT goes
+      # last: it reads what the release gate's long tests printed instead of running them again. A test
+      # that can't run here says "NOT VERIFIED" and exits 3 (or 0): it's listed as not verified, never counted as
+      # passed, and doesn't turn the check red. Any other bad ending, a crash too, is a fail.
+      - name: Every test in the repo
+        run: |
+          logs="$(mktemp -d)"
+          export logs
+          run_one() {
+            local log="$logs/${1//\//__}" code=0 start=$SECONDS with=bash
+            case "$1" in *.py) with=python3 ;; esac
+            timeout -k 5 180 "$with" "$1" >"$log" 2>&1 </dev/null || code=$?
+            if [ "$code" = 124 ]; then echo "Stopped: it was still running after 3 minutes." >>"$log"; fi
+            echo "$code $((SECONDS - start))" >"$log.result"
+          }
+          export -f run_one
+          git -c core.quotePath=false ls-files '*/test-*.sh' '*/test-*.py' 'tests/*.sh' 'tests/*.py' | sort -u >"$logs/all"
+          xargs -r -d '\n' grep -l GATE_TESTS_OUT <"$logs/all" >"$logs/then" || true
+          grep -vxFf "$logs/then" "$logs/all" >"$logs/first" || true
+          side_by_side() { xargs -r -d '\n' -P 8 -n 1 bash -c 'run_one "$1"' _ <"$1"; }
+          side_by_side "$logs/first"
+          export GATE_TESTS_OUT="$logs/devops__template__.github__scripts__test-release-gate.sh"
+          side_by_side "$logs/then"
 
-      - name: Release gate tests
-        run: bash devops/template/.github/scripts/test-release-gate.sh
-
-      - name: Merge conflict check tests
-        run: bash .github/scripts/test-merge-conflict-check.sh
-
-      - name: Hyma (QA) check tests
-        run: bash .github/scripts/test-qa-status.sh
-
-      - name: Hotfix merge-back tests
-        run: bash .github/scripts/test-hotfix-merge-back.sh
-
-      - name: Justin's jobs as GitHub Actions tests
-        run: bash tests/justin-to-actions.sh
-
-      - name: Adopt Agent Hub tests
-        run: bash tests/adopt-agent-hub.sh
-      - name: Uninstall Agent Hub tests
-        run: bash tests/uninstall-agent-hub.sh
-      - name: Board sync tests
-        run: python3 .github/scripts/test-board-sync.py
+          passed=0 failed=() unverified=()
+          while read -r t; do
+            log="$logs/${t//\//__}"
+            read -r code secs <"$log.result" || code=missing
+            if grep -qE '^ *FAIL' "$log"; then
+              failed+=("$t")
+            elif [ "$code" = 0 ] && ! grep -q '^NOT VERIFIED' "$log"; then
+              passed=$((passed + 1))
+              echo "::group::passed: $t (${secs}s)"; cat "$log"; echo "::endgroup::"
+            elif [[ "$code" = [03] ]] && grep -q '^NOT VERIFIED' "$log"; then
+              unverified+=("$t")
+            else
+              failed+=("$t")
+            fi
+          done < <(cat "$logs/first" "$logs/then")
+          for t in "${unverified[@]}"; do
+            echo; echo "NOT VERIFIED: $t couldn't fully run here:"; cat "$logs/${t//\//__}"
+          done
+          for t in "${failed[@]}"; do
+            echo; echo "FAILED: $t"; cat "$logs/${t//\//__}"
+            echo "::error::$t failed. The Every test in the repo step shows what it said."
+          done
+          echo; echo "$passed passed, ${#failed[@]} failed, ${#unverified[@]} not verified"
+          [ "${#failed[@]}" = 0 ]
 
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty

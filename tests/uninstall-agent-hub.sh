@@ -88,18 +88,15 @@ agent_hub_comes_out_of_a_repo() {
   check "only the shim and version-tag files are gone" same "$(changes "$repo")" \
     " D .github/scripts/next-version-tag.sh  D .github/workflows/version-tag.yml  D AGENT-HUB.md  D CLAUDE.md "
 
-  # Taking the repo off Agent Hub's lists: the update list, the daily check and Dan's table.
+  # Taking the repo off Agent Hub's lists: the update list and Dan's table (the daily check reads that table).
   hub="$work/hub"
-  mkdir -p "$hub/.github/scripts" "$hub/agents"
+  mkdir -p "$hub/.github" "$hub/agents"
   printf '{"about": "x", "repos": ["me/app", "me/other"], "joined": {"me/app": {"version": "v1", "date": "d"}, "me/other": {"version": "v1", "date": "d"}}}\n' >"$hub/.github/agent-hub-repos.json"
-  printf 'REPOS=(\n  "me/app|README.md"\n  "me/other|README.md"\n)\n' >"$hub/.github/scripts/project-check.sh"
   printf '| Project | Repo |\n|---|---|\n| App | `me/app` (private) |\n| Other | `me/other` (public) |\n' >"$hub/agents/project-manager.md"
   check "unlist runs" bash "$uninstall" unlist "$hub" me/app
   check "the repo is off the update list" same "$(jq -c .repos "$hub/.github/agent-hub-repos.json")" '["me/other"]'
   check "the repo's joined record is gone too" same "$(jq -c '.joined | keys' "$hub/.github/agent-hub-repos.json")" '["me/other"]'
   check "the about line stays" same "$(jq -r .about "$hub/.github/agent-hub-repos.json")" x
-  check "the repo is off the daily project check" bash -c "! grep -q 'me/app' '$hub/.github/scripts/project-check.sh'"
-  check "other repos stay on the daily project check" grep -q '"me/other|README.md"' "$hub/.github/scripts/project-check.sh"
   check "the repo is off Dan's project table" bash -c "! grep -q 'me/app' '$hub/agents/project-manager.md'"
   check "other rows of Dan's table stay" grep -q '`me/other`' "$hub/agents/project-manager.md"
   check_not "unlist refuses a repo that isn't listed anywhere" bash "$uninstall" unlist "$hub" me/app

@@ -17,16 +17,24 @@ and to the run page. Dan reads it before the morning post.
 Used by .github/workflows/project-board.yml. Tests: .github/scripts/test-board-sync.py (offline).
 Plain Python, no packages, no Claude.
 
+The daily check (.github/scripts/project-check.sh) asks this script for its projects and story
+statuses, so the rules live in one place. Those two modes only read, and never touch the board.
+
 Usage: python3 .github/scripts/board-sync.py [--out board-sync-summary.md]
+       python3 .github/scripts/board-sync.py --projects   (one line each: repo, tab, plan file; my order)
+       python3 .github/scripts/board-sync.py --stories    (JSON: each project's stories and statuses)
 Env: PROJECT_BOARD_TOKEN (edits the board), GH_TOKEN (reads the repos; falls back to the board token).
 """
+import http.client
 import json
 import os
 import re
 import sys
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 
 STATUSES = ["Planning", "Backlog", "Ready to build", "In progress", "Review ready", "Done"]
 STORIES = "docs/requirements/stories.md"
@@ -41,6 +49,12 @@ class ReadError(Exception):
 
 def parse_projects_table(text):
     """Dan's "Projects tracked" table -> [(project name, "owner/repo")], in table order."""
+    return [(name, repo) for name, repo, _ in parse_projects(text)]
+
+
+def parse_projects(text):
+    """The same table -> [(project name, "owner/repo", plan file)]. The plan file is the first
+    file named in the last column, or README.md."""
     part = text.split("## Projects tracked", 1)[-1].split("\n## ", 1)[0]
     out = []
     for line in part.splitlines():
@@ -49,12 +63,32 @@ def parse_projects_table(text):
             continue
         repo = re.search(r"`([\w.-]+/[\w.-]+)`", cells[1])
         if repo:
-            out.append((re.sub(r"\s*\(.*\)\s*$", "", cells[0]), repo.group(1)))
+            plan_file = re.search(r"`([^`]+)`", cells[-1]) if len(cells) > 2 else None
+            out.append((re.sub(r"\s*\(.*\)\s*$", "", cells[0]), repo.group(1),
+                        plan_file.group(1) if plan_file else "README.md"))
     return out
 
 
+def in_my_order(projects, priorities):
+    """The projects in priorities.md order. An item is about what it names before its first colon:
+    a project mentioned further on, or in a line under the item, isn't placed there. Then its place
+    in that part. Projects no item is about come last, in table order."""
+    lines = [ln.split(":", 1)[0] for ln in priorities.splitlines() if re.match(r"\d+\. ", ln)]
+
+    def place(project):
+        name, repo = project[:2]
+        names = "|".join(re.escape(n) for n in (repo, repo.split("/")[1], name))
+        for i, line in enumerate(lines):
+            m = re.search(rf"(?<![\w-])(?:{names})(?![\w-])", line, re.I)
+            if m:
+                return i, m.start()
+        return len(lines), 0
+
+    return sorted(projects, key=place)
+
+
 def parse_story_rows(text):
-    """A stories.md table -> [{story, file, status}], in row order. Files starting with _ are examples."""
+    """A stories.md table -> [{story, file, status, updated}], in row order. Files starting with _ are examples."""
     rows = []
     for line in (text or "").splitlines():
         cells = [c.strip() for c in line.strip().strip("|").split("|")]
@@ -63,7 +97,7 @@ def parse_story_rows(text):
         story, _, path, status = cells[:4]
         if story == "Story" or set(story) <= set("-: ") or "/_" in path or not path:
             continue
-        rows.append({"story": story, "file": path, "status": status})
+        rows.append({"story": story, "file": path, "status": status, "updated": cells[4]})
     return rows
 
 
@@ -142,13 +176,14 @@ def collect(project, repo, gh):
     for path, row in main.items():
         word = row["status"]
         branch = story_branch(gh.file(repo, main_ref, path), path)
-        ref = main_ref
+        ref, merged_on = main_ref, ""
+        merged_build = next((p for p in merged if p["head_ref"] == branch and is_build_pr(p, repo, gh)), None)
         open_build = next((p for p in prs if p["head_ref"] == branch and is_build_pr(p, repo, gh)), None)
         # A draft isn't ready for my review yet: it's still In progress (draft-until-ready.feature).
         draft_build = open_build if open_build and open_build.get("draft") else None
         open_build = None if draft_build else open_build
-        if any(p["head_ref"] == branch and is_build_pr(p, repo, gh) for p in merged):
-            status = "Done"
+        if merged_build:
+            status, merged_on = "Done", merged_build.get("merged_on", "")
         elif word == "Backlog":
             status = "Backlog"
         elif open_build:
@@ -158,10 +193,10 @@ def collect(project, repo, gh):
         elif branch in branches and has_build_work(repo, gh, release or main_ref, branch, path):
             status, ref = "In progress", branch
         elif word in OLD_WORDS:
-            status = "Done"
+            status, merged_on = "Done", row["updated"]
         else:
             status = "Ready to build"
-        cards.append(story_card(project, repo, row, status, ref, gh))
+        cards.append(dict(story_card(project, repo, row, status, ref, gh), merged_on=merged_on))
     # Planning: on the open release branch or in an open pull request, but not on main yet.
     seen = set(main)
     for ref in ([release] if release else []) + [p["head_sha"] for p in prs]:
@@ -180,8 +215,25 @@ def collect(project, repo, gh):
 
 def story_card(project, repo, row, status, ref, gh):
     return {"kind": "draft", "key": f"{repo}:{row['file']}", "title": f"{project}: {row['story']}",
-            "file": row["file"], "ref": ref, "status": status,
+            "story": row["story"], "file": row["file"], "ref": ref, "status": status,
             "flags": ", ".join(parse_labels(gh.file(repo, ref, row["file"])))}
+
+
+def story_report(projects, gh):
+    """Every project's stories for the daily check, read side by side because each read is a wait.
+    A repo that couldn't be read says so and lists none."""
+    def one(project):
+        name, repo, _ = project
+        try:
+            cards, _ = collect(name, repo, gh)
+        except ReadError as e:
+            print(f"::warning::couldn't read {repo}: {e}", file=sys.stderr)
+            return {"repo": repo, "read": False, "stories": []}
+        return {"repo": repo, "read": True, "stories": [
+            {"story": c["story"], "status": c["status"], "merged_on": c.get("merged_on", "")} for c in cards]}
+
+    with ThreadPoolExecutor() as pool:
+        return list(pool.map(one, projects))
 
 
 # ---------- comparing with the board ----------
@@ -329,7 +381,9 @@ def summary(now, url, new, moved, missing, unread, wanted):
 
 # ---------- the GitHub layer (the tests replace these with fixtures) ----------
 
-API = "https://api.github.com"
+API = os.environ.get("GITHUB_API_URL") or "https://api.github.com"
+# What a read can fail with: refused, unreachable, timed out, cut off halfway, or not the JSON we asked for.
+READ_ERRORS = (OSError, http.client.HTTPException, ValueError)
 
 
 def request(url, token, data=None):
@@ -341,19 +395,26 @@ def request(url, token, data=None):
         return json.load(resp), link
 
 
+def eastern_day(when):
+    """GitHub's UTC time as my date: "2026-12-24T03:00:00Z" -> "2026-12-23"."""
+    if not when:
+        return ""
+    return datetime.fromisoformat(when.replace("Z", "+00:00")).astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d")
+
+
 class GitHub:
     """Read-only REST calls for the repos."""
 
     def __init__(self, token):
         self.token = token
-        self._merged, self._files = {}, {}
+        self._merged, self._files, self._texts = {}, {}, {}
 
     def _all(self, url):
         out = []
         while url:
             try:
                 page, link = request(url, self.token)
-            except urllib.error.URLError as e:
+            except READ_ERRORS as e:
                 raise ReadError(f"{url}: {e}") from e
             out += page
             m = re.search(r'<([^>]+)>;\s*rel="next"', link)
@@ -367,7 +428,8 @@ class GitHub:
     def _pr(p):
         return {"number": p["number"], "title": p["title"], "url": p["html_url"], "node_id": p["node_id"],
                 "head_ref": p["head"]["ref"], "head_sha": p["head"]["sha"], "base_ref": p["base"]["ref"],
-                "labels": [lb["name"] for lb in p["labels"]], "draft": p.get("draft", False)}
+                "labels": [lb["name"] for lb in p["labels"]], "draft": p.get("draft", False),
+                "merged_on": eastern_day(p.get("merged_at"))}
 
     def open_prs(self, repo):
         return [self._pr(p) for p in self._all(f"{API}/repos/{repo}/pulls?state=open&per_page=100")]
@@ -390,11 +452,18 @@ class GitHub:
         q = urllib.request.quote
         try:
             page, _ = request(f"{API}/repos/{repo}/compare/{q(base, safe='')}...{q(head, safe='')}", self.token)
-        except urllib.error.URLError as e:
+        except READ_ERRORS as e:
             raise ReadError(f"compare {base}...{head} in {repo}: {e}") from e
         return [(f["filename"], f["status"]) for f in page.get("files", [])]
 
     def file(self, repo, ref, path):
+        """The file's text, or None when it isn't there. Each one is read once."""
+        key = (repo, ref, path)
+        if key not in self._texts:
+            self._texts[key] = self._read_file(repo, ref, path)
+        return self._texts[key]
+
+    def _read_file(self, repo, ref, path):
         url = f"{API}/repos/{repo}/contents/{path}?ref={urllib.request.quote(ref, safe='')}"
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {self.token}",
                                                    "Accept": "application/vnd.github.raw+json",
@@ -406,7 +475,7 @@ class GitHub:
             if e.code == 404:
                 return None
             raise ReadError(f"{repo} {path}@{ref}: {e}") from e
-        except urllib.error.URLError as e:
+        except READ_ERRORS as e:
             raise ReadError(f"{repo} {path}@{ref}: {e}") from e
 
 
@@ -519,7 +588,16 @@ def main(argv):
     with open(os.path.join(root, ".github", "project-board.json"), encoding="utf-8") as f:
         config = json.load(f)
     with open(os.path.join(root, "agents", "project-manager.md"), encoding="utf-8") as f:
-        projects = parse_projects_table(f.read())
+        tracked = parse_projects(f.read())
+    if "--projects" in argv or "--stories" in argv:
+        with open(os.path.join(root, "priorities.md"), encoding="utf-8") as f:
+            tracked = in_my_order(tracked, f.read())
+        if "--projects" in argv:
+            print("\n".join(f"{repo}\t{plan_file}" for _, repo, plan_file in tracked))
+        else:
+            print(json.dumps(story_report(tracked, GitHub(os.environ.get("GH_TOKEN", "")))))
+        return 0
+    projects = [(name, repo) for name, repo, _ in tracked]
     token = os.environ.get("PROJECT_BOARD_TOKEN", "")
     gh = GitHub(os.environ.get("GH_TOKEN") or token)
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")

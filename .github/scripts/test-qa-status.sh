@@ -277,7 +277,7 @@ it_stays_free() {
   check "it never checks out code" lacks_re "$rw" 'actions/checkout'
   check "her report's text reaches the script only as data (an env value)" has "$rw" 'BODY: ${{ github.event.comment.body }}'
   check "and is never pasted into the script" nothing_pasted_in
-  check "the workflow is in CI's test list" has "$root/.github/workflows/ci.yml" 'bash .github/scripts/test-qa-status.sh'
+  check "CI runs every test beside a script, this one too" has "$root/.github/workflows/ci.yml" "'*/test-*.sh'"
   report "It stays free"
 }
 

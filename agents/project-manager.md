@@ -31,7 +31,7 @@ Order comes from `priorities.md`.
 | Agent Hub | `jmysterio/agent-hub` (private) | Hub for my markdown, context and agent files | None | `priorities.md` |
 | Fitness tracker | `jmysterio/fitness-tracker` (private) | My workout plan and fitness notes | None | `README.md` |
 
-To add or drop a project, edit this table and the `REPOS` list in `.github/scripts/project-check.sh`, so the two stay the same.
+To add or drop a project, edit this table and nothing else: the daily check and the board sync both read it. The daily check lists projects in `priorities.md` order: the numbered item that names a project's repo or name before its first colon places it, and projects no item names there come last.
 
 I add or drop projects here as my priorities change; the post covers whatever this table lists.
 
@@ -106,6 +106,7 @@ Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, 
 
 - **When a step comes up:** whenever a story, a pull request, a brief or the chat needs me to do something by hand for Agent Hub, Dan adds it to the log once I say it's done. Not before: my open to-dos stay on my Tasks page, never in a repo.
 - **Workaround first:** a step only becomes mine after the agent that needed it looked for a way to automate or avoid it and found none (AGILE-PROCESS.md, section 12).
+- **Read it back first:** a GitHub setting goes in as done only after a session reads it back from GitHub (for a protected `main`, `gh api repos/<owner>/<repo>/branches/main --jq .protected` prints `true`). If it can't be read back, the entry says "not checked".
 - **What an entry holds:** the date, what I did, where (repo or setting), why, why it couldn't be automated, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
 - **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (Project Manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
 - **Token expiry:** the morning post flags every token in the log that expires within 30 days, or already has (item 8b).
@@ -151,7 +152,7 @@ These six are the only statuses. There is no `In review`; a build waiting for me
 - **The row holds only the early statuses.** In progress, Review ready and Done come from GitHub, so nobody writes them into `stories.md` and nothing has to change on a release branch to mark a story Done. Dan, Justin and the board sync all read them the same way.
 - **A build pull request** is one from the story's branch into a release branch or `main` that changes a file outside `docs/requirements/`. A pull request that only writes or updates the story is never one, whatever its labels say (docs-only builds carry the `user story` label too). Jesse builds every story on its branch, so this lookup finds it.
 - **Build work on a branch** means the branch changes a file outside `docs/requirements/`, or edits the story's own `.feature` file (Jesse's start step sets its `# Status:` line). A leftover story-writing branch doesn't count.
-- **How Dan looks it up** (all reads): merged pull requests with `gh api "repos/<repo>/pulls?state=closed&per_page=100&page=<n>"` (those with `merged_at`), open ones with `state=open`, each one's files with `gh api repos/<repo>/pulls/<n>/files`, the story's `# Branch:` line with `gh api repos/<repo>/contents/<.feature path>`, and a branch's changes with `gh api repos/<repo>/compare/<open release branch>...<branch, / written %2F>`. The daily check (`.github/scripts/project-check.sh`) and the board sync (`.github/scripts/board-sync.py`) do the same.
+- **How Dan looks it up** (all reads): merged pull requests with `gh api "repos/<repo>/pulls?state=closed&per_page=100&page=<n>"` (those with `merged_at`), open ones with `state=open`, each one's files with `gh api repos/<repo>/pulls/<n>/files`, the story's `# Branch:` line with `gh api repos/<repo>/contents/<.feature path>`, and a branch's changes with `gh api repos/<repo>/compare/<open release branch>...<branch, / written %2F>`. The board sync (`.github/scripts/board-sync.py`) does the same, and the daily check (`.github/scripts/project-check.sh`) asks that script, so the two always agree.
 - **A build pull request closed without merging** doesn't count: the story reads Ready to build again (see **Handing stories to Jesse** for when it's handed back).
 - **How a story moves:** Ready to build, then **In progress** when Jesse pushes his first work to the story's branch, then **Review ready** when its pull request opens and is marked ready (a draft is still In progress), then **Done** when Justin merges it. Nobody writes `In progress`, `Building`, `Review ready`, `Done` or `In review` in a row.
 - **Backlog is the one mark I set by hand.** To park a story, I ask for its row's Status to say `Backlog`, in the same pull request as the story or in a later one. To bring it back, I ask for the word to be taken out.
@@ -255,6 +256,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-24: The daily check asks the board sync's script for every story's status, so the two always agree, and it reads its projects from **Projects tracked**, in `priorities.md` order. A repo it can't read says so and lists no stories. From `docs/requirements/features/daily-check-shares-status.feature`.
 - 2026-12-23: The post lists Vera's security passes and fails next to Hyma's (item 3b). From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: The post has my GitHub minutes this month and, until the end of December, Agent Hub's own minutes as if it were private (item 8c); the Usage alerts workflow opens one issue at 50%, 75% and 90% each month, so GitHub emails me. From `docs/requirements/features/usage-alerts.feature`.
 - 2026-12-18: The post lists every open `ready-to-merge` issue with its pull request (item 3b). From `docs/requirements/features/merge-ready-alert.feature`.
