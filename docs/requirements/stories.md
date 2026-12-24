@@ -61,3 +61,8 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Release pull requests stay drafts until I'm done adding | Fewer GitHub minutes | docs/requirements/features/draft-release-prs.feature | Ready to build | 2026-12-18 |
 | Justin's release jobs run as GitHub Actions | none | docs/requirements/features/justin-to-actions.feature | Ready to build | 2026-12-23 |
 | Hyma checks pull requests inside GitHub on Sonnet | none | docs/requirements/features/hyma-in-github.feature | Ready to build | 2026-12-23 |
+| One page of security rules | Security agent | docs/requirements/features/security-policy.feature | Ready to build | 2026-12-23 |
+| Vera, the security agent | Security agent | docs/requirements/features/security-agent.feature | Ready to build | 2026-12-23 |
+| No merge without Vera's pass | Security agent | docs/requirements/features/security-gate.feature | Ready to build | 2026-12-23 |
+| The launch check | Security agent | docs/requirements/features/security-launch-check.feature | Ready to build | 2026-12-23 |
+| Vera in the README and its graphics | Security agent | docs/requirements/features/security-graphics.feature | Ready to build | 2026-12-23 |
