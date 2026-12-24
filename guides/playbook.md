@@ -21,9 +21,9 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 - Every record has an id, `createdAt`, `updatedAt` and a soft-delete field (`deletedAt`). Recovery now, sync later.
 - Define all tables in the first schema version, so later features need no migration.
 - Each schema version gets a sample data file and a migration test. Never edit a published version.
-- Backup and restore: validate the file, import in one transaction, and test a restore into a fresh install.
+- Backup and restore: validate the file and import in one transaction. Testing the restore is a security rule ([rule 8](security.md#8-recovery)).
 - Merge restores need a rule for records with no timestamps (settings, device keys). Kaizen's merge overwrote the device's settings until a test pinned it.
-- Personal content (journal, habits, goals, photos) is typed into the app, never put in code, docs, tests or commits.
+- Personal content never goes in the repo ([rule 5](security.md#5-privacy)).
 
 ## Time and dates
 

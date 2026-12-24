@@ -29,6 +29,11 @@
       "Hotfixes and rollbacks",
       "What always needs me"
     ],
+    "guides/security.md": [
+      "The eight rules",
+      "The 14 attacks",
+      "Results"
+    ],
     "agents/project-manager.md": [
       "Okufre's issue step",
       "Handing stories to Jesse",
