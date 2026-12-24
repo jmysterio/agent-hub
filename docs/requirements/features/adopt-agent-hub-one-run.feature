@@ -1,54 +1,57 @@
-# Status: backlog
+# Status: draft
 # Epic: Agent Hub in every repo (story 2 of 5)
 # Visual: no (Agent Hub has no screens)
+# Security: yes (it sets who can change main in a repo)
+# Labels: needs-approval, sensitive-change
 # Definition of done: see "Definition of done" in agents/solution-architect.md
-# Depends on: agent-hub PR 97 (adopt-agent-hub) merged, and Agent Hub's first version tag (made when a release with PR 97 merges into main)
-# From: my call with Claude on 2026-12-16 ("I want it to be seamless and easy, ideally just running a skill" ... "it needs to be as automatic as possible")
-# Out of scope: repos set up the old way (story 3); shared checks (story 5); changing GitHub settings for me
-# Sensitive (DEVOPS.md list): yes. Adds a repo to .github/agent-hub-repos.json and .github/scripts/project-check.sh in Agent Hub.
+# From: my call with Claude on 2026-12-16 ("I want it to be seamless and easy, ideally just running a skill" ... "it needs to be as automatic as possible"). Taken out of the Backlog and rewritten from the owner's Kaizen install file, 2026-12-24, changes 2, 3 and 4.
+# Out of scope: moving repos set up the old way (move.sh does that); shared checks (story 5); a check of what the update token can reach
+# Sensitive (DEVOPS.md list): yes. Adds a repo to .github/agent-hub-repos.json and .github/scripts/project-check.sh in Agent Hub, and sets branch protection on a public repo after my yes.
 # Branch: feature/adopt-agent-hub-one-run off the open release branch (DEVOPS.md)
-# Assumptions (Okufre's calls): builds on /adopt-agent-hub from PR 97, which today stops after the repo's own pull request and asks two questions.
-#   Now one run does all of it: the repo's pull request, and one pull request in Agent Hub that adds the repo to the update list
-#   and to Dan's project list (agents/project-manager.md and .github/scripts/project-check.sh). I still merge both.
-#   The version-tag workflow comes with the repo's pull request instead of a second one.
-# Hold (my call, 2026-12-16, voice): "no other repositories are going to be updated until I say Agent Hub is finalized and ready for release to other repositories." Fitness Tracker included.
-#   Nobody builds or runs this on another repo before that word. Okufre's call: my word is recorded as a line in priorities.md ("Other repos: ready"), which only changes when I say so.
-# Why: I think this is for setting up a new repo by running one command and merging what it opens.
+# Files: devops/claude-global/commands/adopt-agent-hub.md, tests/adopt-agent-hub.sh
+# Merge after: push-guard-shim
+# Why: Kaizen's install left two sets of branch rules in one file, stopped short of the update list, and handed me a GitHub form that failed on the first try.
+# Dropped from the older version of this story, because it's already built or no longer true: "An already set up repo is left alone", "Agent Hub has no version yet" and the hold on other repos.
+# Okufre's call (a guess, not the owner's): Claude sets branch protection with one GitHub command after my yes, instead of walking me through the form. The form's settings stay in the command file as the fallback.
+# Okufre's call (a guess): private repos skip that step. GitHub charges for it there, and a repo that goes from public to private on the free plan loses it. The push guard covers those.
 
 Feature: Set up Agent Hub in one run
   As the product owner with several repos
-  I want one command to set up Agent Hub in a new repo, start to finish
-  So that adding a repo takes me one run and a couple of merges
+  I want one command to set up Agent Hub in a repo, start to finish
+  So that adding a repo takes me one yes and a couple of merges
 
-  Scenario: One run sets up a new repo
-    Given a repo with no Agent Hub files
-    When I run /adopt-agent-hub there and say OK to its plan
-    Then a pull request in that repo adds AGENT-HUB.md, the Process section in CLAUDE.md and the version-tag workflow
-    And a pull request in Agent Hub adds the repo to the update list and to Dan's project list
-
-  Scenario: I get a checklist of my steps
-    Given the run opened both pull requests
-    When it finishes
-    Then it lists each GitHub step only I can do, with where to click: merge commits only, let Actions create pull requests, and delete branches after merge
-
-  Scenario: An already set up repo is left alone
-    Given a repo that already has AGENT-HUB.md
+  Scenario: Clashing rules come up before anything changes
+    Given a repo whose CLAUDE.md has its own branch, merge or release rules under any heading
     When I run /adopt-agent-hub there
-    Then it says the repo is already set up and changes nothing
+    Then the plan quotes each rule that clashes with Agent Hub's
+    And it asks me one question: Agent Hub's way, or keep the app's way as a written exception
+    And my answer goes into the same pull request
 
-  Scenario: Agent Hub has no version yet
-    Given Agent Hub has no version tag
-    When I run /adopt-agent-hub
-    Then it says Agent Hub needs its first release into main and changes nothing
+  Scenario: One run opens both pull requests
+    Given a repo with no Agent Hub files
+    When I say OK to the plan
+    Then a pull request in that repo adds AGENT-HUB.md, the Process section and the version-tag workflow
+    And a pull request in Agent Hub adds the repo to the update list and to Dan's project list, and says to merge it second
 
-  Scenario: Other repos wait for my word
-    Given I haven't said Agent Hub is ready for other repos
-    When anyone runs /adopt-agent-hub in another repo
-    Then it stops, says Agent Hub isn't released to other repos yet, and changes nothing
+  Scenario: Main is protected on a public repo
+    Given a public repo with a check that runs on every pull request
+    When I say yes to protecting main
+    Then Claude shows me any protection already there first
+    And GitHub reports main as protected when Claude reads it back
+    And on a private repo the step is skipped, with one line on why
+
+  Scenario: My steps come once, at the end
+    Given the run did everything it can by itself
+    When it hands over
+    Then I get one numbered list, and each step has a link, the exact values and how to tell it worked
+
+  Scenario: Done means it was read back
+    Given both pull requests are open or merged
+    When I ask whether the install is finished
+    Then it's called done only when the repo is on the update list on Agent Hub's main and each GitHub setting was read back
+    And until then it names what's missing
 
 # Test script
-# Hold. Automated: test "Other repos wait for my word" with the priorities.md line missing -> nothing changes.
-# 1. Automated: tests/adopt-agent-hub.sh "One run sets up a new repo" on a throwaway repo -> both changes made, nothing else.
-#    Manual: run it on a throwaway GitHub repo -> expect two pull requests, one in each repo.
-# 2. Manual: read the hand-off -> expect the four steps with where to click.
-# 3-4. Automated: tests/adopt-agent-hub.sh cases of those names -> nothing changes.
+# 0. First, before building: run the branch protection command from the owner's Kaizen file on a throwaway public repo -> expect GitHub to report main as protected. If it's refused, the form's settings are the way.
+# 1-5. Automated tests of those names in tests/adopt-agent-hub.sh: a script reads the command file for each rule and its order. One run opens both pull requests also runs on a throwaway repo folder.
+# After main (a look for the owner): the next real app -> expect one question at most and one list at the end.

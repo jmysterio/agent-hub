@@ -40,8 +40,8 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Test stories say whether to keep or throw away their changes | none | docs/requirements/features/test-keep-throwaway.feature | Backlog | 2026-12-17 |
 | Hyma says when a failure was planted on purpose | none | docs/requirements/features/hyma-planted-failure.feature | Backlog | 2026-12-17 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Done | 2026-12-17 |
-| Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Backlog | 2026-12-16 |
-| Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Backlog | 2026-12-16 |
+| Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-24 |
+| Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Ready to build | 2026-12-24 |
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
 | Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-16 |
 | Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
@@ -71,3 +71,11 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Only releases and hotfixes go into main | Ponytail audit fixes | docs/requirements/features/releases-only-into-main.feature | Ready to build | 2026-12-24 |
 | The daily check and the board agree on every story | Ponytail audit fixes | docs/requirements/features/daily-check-shares-status.feature | Ready to build | 2026-12-24 |
 | Every test runs on every ready pull request | Ponytail audit fixes | docs/requirements/features/every-test-runs.feature | Ready to build | 2026-12-24 |
+| The release pull request keeps up when I merge by hand | none | docs/requirements/features/release-pr-on-hand-merge.feature | Ready to build | 2026-12-24 |
+| A deploy stops when live settings are missing | none | docs/requirements/features/live-settings-check.feature | Ready to build | 2026-12-24 |
+| The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Ready to build | 2026-12-24 |
+| A short list to read before you start | none | docs/requirements/features/before-you-start.feature | Ready to build | 2026-12-24 |
+| A finished plan goes straight to stories | none | docs/requirements/features/plan-to-stories.feature | Ready to build | 2026-12-24 |
+| Update pull requests carry what changed | none | docs/requirements/features/updates-carry-more.feature | Ready to build | 2026-12-24 |
+| Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Ready to build | 2026-12-24 |
+| The merge conflict fixer really starts | none | docs/requirements/features/conflict-fixer-starts.feature | Ready to build | 2026-12-24 |
