@@ -32,7 +32,13 @@
     "guides/security.md": [
       "The eight rules",
       "The 14 attacks",
+      "When a story is a security story",
       "Results"
+    ],
+    "agents/security.md": [
+      "When she reviews",
+      "How she reviews",
+      "Her report"
     ],
     "agents/project-manager.md": [
       "Okufre's issue step",

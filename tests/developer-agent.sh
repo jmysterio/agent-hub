@@ -94,13 +94,13 @@ every_agent_file_carries_its_name() {
   # Role file name -> the agent's name. File names stay roles, so a name can change without a rename.
   declare -A names=(
     [solution-architect]=Okufre [developer]=Jesse [qa]=Hyma
-    [design]=Marie [release-manager]=Justin [project-manager]=Dan
+    [design]=Marie [release-manager]=Justin [project-manager]=Dan [security]=Vera
   )
   for f in agents/*.md; do
     base="$(basename "$f" .md)"
     want="${names[$base]:-}"
     if [ -z "$want" ]; then
-      problems+=("$f: file name isn't one of the six roles")
+      problems+=("$f: file name isn't one of the known roles")
       continue
     fi
     # The H1 title comes first, after the front matter (the --- block with the model) if there is one.
@@ -121,7 +121,7 @@ every_agent_file_carries_its_name() {
   for f in solution-architect developer release-manager project-manager; do
     [ -f "agents/$f.md" ] || problems+=("agents/$f.md is missing")
   done
-  for want in Okufre Jesse Hyma Marie Justin Dan; do
+  for want in Okufre Jesse Hyma Marie Vera Justin Dan; do
     [ -e "agents/${want,,}.md" ] && problems+=("agents/${want,,}.md is named after the agent, not the role")
   done
   report "Every agent file carries its name"

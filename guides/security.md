@@ -2,7 +2,7 @@
 
 The one place for my security rules and the attacks to test. An app meets these before anyone but me uses it.
 Anyone but me is a real user, and family counts. So does a friend trying it once on their phone.
-Every other file links here instead of keeping a copy, so a rule changes in one place. What has to wait for my yes (schema, sign-in, secrets, money) is a different list, in each repo's `DEVOPS.md`.
+Vera (`agents/security.md`) checks against this page. Every other file links here instead of keeping a copy, so a rule changes in one place. What has to wait for my yes (schema, sign-in, secrets, money) is a different list, in each repo's `DEVOPS.md`.
 
 ## The eight rules
 
@@ -93,6 +93,22 @@ Try each one that applies, on a test copy with made-up data. My starter list; if
 | 12 | Disguised or huge upload | Uploads a program named like a photo, a giant file, and a photo with a location in it | The app takes files | The first two are refused, and the photo comes back with no location | 7 |
 | 13 | Hidden instructions to the AI | Hides "ignore your rules and..." in a note, a file or a photo | The app sends outside text or pictures to an AI | The AI treats it as text: no action, no leaked data | 7 |
 | 14 | Pull keys from the app or Git | Searches the shipped app, the whole Git history and the error messages for keys | Always | Nothing found, or only keys meant to be public | 4 |
+
+## When a story is a security story
+
+Okufre tags every story `# Security: yes` or `# Security: no`. It's a yes when it adds or changes any of these:
+
+- sign-in, sign-out, sessions or codes
+- who can open, change or delete what
+- what's stored, sent, exported or deleted about a person
+- a key, token or other secret, and where it's kept
+- a payment, a price or an unlock
+- an upload, an import or a file the app opens
+- an AI call: what it's given, or what it can do
+- a backup, an export or a restore
+- a new outside service, or a new package that touches any of the above
+
+Not one: a new page behind the app's own sign-in check that has its signed-out test, or a change to looks, words or layout. Not sure? It's a yes.
 
 ## Results
 

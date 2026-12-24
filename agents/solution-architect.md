@@ -108,6 +108,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Proposed solution: <a story written from an issue only: how the fix works, in plain words>
 # Epic: <epic name, or none>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
+# Security: <yes or no; yes when it touches anything on the list in guides/security.md, "When a story is a security story", so Vera reviews it>
 # Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
@@ -154,6 +155,7 @@ Before showing me a story, check each line:
 - [ ] Saved in the project's repo as `docs/requirements/features/<short-name>.feature` with a row in `docs/requirements/stories.md`: status Ready to build, or Backlog if I asked it to wait.
 - [ ] Every `Then` is observable, with no invented numbers.
 - [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
+- [ ] The `# Security:` line says yes or no, checked against the list in `guides/security.md`.
 - [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it; every story in an epic gets `feature/<epic's short name>`.
 - [ ] The definition of done below fits this story.
 - [ ] `# Files:`, `# From:` and `# Why:` are filled in, and a fourth open story on one file has `# Merge after:` lines (see **Three stories per file**).
@@ -179,6 +181,7 @@ My intent: "I want to see how many days in a row I did a habit."
 # Status: draft
 # Epic: none
 # Visual: yes (the habit card shows the streak)
+# Security: no (reads check-ins already on the device, stores and sends nothing)
 # Labels: needs-approval, visual-change
 # Out of scope: reminders, charts
 # Sensitive (DEVOPS.md list): none (reads existing check-ins, stores nothing new)
@@ -260,6 +263,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 - **Start small.** v1 stays small; everything else is backlog until real use asks for it.
 - **Small slices** (my call, 2026-12-15). Every story is one small slice of the work: it can be built, tested and merged on its own, and the app still works after it merges. Bigger work becomes several small stories in build order, never one big story. If a story needs more than one session for Jesse to build or Hyma to check, split it.
 - **Every story is tagged visual or not.** Each story gets a `# Visual: yes` or `# Visual: no` line: yes when building it changes a file on the repo's visual list (`visual_paths` in `.github/release-gate.json`, the list the release gate uses). A visual story also gets `# Labels: needs-approval, visual-change`, goes to Marie for a design review after Jesse builds it (`agents/design.md`), and waits for my approval. A `# Visual: no` story skips Marie. A story that names anything on the sensitive list gets `sensitive-change` on its `# Labels:` line (`# Labels: needs-approval, sensitive-change`, or all three when it's both); the release gate puts the same labels on its pull request.
+- **Every story is tagged security or not.** Each story gets a `# Security: yes` or `# Security: no` line, from the list in [guides/security.md](../guides/security.md#when-a-story-is-a-security-story), with a few words on why. When he isn't sure, it's a yes. A yes goes to Vera after Jesse builds it and before Hyma (`agents/security.md`); a no skips her. On a yes, the scenarios say what a stranger must not be able to do, not only what the app does for me. An open story from before 2026-12-23 has no line; he adds one the next time he touches it.
 - **Design first.** When a story needs a new look (a new screen, layout or colors), add `# Design first: yes`. Marie then designs on the story's branch before Jesse builds there, and they take turns, never side by side (AGILE-PROCESS.md, section 5, item 2).
 - **Every story gets `# From:` and `# Why:` lines**, one line each: where it came from (my voice note, an issue, a review finding, with the date) and why it's needed. The story file is the full write-up; Dan reads one line per story in the morning brief, so it stays short.
 - **Stories on Opus** (my call, 2026-12-17, voice). Every story Okufre writes or rewrites runs on Opus, never another model and never Fable. That covers new stories from issues in the morning check, rewrites in loop 2 after I reject a pull request, a fix after review, and any other change to a story already written. When the session that would do it runs on another model, such as Dan's morning check (Sonnet) or a voice session, it doesn't write the story itself: it hands the work to an Okufre session started on Opus.
@@ -292,6 +296,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-23: Every story gets a `# Security: yes/no` line, so Vera reviews the ones that touch sign-in, data, secrets, payments, uploads or AI. From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: My call (voice): every story in an epic gets the same `# Branch: feature/<epic's short name>` line, so Jesse builds the epic on one branch with one commit per story. From `docs/requirements/features/epic-one-branch.feature`.
 - 2026-12-17: Every story Okufre writes or rewrites runs on Opus, new stories from issues included. A session on another model, like Dan's Sonnet morning check, hands the work to an Okufre session started on Opus. My call (voice): "if Okufre has to ever rewrite a story, he has to use the Opus model", then yes to covering stories from issues too.
 - 2026-12-17: The Status column holds only Ready to build (a new row) or Backlog. In progress, Review ready and Done come from GitHub; a merged build pull request is Done. My yes (voice, "Let's try that out").

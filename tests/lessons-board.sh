@@ -106,7 +106,7 @@ lessons_per_agent() {
   make_sample "$d"
   (cd "$d" && python3 scripts/lessons-board.py >/dev/null) || { echo "    the script failed"; return 1; }
   out="$d/docs/lessons-board.md"
-  for a in Dan Okufre Jesse Hyma Marie Justin; do row "$a" "$out" >/dev/null || { echo "    no row for $a"; bad=1; }; done
+  for a in Dan Okufre Jesse Hyma Marie Vera Justin; do row "$a" "$out" >/dev/null || { echo "    no row for $a"; bad=1; }; done
   # Expected: lessons, newest. Jesse and Hyma include their signed playbook lessons; the unsigned one counts for no one.
   check() { # name lessons newest
     local r; r="$(row "$1" "$out")"
@@ -119,8 +119,8 @@ lessons_per_agent() {
   check Hyma 1 2026-12-13
   check Marie 0 "none yet"
   check Justin 3 2026-12-16
-  local order; order="$(grep -oE '^\| (\*\*)?(Dan|Okufre|Jesse|Hyma|Marie|Justin)' "$out" | tr -d '|* ' | tr '\n' ' ')"
-  [ "$order" = "Dan Okufre Jesse Hyma Marie Justin " ] || { echo "    rows aren't in team order: $order"; bad=1; }
+  local order; order="$(grep -oE '^\| (\*\*)?(Dan|Okufre|Jesse|Hyma|Marie|Vera|Justin)' "$out" | tr -d '|* ' | tr '\n' ' ')"
+  [ "$order" = "Dan Okufre Jesse Hyma Marie Vera Justin " ] || { echo "    rows aren't in team order: $order"; bad=1; }
   grep -q -F "Not signed: 1" "$out" || { echo "    the unsigned playbook lesson isn't counted as Not signed: 1"; bad=1; }
   return "$bad"
 }
