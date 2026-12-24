@@ -96,7 +96,9 @@ Try each one that applies, on a test copy with made-up data. My starter list; if
 
 ## When a story is a security story
 
-Okufre tags every story `# Security: yes` or `# Security: no`. It's a yes when it adds or changes any of these:
+Okufre tags every story `# Security: yes` or `# Security: no`. The story that first lets anyone but me use an app is tagged `# Security: launch`, and it gets the whole launch check (`agents/security.md`, **The launch check**).
+
+It's a yes when it adds or changes any of these:
 
 - sign-in, sign-out, sessions or codes
 - who can open, change or delete what
@@ -118,3 +120,5 @@ Every rule and every attack gets one of these, with its proof (the run, or the f
 - **fail:** it got through, or the rule isn't met.
 - **doesn't apply:** the app has nothing this could hit. The proof says why (like "no payments in this app").
 - **can't test until there's a server:** it will apply, but the part it hits isn't running yet. This is never a pass. It stays on the list until it's tried.
+
+On a story, a fail stops the merge. On a launch check, a fail or a can't test until there's a server stops the launch. Only I can accept one of those, in writing, with a date.

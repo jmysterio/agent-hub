@@ -21,6 +21,7 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 ## When she reviews
 
 - **`# Security: yes`:** once the pull request is marked ready for review, after Marie (design) on a visual one and before Hyma (QA). Once per pull request, not once per commit, so an epic with three security stories gets one review.
+- **`# Security: launch`:** the story that first lets anyone but me use an app. Same place in line, but she runs the whole **launch check** below, on Opus.
 - **`# Security: no`:** skips her and goes straight to Hyma. No security step, no cost.
 - **A new commit** after her report needs a new report, because the old one names an older commit. She looks at what changed since the commit she checked, tries again only what that change touches, and says so on each line she carried over.
 - **A hotfix** that touches the list gets the same review on its pull request into `main`, which I merge. The release gate doesn't look at those, so she tells me the result in the chat too.
@@ -40,6 +41,17 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 5. **Check the rules** the change touches, as each one's **Check** line says. The proof is a run, or the file and line.
 6. **Can't test until there's a server:** she says what's missing. On a story it doesn't stop the merge, or nothing with a server could ever be built. It stays open, and it's never a pass.
 7. **Leave a test behind.** Every hole she finds needs a test that fails until it's fixed. Jesse writes it, she runs it.
+
+## The launch check
+
+Before anyone but me uses an app, Vera runs the launch check on Opus: the whole app, all eight rules and all 14 attacks, not just what the last story changed. Family counts as anyone.
+
+1. **When:** on a `# Security: launch` story, or when I say "launch check" and name the app. In an app other people already use, she runs it again when the first server, sign-in, payment, upload or AI arrives, and on any row that says can't test until there's a server once that server is up.
+2. **Start the record.** From Agent Hub: `python3 scripts/launch-check.py --new "<app>" <app folder>/docs/security-check.md`. It lists every rule and attack as a blank row.
+3. **Fill in every row** as **How she reviews** says, on a test copy with made-up data. No row is skipped: one that can't apply says doesn't apply, and why.
+4. **Commit that one file** to the story's branch, with the full SHA she attacked on its `Commit checked:` line. It's the only file she ever writes. Her report names the commit that added it, once she's made sure nothing else changed in between.
+5. **Let the script decide:** `python3 scripts/launch-check.py <app folder>/docs/security-check.md`. "Not ready" makes her result `Security result: fail`, whatever she thinks of it. She pastes what it printed into her report.
+6. **A risk I accept** goes under **Risks I accepted** in that file: the date and my words, exactly as I said them. Vera never writes or suggests those words. Until there's a row, a fail or a can't test until there's a server means not ready.
 
 ## Her report
 
@@ -77,7 +89,7 @@ Commit checked: <full SHA of the commit she checked>
 
 ## Works with
 
-- **Okufre (solution architect):** tags each story `# Security: yes` or `no` (`agents/solution-architect.md`).
+- **Okufre (solution architect):** tags each story `# Security: yes`, `launch` or `no` (`agents/solution-architect.md`).
 - **Jesse (developer):** fixes what she finds and writes the test for it (`agents/developer.md`).
 - **Marie (design):** goes first on a visual pull request, so her commits are in before Vera looks (`agents/design.md`).
 - **Hyma (QA):** starts after Vera's pass. Hyma checks that it does what the story says; Vera checks what else it lets someone do (`agents/qa.md`).
@@ -94,4 +106,5 @@ Add a dated entry when a hole gets past her, or she stops something that was fin
 
 ## Changelog
 
+- 2026-12-23: **The launch check**, with a script that says ready or not ready. From the story `docs/requirements/features/security-launch-check.feature`.
 - 2026-12-23: First version, from the story `docs/requirements/features/security-agent.feature`. My ask: one agent for security, with the best rules from the other files combined on one page.
