@@ -29,7 +29,7 @@ Then write the best draft you can from my answers, what I said and what's in the
 ## 3. Write the acceptance criteria
 Save to `docs/requirements/features/<short-name>.feature` using the format in `docs/requirements/README.md`:
 - First line: `# Status: draft`
-- A `# Security: yes` or `# Security: no` line under it, from the list in Agent Hub's `guides/security.md` (**When a story is a security story**). Not sure means yes.
+- A `# Security: yes` or `# Security: no` line under it, from the list in Agent Hub's `guides/security.md` (**When a story is a security story**). Not sure means yes. `launch` instead when it first lets anyone but me use the app.
 - One `Feature:` with a one-line "so that".
 - Scenarios: the happy path, plus empty, error or edge cases only when they really apply. Usually 2–5 scenarios.
 - Every `Then` is something I could see or check. No "works correctly." No made-up numbers. If a number matters (speed, size), ask me for it.

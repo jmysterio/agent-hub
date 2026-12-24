@@ -2,10 +2,11 @@
 # Epic: Security agent
 # Visual: no (visual_paths in .github/release-gate.json is empty)
 # Security: no (Agent Hub's own rules and scripts; no app, no sign-in, nobody's data)
+# Labels: needs-approval, sensitive-change
 # Out of scope: running a launch check on any app now (Fieldbook, Fitness Tracker, Kaizen and the dashboard come after this reaches main); stopping a deploy by script; a paid scanner or a hired tester
-# Sensitive (DEVOPS.md list): none (a script that reads one file; it changes nothing)
+# Sensitive (DEVOPS.md list): yes, CI settings: .github/rulebook.json lists the new section in agents/security.md. The script only reads a file, or starts a new one. Waits for my okay.
 # Branch: feature/security-agent off the open release branch (DEVOPS.md)
-# Files: scripts/launch-check.py (new), agents/security.md, guides/security.md, agents/solution-architect.md, AGILE-PROCESS.md
+# Files: scripts/launch-check.py (new), agents/security.md, guides/security.md, agents/solution-architect.md, agents/qa.md, agents/release-manager.md, AGILE-PROCESS.md, devops/claude-global/commands/start-feature.md, .github/rulebook.json
 # Merge after: none
 # From: my ask, 2026-12-23: "an app has to meet them before real users get it" and "Some apps can't be fully tested until it has a real server."
 # Why: story reviews only see one change at a time. Someone has to try the whole app before another person trusts it with their data.

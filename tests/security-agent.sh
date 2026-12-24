@@ -45,7 +45,7 @@ vera_has_a_rulebook_and_a_set_model() {
 
 okufre_tags_every_story_security_or_not() {
   local bad=0 list f
-  one_line "the story format's '# Security: <yes or no' line" "$(section "$okufre" "The story format")" "# Security: <yes or no" "guides/security.md" || bad=1
+  one_line "the story format's '# Security: <yes, launch or no' line" "$(section "$okufre" "The story format")" "# Security: <yes, launch or no" "guides/security.md" || bad=1
   one_line "the worked example's '# Security:' line" "$(section "$okufre" "Worked example")" "# Security: " || bad=1
   one_line "Okufre's DevOps check for the tag" "$(section "$okufre" "The DevOps check")" "- [ ]" "# Security:" || bad=1
   one_line "Okufre's rule that every story is tagged security or not" "$(section "$okufre" "Rules")" "every story is tagged security or not" "guides/security.md" || bad=1
