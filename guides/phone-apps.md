@@ -9,6 +9,12 @@ Only for apps whose CLAUDE.md says they run on my iPhone.
 3. Run the `phone-check` skill.
 4. Give me a QR code that opens the running app on my phone. Never make me type a URL.
 
+## Test steps for me
+
+- Write each step from a scenario in the story's `.feature` file, not from memory.
+- Say what must exist first, like a saved ride report, and whether the step is for the phone or the computer.
+- Run every step yourself at iPhone width before you send it. If you can't do a step, I can't either: fix the step or tell me.
+
 ## Connecting phone and laptop: Tailscale by default
 
 - Use Tailscale for moving data and reaching the app between my phone and laptop. It worked well for Kaizen. This stays the default until my homelab server exists.

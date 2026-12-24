@@ -106,6 +106,7 @@ Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, 
 
 - **When a step comes up:** whenever a story, a pull request, a brief or the chat needs me to do something by hand for Agent Hub, Dan adds it to the log once I say it's done. Not before: my open to-dos stay on my Tasks page, never in a repo.
 - **Workaround first:** a step only becomes mine after the agent that needed it looked for a way to automate or avoid it and found none (AGILE-PROCESS.md, section 12).
+- **Read it back first:** a GitHub setting goes in as done only after a session reads it back from GitHub (for a protected `main`, `gh api repos/<owner>/<repo>/branches/main --jq .protected` prints `true`). If it can't be read back, the entry says "not checked".
 - **What an entry holds:** the date, what I did, where (repo or setting), why, why it couldn't be automated, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
 - **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (Project Manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
 - **Token expiry:** the morning post flags every token in the log that expires within 30 days, or already has (item 8b).
