@@ -31,8 +31,9 @@ ask_json() {
 # commands: every git, gh and cd command in the line, one per line, its words split by \037.
 # It undoes the JSON escapes, then reads the text like a shell: quotes, ; | & and new lines,
 # $(...) and `...`, comments, redirects and heredocs. "bash -c '...'" is read as commands too.
+# A line "(" or ")" marks where a subshell starts and ends, because a cd in it ends with it.
 commands() {
-  printf '%s\n' "$cmd" | LC_ALL=C awk '
+  printf '%s\n' "$cmd" | LC_ALL=C awk -v PS="$powershell" '
     function hex(h,   i, n) { n = 0; for (i = 1; i <= length(h); i++) n = n * 16 + index("0123456789abcdef", tolower(substr(h, i, 1))) - 1; return n }
     function unjson(s,   out, i, c, n) {
       out = ""
@@ -55,13 +56,14 @@ commands() {
       n = split(substr(seg, 2), w, US); runs = 0
       for (i = 1; i <= n; i++) {
         b = base(w[i])
-        if ((i == 1 && b ~ /^(cd|chdir|pushd|sl|set-location)$/) || b == "git" || b == "gh") {
+        if (i == 1 && b ~ /^(cd|chdir|pushd|sl|set-location)$/ && (sep == "|" || sep == "&")) return # it ends right there
+        if ((i == 1 && b ~ /^(cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)$/) || b == "git" || b == "gh") {
           line = b
           for (j = i + 1; j <= n; j++) { gsub(/\n/, " ", w[j]); line = line US w[j] }
           print line
           return
         }
-        if (b ~ /^(bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|eval|ssh|su|wsl)$/) { runs = 1; shell_here = 1 }
+        if (b ~ /^(bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|eval|iex|invoke-expression|ssh|su|wsl)$/) { runs = 1; shell_here = 1 }
         else if (runs && w[i] ~ /[ \t\n]/ && w[i] ~ /[gG]([iI][tT]|[hH])/) run_text(w[i])
       }
     }
@@ -91,6 +93,7 @@ commands() {
       while (P <= N) {
         c = substr(S, P, 1); c2 = substr(S, P + 1, 1)
         if (c == stop) break
+        if (PS && c == "<" && c2 == "#" && (k = index(substr(S, P), "#>"))) { P += k + 1; continue } # a PowerShell comment
         # End of a word.
         if (index(" \t\n;|&()<>", c)) {
           if (has && (c == "<" || c == ">") && word ~ /^[0-9]+$/) { word = ""; has = 0 } # the 2 in 2>
@@ -111,13 +114,16 @@ commands() {
           if (c == "&" && c2 == ">") { P++; continue } # &> file
           P++
           if (c == " " || c == "\t") continue
-          flush(seg); piped = (c == "|" && c2 != "|" && substr(S, P - 2, 1) != "|") ? seg : ""; seg = ""; skip = 0
+          sep = (c2 == c || substr(S, P - 2, 1) == c) ? c c : c # | or ||, & or &&
+          flush(seg); piped = (sep == "|") ? seg : ""; seg = ""; skip = 0; sep = ""
+          if (c == "(" || c == ")") print c
           if (c == "\n") { if (docs != "") heredocs(docs); docs = ""; shell_here = 0 }
           continue
         }
         if (c == "#" && !has) { while (P <= N && substr(S, P, 1) != "\n") P++; continue }
         has = 1
-        if (c == "\\") {
+        if (PS && c == "`") { if (c2 == "\n") { if (word == "") has = 0 } else word = word c2; P += 2; continue }
+        if (c == "\\" && !PS) {
           if (c2 == "\n") { P += 2; if (word == "") has = 0; continue }
           if (c2 ~ /[A-Za-z0-9._-]/) word = word c c2; else word = word c2 # keeps C:\repo\git.exe whole
           P += 2; continue
@@ -135,13 +141,13 @@ commands() {
           P++
           while (P <= N && (q = substr(S, P, 1)) != "\"") {
             c2 = substr(S, P + 1, 1)
-            if (q == "\\" && c2 != "" && index("$`\"\\\n", c2)) { if (c2 != "\n") word = word c2; P += 2 }
+            if (PS && q == "`") { word = word c2; P += 2 }
+            else if (!PS && q == "\\" && c2 != "" && index("$`\"\\\n", c2)) { if (c2 != "\n") word = word c2; P += 2 }
             else if ((q == "$" && c2 == "(") || q == "`") word = word inner(q)
             else { word = word q; P++ }
           }
           P++; continue
         }
-        if (c == "`" && c2 == "\n") { P += 2; if (word == "") has = 0; continue } # PowerShell line break
         if ((c == "$" && c2 == "(") || c == "`") { word = word inner(c); continue }
         word = word c; P++
       }
@@ -150,20 +156,28 @@ commands() {
     }
     # inner: read the commands inside $(...) or `...`, and leave "$()" in the word.
     function inner(q) {
-      if (q == "`") { if (!index(substr(S, P + 1), "`")) { P++; return "`" } P++; parse("`") }
+      print "("
+      if (q == "`") { if (!index(substr(S, P + 1), "`")) { P++; print ")"; return "`" } P++; parse("`") }
       else { P += 2; parse(")") }
-      P++
+      P++; print ")"
       return "$()"
     }
     # closes: this double quote has an end.
-    function closes(i) { while (i <= N) { c9 = substr(S, i, 1); if (c9 == "\\") i++; else if (c9 == "\"") return 1; i++ } return 0 }
+    function closes(i) { while (i <= N) { c9 = substr(S, i, 1); if (c9 == (PS ? "`" : "\\")) i++; else if (c9 == "\"") return 1; i++ } return 0 }
     { US = "\037"; S = unjson($0); P = 1; N = length(S); parse("") }'
 }
+
+# In PowerShell a \ is just a letter and ` is the escape; in Bash it's the other way round.
+powershell=0
+if printf '%s' "$input" | tr -d '\n' | grep -Eq '"tool_name"[[:space:]]*:[[:space:]]*"PowerShell"'; then powershell=1; fi
 
 # cwd from the hook JSON; Windows paths arrive as C:\\Users\\..., so turn \\ into /.
 dir="$(printf '%s' "$input" | tr -d '\n' | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed 's/\\\\/\//g')"
 dir="${dir:-.}"
 branch="" # the branch a "git checkout" earlier in the same line switched to
+before=() # the folder and branch to go back to, for each open subshell
+came_from="$dir"
+new_tree=0 # a "git worktree add" earlier in the line: its folder isn't there yet
 
 # go_to <folder>: prints that folder, seen from the current one, or the current one if it isn't there.
 go_to() {
@@ -277,6 +291,7 @@ check_git() {
     restore)
       if [[ "$plain" == " ."* ]] && { [[ "$flags" != *" --staged "* && "$flags" != *" -S "* ]] || [[ "$flags" == *" --worktree "* || "$flags" == *" -W "* ]]; }; then
         ask="this can throw away uncommitted work or a branch."; fi ;;
+    worktree) if [[ "$plain" == " add "* ]]; then new_tree=1; fi ;;
     stash) if [[ "$plain" == " drop "* || "$plain" == " clear "* ]]; then ask="this can throw away uncommitted work or a branch."; fi ;;
   esac
 }
@@ -326,7 +341,16 @@ while IFS= read -r line; do
     git) check_git "${words[@]:1}" ;;
     gh) check_gh "${words[@]:1}" ;;
     "") ;;
-    *) dir="$(go_to "${words[1]:-$HOME}")"; branch="" ;;
+    "(") before+=("$dir"$'\037'"$branch") ;;
+    ")")
+      if [ "${#before[@]}" -gt 0 ]; then
+        dir="${before[-1]%%$'\037'*}"; branch="${before[-1]#*$'\037'}"; unset 'before[-1]'
+      fi ;;
+    *)
+      last="$dir"
+      if [ "${words[1]:-}" = - ] || [[ "${words[0]}" == pop* ]]; then dir="$came_from"; else dir="$(go_to "${words[1]:-$HOME}")"; fi
+      came_from="$last"; branch=""
+      if [ "$new_tree" = 1 ] && [ "$dir" = "$last" ]; then branch="(a new worktree's)"; fi ;;
   esac
 done <<<"$found"
 

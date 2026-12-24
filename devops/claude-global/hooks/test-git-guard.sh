@@ -24,7 +24,7 @@ cd "$(mktemp -d)" || exit 1   # run from a folder that is not a repo
 
 # expect <block|ask|allow> <command, JSON-escaped as Claude Code sends it> [cwd] [words the answer must have]
 expect() {
-  out="$(printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "${3:-}" "$2" | bash "$guard" 2>&1)"
+  out="$(printf '{"cwd":"%s","tool_name":"%s","tool_input":{"command":"%s"}}' "${3:-}" "${tool:-Bash}" "$2" | bash "$guard" 2>&1)"
   code=$?
   if [ "$code" = 2 ]; then got=block
   elif printf '%s' "$out" | grep -q '"permissionDecision":"ask"'; then got=ask
@@ -116,5 +116,23 @@ expect ask 'git status && gh pr merge 5' "$work"
 expect ask 'git checkout -- .' "$work"
 expect ask 'git clean -fd' "$work"
 expect ask 'git stash drop' "$work"
+
+# --- From Hyma's notes on that story: PowerShell reads \ and ` its own way, and a "cd" can end.
+scenario="PowerShell"; tool=PowerShell
+for command in 'git add .\\src\\; git push origin main' 'git add docs\\\ngit push origin main' 'cd C:\\nothing\\; git push origin main' \
+  'Get-ChildItem \"C:\\tmp\\\"; git push origin \"main\"' 'git push `\n  origin main' 'iex \"git push origin main\"' '<# publish #> git push origin main' \
+  '& \"C:\\Program Files\\Git\\cmd\\git.exe\" push origin main'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect block 'git add docs\\; git push --force' "$work"
+expect allow 'git commit -m \"a `\"quoted`\" git push origin main word\"; git push -u origin feature/x' "$work"
+tool=Bash
+scenario="A cd that ends"
+for command in "(cd $plain && git log -1) && git push origin" "pushd $plain; git status; popd; git push" "cd $plain && git status; cd - ; git push" \
+  "echo \$(cd $plain && git rev-parse HEAD); git push" "cd $plain | cat; git push" "cd $plain & git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+expect block "(cd $work && git push origin main)" "$plain" "$main_only"
+expect allow 'git worktree add ../wt -b feature/w && cd ../wt && git push -u origin HEAD' "$repo"
 
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1
