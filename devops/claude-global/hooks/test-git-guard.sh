@@ -135,4 +135,60 @@ done
 expect block "(cd $work && git push origin main)" "$plain" "$main_only"
 expect allow 'git worktree add ../wt -b feature/w && cd ../wt && git push -u origin HEAD' "$repo"
 
+# --- From the code review: what a line does before the push decides which branch and repo it's in.
+git -C "$repo" branch feature/x
+mkdir "$repo/sub" "$work/sub"
+scenario="A checkout that can fail doesn't count until && says it worked"
+for command in 'git checkout -b feature/x; git push -u origin HEAD' 'git checkout feature/x; git push' 'git checkout feature/x\ngit push' \
+  'git checkout feature/x || git push' 'git checkout feature/x | cat; git push' 'echo $(git checkout feature/x) && git push' 'git checkout feature/x && git status; git push'; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in 'git checkout feature/x && git push' 'git checkout -b feature/y && git add . && git commit -m \"x\" && git push -u origin HEAD' \
+  'git checkout feature/x &&\n  git push' 'git fetch; git checkout feature/x && git push' 'git checkout feature/n || git checkout -b feature/n && git push' \
+  '(git checkout feature/x && git pull) && git push' 'git checkout feature/x && cd sub && git push'; do
+  expect allow "$command" "$repo"
+done
+scenario="The branch belongs to its repo, not to the folder or the brackets"
+for command in "git checkout feature/x && git -C $repo push" 'git checkout main && cd sub && git push' '(git checkout main && git pull) && git push' \
+  'echo $(git checkout main); git push' "cd $repo && git checkout feature/x && cd $repo/sub && git checkout main && cd .. && git push" "git -C $work checkout main && git push"; do
+  expect block "$command" "$work" "$main_only"
+done
+expect allow "git -C $repo checkout main && git push" "$work"
+scenario="Every way back to main counts"
+back="$(mktemp -d)"; git clone -q "$repo" "$back/r" 2>/dev/null; git -C "$back/r" checkout -q -b feature/x; touch "$back/r/DEVOPS.md"
+for command in 'git checkout - && git push' 'git switch - && git push' 'git checkout @{-1} && git push' 'git checkout main -- && git push' \
+  'git checkout -t origin/main && git push' 'git checkout -Bmain && git push'; do
+  expect block "$command" "$back/r" "$main_only"
+done
+expect block 'git checkout -b feature/z && git checkout main && git checkout feature/z && git checkout - && git push' "$back/r" "$main_only"
+expect allow 'git checkout main -- notes.md && git push' "$back/r"
+expect allow 'git checkout main notes.md && git push' "$back/r"
+scenario="A new worktree is on the branch it was given"
+for command in 'git worktree add ../wt main && cd ../wt && git push' 'git worktree add -B main ../wt && cd ../wt && git push origin HEAD' \
+  'git worktree add ../wt main && git -C ../wt push' 'git worktree add ../main && cd ../main && git push'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect allow 'git worktree add ../wt feature/x && cd ../wt && git push' "$repo"
+expect allow 'git worktree add -b feature/w ../wt origin/main && git -C ../wt push -u origin HEAD' "$repo"
+scenario="A variable that holds main is main"
+for command in 'for b in main; do git push origin $b; done' 'B=main; git push origin $B' 'export B=main && git push origin \"HEAD:${B}\"' \
+  'for b in feature/x main; do git push origin \"$b\"; done' 'B=refs/heads/main; git push origin $B' 'git push origin ${B:-main}'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect allow 'base=main; b=feature/x; git fetch origin $base; git push origin $b' "$work"
+expect allow 'BASE=main; git push origin \"$(git branch --show-current)\"' "$work"
+tool=PowerShell
+expect block '$b = \"main\"; git push origin $b' "$work" "$main_only"
+expect block 'foreach ($b in \"main\") { git push origin $b }' "$work" "$main_only"
+scenario="Every way to change folder counts"
+expect block "Set-Location -Path $work; git push origin main" "$plain" "$main_only"
+tool=Bash
+for command in "cd -- $work && git push origin main" "cd -P $work && git push origin main" "{ cd $work && git push origin main; }" \
+  "if cd $work; then git push origin main; fi" "if true; then cd $work; git push origin main; fi" "X=1 cd $work; git push origin main" "! cd $work || git push origin main"; do
+  expect block "$command" "$plain" "$main_only"
+done
+scenario="Merging through the GitHub API asks me first"
+expect ask 'gh api --cache 1h -X PUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -p corsair -X PUT repos/me/app/pulls/5/merge' "$plain"
+
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1

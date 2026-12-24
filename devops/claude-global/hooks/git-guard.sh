@@ -32,6 +32,8 @@ ask_json() {
 # It undoes the JSON escapes, then reads the text like a shell: quotes, ; | & and new lines,
 # $(...) and `...`, comments, redirects and heredocs. "bash -c '...'" is read as commands too.
 # A line "(" or ")" marks where a subshell starts and ends, because a cd in it ends with it.
+# A line ";" marks a place where the next command runs even if the one before it failed (not &&).
+# "main-in <name>" says a variable or a for loop holds main.
 commands() {
   printf '%s\n' "$cmd" | LC_ALL=C awk -v PS="$powershell" '
     function hex(h,   i, n) { n = 0; for (i = 1; i <= length(h); i++) n = n * 16 + index("0123456789abcdef", tolower(substr(h, i, 1))) - 1; return n }
@@ -50,14 +52,23 @@ commands() {
     # base: a command word without its folder or .exe: "C:\Program Files\Git\cmd\git.exe" is git.
     function base(w) { gsub(/.*[\/\\]/, "", w); sub(/^[{(]+/, "", w); sub(/\.[eE][xX][eE]$/, "", w); return tolower(w) }
     # flush: one command is complete. Print it if it is git, gh or cd; look inside "bash -c <text>".
-    function flush(seg,   w, n, i, j, b, line, runs) {
+    function flush(seg,   w, n, i, j, b, line, runs, first) {
       if (seg == "") return
+      last = "word"
       if (piped != "" && seg ~ ("^" US "([^" US "]*/)?(ba|z|da)?sh(" US "-[a-z]+)*$")) run_words(piped) # echo "..." | bash
       n = split(substr(seg, 2), w, US); runs = 0
+      # What can stand before a command: { if then do !, and NAME=value.
+      for (first = 1; first < n && (w[first] ~ /^[A-Za-z_][A-Za-z0-9_]*=/ || w[first] ~ /^([{!]|if|then|else|elif|do|while|until|time|command|builtin)$/); first++);
+      for (i = 1; i <= n; i++) {
+        line = w[i]; j = ""
+        if (match(line, /^[$]?[A-Za-z_][A-Za-z0-9_:]*=/)) { j = substr(line, 1, RLENGTH - 1); line = substr(line, RLENGTH + 1) }
+        else for (b = 2; b < i; b++) if (w[b] == "in" || w[b] == "=") { j = w[b - 1]; break }
+        if (j != "" && line ~ /^([^:]*:)?(refs\/heads\/)?(main|master)$/) { sub(/^[$]/, "", j); print "main-in" US j }
+      }
       for (i = 1; i <= n; i++) {
         b = base(w[i])
-        if (i == 1 && b ~ /^(cd|chdir|pushd|sl|set-location)$/ && (sep == "|" || sep == "&")) return # it ends right there
-        if ((i == 1 && b ~ /^(cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)$/) || b == "git" || b == "gh") {
+        if (i == first && b ~ /^(cd|chdir|pushd|sl|set-location)$/ && (sep == "|" || sep == "&")) return # it ends right there
+        if ((i == first && b ~ /^(cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)$/) || b == "git" || b == "gh") {
           line = b
           for (j = i + 1; j <= n; j++) { gsub(/\n/, " ", w[j]); line = line US w[j] }
           print line
@@ -115,8 +126,10 @@ commands() {
           P++
           if (c == " " || c == "\t") continue
           sep = (c2 == c || substr(S, P - 2, 1) == c) ? c c : c # | or ||, & or &&
-          flush(seg); piped = (sep == "|") ? seg : ""; seg = ""; skip = 0; sep = ""
-          if (c == "(" || c == ")") print c
+          flush(seg); piped = (sep == "|") ? seg : ""; seg = ""; skip = 0
+          if (c == "(" || c == ")") { print c; last = c }
+          else { if (sep != "&&" && last != "&&") print ";"; last = (last == "&&" && sep == "\n") ? "&&" : sep } # a new line after && changes nothing
+          sep = ""
           if (c == "\n") { if (docs != "") heredocs(docs); docs = ""; shell_here = 0 }
           continue
         }
@@ -159,7 +172,7 @@ commands() {
       print "("
       if (q == "`") { if (!index(substr(S, P + 1), "`")) { P++; print ")"; return "`" } P++; parse("`") }
       else { P += 2; parse(")") }
-      P++; print ")"
+      P++; print ")"; print ";" # the line goes on even if it failed
       return "$()"
     }
     # closes: this double quote has an end.
@@ -174,26 +187,57 @@ if printf '%s' "$input" | tr -d '\n' | grep -Eq '"tool_name"[[:space:]]*:[[:spac
 # cwd from the hook JSON; Windows paths arrive as C:\\Users\\..., so turn \\ into /.
 dir="$(printf '%s' "$input" | tr -d '\n' | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed 's/\\\\/\//g')"
 dir="${dir:-.}"
-branch="" # the branch a "git checkout" earlier in the same line switched to
-before=() # the folder and branch to go back to, for each open subshell
+before=() # the folder to go back to, for each open subshell
 came_from="$dir"
-new_tree=0 # a "git worktree add" earlier in the line: its folder isn't there yet
+main_vars=() # variables that hold main
+# Per repo (its top folder): the branches it may be on by now, the ones to add if the last checkout
+# failed, and the branch before that checkout. Nothing here yet: it's on the branch git says.
+declare -A may_be=() if_failed=() previous=()
+made_here=" " # branches this line makes
+# The branches of the worktrees this line adds: their folders aren't there yet, so git can't say.
+new_trees=""
+in_new_tree=0
 
-# go_to <folder>: prints that folder, seen from the current one, or the current one if it isn't there.
+# go_to <folder>: puts that folder, seen from the current one, in $there. When it isn't there, $there is
+# the current one, and $there_new says it's most likely a worktree this line adds.
 go_to() {
   local to="${1//\\//}"
   # shellcheck disable=SC2088 # the ~ is the text Claude typed
   case "$to" in "~" | "~/"*) to="$HOME${to#\~}" ;; '$HOME'*) to="$HOME${to#\$HOME}" ;; esac
-  (cd "$dir" 2>/dev/null && cd "$to" 2>/dev/null && pwd) || printf '%s\n' "$dir"
+  there_new=0
+  if ! there="$(cd "$dir" 2>/dev/null && cd "$to" 2>/dev/null && pwd)"; then
+    there="$dir"; if [ -n "$new_trees" ]; then there_new=1; fi
+  fi
+}
+
+top_of() { git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
+
+# branches <repo top>: every branch it may be on, with spaces around each.
+branches() {
+  if [ -n "${may_be[$1]:-}" ]; then printf '%s' "${may_be[$1]}"
+  else printf ' %s ' "$(git -C "$1" rev-parse --abbrev-ref HEAD 2>/dev/null)"; fi
+}
+may_be_main() { [[ "$1" == *" main "* || "$1" == *" master "* ]]; }
+
+# switched <repo top> <branch>: a checkout. Until a ; or a new line comes, && says that it worked.
+switched() {
+  local was; was="$(branches "$1")"
+  if_failed[$1]="${if_failed[$1]:-}$was"; previous[$1]="$was"; may_be[$1]=" $2 "
+}
+# A ; or a new line: whatever was checked out before it may have failed.
+unsure() {
+  local top
+  for top in "${!if_failed[@]}"; do may_be[$top]+="${if_failed[$top]}"; done
+  if_failed=()
 }
 
 is_main() { [ "$1" = main ] || [ "$1" = master ]; }
 
-# check_push <folder> <words after "push">
+# check_push <folder> <1 in a worktree this line adds> <words after "push">
 check_push() {
-  local at="$1" top now ref to all=0 remote=0 skip=0 word
+  local at="$1" new="$2" top now ref to var all=0 remote=0 skip=0 word
   local -a refs=()
-  shift
+  shift 2
   for word in "$@"; do
     if [ "$skip" = 1 ]; then skip=0; continue; fi
     case "$word" in
@@ -210,23 +254,80 @@ check_push() {
     esac
   done
   # The main-branch rules only apply in repos that adopted the baseline (DEVOPS.md at the root).
-  top="$(git -C "$at" rev-parse --show-toplevel 2>/dev/null)"
+  top="$(top_of "$at")"
   [ -n "$top" ] && [ -f "$top/DEVOPS.md" ] || return 0
   local why="pushing to main. Main only changes through an approved pull request on GitHub."
   [ "$all" = 0 ] || block "$why"
-  now="${branch:-$(git -C "$top" rev-parse --abbrev-ref HEAD 2>/dev/null)}"
-  if [ "${#refs[@]}" = 0 ] && is_main "$now"; then
-    block "you are on $now. Switch to the session's release branch before pushing. Main only changes through an approved pull request on GitHub."
-  fi
+  if [ "$new" = 1 ]; then now="$new_trees"; else now="$(branches "$top")"; fi
+  if [ "${#refs[@]}" = 0 ]; then refs=(HEAD); fi
   for ref in "${refs[@]}"; do
-    to="${ref##*:}"; to="${to//\\/}"
     [ "$ref" != : ] || block "$why" # every branch both sides have
-    # HEAD, @ and $(...) most likely mean the branch we are on.
-    case "$to" in HEAD | @ | *'$'*) to="$now" ;; esac
+    if [[ "$ref" =~ \$\{[^}]*(main|master)\} ]]; then block "$why"; fi
+    for var in "${main_vars[@]}"; do
+      if [[ "$ref" =~ \$\{?"$var"([^A-Za-z0-9_]|$) ]]; then block "$why"; fi
+    done
+    to="${ref##*:}"; to="${to//\\/}"
+    # HEAD, @, $(...) and a variable most likely mean the branch we are on.
+    case "$to" in
+      HEAD | @ | *'$'*)
+        if may_be_main "$now"; then
+          block "you are on main, or still are if a checkout in this line fails. Switch to your own branch first, or join the checkout and the push with &&. Main only changes through an approved pull request on GitHub."
+        fi
+        continue ;;
+    esac
     to="${to#refs/}"; to="${to#heads/}"
     # shellcheck disable=SC2053 # a pattern like refs/heads/* covers main
     if [[ main == $to || master == $to ]]; then block "$why"; fi
   done
+}
+
+# check_checkout <folder> <words after "checkout" or "switch">: remember the branch it leaves the repo on.
+check_checkout() {
+  local top word next="" made="" track=0 files=0 old
+  local -a names=()
+  top="$(top_of "$1")"; shift
+  [ -n "$top" ] || return 0
+  while [ $# -gt 0 ]; do
+    word="$1"; shift
+    if [ -n "$next" ]; then made="$word"; next=""; continue; fi
+    case "$word" in
+      --) if [ $# -gt 0 ]; then files=1; fi; break ;;
+      -) names+=("@{-1}") ;;
+      -b | -B | -c | -C | --orphan | --create | --force-create) next=1 ;;
+      -[bBcC]*) made="${word:2}" ;;
+      -t | --track | --track=*) track=1 ;;
+      -*) ;;
+      *) names+=("$word") ;;
+    esac
+  done
+  if [ -n "$made" ]; then switched "$top" "$made"; made_here+=" $made "; return 0; fi
+  # "checkout main notes.md" takes a file from main and stays where it is.
+  if [ "$files" = 1 ] || [ "${#names[@]}" != 1 ]; then return 0; fi
+  word="${names[0]}"
+  if [ "$word" = "@{-1}" ]; then
+    old="${previous[$top]:-$(git -C "$top" rev-parse --abbrev-ref "@{-1}" 2>/dev/null)}"
+    if [ -n "${old// /}" ]; then switched "$top" "$old"; fi
+  elif [ "$track" = 1 ]; then switched "$top" "${word#*/}"
+  elif is_main "$word" || [[ "$made_here" == *" $word "* ]] || git -C "$top" show-ref --verify --quiet "refs/heads/$word"; then switched "$top" "$word"; fi
+}
+
+# check_worktree <words after "worktree add">: remember the new worktree's branch.
+check_worktree() {
+  local word next="" made=""
+  local -a names=()
+  for word in "$@"; do
+    case "$next" in branch) made="$word"; next=""; continue ;; skip) next=""; continue ;; esac
+    case "$word" in
+      -b | -B) next=branch ;;
+      --reason) next=skip ;;
+      -[bB]*) made="${word:2}" ;;
+      -*) ;;
+      *) names+=("$word") ;;
+    esac
+  done
+  # With no branch named, git names it after the folder.
+  word="${names[0]:-}"; word="${word//\\//}"; word="${word%/}"
+  new_trees+=" ${made:-${names[1]:-${word##*/}}} "
 }
 
 # check_commit <words after "commit">: -n skips the hooks. Words after -m and friends are text.
@@ -253,11 +354,11 @@ check_commit() {
 }
 
 check_git() {
-  local at="$dir" sub word flags=" " plain=" "
+  local at="$dir" new="$in_new_tree" sub word flags=" " plain=" "
   # Options that come before the git command, like -C <folder> and -c <key=value>.
   while [ $# -gt 0 ]; do
     case "$1" in
-      -C) at="$(go_to "${2:-.}")"; shift ;;
+      -C) go_to "${2:-.}"; at="$there"; new="$there_new"; shift ;;
       -c | --git-dir | --work-tree | --namespace | --config-env) shift ;;
       -*) ;;
       *) break ;;
@@ -274,13 +375,10 @@ check_git() {
     esac
   done
   case "$sub" in
-    push) check_push "$at" "$@" ;;
+    push) check_push "$at" "$new" "$@" ;;
     checkout | switch)
       if [[ "$plain" == *" . "* ]]; then ask="this can throw away uncommitted work or a branch."; fi
-      # Remember the branch it leaves us on: a new one, main, or one that exists.
-      word="${plain# }"; word="${word%% *}"
-      if [ "$at" = "$dir" ] && [ -n "$word" ] && { is_main "$word" || [[ "$flags" =~ \ -[bBcC]\  ]] ||
-        git -C "$at" show-ref --verify --quiet "refs/heads/$word"; } && [[ "$flags" != *" -- "* ]]; then branch="$word"; fi ;;
+      if [ "$new" = 0 ]; then check_checkout "$at" "$@"; fi ;;
     branch)
       if [[ "$flags" =~ \ (-[a-zA-Z]*[dD][a-zA-Z]*|--delete)\  ]]; then
         if [[ "$plain" == *" main "* || "$plain" == *" master "* ]]; then block "deleting main."; fi
@@ -291,7 +389,7 @@ check_git() {
     restore)
       if [[ "$plain" == " ."* ]] && { [[ "$flags" != *" --staged "* && "$flags" != *" -S "* ]] || [[ "$flags" == *" --worktree "* || "$flags" == *" -W "* ]]; }; then
         ask="this can throw away uncommitted work or a branch."; fi ;;
-    worktree) if [[ "$plain" == " add "* ]]; then new_tree=1; fi ;;
+    worktree) if [ "${1:-}" = add ]; then check_worktree "${@:2}"; fi ;;
     stash) if [[ "$plain" == " drop "* || "$plain" == " clear "* ]]; then ask="this can throw away uncommitted work or a branch."; fi ;;
   esac
 }
@@ -309,7 +407,7 @@ check_gh() {
       -X | --method) next=method ;;
       -X*) method="${word#-X}"; method="${method#=}" ;;
       --method=*) method="${word#--method=}" ;;
-      -R | --repo | -H | --header | -q | --jq | -t | --template | --hostname) next=skip ;;
+      -R | --repo | -H | --header | -q | --jq | -t | --template | --hostname | --cache | -p | --preview) next=skip ;;
       -f | -F | --field | --raw-field | --input) next=field ;;
       -f* | -F* | --field=* | --raw-field=* | --input=*) text+="$word "; sends=1 ;;
       -*) ;;
@@ -341,16 +439,21 @@ while IFS= read -r line; do
     git) check_git "${words[@]:1}" ;;
     gh) check_gh "${words[@]:1}" ;;
     "") ;;
-    "(") before+=("$dir"$'\037'"$branch") ;;
-    ")")
+    ";") unsure ;;
+    main-in) main_vars+=("${words[1]}") ;;
+    "(") before+=("$in_new_tree$dir") ;;
+    ")") # Only the folder goes back. A branch that was checked out stays checked out.
       if [ "${#before[@]}" -gt 0 ]; then
-        dir="${before[-1]%%$'\037'*}"; branch="${before[-1]#*$'\037'}"; unset 'before[-1]'
+        dir="${before[-1]:1}"; in_new_tree="${before[-1]:0:1}"; unset 'before[-1]'
       fi ;;
     *)
-      last="$dir"
-      if [ "${words[1]:-}" = - ] || [[ "${words[0]}" == pop* ]]; then dir="$came_from"; else dir="$(go_to "${words[1]:-$HOME}")"; fi
-      came_from="$last"; branch=""
-      if [ "$new_tree" = 1 ] && [ "$dir" = "$last" ]; then branch="(a new worktree's)"; fi ;;
+      last="$dir"; to=""
+      for word in "${words[@]:1}"; do
+        case "$word" in -) to=-; break ;; -Path:* | -LiteralPath:*) to="${word#*:}"; break ;; -*) ;; *) to="$word"; break ;; esac
+      done
+      if [ "$to" = - ] || [[ "${words[0]}" == pop* ]]; then dir="$came_from"; in_new_tree=0
+      else go_to "${to:-$HOME}"; dir="$there"; in_new_tree="$there_new"; fi
+      came_from="$last" ;;
   esac
 done <<<"$found"
 
