@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read # to ask for a pull request's base branch
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.ref }}
@@ -28,6 +29,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Only releases and hotfixes go into main (releases-only-into-main.feature). It asks GitHub for the
+      # base each time, so "Re-run failed jobs" sees one that was changed after the check went red.
+      - name: Only releases and hotfixes go into main
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.head_ref }}
+        run: |
+          base="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref)"
+          case "$base:$HEAD" in
+            main:release/* | main:hotfix/*) echo "$HEAD may go into main." ;;
+            main:*)
+              echo "::error::Only release and hotfix branches go into main, and this one is $HEAD. Change the base to the open release branch (Edit, next to the title), then re-run the failed check."
+              exit 1 ;;
+            *) echo "This goes into $base, not main." ;;
+          esac
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Warnings and errors fail the run. Info-level notes (like jq filters in single quotes) don't.
