@@ -39,8 +39,12 @@ new_home() {
 
 # run_update <claude home> <answers, one per line> [extra args...]
 # Runs the script; its output goes to <claude home>.out.
+# The script ends by running the push guard's whole test, 10 seconds or more each time. Only
+# hook_checked_at_the_end looks at that, so it sets HOOK_TEST=yes. The other runs find no bash and
+# skip it: running it a dozen times here went over CI's 3-minute limit.
 run_update() {
   local home="$1" answers="$2"; shift 2
+  if [ "${HOOK_TEST:-}" != yes ] && [ $# = 0 ]; then set -- -BashPath "$work/no-such-bash"; fi
   printf '%b' "$answers" | "$pwsh" -NoProfile -File "$script" -ClaudeHome "$home" "$@" > "$home.out" 2>&1
 }
 
@@ -208,7 +212,7 @@ JSON
 hook_checked_at_the_end() {
   local bad=0 home nobash tail_lines
   home="$(new_home)"
-  run_update "$home" 'y\n'
+  HOOK_TEST=yes run_update "$home" 'y\n'
   check "prints the git-guard test result" out_has "$home" "All git-guard tests passed." || bad=1
   tail_lines="$(grep -v '^[[:space:]]*$' "$home.out" | tail -2)"
   check "ends with the restart reminder, after the test" \
