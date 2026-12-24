@@ -10,18 +10,27 @@ fails=0
 # A repo that adopted the baseline (DEVOPS.md at the root), on main, for the main-branch rules.
 repo="$(mktemp -d)"
 git -C "$repo" init -q -b main
-touch "$repo/DEVOPS.md"
+touch "$repo/DEVOPS.md"; git -C "$repo" add DEVOPS.md
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+# The same on a feature branch, and a repo without DEVOPS.md, on main.
+work="$(mktemp -d)"
+git -C "$work" init -q -b main
+touch "$work/DEVOPS.md"
+git -C "$work" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$work" checkout -q -b feature/x
+plain="$(mktemp -d)"
+git -C "$plain" init -q -b main
 cd "$(mktemp -d)" || exit 1   # run from a folder that is not a repo
 
-# expect <block|ask|allow> <command, JSON-escaped as Claude Code sends it> [cwd]
+# expect <block|ask|allow> <command, JSON-escaped as Claude Code sends it> [cwd] [words the answer must have]
 expect() {
-  out="$(printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "${3:-}" "$2" | bash "$guard" 2>/dev/null)"
+  out="$(printf '{"cwd":"%s","tool_name":"%s","tool_input":{"command":"%s"}}' "${3:-}" "${tool:-Bash}" "$2" | bash "$guard" 2>&1)"
   code=$?
   if [ "$code" = 2 ]; then got=block
   elif printf '%s' "$out" | grep -q '"permissionDecision":"ask"'; then got=ask
   else got=allow; fi
-  [ "$got" = "$1" ] || { echo "FAIL: expected $1, got $got: $2"; fails=$((fails + 1)); }
+  if [ "$got" != "$1" ]; then echo "FAIL: ${scenario:-basics}: expected $1, got $got: $2"; fails=$((fails + 1))
+  elif [[ "$out" != *"${4:-}"* ]]; then echo "FAIL: ${scenario:-basics}: the answer doesn't say '$4': $2"; fails=$((fails + 1)); fi
 }
 
 expect block 'git push --force'
@@ -44,5 +53,273 @@ expect allow 'git push -u origin release/2026-12-12' "$repo"
 expect allow 'git push origin main'
 expect allow 'git status'
 expect allow 'ls -la'
+
+# --- The push guard reads commands the way git does (push-guard-reads-commands.feature)
+scenario="A push to main is blocked however it's written"
+main_only="Main only changes through an approved pull request"
+for command in 'git push origin \"main\"' "git push origin 'main'" 'git push origin \"HEAD:main\"' 'git push --all origin' \
+  'git push origin main 2>&1 | tail -3' 'git push origin main>log.txt' 'git push -u origin refs/heads/main' 'git push origin feature/x main' \
+  'git push origin feature/x:main' 'git push origin --delete main' 'git push origin :main' 'git push origin :' 'git push --branches origin' \
+  "git push origin 'refs/heads/*'" 'git push -o ci.skip origin main' 'git --no-pager push origin main' 'git push \\\n  origin main' \
+  'git status\ngit push origin main' 'GIT_TRACE=1 git push origin main' '(git push origin main)' 'if git push origin main; then echo ok; fi' \
+  'echo \"$(git push origin main)\"' 'echo `git push origin main`' 'bash -c \"git push origin main\"' 'bash <<EOF\ngit push origin main\nEOF' \
+  'echo \"git push origin main\" | bash' 'timeout 60 git push origin main' 'git checkout main && git push' 'git switch main; git push origin HEAD' 'echo $((1<<2))\ngit push origin main' \
+  'git push origin feature/x \u0026\u0026 git push origin main' "echo it\\\\'s; git push origin main"; do
+  expect block "$command" "$work" "$main_only"
+done
+expect block "cd $work && git push origin main" "" "$main_only"
+expect block "git -C $work push origin main" "" "$main_only"
+expect block 'git push origin \"$(git branch --show-current)\"' "$repo" "$main_only"
+expect block 'git push origin HEAD' "$repo" "$main_only"
+
+scenario="Force pushes and skipped hooks are blocked however they're written"
+for command in 'git push origin \"+feature/x\"' 'git push \"--force\" origin feature/x' "git push origin '+main'" 'git push -uf origin feature/x' \
+  'git push --mirror' 'git push --force-with-lease=feature/x origin feature/x'; do
+  expect block "$command" "$work" "force push is not allowed"
+  expect block "$command" "$plain" "force push is not allowed"
+done
+for command in 'git commit -n -m \"wip\"' 'git commit -nm \"wip\"' 'git commit -anm wip' 'git commit -m wip -n' 'git commit \"--no-verify\" -m wip' \
+  'git push --no-verify origin feature/x' 'git merge --no-verify x'; do
+  expect block "$command" "$plain" "skips the safety hooks"
+done
+expect block 'git branch -D \"main\"' "$plain" "deleting main"
+expect block 'git branch --delete --force main' "$plain" "deleting main"
+
+scenario="Merging through the GitHub API asks me first"
+for command in 'gh api -X PUT repos/me/app/pulls/5/merge' 'gh api repos/me/app/pulls/5/merge --method PUT -f merge_method=merge' \
+  'gh api -XPUT \"repos/me/app/pulls/5/merge\"' 'gh api --method=put /repos/me/app/pulls/$n/merge' 'gh api repos/me/app/merges -f base=main -f head=x' \
+  "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: 1}) { clientMutationId } }'" \
+  'gh api -X PATCH repos/me/app/git/refs/heads/main -f sha=abc' 'gh -R me/app pr merge 5' 'gh pr merge 5'; do
+  expect ask "$command" "$plain"
+done
+
+scenario="Harmless commands go through"
+for command in 'git push -u origin feature/x && git checkout main' 'git fetch origin main && git push -u origin feature/x' \
+  'git commit -m \"docs: never use --no-verify\"' 'git commit -m \"docs: git push --force and git push origin main are blocked\"' \
+  "git commit -m \\\"\$(cat <<'EOF'\\ndocs: it's true (git push origin main :) is blocked\\n\\ngit push --force too\\nEOF\\n)\\\"" \
+  "git commit -m @'\\ndocs: it's true\\ngit push origin main\\n'@" 'git commit -m -n' 'git commit -am \"no news\"' 'git commit -F notes.txt' 'git commit -mnew' \
+  'git push origin feature/x # not main' 'git push origin main:feature/y' 'git push origin feature/main' 'git push origin fix-main' 'git push origin feature/x > main' \
+  'git push -n origin feature/x' 'git push -o fast origin feature/x' 'git push origin feature/x; git log main' 'git merge -n origin/main' \
+  'grep -rn \"git push origin main\" docs' 'gh api repos/me/app/pulls/5/merge' 'gh api repos/me/app/pulls/5' 'gh pr view 5 && echo merge' \
+  'gh pr create --title \"gh pr merge asks\" --body x' 'git restore --staged .' 'cat <<EOF >notes.md\ngit push origin main\nEOF'; do
+  expect allow "$command" "$work"
+done
+expect allow "cd $work && git push" "$repo"
+expect allow "git -C $plain push origin main" "$work"
+
+scenario="A bad command after a good one is still blocked"
+for command in 'git push origin feature/x && git push origin main' 'git push origin feature/x; git push origin main' 'git push origin feature/x || git push origin main' \
+  'git push origin feature/x & git push origin main' 'gh pr merge 5 && git push origin main'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect ask 'git status && gh pr merge 5' "$work"
+expect ask 'git checkout -- .' "$work"
+expect ask 'git clean -fd' "$work"
+expect ask 'git stash drop' "$work"
+
+# --- From Hyma's notes on that story: PowerShell reads \ and ` its own way, and a "cd" can end.
+scenario="PowerShell"; tool=PowerShell
+for command in 'git add .\\src\\; git push origin main' 'git add docs\\\ngit push origin main' 'cd C:\\nothing\\; git push origin main' \
+  'Get-ChildItem \"C:\\tmp\\\"; git push origin \"main\"' 'git push `\n  origin main' 'iex \"git push origin main\"' '<# publish #> git push origin main' \
+  '& \"C:\\Program Files\\Git\\cmd\\git.exe\" push origin main'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect block 'git add docs\\; git push --force' "$work"
+expect allow 'git commit -m \"a `\"quoted`\" git push origin main word\"; git push -u origin feature/x' "$work"
+tool=Bash
+scenario="A cd that ends"
+for command in "(cd $plain && git log -1) && git push origin" "pushd $plain; git status; popd; git push" "cd $plain && git status; cd - ; git push" \
+  "echo \$(cd $plain && git rev-parse HEAD); git push" "cd $plain | cat; git push" "cd $plain & git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+expect block "(cd $work && git push origin main)" "$plain" "$main_only"
+expect allow 'git worktree add ../wt -b feature/w && cd ../wt && git push -u origin HEAD' "$repo"
+
+# --- From the code review: what a line does before the push decides which branch and repo it's in.
+git -C "$repo" branch feature/x
+mkdir "$repo/sub" "$work/sub"
+scenario="A checkout that can fail doesn't count until && says it worked"
+for command in 'git checkout -b feature/x; git push -u origin HEAD' 'git checkout feature/x; git push' 'git checkout feature/x\ngit push' \
+  'git checkout feature/x || git push' 'git status || git checkout feature/x && git push' 'true || (git checkout feature/x) && git push' 'true || (git status && git checkout feature/x) && git push' \
+  'git checkout HEAD || git checkout feature/x && git push' 'git checkout DEVOPS.md || git checkout feature/x && git push' 'true || { git checkout feature/x; } && git push' \
+  'git checkout main || git checkout feature/x && git push' 'git checkout main || git checkout feature/n || git checkout feature/x && git push' 'git checkout feature/x | cat; git push' 'echo $(git checkout feature/x) && git push' 'git checkout feature/x && git status; git push' '! git checkout feature/x && git push'; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in 'git checkout feature/x && git push' 'git checkout -b feature/y && git add . && git commit -m \"x\" && git push -u origin HEAD' \
+  'git checkout feature/x &&\n  git push' 'git fetch; git checkout feature/x && git push' 'git checkout feature/n || git checkout -b feature/n && git push' \
+  '(git checkout feature/x && git pull) && git push' 'git checkout feature/x && cd sub && git push'; do
+  expect allow "$command" "$repo"
+done
+scenario="The branch belongs to its repo, not to the folder or the brackets"
+for command in "git checkout feature/x && git -C $repo push" 'git checkout main && cd sub && git push' '(git checkout main && git pull) && git push' \
+  'echo $(git checkout main); git push' "cd $repo && git checkout feature/x && cd $repo/sub && git checkout main && cd .. && git push" "git -C $work checkout main && git push"; do
+  expect block "$command" "$work" "$main_only"
+done
+expect allow "git -C $repo checkout main && git push" "$work"
+scenario="Every way back to main counts"
+back="$(mktemp -d)"; git clone -q "$repo" "$back/r" 2>/dev/null; git -C "$back/r" checkout -q -b feature/x; touch "$back/r/DEVOPS.md"
+for command in 'git checkout - && git push' 'git switch - && git push' 'git checkout @{-1} && git push' 'git checkout main -- && git push' \
+  'git checkout -t origin/main && git push' 'git checkout -Bmain && git push' 'git branch -M feature/r && git checkout - && git push'; do
+  expect block "$command" "$back/r" "$main_only"
+done
+expect block 'git checkout -b feature/z && git checkout main && git checkout feature/z && git checkout - && git push' "$back/r" "$main_only"
+expect allow 'git checkout main -- notes.md && git push' "$back/r"
+expect allow 'git checkout main notes.md && git push' "$back/r"
+scenario="A new worktree is on the branch it was given"
+for command in 'git worktree add ../wt main && cd ../wt && git push' 'git worktree add -B main ../wt && cd ../wt && git push origin HEAD' \
+  'git worktree add ../wt main && git -C ../wt push' 'git worktree add ../main && cd ../main && git push'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect allow 'git worktree add ../wt feature/x && cd ../wt && git push' "$repo"
+expect allow 'git worktree add -b feature/w ../wt origin/main && git -C ../wt push -u origin HEAD' "$repo"
+scenario="A variable that holds main is main"
+for command in 'for b in main; do git push origin $b; done' 'B=main; git push origin $B' 'export B=main && git push origin \"HEAD:${B}\"' \
+  'for b in feature/x main; do git push origin \"$b\"; done' 'B=refs/heads/main; git push origin $B' 'git push origin ${B:-main}'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect allow 'base=main; b=feature/x; git fetch origin $base; git push origin $b' "$work"
+expect allow 'BASE=main; git push origin \"$(git branch --show-current)\"' "$work"
+tool=PowerShell
+expect block '$b = \"main\"; git push origin $b' "$work" "$main_only"
+expect block 'foreach ($b in \"main\") { git push origin $b }' "$work" "$main_only"
+scenario="Every way to change folder counts"
+expect block "Set-Location -Path $work; git push origin main" "$plain" "$main_only"
+tool=Bash
+for command in "cd -- $work && git push origin main" "cd -P $work && git push origin main" "{ cd $work && git push origin main; }" \
+  "if cd $work; then git push origin main; fi" "if true; then cd $work; git push origin main; fi" "X=1 cd $work; git push origin main" "! cd $work || git push origin main"; do
+  expect block "$command" "$plain" "$main_only"
+done
+scenario="Merging through the GitHub API asks me first"
+expect ask 'gh api --cache 1h -X PUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -p corsair -X PUT repos/me/app/pulls/5/merge' "$plain"
+
+# --- From Vera's review: other commands that leave the repo on main, and a cd that never ran.
+scenario="Every command that leaves the repo on main counts"
+for command in 'git branch -M main && git push -u origin HEAD' 'git branch -m main && git push origin HEAD' 'git branch --move feature/x main && git push' \
+  'git rebase feature/x main && git push' 'git rebase --onto feature/x HEAD~1 main; git push' 'git checkout -qB main HEAD && git push origin HEAD' \
+  'git checkout -fB main HEAD && git push' 'git switch -qC main HEAD && git push origin HEAD' 'git switch --force-create=main HEAD && git push origin HEAD' \
+  'git switch --create=main origin/main && git push' 'git symbolic-ref HEAD refs/heads/main && git push' 'git stash branch main && git push' 'git checkout -qt origin/main && git push' \
+  'git branch -mf main && git push -u origin HEAD' 'git branch -fm main && git push origin HEAD' 'git branch -qM main && git push' 'git branch -Mq main && git push' \
+  'git rebase --root main; git push'; do
+  expect block "$command" "$work" "$main_only"
+done
+for command in 'git switch -qc feature/z && git push -u origin HEAD' 'git checkout -qb feature/z && git push -u origin HEAD' \
+  'git branch feature/z && git checkout feature/z && git push -u origin HEAD' 'git branch -m feature/z && git push -u origin HEAD'; do
+  expect allow "$command" "$repo"
+done
+for command in 'git rebase main && git push' 'git rebase -i origin/main && git push' 'git fetch origin main:main; git merge main; git push' 'git diff main; git log main..HEAD; git push' \
+  'git reset main; git push' 'git branch -f main origin/main; git push'; do
+  expect allow "$command" "$work"
+done
+scenario="A cd that may not have run"
+for command in "[ -d /nonexistent ] && cd $plain; git push origin main" "if false; then cd $plain; fi; git push origin main" "false && cd $plain; git push" \
+  "f() { cd $plain; }; git push origin main" "case x in y) cd $plain ;; esac; git push origin main" "bash -c 'cd $plain'; git push origin main" \
+  "true || cd $plain; git push" "false && cd $plain && (git status); git push" "[ -d x ] && cd $plain\ngit status\ngit push" "false && cd $plain; cd sub; git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "cd $plain; git push origin main" "cd $plain\ngit push" "false && cd /; cd $plain; git push origin main" "if true; then echo x; fi; cd $plain; git push" "[ -d x ] && cd $plain && git push"; do
+  expect allow "$command" "$repo"
+done
+for command in "if false; then echo \\\"}\\\"; cd $plain; fi; git push origin main" "echo x | cd $plain; git push origin main" "if false; then echo '{'; fi; false && cd $plain; git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+tool=PowerShell; expect block "if (Test-Path x) { Set-Location $plain }; git push origin main" "$repo" "$main_only"; tool=Bash
+# --- From Vera's third review: brackets inside brackets, and a cd in the background.
+scenario="A cd in brackets or in the background doesn't move the shell"
+for command in "(echo \$((1+1)); cd $plain); git push origin main" "(x=\$( (true) ); cd $plain); git push origin main" "f()\n{ cd $plain; } && git push origin main" \
+  "function f\n{ cd $plain; } && git push origin main" "cd $work && sleep 1 & git push" "cd $work && npm start > log 2>&1 &\ngit push" "cd $plain && ls & git push origin main" \
+  "echo x |& cd $plain; git push origin main" "cd $work && sleep 1 | cat & git push" "true && { cd $work; } & git push" "(x=\$(case a in a) echo;; esac); cd $plain); git push origin main"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "(cd $work && echo \$((1+1)) && git push)" "cd $work; sleep 1 & git push" "cd $work && (sleep 1 &) && git push" "cd $work\nnpm start &\ngit push" "sleep 1 & cd $work && git push" \
+  "x=\$(( (1+2) * 3 )); cd $work && git push"; do
+  expect allow "$command" "$repo"
+done
+# --- From the third code review: every branch of an if, the second time round a loop, and commands git runs itself.
+scenario="Whichever part of the line ran"
+for command in "if ls; then cd $repo; else cd $plain; fi; git push" "case a in a) cd $repo;; b) cd $plain;; esac; git push" "if ls; then cd $repo; elif ls; then cd $plain; fi; git push" \
+  "echo y | { cd $repo && git push; }" "ls | while cd $repo; do git push; done" "function f { cd $repo; }; f; git push" "eval cd $repo && git push" \
+  "git --git-dir=$repo/.git push" "git --git-dir $repo/.git push" "GIT_DIR=$repo/.git git push" 'b=main; git checkout $b && git push' "for i in 1 2; do git push; cd $repo; done" \
+  'for i in 1 2; do git push; git checkout main; done' 'git submodule foreach --recursive \"git push origin main\"' 'git rebase -x \"git push origin main\" HEAD~1' "git rebase --exec='git push origin main' HEAD~1"; do
+  expect block "$command" "$work" "$main_only"
+done
+for command in "cd $work; true || cd $plain; cd -; git push" "pushd $work; pushd $plain; popd; popd; git push" "if false; then time { ls; }; cd $work; fi; git push" "echo y | { cd $work; }; git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "for d in a; do pushd $work; done; popd; git push" "pushd $work; (popd; ls); popd; git push" "pushd $work; pushd; git push" "git -C $repo --git-dir=.git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+expect block "git -C $repo --git-dir=.git push origin HEAD" "$plain" "$main_only"
+expect allow "git submodule foreach git checkout main && git push origin HEAD" "$work"
+expect allow "pushd $work; pushd $plain; pushd; git push" "$repo"
+for command in "for d in a b; do cd $work; git push; cd ..; done" "pushd $work; pushd $plain; popd; git push" "echo y | { cd $work && git push; }"; do
+  expect allow "$command" "$repo"
+done
+tool=PowerShell
+for command in 'if ($x) { git push origin \"main\"}' 'if ($x) {git checkout \"main\"}; git push' 'if($x){git push origin main}else{ls}' 'if($x){ls}else{git push origin main}' \
+  'if($x){git checkout main}else{ls};git push' 'foreach ($i in 1..2) { git push; git checkout main }' \
+  'for ($i=0; $i -lt 2; $i++) { git push origin HEAD; git checkout main }' '1..2|ForEach-Object{git push origin main}' "iex -Command 'cd $repo; git push origin HEAD'"; do
+  expect block "$command" "$work" "$main_only"
+done
+expect block "git commit -m @'\nfix {\n'@ --no-verify" "$work"
+expect block "git commit -m @'\nfix }\n'@ --no-verify" "$work"
+expect block 'git commit -m a`} --no-verify' "$work"
+expect allow "if(\$x){ls}else{cd $work};cd $work;git push" "$repo"
+tool=Bash
+# --- From the second code review: which folder and branch a block, a ||, eval and "cd -" leave it in.
+scenario="A folder change counts only where the shell keeps it"
+for command in "eval \\\"cd $repo && git status\\\" && git push" "false || eval 'cd $repo'; git push"; do
+  expect block "$command" "$work" "$main_only"
+done
+for command in "true || cd $work && git push" "true || cd $plain && git push origin main" "true ||\ngit checkout feature/x && git push" \
+  "true || bash -c 'git checkout feature/x' && git push" "[ -d /nonexistent ] && cd $work; cd /; cd -; git push" "echo a |\ncd $work; git push" \
+  "if false; then cd $work; else git push; fi" "true || { cd $work; } && git push" "if false; then cd $work; fi && git push" "f() { cd $work; } && git push" \
+  "{ cd $work; } | cat; git push" "eval 'cd $work && git status' | cat; git push" "while false; do cd $work; done; git push" "if false; then\n  if true; then cd $work; fi\nfi\ngit push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "if [ -d $work ]; then cd $work; git add .; git push -u origin HEAD; fi" "{ cd $work; git push; }" "for i in 1; do cd $work; git push; done" \
+  "f() { cd $work; git push; }; f" "case x in x) cd $work; git push ;; esac" "true && { cd $work; } && git push" "eval 'cd $work && git status'; git push"; do
+  expect allow "$command" "$repo"
+done
+tool=PowerShell
+expect allow "if (\$true) { Write-Host x }; cd $work; git push -u origin HEAD" "$repo"
+expect allow "for (\$i = 0; \$i -lt 1; \$i++) { Write-Host x }\nSet-Location $work\ngit push" "$repo"
+expect allow "if (Test-Path x) { Set-Location $work; git push }" "$repo"
+expect block "if (Test-Path x) { Set-Location $work }\ngit push" "$repo" "$main_only"
+expect block 'if ($true) {git push origin main}' "$work" "$main_only"
+expect block "\$x = \$(cd $repo); git push" "$work" "$main_only"
+tool=Bash
+scenario="Words that only look like main, and flags that only look like a rename"
+for command in 'git submodule add -b main ../lib lib && git commit -m x && git push' 'git stash push -m main && git push' 'git subtree pull --prefix lib up main && git push' \
+  'git init -b main ../new && git push' 'git rebase --empty drop main && git push' 'git rebase --whitespace fix main && git push'; do
+  expect allow "$command" "$work"
+done
+expect block 'git branch -uorigin/main feature/x && git push' "$repo" "$main_only"
+expect block 'git checkout --conflict merge main && git push' "$work" "$main_only"
+expect ask 'gh api -iH Accept:x -X PUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -if a=b repos/me/app/pulls/5/merge' "$plain"
+expect allow 'gh api -iH Accept:x repos/me/app/pulls/5/merge' "$plain"
+scenario="The usual commit and push goes through from a session on main"
+expect allow "git fetch && cd $work && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
+expect allow "git worktree add ../wt -b feature/w && cd ../wt && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
+expect allow "git checkout feature/x && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
+expect allow "cd $work && git add . && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
+expect allow "cd $work && (git status); git push" "$repo"
+expect allow "cd $work && git log -1; git push -u origin HEAD" "$repo"
+expect block "cd $plain && (git status); cd $repo; git push" "$work" "$main_only"
+scenario="A long line doesn't stall"
+deep="$work/1/2/3/4/5/6/7/8/9/10/11/12/13/14/15/16"; mkdir -p "$deep"
+up=""; for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do up+="true \u0026\u0026 cd ..; "; done
+made=""; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do made+="mkdir -p p$n \u0026\u0026 cd $deep/../p$n \u0026\u0026 git init -q; cd ..\\n"; mkdir -p "$deep/../p$n"; done
+SECONDS=0
+expect block "${up}git push origin main" "$deep"
+expect block "${made}git -C $repo push origin main" "$deep"
+again=""; for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do again+="true || git checkout feature/x; "; done
+expect block "${again}git push origin main" "$repo"
+[ "$SECONDS" -le 15 ] || { echo "FAIL: $scenario: three long lines took $SECONDS seconds"; fails=$((fails + 1)); }
+scenario="Merging through the GitHub API asks me first"
+expect ask 'gh api -iX PUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -iXPUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -X PUT repos/me/app/pulls/5/merge/' "$plain"
 
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1

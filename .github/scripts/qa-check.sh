@@ -31,7 +31,7 @@ stuck() {
   note "Hyma (QA) couldn't start in GitHub on commit $1: $2 Run **Hyma (QA) in GitHub** again from the Actions tab once that's sorted, or a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
   stop "$2"
 }
-comments() { gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" | jq -s 'add // []'; }
+comments() { get_all "repos/$REPO/issues/$PR/comments?per_page=100"; }
 
 # note <text>: the one comment this workflow keeps on a pull request, edited if it's already there.
 # It never starts with Hyma's name line, so nothing can read it as her report.
@@ -123,7 +123,7 @@ decide() {
 # test_files: this repo's test scripts (agents/qa.md, item 7), from the folder it's run in.
 test_files() {
   local f
-  for f in tests/*.sh .github/scripts/test-* devops/claude-global/hooks/test-*.sh devops/template/.github/scripts/test-*.sh \
+  for f in tests/*.sh tests/*.py .github/scripts/test-* devops/claude-global/hooks/test-*.sh devops/template/.github/scripts/test-*.sh \
     .github/scripts/rulebook-check.py .github/scripts/model-check.py; do
     if [ -f "$f" ]; then printf '%s\n' "$f"; fi
   done
@@ -143,14 +143,11 @@ run_tests() {
     [ -f "$f" ] || continue
     read -r code name <"$f"
     ran=$((ran + 1))
-    [ "$code" != 0 ] || continue
-    # A test that only lacked something it needs (like pwsh) ends with 1 and says NOT VERIFIED, with
-    # nothing else but passes at the start of its lines. Anything else is a failure.
-    if [ "$code" = 1 ] && grep -q '^ *NOT VERIFIED' "${f%.code}" &&
-       ! grep -qvE '^(PASS|ok|NOT VERIFIED|MANUAL|[[:space:]]|$)' "${f%.code}" &&
-       ! grep -qiE '^ *not ok|fail|error|traceback' "${f%.code}"; then
+    # The same rule as CI's "Every test in the repo" step: a test that only lacked something it
+    # needs (like pwsh) says NOT VERIFIED, has no FAIL line, and ends with 3 (or 0).
+    if [[ "$code" = [03] ]] && grep -q '^NOT VERIFIED' "${f%.code}" && ! grep -qE '^ *FAIL' "${f%.code}"; then
       unsure=$((unsure + 1)); summary+="NOT VERIFIED, part of it couldn't run here: $name"$'\n'
-    else
+    elif [ "$code" != 0 ] || grep -qE '^ *FAIL' "${f%.code}"; then
       failed=$((failed + 1)); summary+="FAILED (exit $code): $name"$'\n'
     fi
   done

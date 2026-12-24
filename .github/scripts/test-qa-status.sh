@@ -190,7 +190,7 @@ it_stays_free() {
   check "it never checks out code" lacks_re "$rw" 'actions/checkout'
   check "her report's text reaches the script only as data (an env value)" has "$rw" 'BODY: ${{ github.event.comment.body }}'
   check "and is never pasted into the script" bash -c "sed -n '/run: |/,\$p' '$rw' | grep -q 'github.event' && exit 1 || exit 0"
-  check "the workflow is in CI's test list" has "$root/.github/workflows/ci.yml" 'bash .github/scripts/test-qa-status.sh'
+  check "CI runs every test beside a script, this one too" has "$root/.github/workflows/ci.yml" "'*/test-*.sh'"
   report "It stays free"
 }
 
@@ -380,7 +380,7 @@ she_runs_on_sonnet_with_only_her_four_things() {
 
   # The test run, on that repo: every test, with failures counted and shown.
   echo 'echo "FAIL: broken"; exit 1' >"$repo/tests/y.sh"
-  echo 'echo "NOT VERIFIED: no pwsh here"; exit 1' >"$repo/tests/z.sh"
+  echo 'echo "NOT VERIFIED: no pwsh here"; exit 3' >"$repo/tests/z.sh"
   printf 'echo "NOT VERIFIED: no pwsh"\necho "MISSING: the thing"\nexit 1\n' >"$repo/tests/both.sh"
   mkdir -p "$repo/.github/scripts"; echo 'echo "FAIL: hidden"; exit 1' >"$repo/.github/scripts/test-w.sh"
   check "the test run finishes even when a test fails" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t"

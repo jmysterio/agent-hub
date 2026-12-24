@@ -12,5 +12,5 @@ Deploy what's on `main` to the live copy of the app on this laptop.
    - Report the deployed commit, its message and the health check result in two lines.
    - Delete the local release branch with `git branch -d`. If it refuses, the branch has commits that aren't in `main`: stop and tell me instead of forcing it. GitHub deletes the remote branch if "auto-delete head branches" is on.
    - Switch back to `main` and pull, ready for the next `/start-session`.
-5. If it's a phone app: follow the phone check rule in my global CLAUDE.md against the live URL.
+5. If it's a phone app: follow the phone check rule in my global CLAUDE.md against the live URL. Write my test steps as Agent Hub's `guides/phone-apps.md` says (**Test steps for me**).
 6. On failure: show the last 20 lines of output and what the rollback did. Then run the steps in `docs/recovery.md`. Don't retry the deploy in a loop.

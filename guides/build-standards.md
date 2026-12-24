@@ -32,6 +32,10 @@ Read this for any non-trivial build. These are defaults, not laws. If a design n
 - Check output against the real source. Don't trust it just because it looks right.
 - After a deploy or write, check the result itself (does the thing exist, is the count right), not only the exit code.
 - Break "done" into numbered criteria (C1, C2…). Mark each one as automated test, manual check (I ran it), partial or blocked. "Looks fine" is not evidence. Record what was run, when, and the result.
+- Browser tests that share a database run one at a time, or each gets its own database.
+- In a browser test, wait for the page or text you expect, never for a set time.
+- Before a release, run the browser tests several times in a row on the laptop, so a random failure shows up there and not on GitHub.
+- For a test that fails at random, slow the step down on purpose until it fails every time, then fix the cause.
 - Mirror CI checks as local hooks (pre-commit, pre-push). Warn when advisory, and block only when it really matters.
 
 ## Rollout and rollback

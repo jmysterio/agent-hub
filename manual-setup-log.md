@@ -5,10 +5,17 @@ Dan (project manager) keeps this file current: `agents/project-manager.md`, sect
 
 - **Hand fixes too.** A fix I made by hand in any repo Agent Hub runs in goes here once I say it's done, with the repo, so Dan's scorecard counts it (`agents/project-manager.md`, **Scorecard**).
 - **Only steps I've done.** My open to-dos stay on my Tasks page, not in a repo. A step goes in here once I've said it's done.
+- **GitHub settings are read back first.** One goes in as done only after Claude reads it back from GitHub. For a protected `main`, `gh api repos/<owner>/<repo>/branches/main --jq .protected` prints `true`. If it can't be read back, the entry says "not checked".
 - **Never a secret's value.** A token or secret is logged by its name, where it lives, what it's for and when it expires. Nothing else.
 - Newest first. Each entry: the date, what I did, where (repo or setting), and why.
 
 ## Log
+
+### 2026-12-24: Protected main on Kaizen, for real this time
+- **What:** added a classic branch protection rule for `main` on `jmysterio/kaizen`: pull requests required, the `build` check required, no bypassing.
+- **Why:** so nothing lands on `main` without a pull request. The 2026-12-14 entry below said this was done, and it wasn't.
+- **Read back:** my Kaizen install notes say GitHub showed `main` as protected on 2026-12-24.
+- **Why by hand:** the one-command way hasn't been tested yet (`docs/requirements/features/adopt-agent-hub-one-run.feature`).
 
 ### 2026-12-15: Made the "Agent Hub stories" project board
 - **What:** created a GitHub Projects board (a Kanban board) named **Agent Hub stories**, owned by `jmysterio`, on github.com.
@@ -28,6 +35,7 @@ Dan (project manager) keeps this file current: `agents/project-manager.md`, sect
 - **What:** protected `main` on `jmysterio/kaizen` and `jmysterio/jmysterio.github.io` (both public, where it's free).
 - **Why:** so nothing lands on `main` without a pull request. Private repos (this one, `fieldnotes-ai`, `fitness-tracker`) can't use it for free, so they rely on the git-guard hook instead (`devops/README.md`).
 - **Note (2026-12-16):** when this log was written, GitHub's API showed `main` as unprotected in both repos. Worth a look on github.com.
+- **Correction (2026-12-24):** Kaizen's was still off that day, and is on now (entry above). `jmysterio.github.io`: not checked.
 
 ### 2026-12-14: Checked the Claude GitHub app is on every repo
 - **What:** confirmed the Claude GitHub app is installed on all my repos.

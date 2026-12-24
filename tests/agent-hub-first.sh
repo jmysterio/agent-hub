@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests for the story docs/requirements/features/agent-hub-first.feature
-# (Agent Hub first in my priorities, until it's a stable build).
+# (Agent Hub first in my priorities).
 # Each test reads the numbered list in priorities.md. The date is checked against git history (needs a full clone).
 # The morning-post scenario checks Dan's rules on this branch (Okufre's rewrite, 2026-12-17): the real post only
 # exists after main, so it isn't part of these tests.
@@ -18,15 +18,11 @@ result() {
 item() { grep -m1 -E "^$1\. " "$file"; }
 
 agent_hub_is_first() {
-  local bad=0 one
+  local one
   one="$(item 1)"
   if [[ "$one" != "1. **Agent Hub**"* ]]; then
-    echo "    item 1 isn't Agent Hub: $one"; bad=1
+    echo "    item 1 isn't Agent Hub: $one"; return 1
   fi
-  if [[ "$one" != *"until it's a stable build"* ]]; then
-    echo "    item 1 has no note \"until it's a stable build\": $one"; bad=1
-  fi
-  return "$bad"
 }
 
 the_rest_keep_their_order() {
