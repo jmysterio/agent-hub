@@ -104,7 +104,7 @@ case "\$*" in
   *"/rerun"*) ;;
   *"actions/workflows/release-gate.yml/runs"*) sed -n 1p "$dir/runs"; [ "\$(wc -l <"$dir/runs")" -gt 1 ] && sed -i 1d "$dir/runs" ;;
   *"issues/7/comments"*) cat "$dir/comment"; echo ;;
-  *"pulls/7 --jq"*) echo "${STATE:-open} ${HEAD_SHA:-$new}" ;;
+  *"pulls/7 --jq"*) echo "${STATE:-open} ${DRAFT:-false} ${HEAD_SHA:-$new}" ;;
 esac
 exit 0
 STUB
@@ -138,6 +138,7 @@ gives_up_red() {
 }
 new_push_stops_it() { HEAD_SHA=$old leaves_it "55 completed success" "$waiting_comment" "isn't the newest commit"; }
 closed_stops_it() { STATE=closed leaves_it "55 completed success" "$waiting_comment" "isn't the newest commit"; }
+draft_stops_it() { DRAFT=true leaves_it "55 completed skipped" "$waiting_comment" "It's a draft"; }
 nothing_pasted_in() { ! { job_script result; job_script look-again; } | grep -nF '${{' || { echo "a value is pasted into a script"; return 1; }; }
 passes_on() { # passes_on <pass or fail>: the commit handed to look-again, or nothing
   run_result "$(report_on "$1" $new)" | sed -n 's/^output: passed=//p'
@@ -256,6 +257,8 @@ the_gate_looks_again_by_itself_after_hymas_report() {
   check "a gate that already read her pass is left alone" leaves_it "55 completed success" "Release gate: would merge. Checked commit $new." "already read"
   check "a new push since her report stops it" new_push_stops_it
   check "a closed pull request stops it" closed_stops_it
+  check "a draft is left alone: marking it ready starts its own look" draft_stops_it
+  check "a run skipped while it was a draft isn't started again" leaves_it "55 completed skipped" "$waiting_comment" "skipped"
   check "a pull request the gate never looked at is left alone" leaves_it "" "" "No release gate run"
   check "a late pass on an older commit doesn't stop the one that's waiting" has "$rw" 'group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}'
   check "it looks only at the pull request's own runs of the gate" has "$rw" 'actions/workflows/release-gate.yml/runs?head_sha=$SHA&event=pull_request'

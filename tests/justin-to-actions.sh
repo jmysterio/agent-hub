@@ -16,6 +16,8 @@ the_gate_really_merges_in_agent_hub() {
   [ "$(jq -r .dry_run .github/release-gate.json)" = false ] || { echo "    dry_run is still on in .github/release-gate.json"; bad=1; }
   # Every other repo's gate stays as it is.
   [ "$(jq -r .dry_run devops/template/.github/release-gate.json)" = true ] || { echo "    the template's gate would merge in other repos"; bad=1; }
+  # The gate runs this script with its own rights right after a merge, so a change to it waits for me.
+  jq -e '.sensitive_paths | index("scripts/lessons-board.py")' .github/release-gate.json >/dev/null || { echo "    a change to scripts/lessons-board.py doesn't wait for me"; bad=1; }
   return "$bad"
 }
 
