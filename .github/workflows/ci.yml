@@ -48,6 +48,8 @@ jobs:
           esac
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tests/agent-hub-first.sh reads when priorities.md last changed
 
       # Warnings and errors fail the run. Info-level notes (like jq filters in single quotes) don't.
       - name: Shellcheck scripts and hooks
@@ -55,24 +57,52 @@ jobs:
           shellcheck --version
           git ls-files -z '*.sh' | xargs -0 -r shellcheck -S warning
 
-      - name: git-guard tests
-        run: bash devops/claude-global/hooks/test-git-guard.sh
+      # Every script in tests/, and every test-*.sh or test-*.py beside the script it tests
+      # (every-test-runs.feature). Nothing to add here for a new one. A test that names GATE_TESTS_OUT goes
+      # last: it reads what the release gate's long tests printed instead of running them again. "Not verified" means a test couldn't run here: it says
+      # "NOT VERIFIED" and nothing in it failed. It doesn't turn the check red and is never counted as passed.
+      - name: Every test in the repo
+        run: |
+          logs="$(mktemp -d)"
+          export logs
+          run_one() {
+            local log="$logs/${1//\//__}" code=0 start=$SECONDS with=bash
+            case "$1" in *.py) with=python3 ;; esac
+            timeout -k 5 180 "$with" "$1" >"$log" 2>&1 </dev/null || code=$?
+            if [ "$code" = 124 ]; then echo "Stopped: it was still running after 3 minutes." >>"$log"; fi
+            echo "$code $((SECONDS - start))" >"$log.result"
+          }
+          export -f run_one
+          git ls-files '*/test-*.sh' '*/test-*.py' 'tests/*.sh' 'tests/*.py' | sort -u >"$logs/all"
+          grep -l GATE_TESTS_OUT $(cat "$logs/all") >"$logs/then" || true
+          grep -vxFf "$logs/then" "$logs/all" >"$logs/first" || true
+          side_by_side() { xargs -r -d '\n' -P 8 -n 1 bash -c 'run_one "$1"' _ <"$1"; }
+          side_by_side "$logs/first"
+          export GATE_TESTS_OUT="$logs/devops__template__.github__scripts__test-release-gate.sh"
+          side_by_side "$logs/then"
 
-      - name: Release gate tests
-        run: bash devops/template/.github/scripts/test-release-gate.sh
-
-      - name: Merge conflict check tests
-        run: bash .github/scripts/test-merge-conflict-check.sh
-
-      - name: Hyma (QA) check tests
-        run: bash .github/scripts/test-qa-status.sh
-
-      - name: Adopt Agent Hub tests
-        run: bash tests/adopt-agent-hub.sh
-      - name: Uninstall Agent Hub tests
-        run: bash tests/uninstall-agent-hub.sh
-      - name: Board sync tests
-        run: python3 .github/scripts/test-board-sync.py
+          passed=0 failed=() unverified=()
+          while read -r t; do
+            log="$logs/${t//\//__}"
+            read -r code secs <"$log.result" || code=missing
+            if [ "$code" = 0 ] && ! grep -q '^ *NOT VERIFIED' "$log"; then
+              passed=$((passed + 1))
+              echo "::group::passed: $t (${secs}s)"; cat "$log"; echo "::endgroup::"
+            elif [[ "$code" = [01] ]] && grep -q '^ *NOT VERIFIED' "$log" && ! grep -qE '^ *(FAIL|not ok)' "$log"; then
+              unverified+=("$t")
+            else
+              failed+=("$t")
+            fi
+          done < <(cat "$logs/first" "$logs/then")
+          for t in "${unverified[@]}"; do
+            echo; echo "NOT VERIFIED: $t couldn't fully run here:"; cat "$logs/${t//\//__}"
+          done
+          for t in "${failed[@]}"; do
+            echo; echo "FAILED: $t"; cat "$logs/${t//\//__}"
+            echo "::error::$t failed. The Every test in the repo step shows what it said."
+          done
+          echo; echo "$passed passed, ${#failed[@]} failed, ${#unverified[@]} not verified"
+          [ "${#failed[@]}" = 0 ]
 
       - name: JSON files are valid
         run: git ls-files -z '*.json' | xargs -0 -r -n1 jq empty

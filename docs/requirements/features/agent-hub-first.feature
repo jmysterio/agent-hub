@@ -7,6 +7,7 @@
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Owner's decision (2026-12-16, voice): Agent Hub "should sit at the top of the list for now until we get it to be a stable build."
 # Proposed solution: add Agent Hub as item 1 in priorities.md, with the note "until it's a stable build", move the other items down one place without changing their order, and update the "Updated:" date.
+# Changed 2026-12-24 (docs/requirements/features/every-test-runs.feature): the owner's priorities.md of 2026-12-19 dropped the note "until it's a stable build", so the story no longer asks for it.
 # Okufre's rewrite (owner, 2026-12-17, voice: "Let's have Okufre rewrite today"): the morning-post scenario now checks Dan's rules on this branch, because Hyma can't see a morning post until the change is on main. It failed her check twice as written.
 # Okufre's call (a guess, not the owner's): nothing moves Agent Hub down on its own. It stays first until the owner says it's stable.
 
@@ -18,7 +19,7 @@ Feature: Agent Hub first in my priorities
   Scenario: Agent Hub is first
     Given priorities.md on the release branch
     When I read the list
-    Then item 1 is Agent Hub, with the note "until it's a stable build"
+    Then item 1 is Agent Hub
 
   Scenario: The rest keep their order
     Given the order before this change was XR Fieldbook, AI DevOps Release Intelligence, Kaizen, everything else

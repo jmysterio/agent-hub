@@ -7,7 +7,13 @@ failed=0
 result() { if [ "$2" -eq 0 ]; then echo "PASS: $1"; else echo "FAIL: $1"; failed=1; fi; }
 has() { grep -qF -- "$2" "$1" || { echo "    $1 doesn't say: $2"; return 1; }; }
 
-the_gate_opens_a_draft() { bash devops/template/.github/scripts/test-release-gate.sh 2>&1 | grep -qxF "ok   The release PR opens as a draft"; }
+the_gate_opens_a_draft() {
+  local out
+  # This CI run's result of the gate's tests when there is one, else run them now.
+  if [ -s "${GATE_TESTS_OUT:-}" ]; then out="$(cat "$GATE_TESTS_OUT")"
+  else out="$(bash devops/template/.github/scripts/test-release-gate.sh 2>&1)"; fi
+  grep -qxF "ok   The release PR opens as a draft" <<<"$out"
+}
 
 justin_opens_a_draft_too() {
   local bad=0
