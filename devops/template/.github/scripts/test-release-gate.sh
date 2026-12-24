@@ -835,18 +835,35 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 t="A newer fail counts however it writes the commit"
 new_case fail-sha
 ok=1; long=abc1234def5678900000000000000000deadbeef
-for who in 'Hyma (QA)|QA result:' 'Vera (Security)|Security result:'; do
+for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
   for row in "Commit checked: abc1234|fail" "Commit checked: abc1234def|fail" "Commit checked: \`$long\`|fail" "Commit checked: \`abc1234\`|fail" \
     "**Commit checked:** $long|fail" "Commit checked: ABC1234DEF|fail" "Commit checked: commit [abc1234](https://github.com/me/app/commit/$long)|fail" \
-    "I forgot to name it|fail" "Commit checked: 9990000|pass" "Commit checked: \`9990000def5678900000000000000000deadbeef\`|pass"; do
-    comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|} pass\\nCommit checked: $long\"}" \
-      "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|} fail\\n${row%|*}\"}"
+    "I forgot to name it|fail" "Commit checked: the facade build|fail" "Commit checked: the one pushed 20261224|fail" "Commit checked: 9990000|fail" \
+    "Commit checked: 9990000def5678900000000000000000deadbeef|pass" "Commit checked: \`9990000def5678900000000000000000deadbeef\`|pass"; do
+    comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|}: pass\\nCommit checked: $long\"}" \
+      "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|}: fail\\n${row%|*}\"}"
     # The gate's own function, on its own: the whole gate runs once per agent in the next test.
-    got="$(PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json="{\"head\": {\"sha\": \"$long\"}}" newest_report "**${who%|*}**" "${who#*|}")"
+    got="$(PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json="{\"head\": {\"sha\": \"$long\"}}" newest_report "${who%|*}" "${who#*|}")"
     [ "$got" = "${row##*|}" ] || { ok=0; break 2; }
   done
 done
 if (( ok )); then pass "$t"; else fail "$t" "${who%|*} fail with '${row%|*}' read as '$got', not ${row##*|}"; fi
+
+# Hyma's tries (2026-12-24): each of these fails, posted after a real pass, said "would merge".
+t="A newer fail counts however its first lines are typed"
+new_case fail-typed
+ok=1
+for who in 'Hyma (QA)|QA' 'Vera (Security)|Security'; do
+  name="${who%|*}" label="${who#*|} result"
+  for head in "$name\\n$label: fail" "## **$name**\\n$label: fail" "**$name:**\\n$label: fail" "$label: fail" "**$name**\\n## $label: fail" \
+    "**$name**\\n- $label: fail" "**$name**\\n> $label: fail" "**$name**\\n$label : fail" "**$name** $label: fail" "**$name**\\n**$label:** fail"; do
+    comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**$name**\\n$label: pass\\nCommit checked: abc123\"}" \
+      "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"$head\\nCommit checked: abc123\\n\\nLast time:\\n$label: pass\"}"
+    got="$(PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json='{"head": {"sha": "abc123"}}' newest_report "$name" "$label")"
+    [ "$got" = fail ] || { ok=0; break 2; }
+  done
+done
+if (( ok )); then pass "$t"; else fail "$t" "'$head' read as '$got'"; fi
 
 t="Every changed file and every comment is looked at"
 new_case second-page-file
@@ -868,6 +885,14 @@ if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It wait
   done
   if (( ok )); then pass "$t"; else fail "$t" "missed ${report#*|}'s fail after the first 100 comments: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "missed the sensitive file after the first 100: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A sensitive file that's renamed away still waits for me"
+new_case renamed-away
+pr_fixture feature/x release/2026-01-01
+echo '[{"filename": "notes/ci.yml", "previous_filename": ".github/workflows/ci.yml", "status": "renamed"}]' >"$FIXTURES/$files_page.json"
+run_gate
+if grep -q '^- Sensitive change: it changes `.github/workflows/ci.yml`' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="The gate's own comment is found after the first 100"
 new_case second-page-own-comment
@@ -911,7 +936,7 @@ epic_case() {
   new_case "$1"
   pr_fixture feature/x release/2026-01-01
   spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: habit-streak"
-  echo "{\"content\": \"$(printf '%s\n' '# Status: draft' '# Branch: feature/habits off the open release branch (the epic'"'"'s branch)' 'Feature: h' | base64 -w0)\"}" \
+  echo "{\"content\": \"$(printf '%s\n' '# Status: draft' '# Branch: `feature/habits`. The epic'"'"'s branch' 'Feature: h' | base64 -w0)\"}" \
     >"$FIXTURES/repos_me_app_contents_docs_requirements_features_habit-streak.feature_ref_main.json"
   echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habit-streak_per_page_100.json"
   echo "$2" >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habits_per_page_100.json"

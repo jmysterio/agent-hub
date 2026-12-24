@@ -215,27 +215,27 @@ check_reviews() {
   fi
 }
 
-# newest_report <name line> <result label>: "pass", "fail" or "none" for an agent's newest report on
-# the PR's latest commit: a comment by the repo owner's account that starts with her name line and has
-# a result line. Only the first line of each kind counts, so quoting an old result further down changes
-# nothing. A pass counts only with exactly "Commit checked: <full SHA>", as the rulebooks say.
-# Anything else is a fail, and it counts unless its commit line names a different commit: one that's
-# short, in backticks or missing still stops the merge, so an older pass never outlives it.
+# newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
+# newest report on the PR's latest commit, among comments by the repo owner's account. A comment is hers
+# when it starts with her name, or straight with the result. Only the first result line counts, so
+# quoting an old result further down changes nothing. A pass has to be typed exactly as the rulebooks
+# say: "<label>: pass" and "Commit checked: <full SHA>". Anything else is a fail, however it's typed,
+# and it counts unless its commit line is the full SHA of another commit, so an older pass never outlives it.
 newest_report() {
   get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
-      def lines: .body | [splits("\\r?\\n")];
-      def plain: gsub("[*_`]"; "") | gsub("^\\s+|\\s+$"; "");
-      # The first line that starts with a label, bold or not, as she wrote it.
-      def first_line($l): [lines[] | select(plain | ascii_downcase | startswith($l | ascii_downcase))][0];
-      def names_it: [ascii_downcase | scan("[0-9a-f]{6,40}") | . as $x | select($sha | startswith($x))] | length > 0;
-      def names_another: (ascii_downcase | test("[0-9a-f]{6,40}")) and (names_it | not);
-      [.[] | select(.user.login == $owner and (.body | gsub("^\\s+"; "") | startswith($name)))
-           | first_line($label) as $result | select($result != null)
-           | (first_line("Commit checked:") // "") as $commit
-           | if ($result | gsub("^\\s+|\\s+$"; "")) == ($label + " pass")
-             then select(($commit | gsub("^\\s+|\\s+$"; "")) == "Commit checked: " + $sha) | "pass"
-             else select($commit | names_another | not) | "fail" end]
+      def trim: gsub("^\\s+|\\s+$"; "");
+      # A line without its Markdown (bold, code, heading, quote, bullet), to find what it is.
+      def plain: gsub("[*_`#>]"; "") | sub("^[\\s-]+"; "") | trim;
+      def lines: [.body | splits("\\r?\\n") | select(test("\\S"))];
+      [.[] | select(.user.login == $owner) | lines | select(length > 0)
+           | select(.[0] | plain | startswith($name) or startswith($label))
+           | ([.[] | select(plain | contains($label))][0] // empty | trim) as $result
+           | ([.[] | select(plain | startswith("Commit checked"))][0] // "" | trim) as $commit
+           | if $result == $label + ": pass"
+             then select($commit == "Commit checked: " + $sha) | "pass"
+             else ($commit | plain | sub("^Commit checked\\s*:?\\s*"; "")) as $named
+               | select(($named | test("^[0-9a-f]{40}$") | not) or $named == $sha) | "fail" end]
       | last // "none"'
 }
 
@@ -243,10 +243,10 @@ newest_report() {
 check_qa() {
   local sha result
   sha="$(pr_field .head.sha)"
-  result="$(newest_report '**Hyma (QA)**' 'QA result:')"
+  result="$(newest_report 'Hyma (QA)' 'QA result')"
   case "$result" in
     pass) ;;
-    none) problems+=("QA: no report from Hyma names commit ${sha:0:7}. She checks the latest commit, and her report (\`QA result: pass\`) is posted on the pull request.") ;;
+    none) problems+=("QA: no report from Hyma names commit ${sha:0:7}. She checks the latest commit, and her report (\`QA result: pass\`, then \`Commit checked:\` and the full SHA) is posted on the pull request.") ;;
     *) problems+=("QA: Hyma's newest report on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
   esac
 }
@@ -292,7 +292,7 @@ check_security() {
     problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
   fi
   (( needed )) || return 0
-  result="$(newest_report '**Vera (Security)**' 'Security result:')"
+  result="$(newest_report 'Vera (Security)' 'Security result')"
   case "$result" in
     pass) ;;
     none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
@@ -306,11 +306,11 @@ load_changed_files() {
   local got
   changed_cache=""
   got="$(get_all "repos/$REPO/pulls/$PR/files?per_page=100")" || return 1
-  changed_cache="$(jq -r '.[].filename' <<<"$got")"
+  changed_cache="$(jq -r '.[] | .filename, .previous_filename // empty' <<<"$got")"
   [ "$(jq length <<<"$got")" -ge "$(pr_field '.changed_files // 0')" ]
 }
 
-# changed_files: every file the PR changes, one per line, as load_changed_files read them.
+# changed_files: every file the PR changes (a renamed one under both names), one per line, as load_changed_files read them.
 changed_files() { printf '%s\n' "${changed_cache:-}"; }
 
 # matching_files <settings key>: changed files that match any pattern listed under
@@ -535,7 +535,7 @@ check_merge_order() {
             continue
           fi
           branch="$(story_at "docs/requirements/features/$name.feature" main |
-            sed -nE 's#^\# Branch:[[:space:]`]*(feature/[A-Za-z0-9._/-]+).*#\1#p' | head -1)"
+            sed -nE 's#^\# Branch:[[:space:]`]*(feature/[A-Za-z0-9._/-]*[A-Za-z0-9]).*#\1#p' | head -1)"
           branch="${branch:-feature/$name}"
           # Built on this same branch, so they merge together.
           [ "$branch" != "$(pr_field .head.ref)" ] || continue
