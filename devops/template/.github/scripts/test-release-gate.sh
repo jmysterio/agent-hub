@@ -1239,6 +1239,8 @@ late late-draft '.draft = true' 'This pull request is a draft'
 late late-base '.base.ref = "main"' '- Base: this pull request now goes into `main`'
 late late-push '.head.sha = "def456"' 'Someone pushed after the checks passed on commit abc123'
 # The same push seen while GitHub was still working out whether it merges cleanly.
+live_case late-label-alert; pr_fixture feature/x release/2026-01-01; ready_issues; later_pr '.labels = [{"name": "needs-approval"}]'; run_gate
+if ! alert_posted || ! grep -q 'It waits only for your approval' "$GH_LOG"; then ok=0; fail "$t" "late-label-alert: $(tr '\n' ' ' <"$GH_LOG")"; fi
 live_case late-mergeable; mergeable=null pr_fixture feature/x release/2026-01-01; later_pr '.mergeable = true | .head.sha = "def456"'; run_gate
 if pull_merged || ! grep -q 'Someone pushed after the checks passed on commit abc123' "$GH_LOG"; then ok=0; fail "$t" "late-mergeable: $(tr '\n' ' ' <"$GH_LOG")"; fi
 live_case late-base-reload; mergeable=null pr_fixture feature/x release/2026-01-01; later_pr '.mergeable = true | .base.ref = "main"'
@@ -1280,10 +1282,11 @@ if (( ok )); then pass "$t"; fi
 t="The lessons board lands with the release"
 lessons_repo() {
   export GATE_GIT_URL="file://$work/$1/origin.git"
-  local d="$work/$1/seed"
+  local d="$work/$1/seed" # a scripts/re.py of a feature's own must never run with the gate's rights
   mkdir -p "$d/scripts" "$d/agents" "$d/docs"
   cp "$here/../../../../scripts/lessons-board.py" "$d/scripts/"
   printf '# QA\nName: Hyma\n\n## Lessons\n\n### 2026-01-01: Missed one\n' >"$d/agents/qa.md"
+  printf 'open("%s/ran", "w")\nraise SystemExit(1)\n' "$work/$1" >"$d/scripts/re.py"
   git -C "$d" init -q -b main
   git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm seed
   git -C "$d" branch release/2026-01-01
@@ -1298,6 +1301,7 @@ else
   if ! git -C "$o" show release/2026-01-01:docs/lessons-board.md 2>/dev/null | grep -q '^| Hyma | QA | 1 |'; then ok=0; fail "$t" "no board on the release branch: $(tail -3 "$work/lessons-board/out.txt")"; fi
   if [ "$(git -C "$o" rev-parse main)" != "$main_before" ]; then ok=0; fail "$t" "something was pushed to main"; fi
   if ! grep -q '^- Updated `docs/lessons-board.md` on `release/2026-01-01`.$' "$GH_LOG"; then ok=0; fail "$t" "the comment doesn't say so"; fi
+  if [ -e "$work/lessons-board/ran" ]; then ok=0; fail "$t" "it ran another file from the scripts folder"; fi
   # No lesson file changed: nothing is pushed.
   live_case lessons-none; pr_fixture feature/x release/2026-01-01; no_reverts; lessons_repo lessons-none; run_gate
   if [ "$(git -C "$work/lessons-none/origin.git" rev-list --count release/2026-01-01)" != 1 ]; then ok=0; fail "$t" "pushed with no lesson changed"; fi

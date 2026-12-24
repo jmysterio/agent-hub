@@ -786,8 +786,8 @@ update_lessons_board() {
     dir="$(mktemp -d)"
     "${as_gate[@]}" clone -q --depth 1 --branch "$base" "${GATE_GIT_URL:-https://github.com/$REPO.git}" "$dir" || break
     if [ ! -f "$dir/scripts/lessons-board.py" ]; then return 0; fi
-    # It runs without the gate's tokens: it only needs the files.
-    (cd "$dir" && env -u GH_TOKEN -u GATE_ALERTS_TOKEN python3 scripts/lessons-board.py) >&2 || break
+    # It only needs the files: no tokens, and -I so no other file in scripts/ can stand in for a Python module.
+    (cd "$dir" && env -u GH_TOKEN -u GATE_ALERTS_TOKEN python3 -I scripts/lessons-board.py) >&2 || break
     if [ -z "$(git -C "$dir" status --porcelain -- docs/lessons-board.md)" ]; then return 0; fi
     git -C "$dir" add docs/lessons-board.md || break
     "${as_gate[@]}" -C "$dir" commit -qm "Lessons board: refreshed after #$PR" || break
@@ -922,6 +922,7 @@ post_not_merged() {
   for p in "${problems[@]}"; do list+="- $p"$'\n'; done
   post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
   log "Not merged: ${#problems[@]} problem(s)."
+  if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
 }
 
 report() {
@@ -931,7 +932,6 @@ report() {
   total="${#ALL_CHECKS[@]}"
   if (( ${#problems[@]} > 0 )); then
     post_not_merged
-    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
     return 0
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
