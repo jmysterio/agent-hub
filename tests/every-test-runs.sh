@@ -69,6 +69,10 @@ a_test_that_cant_run_there_says_so() {
   says 'give a pull request number'
   says '^2 passed, 0 failed, 1 not verified'
   if grep -q '^::group::passed: tests/needs-a-pr' <<<"$out"; then no "it's counted as passed"; fi
+  # One that says so and forgets the exit code isn't counted as passed either.
+  sed -i '$d' "$repo/tests/needs-a-pr.sh"
+  ci || no "CI is red for a test that only can't run: $out"
+  says '^2 passed, 0 failed, 1 not verified'
 }
 
 tests_of_a_script_run_the_script() {

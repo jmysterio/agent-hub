@@ -60,7 +60,7 @@ jobs:
       # Every script in tests/, and every test-*.sh or test-*.py beside the script it tests
       # (every-test-runs.feature). Nothing to add here for a new one. A test that names GATE_TESTS_OUT goes
       # last: it reads what the release gate's long tests printed instead of running them again. A test
-      # that can't run here says "NOT VERIFIED" and exits 3: it's listed as not verified, never counted as
+      # that can't run here says "NOT VERIFIED" and exits 3 (or 0): it's listed as not verified, never counted as
       # passed, and doesn't turn the check red. Any other bad ending, a crash too, is a fail.
       - name: Every test in the repo
         run: |
@@ -88,10 +88,10 @@ jobs:
             read -r code secs <"$log.result" || code=missing
             if grep -qE '^ *FAIL' "$log"; then
               failed+=("$t")
-            elif [ "$code" = 0 ]; then
+            elif [ "$code" = 0 ] && ! grep -q '^NOT VERIFIED' "$log"; then
               passed=$((passed + 1))
               echo "::group::passed: $t (${secs}s)"; cat "$log"; echo "::endgroup::"
-            elif [ "$code" = 3 ] && grep -q '^ *NOT VERIFIED' "$log"; then
+            elif [[ "$code" = [03] ]] && grep -q '^NOT VERIFIED' "$log"; then
               unverified+=("$t")
             else
               failed+=("$t")
