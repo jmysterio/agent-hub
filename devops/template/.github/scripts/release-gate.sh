@@ -28,6 +28,20 @@ setting() {
 load_pr() { pr_json="$(gh api "repos/$REPO/pulls/$PR")"; }
 pr_field() { jq -r "$1" <<<"$pr_json"; }
 
+# get_all <path ending in per_page=100>: every item of a GitHub list, all pages, as one JSON list.
+# Fails if any page can't be read or isn't a list, so a half-read list never looks complete.
+get_all() {
+  local got all='[]' page=1 url="$1"
+  while :; do
+    got="$(gh api "$url")" || return 1
+    jq -e 'type == "array"' <<<"$got" >/dev/null 2>&1 || { log "Not a list: $url"; return 1; }
+    all="$(printf '%s\n%s\n' "$all" "$got" | jq -sc 'add')" || return 1
+    [ "$(jq length <<<"$got")" -ge 100 ] || break
+    page=$((page + 1)); url="$1&page=$page"
+  done
+  printf '%s\n' "$all"
+}
+
 # Only open PRs from feature/... in this repo into release/... are ever looked at, and
 # into main, which fails the base check (a feature never goes straight into main).
 eligible() {
@@ -53,7 +67,7 @@ seconds_until_first_look() {
 post_comment() {
   local body="$1"$'\n\n'"$MARKER" bot id
   bot="${GATE_BOT_LOGIN:-github-actions[bot]}"
-  id="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
+  id="$(get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg m "$MARKER" --arg bot "$bot" \
       '[.[] | select(.user.login == $bot and (.body | contains($m)))] | last | .id // empty')"
   if [ -n "$id" ]; then
@@ -187,7 +201,7 @@ check_reviews() {
   local sha owner found
   sha="$(pr_field .head.sha)"
   owner="${REPO%%/*}"
-  found="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
+  found="$(get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
       [.[] | select(.user.login == $owner)
            | select(.body | test("(^|\\n)\\s*(Ponytail|Code) review:"))
@@ -201,22 +215,35 @@ check_reviews() {
   fi
 }
 
-# QA: Hyma's report on the PR's latest commit, a comment by the repo owner's
-# account with a "QA result: pass" or "QA result: fail" line. The newest report
-# that names the commit decides.
+# newest_report <name line> <result label>: "pass", "fail" or "none" for an agent's newest report on
+# the PR's latest commit: a comment by the repo owner's account that starts with her name line and has
+# a result line. Only the first line of each kind counts, so quoting an old result further down changes
+# nothing. A pass counts only with exactly "Commit checked: <full SHA>", as the rulebooks say.
+# Anything else is a fail, and it counts unless its commit line names a different commit: one that's
+# short, in backticks or missing still stops the merge, so an older pass never outlives it.
+newest_report() {
+  get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
+      def lines: .body | [splits("\\r?\\n")];
+      def plain: gsub("[*_`]"; "") | gsub("^\\s+|\\s+$"; "");
+      # The first line that starts with a label, bold or not, as she wrote it.
+      def first_line($l): [lines[] | select(plain | ascii_downcase | startswith($l | ascii_downcase))][0];
+      def names_it: [ascii_downcase | scan("[0-9a-f]{6,40}") | . as $x | select($sha | startswith($x))] | length > 0;
+      def names_another: (ascii_downcase | test("[0-9a-f]{6,40}")) and (names_it | not);
+      [.[] | select(.user.login == $owner and (.body | gsub("^\\s+"; "") | startswith($name)))
+           | first_line($label) as $result | select($result != null)
+           | (first_line("Commit checked:") // "") as $commit
+           | if ($result | gsub("^\\s+|\\s+$"; "")) == ($label + " pass")
+             then select(($commit | gsub("^\\s+|\\s+$"; "")) == "Commit checked: " + $sha) | "pass"
+             else select($commit | names_another | not) | "fail" end]
+      | last // "none"'
+}
+
+# QA: Hyma's report on the PR's latest commit. The newest one decides.
 check_qa() {
-  local sha owner result
+  local sha result
   sha="$(pr_field .head.sha)"
-  owner="${REPO%%/*}"
-  result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
-      [.[] | select(.user.login == $owner)
-           | select(.body | test("(^|\\n)\\s*QA result:"))
-           | select((.body | contains($sha)) or (.body | test("\\b" + $short + "\\b")))]
-      | last
-      | if . == null then "none"
-        elif (.body | test("(^|\\n)\\s*QA result:\\s*pass\\b")) then "pass"
-        else "fail" end')"
+  result="$(newest_report '**Hyma (QA)**' 'QA result:')"
   case "$result" in
     pass) ;;
     none) problems+=("QA: no report from Hyma names commit ${sha:0:7}. She checks the latest commit, and her report (\`QA result: pass\`) is posted on the pull request.") ;;
@@ -244,15 +271,11 @@ is_security_story() {
   [ -n "$tags" ]
 }
 
-# Security: a security story needs Vera's report on the PR's latest commit: a comment by the repo
-# owner's account that starts with her name line, with "Security result: pass" and nothing after it,
-# and that commit on its "Commit checked:" line. Only the first line of each kind counts, so quoting
-# an old result further down changes nothing. The newest report decides. The tag is read on main too,
-# so a branch can't switch it off. A story the gate can't read stops the merge.
+# Security: a security story needs Vera's pass on the PR's latest commit (newest_report). The tag is
+# read on main too, so a branch can't switch it off. A story the gate can't read stops the merge.
 check_security() {
-  local sha owner path ref text result needed=0 unread_main=""
+  local sha path ref text result needed=0 unread_main=""
   sha="$(pr_field .head.sha)"
-  owner="${REPO%%/*}"
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     for ref in main "$sha"; do
@@ -269,14 +292,7 @@ check_security() {
     problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
   fi
   (( needed )) || return 0
-  result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg owner "$owner" --arg sha "$sha" '
-      def first_line($label): [.body | splits("\\r?\\n") | select(startswith($label)) | ltrimstr($label) | gsub("^\\s+|\\s+$"; "")][0];
-      [.[] | select(.user.login == $owner)
-           | select(.body | test("^\\s*\\*\\*Vera \\(Security\\)\\*\\*"))
-           | select(first_line("Commit checked:") == $sha)]
-      | last
-      | if . == null then "none" elif first_line("Security result:") == "pass" then "pass" else "fail" end')"
+  result="$(newest_report '**Vera (Security)**' 'Security result:')"
   case "$result" in
     pass) ;;
     none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
@@ -284,13 +300,18 @@ check_security() {
   esac
 }
 
-# changed_files: every file the PR changes, one per line.
-changed_files() {
-  if [ -z "${changed_cache:-}" ]; then
-    changed_cache="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" | jq -r '.[].filename')"
-  fi
-  printf '%s\n' "$changed_cache"
+# load_changed_files: read every file the PR changes, once. It fails if GitHub refuses a page, or gives
+# fewer files than the pull request says it has (GitHub never lists more than 3,000).
+load_changed_files() {
+  local got
+  changed_cache=""
+  got="$(get_all "repos/$REPO/pulls/$PR/files?per_page=100")" || return 1
+  changed_cache="$(jq -r '.[].filename' <<<"$got")"
+  [ "$(jq length <<<"$got")" -ge "$(pr_field '.changed_files // 0')" ]
 }
+
+# changed_files: every file the PR changes, one per line, as load_changed_files read them.
+changed_files() { printf '%s\n' "${changed_cache:-}"; }
 
 # matching_files <settings key>: changed files that match any pattern listed under
 # that key. A pattern is a shell pattern where * also crosses folders.
@@ -321,7 +342,7 @@ owner_approved() {
   local events last ev who when pushed
   if [ -z "${approved_cache:-}" ]; then
     approved_cache=no
-    if ! has_label needs-approval && events="$(gh api "repos/$REPO/issues/$PR/events?per_page=100")"; then
+    if ! has_label needs-approval && events="$(get_all "repos/$REPO/issues/$PR/events?per_page=100")"; then
       last="$(jq -r '[.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "needs-approval")]
         | last | if . == null then "" else .event + " " + .actor.login + " " + (.created_at // "") end' <<<"$events")"
       read -r ev who when <<<"$last"
@@ -491,11 +512,12 @@ check_approval() {
 }
 
 # Merge order (the three-per-file limit): a story with a "# Merge after:" line waits until
-# every pull request (#<n>) or story (its feature/<name> branch) it names has merged.
+# every pull request (#<n>) or story it names has merged. A story's branch is the one on its
+# "# Branch:" line (an epic's stories share one), or feature/<name> when there's no story file.
 # Without that line, a file on the story's "# Files:" line may be changed by at most three
 # open pull requests into the release branch, this one included.
 check_merge_order() {
-  local item name merged base n file count list open
+  local item name branch merged base n file count list open
   local -a after files
   load_story
   mapfile -t after < <(story_items 'Merge after')
@@ -512,7 +534,12 @@ check_merge_order() {
             problems+=("Merge order: the gate can't read \`$item\` on the story's \`# Merge after:\` line. Name a pull request (\`#12\`) or a story (\`habit-streak\`).")
             continue
           fi
-          merged="$(gh api "repos/$REPO/pulls?state=closed&head=${REPO%%/*}:feature/$name&per_page=100" 2>/dev/null |
+          branch="$(story_at "docs/requirements/features/$name.feature" main |
+            sed -nE 's#^\# Branch:[[:space:]`]*(feature/[A-Za-z0-9._/-]+).*#\1#p' | head -1)"
+          branch="${branch:-feature/$name}"
+          # Built on this same branch, so they merge together.
+          [ "$branch" != "$(pr_field .head.ref)" ] || continue
+          merged="$(gh api "repos/$REPO/pulls?state=closed&head=${REPO%%/*}:$branch&per_page=100" 2>/dev/null |
             jq '[.[] | select(.merged_at != null)] | length > 0' || echo false)" ;;
       esac
       if [ "$merged" != true ]; then
@@ -524,13 +551,13 @@ check_merge_order() {
   mapfile -t files < <(story_items Files)
   (( ${#files[@]} )) || return 0
   base="$(pr_field .base.ref)"
-  if ! open="$(gh api "repos/$REPO/pulls?state=open&base=$base&per_page=100" | jq -r --arg me "$PR" '.[].number | tostring | select(. != $me)')"; then
+  if ! open="$(get_all "repos/$REPO/pulls?state=open&base=$base&per_page=100" | jq -r --arg me "$PR" '.[].number | tostring | select(. != $me)')"; then
     problems+=("Merge order: the gate couldn't list the open pull requests into \`$base\`. Re-run the gate.")
     return 0
   fi
   declare -A changes=()
   for n in $open; do
-    changes[$n]="$(gh api "repos/$REPO/pulls/$n/files?per_page=100" 2>/dev/null | jq -r '.[].filename' || true)"
+    changes[$n]="$(get_all "repos/$REPO/pulls/$n/files?per_page=100" 2>/dev/null | jq -r '.[].filename' || true)"
   done
   for file in "${files[@]}"; do
     list=""; count=1
@@ -649,12 +676,12 @@ close_ready_alert() {
   done < <(open_ready_issues || true)
 }
 
-# only_waits_on_me: every problem is my approval (the needs-approval label, a sensitive change).
+# only_waits_on_me: every problem is my approval (the needs-approval label, a sensitive or visual change).
 only_waits_on_me() {
   local p
   (( ${#problems[@]} > 0 )) || return 1
   for p in "${problems[@]}"; do
-    [[ "$p" == "Needs approval:"* || "$p" == "Sensitive change:"* ]] || return 1
+    [[ "$p" == "Needs approval:"* || "$p" == "Sensitive change:"* || "$p" == "Visual PR:"* ]] || return 1
   done
 }
 
@@ -707,6 +734,10 @@ main() {
     if ! eligible; then log "PR $PR was closed or changed. Nothing to do."; return 0; fi
   fi
 
+  # Without the file list, the visual and sensitive checks see nothing, so nothing merges.
+  if ! load_changed_files; then
+    problems+=("Changed files: the gate couldn't read every file this pull request changes, so it can't tell whether one is visual or sensitive. Re-run the gate, or merge it yourself.")
+  fi
   for c in "${ALL_CHECKS[@]}"; do
     if declare -F "check_$c" >/dev/null; then "check_$c"; fi
   done

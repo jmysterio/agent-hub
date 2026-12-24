@@ -46,7 +46,7 @@ new_case() {
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
   echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": ["*migrations/*", ".github/*", "DEVOPS.md"], "dry_run": true}' >"$GATE_CONFIG"
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}' \
-    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'
   pr_body='## What changed\n<!-- Simple bullets. -->\n- Adds x to the home screen.\n-\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
   files_fixture README.md
@@ -254,7 +254,7 @@ t="A Code review comment after an agent's name line counts"
 new_case code-review-ok
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nCode review: found 0. Reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'
 run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -270,8 +270,8 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 t="No Hyma pass on the latest commit"
 ok=1
 for comment in '' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked 999fff0."}' \
-  '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: 999fff0"}' \
+  '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'; do
   new_case no-qa
   pr_fixture feature/x release/2026-01-01
   review='{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}'
@@ -285,8 +285,8 @@ t="Hyma's newest report on the latest commit is a fail"
 new_case qa-fail
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}' \
-  '{"id": 3, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: fail\nChecked abc123. Scenario 2 failed."}'
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' \
+  '{"id": 3, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: fail\nCommit checked: abc123\n\nScenario 2 failed."}'
 run_gate
 if grep -q "^- QA: Hyma's newest report on commit abc123 isn't a pass." "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -295,7 +295,7 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 # vera_comments [<comment JSON>...]: the usual review and Hyma pass, plus Vera's comments.
 vera_comments() {
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
-    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}' "$@"
+    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' "$@"
 }
 # vera_report <id> <login> <result line> <commit>: one report from Vera, as comment JSON.
 vera_report() { printf '{"id": %s, "user": {"login": "%s"}, "body": "**Vera (Security)**\\n%s\\nCommit checked: %s\\n\\n- Attack 1: x"}' "$@"; }
@@ -584,7 +584,7 @@ t="All checks green, Justin merges"
 new_case all-checks-green
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nPonytail review: found 0. Reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123.\n- Scenario 1: bash tests/x.sh PASS"}'
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123\n- Scenario 1: bash tests/x.sh PASS"}'
 run_gate
 if grep -q '^body=Release gate: would merge. Checked commit abc123.' "$GH_LOG" && ! grep -q '^labels\[\]=bug$' "$GH_LOG" && ! grep -q '/labels$' "$GH_LOG"; then
   new_case all-checks-green-live
@@ -799,6 +799,137 @@ pr_fixture feature/x release/2026-01-01
 runs_fixture "" "test:completed:skipped" "Secret scan (blocking):completed:success"
 run_gate
 if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: The release gate reads results, files and order right (gate-reads-it-right.feature)
+# many <how many> <jq object using $i>: a JSON list of that many made-up items, to fill a page.
+many() { jq -nc --argjson n "$1" "[range(\$n) as \$i | $2]"; }
+files_page="repos_me_app_pulls_7_files_per_page_100"
+comments_page="repos_me_app_issues_7_comments_per_page_100"
+
+t="A fail that quotes a pass is still a fail"
+ok=1
+for body in 'QA result: fail\nCommit checked: abc123\n\nLast time I wrote:\nQA result: pass' \
+  'QA result: fail\r\nCommit checked: abc123\r\n\r\nQA result: pass\r\n' \
+  '**QA result:** fail\nCommit checked: abc123\n\nQA result: pass'; do
+  new_case qa-quote
+  pr_fixture feature/x release/2026-01-01
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+    "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**Hyma (QA)**\\n$body\"}"
+  run_gate
+  if ! grep -q "^- QA: Hyma's newest report on commit abc123 isn't a pass." "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "let through: $body"; fi
+
+t="Another agent quoting Hyma's pass isn't her report"
+new_case qa-quoted-by-jesse
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "me"}, "body": "**Jesse (Developer)**\nHyma said:\nQA result: pass\nCommit checked: abc123"}'
+run_gate
+if grep -q '^- QA: no report from Hyma names commit abc123.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# A real SHA, because the short form is the point here. An older pass must never outlive a newer fail,
+# however that fail writes the commit. A fail on another commit still changes nothing.
+t="A newer fail counts however it writes the commit"
+new_case fail-sha
+ok=1; long=abc1234def5678900000000000000000deadbeef
+for who in 'Hyma (QA)|QA result:' 'Vera (Security)|Security result:'; do
+  for row in "Commit checked: abc1234|fail" "Commit checked: abc1234def|fail" "Commit checked: \`$long\`|fail" "Commit checked: \`abc1234\`|fail" \
+    "**Commit checked:** $long|fail" "Commit checked: ABC1234DEF|fail" "Commit checked: commit [abc1234](https://github.com/me/app/commit/$long)|fail" \
+    "I forgot to name it|fail" "Commit checked: 9990000|pass" "Commit checked: \`9990000def5678900000000000000000deadbeef\`|pass"; do
+    comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|} pass\\nCommit checked: $long\"}" \
+      "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|} fail\\n${row%|*}\"}"
+    # The gate's own function, on its own: the whole gate runs once per agent in the next test.
+    got="$(PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json="{\"head\": {\"sha\": \"$long\"}}" newest_report "**${who%|*}**" "${who#*|}")"
+    [ "$got" = "${row##*|}" ] || { ok=0; break 2; }
+  done
+done
+if (( ok )); then pass "$t"; else fail "$t" "${who%|*} fail with '${row%|*}' read as '$got', not ${row##*|}"; fi
+
+t="Every changed file and every comment is looked at"
+new_case second-page-file
+pr_fixture feature/x release/2026-01-01
+many 100 '{filename: "docs/\($i).md"}' >"$FIXTURES/$files_page.json"
+many 100 '{filename: "notes/\($i).md"}' >"$FIXTURES/${files_page}_page_2.json"
+echo '[{"filename": "db/migrations/001_add.sql"}]' >"$FIXTURES/${files_page}_page_3.json"
+run_gate
+if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It waits for you.' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then
+  ok=1
+  for report in '**Hyma (QA)**\nQA result: fail\nCommit checked: abc123|Hyma' '**Vera (Security)**\nSecurity result: fail\nCommit checked: abc123|Vera'; do
+    security_case second-page-comment "# Security: yes" "# Security: yes"
+    { printf '%s\n' '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+        '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' "$(vera_report 3 me 'Security result: pass' abc123)"
+      many 97 '{id: ($i + 10), user: {login: "me"}, body: "note"}' | jq -c '.[]'; } | jq -sc . >"$FIXTURES/$comments_page.json"
+    echo "[{\"id\": 200, \"user\": {\"login\": \"me\"}, \"body\": \"${report%|*}\"}]" >"$FIXTURES/${comments_page}_page_2.json"
+    run_gate
+    if ! grep -q "^- .*: ${report#*|}'s newest report on commit abc123 isn't a pass." "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+  done
+  if (( ok )); then pass "$t"; else fail "$t" "missed ${report#*|}'s fail after the first 100 comments: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "missed the sensitive file after the first 100: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The gate's own comment is found after the first 100"
+new_case second-page-own-comment
+pr_fixture feature/x release/2026-01-01
+many 100 '{id: $i, user: {login: "me"}, body: "note"}' >"$FIXTURES/$comments_page.json"
+echo '[{"id": 300, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged.\n\n<!-- release-gate -->"}]' >"$FIXTURES/${comments_page}_page_2.json"
+run_gate
+if grep -q '^PATCH repos/me/app/issues/comments/300$' "$GH_LOG" && ! grep -q '^POST repos/me/app/issues/7/comments$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No file list, no merge"
+ok=1
+for how in refused half not-a-list short; do
+  new_case "no-file-list-$how"
+  pr_fixture feature/x release/2026-01-01
+  case "$how" in
+    refused) rm "$FIXTURES/$files_page.json" ;;
+    half) many 100 '{filename: "docs/\($i).md"}' >"$FIXTURES/$files_page.json" ;; # page 2 is refused
+    not-a-list) echo '{"message": "Server Error"}' >"$FIXTURES/$files_page.json" ;;
+    # GitHub never lists more than 3,000 files. The pull request itself says how many there are.
+    short) sed -i 's/"number": 7,/"number": 7, "changed_files": 2,/' "$FIXTURES/repos_me_app_pulls_7.json" ;;
+  esac
+  run_gate
+  if ! grep -q "^- Changed files: the gate couldn't read" "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "$how: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A visual pull request that waits only on me sends the email"
+new_case visual-waits-on-me
+labels='[{"name": "needs-approval"}, {"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+files_fixture src/app/page.tsx
+echo '[]' >"$FIXTURES/repos_me_app_issues_state_open_labels_ready-to-merge_per_page_100.json"
+run_gate
+if [ "$(grep -c '^title=Ready to merge: Add x (#7)$' "$GH_LOG")" = 1 ] && grep -q 'It waits only for your approval' "$GH_LOG" &&
+  grep -q '^- Visual PR:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A story can wait on a story inside an epic"
+# epic_case <name> <PRs merged from feature/habits, as JSON>: x waits for habit-streak, built on feature/habits.
+epic_case() {
+  new_case "$1"
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: habit-streak"
+  echo "{\"content\": \"$(printf '%s\n' '# Status: draft' '# Branch: feature/habits off the open release branch (the epic'"'"'s branch)' 'Feature: h' | base64 -w0)\"}" \
+    >"$FIXTURES/repos_me_app_contents_docs_requirements_features_habit-streak.feature_ref_main.json"
+  echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habit-streak_per_page_100.json"
+  echo "$2" >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habits_per_page_100.json"
+}
+epic_case epic-waits '[{"number": 4, "merged_at": null}]'
+run_gate
+if grep -q "^- Merge order: the story says it merges after habit-streak, which hasn't merged yet." "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then
+  epic_case epic-merged '[{"number": 4, "merged_at": "2026-01-01T00:00:00Z"}]'
+  run_gate
+  if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+  else fail "$t" "still waits after feature/habits merged: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "didn't wait: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Stories on one branch never wait for each other"
+epic_case epic-same-branch '[]'
+pr_fixture feature/habits release/2026-01-01
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Story: Tell me when a pull request is ready to merge (merge-ready-alert.feature)
