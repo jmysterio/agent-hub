@@ -39,7 +39,7 @@ dans_status_rule_knows_epics() {
   local bad=0
   has agents/project-manager.md "**The story's branch** is the one its \`# Branch:\` line names" || bad=1
   has agents/project-manager.md "An epic's stories all name the epic's one branch, so they share its status" || bad=1
-  has .github/scripts/project-check.sh 'branch=$(story_branch "$repo" "$main_ref" "$file")' || bad=1
+  bash tests/project-check.sh an_epics_stories_move_together || bad=1
   return "$bad"
 }
 

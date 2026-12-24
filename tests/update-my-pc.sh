@@ -246,7 +246,7 @@ only_touches_the_claude_folder_and_never_deletes"
 
 if [ -z "$pwsh" ] || [ ! -x "$pwsh" ]; then
   for scenario in $scenarios; do echo "NOT VERIFIED: pwsh not found ($scenario)"; done
-  exit 1
+  exit 3 # nothing failed, but nothing could run
 fi
 
 for scenario in $scenarios; do

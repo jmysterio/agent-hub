@@ -14,10 +14,13 @@ template_workflow="devops/template/.github/workflows/release-gate.yml"
 config=".github/release-gate.json"
 failed=0
 
-# Run the gate's tests once and keep what they printed.
-gate_out="$(mktemp)"
-trap 'rm -f -- "$gate_out"' EXIT
-bash devops/template/.github/scripts/test-release-gate.sh >"$gate_out" 2>&1
+# What the gate's tests printed: from this CI run when there is one, else run them now.
+gate_out="${GATE_TESTS_OUT:-}"
+if [ ! -s "$gate_out" ]; then
+  gate_out="$(mktemp)"
+  trap 'rm -f -- "$gate_out"' EXIT
+  bash devops/template/.github/scripts/test-release-gate.sh >"$gate_out" 2>&1
+fi
 
 # Succeed when one line of the input holds every word given (case doesn't matter).
 # Each argument is one word or phrase, so a phrase can hold spaces or "|".

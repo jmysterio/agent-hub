@@ -51,9 +51,9 @@ a_newer_push_cancels_the_older_run() {
 
 docs_only_finishes_at_once() {
   local bad=0
-  [ "$(wf "$T/ci.yml" "w['jobs']['checks']['steps'][1]['id']")" = docs ] || { echo "    the docs-only step isn't first after checkout"; bad=1; }
-  wf "$T/ci.yml" "w['jobs']['checks']['steps'][1]['if']" | grep -qF "github.base_ref != 'main'" || { echo "    docs-only also skips pull requests into main"; bad=1; }
-  [ "$(wf "$T/ci.yml" "w['jobs']['checks']['steps'][2]['if']")" = "steps.docs.outputs.only != 'true'" ] || { echo "    the stack step doesn't skip on docs-only"; bad=1; }
+  [ "$(wf "$T/ci.yml" "w['jobs']['checks']['steps'][2]['id']")" = docs ] || { echo "    the docs-only step isn't right after checkout"; bad=1; }
+  wf "$T/ci.yml" "w['jobs']['checks']['steps'][2]['if']" | grep -qF "github.base_ref != 'main'" || { echo "    docs-only also skips pull requests into main"; bad=1; }
+  [ "$(wf "$T/ci.yml" "w['jobs']['checks']['steps'][3]['if']")" = "steps.docs.outputs.only != 'true'" ] || { echo "    the stack step doesn't skip on docs-only"; bad=1; }
   # The security scan has no docs-only skip, and Agent Hub's own CI has none either.
   if grep -q 'docs' "$T/security.yml" .github/workflows/ci.yml .github/workflows/security.yml; then echo "    a docs-only skip found outside the template's CI"; bad=1; fi
   # The gate's required check name is still there.

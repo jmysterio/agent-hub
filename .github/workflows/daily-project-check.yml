@@ -32,6 +32,8 @@ jobs:
           # Fine-grained, read-only token for the private repos (see PR / devops notes).
           # Falls back to GITHUB_TOKEN, which can still read the public repos.
           GH_TOKEN: ${{ secrets.PROJECT_CHECK_TOKEN || github.token }}
+          # Only whether the secret is there, never the secret itself: the brief says when it's missing.
+          UPDATE_TOKEN_SET: ${{ secrets.AGENT_HUB_UPDATE_TOKEN != '' }}
         run: bash .github/scripts/project-check.sh > report.md
 
       - name: Show the report on the run page
