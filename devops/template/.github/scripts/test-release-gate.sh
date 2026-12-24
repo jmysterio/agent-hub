@@ -348,6 +348,30 @@ for line in 'Security result: fail' 'Security result: pass, with one open risk' 
 done
 if (( ok )); then pass "$t"; else fail "$t" "counted as a pass: $line"; fi
 
+# Only the first line of each kind counts, so an old result quoted further down changes nothing.
+t="A fail that quotes an old pass is still a fail"
+ok=1
+for body in 'Security result: fail\nCommit checked: abc123\n\nLast time I wrote:\nSecurity result: pass|isn'"'"'t a pass' \
+  'Security result: pass\nCommit checked: 999fff0\n\nThe newest one, not looked at yet:\nCommit checked: abc123|no report from Vera'; do
+  security_case vera-quote "# Security: yes" "# Security: yes"
+  vera_comments "{\"id\": 3, \"user\": {\"login\": \"me\"}, \"body\": \"**Vera (Security)**\\n${body%|*}\"}"
+  run_gate
+  if ! grep -qF "${body#*|}" < <(grep '^- Security review: ' "$GH_LOG") || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "let through: $body"; fi
+
+# A story pull request: the stories aren't on main yet, which the Spec line already says for each.
+t="Stories not on main yet get one Security review line, not one each"
+security_case story-only "# Security: no" "# Security: no"
+rm -f "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"
+cp "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_abc123.json" "$FIXTURES/repos_me_app_contents_docs_requirements_features_y.feature_ref_abc123.json"
+pr_body='- Spec: docs/requirements/features/x.feature and docs/requirements/features/y.feature\n\n## Tests that actually ran\n- npm test: passed'
+pr_fixture feature/x release/2026-01-01
+run_gate
+if [ "$(grep -c '^- Security review: ' "$GH_LOG")" = 1 ] && grep -q 'on `main`.*x.feature.*y.feature' < <(grep '^- Security review: ' "$GH_LOG") &&
+  grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(grep '^- S' "$GH_LOG" | tr '\n' ' ')"; fi
+
 t="A story that isn't a security story skips Vera"
 ok=1
 for line in '# Security: no' '# Security: no (words only)' '# Security: No' '# Out of scope: x'; do

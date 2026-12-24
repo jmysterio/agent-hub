@@ -84,13 +84,18 @@ only_i_accept_a_risk_in_writing() {
   local bad=0
   sample accept; set_row Attacks 7 fail "no limit on tries"
   printf '| 2027-01-04 | Attack 7 | "Only my brother-in-law has the link. Fix it by February." |\n' >> "$dir/check.md"
-  expect 0 "Ready to launch" "1 accepted risk" "Attack 7, Guess passwords without limit: fail, accepted 2027-01-04" || bad=1
+  expect 0 "Ready to launch" "1 accepted risk" "Attack 7, Guess passwords without limit: fail (no limit on tries), accepted 2027-01-04" || bad=1
   sample nodate; set_row Attacks 7 fail "no limit on tries"
   printf '|  | Attack 7 | "fine by me" |\n' >> "$dir/check.md"
   expect 1 "Not ready" "Attack 7, Guess passwords without limit: fail" "no date" || bad=1
   sample nowords; set_row Attacks 7 fail "no limit on tries"
   printf '| 2027-01-04 | Attack 7 |  |\n' >> "$dir/check.md"
   expect 1 "Not ready" "Attack 7, Guess passwords without limit: fail" "no words" || bad=1
+  # The verdict shows today's hole next to my words, so an old yes can't quietly cover a new one.
+  sample newhole; set_row Attacks 7 fail "anyone can reset any password"
+  printf '| 2027-01-04 | Attack 7 | "slow guessing is fine" |\n' >> "$dir/check.md"
+  expect 0 "Ready to launch" 'fail (anyone can reset any password), accepted 2027-01-04: "slow guessing is fine"' || bad=1
+  grep -iF "different hole" agents/security.md | grep -qiF "ask" || { echo "    agents/security.md doesn't say to ask me again about a different hole"; bad=1; }
   # Accepting one risk covers that one only, and never a blank.
   sample other; set_row Attacks 7 fail "x"; set_row Attacks 8 fail "x"; set_row Attacks 9 "" ""
   printf '| 2027-01-04 | Attack 7 | "ok" |\n| 2027-01-04 | Attack 9 | "ok" |\n' >> "$dir/check.md"
@@ -108,6 +113,11 @@ a_new_attack_on_the_page_reopens_old_checks() {
   expect 0 "Ready to launch" || bad=1
   sed -i '/^| 14 | /a | 15 | Read the backups | Opens a backup file | Always | It is locked | 8 |' "$dir/security.md"
   expect 1 "Not ready" "Attack 15, Read the backups: no row" || bad=1
+  # A rule or attack typed so the script can't number it stops it. It's never skipped.
+  sample typo; sed -i '/^| 14 | /a | 15. | Read the backups | Opens a backup file | Always | It is locked | 8 |' "$dir/security.md"
+  expect 2 "Can't tell: can't read the number on this line of $dir/security.md: | 15. | Read the backups | Opens a backup file | Always | It is locked | 8 |" || bad=1
+  sample typorule; sed -i '/^## The 14 attacks/i ### 9 Backups' "$dir/security.md"
+  expect 2 "Can't tell: can't read the number on this line of $dir/security.md: ### 9 Backups" || bad=1
   return "$bad"
 }
 

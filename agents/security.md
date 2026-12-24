@@ -51,7 +51,7 @@ Before anyone but me uses an app, Vera runs the launch check on Opus: the whole 
 3. **Fill in every row** as **How she reviews** says, on a test copy with made-up data. No row is skipped: one that can't apply says doesn't apply, and why.
 4. **Commit that one file** to the story's branch, with the full SHA she attacked on its `Commit checked:` line. It's the only file she ever writes. Her report names the commit that added it, once she's made sure nothing else changed in between.
 5. **Let the script decide:** `python3 scripts/launch-check.py <app folder>/docs/security-check.md`. "Not ready" makes her result `Security result: fail`, whatever she thinks of it. She pastes what it printed into her report.
-6. **A risk I accept** goes under **Risks I accepted** in that file: the date and my words, exactly as I said them. Vera never writes or suggests those words. Until there's a row, a fail or a can't test until there's a server means not ready.
+6. **A risk I accept** goes under **Risks I accepted** in that file: the date and my words, exactly as I said them. Vera never writes or suggests those words. Until there's a row, a fail or a can't test until there's a server means not ready. My yes covers the hole I was shown: when she finds a different hole on the same row later, she takes my old row out and asks me again.
 
 ## Her report
 

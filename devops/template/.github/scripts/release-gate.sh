@@ -246,10 +246,11 @@ is_security_story() {
 
 # Security: a security story needs Vera's report on the PR's latest commit: a comment by the repo
 # owner's account that starts with her name line, with "Security result: pass" and nothing after it,
-# and that commit on its "Commit checked:" line. The newest one decides. The tag is read on main too,
+# and that commit on its "Commit checked:" line. Only the first line of each kind counts, so quoting
+# an old result further down changes nothing. The newest report decides. The tag is read on main too,
 # so a branch can't switch it off. A story the gate can't read stops the merge.
 check_security() {
-  local sha owner path ref where text result needed=0
+  local sha owner path ref text result needed=0 unread_main=""
   sha="$(pr_field .head.sha)"
   owner="${REPO%%/*}"
   while IFS= read -r path; do
@@ -257,23 +258,25 @@ check_security() {
     for ref in main "$sha"; do
       text="$(story_at "$path" "$ref")"
       if [ -z "$text" ]; then
-        if [ "$ref" = main ]; then where="\`main\`"; else where="commit ${sha:0:7}"; fi
-        problems+=("Security review: the gate couldn't read \`$path\` on $where, so it can't tell whether it's a security story. Re-run the gate.")
+        if [ "$ref" = main ]; then unread_main+="${unread_main:+, }\`$path\`"; continue; fi
+        problems+=("Security review: the gate couldn't read \`$path\` on commit ${sha:0:7}, so it can't tell whether it's a security story. Re-run the gate.")
       elif is_security_story "$text"; then
         needed=1
       fi
     done
   done < <(linked_stories)
+  if [ -n "$unread_main" ]; then
+    problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
+  fi
   (( needed )) || return 0
   result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "$owner" --arg sha "$sha" '
+      def first_line($label): [.body | splits("\\r?\\n") | select(startswith($label)) | ltrimstr($label) | gsub("^\\s+|\\s+$"; "")][0];
       [.[] | select(.user.login == $owner)
            | select(.body | test("^\\s*\\*\\*Vera \\(Security\\)\\*\\*"))
-           | select(.body | test("(^|\\n)Commit checked:[ \\t]*" + $sha + "\\s*(\\n|$)"))]
+           | select(first_line("Commit checked:") == $sha)]
       | last
-      | if . == null then "none"
-        elif (.body | test("(^|\\n)Security result:[ \\t]*pass[ \\t\\r]*(\\n|$)")) then "pass"
-        else "fail" end')"
+      | if . == null then "none" elif first_line("Security result:") == "pass" then "pass" else "fail" end')"
   case "$result" in
     pass) ;;
     none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
@@ -373,7 +376,7 @@ spec_problems() {
   local sha path first
   local -a specs
   sha="$(pr_field .head.sha)"
-  mapfile -t specs < <(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true)
+  mapfile -t specs < <(linked_stories)
   if (( ${#specs[@]} == 0 )); then
     problems+=("Spec: the PR links no \`.feature\` file. Link the approved story in the PR description.")
     return 0

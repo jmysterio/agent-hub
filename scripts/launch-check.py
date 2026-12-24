@@ -42,14 +42,21 @@ def plain(word):
     return word.replace("\u2019", "'").strip().lower()
 
 
-def policy(text):
-    """[("Rule", "1", "Data"), ...] then every attack, in the page's order."""
+def policy(page):
+    """[("Rule", "1", "Data"), ...] then every attack, in the page's order. One it can't number is an error, never skipped."""
     items = []
-    for heading, lines in sections(text):
+    for heading, lines in sections(page.read_text(encoding="utf-8-sig")):
         if re.fullmatch(r"The \w+ rules", heading):
-            items += [("Rule", *m.groups()) for m in (re.match(r"### (\d+)\. (.+?)\s*$", x) for x in lines) if m]
+            kind, found = "Rule", [(x, re.match(r"### (\d+)\. (.+?)\s*$", x)) for x in lines if x.startswith("### ")]
         elif re.fullmatch(r"The \w+ attacks", heading):
-            items += [("Attack", c[0], c[1]) for c in map(cells, lines) if len(c) > 1 and c[0].isdigit()]
+            rows = [x for x in lines if x.startswith("|")][2:]  # after the table's heading and its dashes
+            kind, found = "Attack", [(x, re.match(r"\| (\d+) \| (.+?) \|", x)) for x in rows]
+        else:
+            continue
+        for line, match in found:
+            if not match:
+                raise ValueError(f"can't read the number on this line of {page}: {line}")
+            items.append((kind, *match.groups()))
     return items
 
 
@@ -128,7 +135,7 @@ def judge(items, text):
                 missing = " and ".join(["no date"] * (not is_date(date)) + ["no words of mine"] * (not words))
                 problems.append(f"{label}: {result}, and the accepted risk has {missing}")
             else:
-                risks.append(f"{label}: {result}, accepted {date}: {words}")
+                risks.append(f"{label}: {result} ({proof}), accepted {date}: {words}")
     return problems, risks
 
 
@@ -140,7 +147,7 @@ def main():
     ap.add_argument("--rules", type=Path, default=Path(__file__).resolve().parent.parent / "guides" / "security.md")
     args = ap.parse_args()
     try:
-        items = policy(args.rules.read_text(encoding="utf-8-sig"))
+        items = policy(args.rules)
         if not {"Rule", "Attack"} <= {kind for kind, _, _ in items}:
             raise ValueError(f"no rules or no attacks found in {args.rules}")
         if args.new:
