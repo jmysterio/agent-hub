@@ -14,6 +14,7 @@ import argparse
 import datetime
 import re
 import sys
+from itertools import dropwhile, takewhile
 from pathlib import Path
 
 CLEARED = ("pass", "doesn't apply")
@@ -42,15 +43,21 @@ def plain(word):
     return word.replace("\u2019", "'").strip().lower()
 
 
+def rows_shown(lines):
+    """Every row under a table's heading and dashes that GitHub shows, however it's typed."""
+    after = list(dropwhile(lambda x: not re.match(r"[\s|:-]*---", x), lines))[1:]
+    table = list(takewhile(str.strip, after))
+    return table + [x for x in after[len(table):] if x.lstrip().startswith("|")]
+
+
 def policy(page):
     """[("Rule", "1", "Data"), ...] then every attack, in the page's order. One it can't number is an error, never skipped."""
     items = []
     for heading, lines in sections(page.read_text(encoding="utf-8-sig")):
         if re.fullmatch(r"The \w+ rules", heading):
-            kind, found = "Rule", [(x, re.match(r"### (\d+)\. (.+?)\s*$", x)) for x in lines if x.startswith("### ")]
+            kind, found = "Rule", [(x, re.match(r"### (\d+)\. (.+?)\s*$", x)) for x in lines if x.lstrip().startswith("### ")]
         elif re.fullmatch(r"The \w+ attacks", heading):
-            rows = [x for x in lines if x.startswith("|")][2:]  # after the table's heading and its dashes
-            kind, found = "Attack", [(x, re.match(r"\| (\d+) \| (.+?) \|", x)) for x in rows]
+            kind, found = "Attack", [(x, re.match(r"\| (\d+) \| (.+?) \|", x)) for x in rows_shown(lines)]
         else:
             continue
         for line, match in found:
@@ -96,6 +103,7 @@ def is_date(text):
 
 def judge(items, text):
     """(what's not settled, what I accepted), each a list of lines."""
+    text = re.sub(r"<!--.*?(-->|\Z)", "", text, flags=re.S)  # GitHub hides these, so they never count
     rows, accepted, problems, risks = {}, {}, [], []
     for heading, lines in sections(text):
         table = [c for c in map(cells, lines) if c]

@@ -381,6 +381,16 @@ for line in '# Security: no' '# Security: no (words only)' '# Security: No' '# O
 done
 if (( ok )); then pass "$t"; else fail "$t" "'$line': $(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# Hyma's tries (2026-12-23): each of these said "would merge" with no report. Only a tidy no skips Vera.
+t="A mistyped security tag asks for a review, never skips one"
+ok=1
+for line in '# Security : yes' '  # Security: yes' '# Security - yes' '**# Security:** yes' '# Security: no-wait, yes' '# Security: no, yes' '# **Security**: yes'; do
+  security_case mistyped "$line" "$line"
+  run_gate
+  grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "'$line' skipped her"; fi
+
 t="The tag can't be switched off on the branch"
 ok=1
 for line in '# Security: no' '# Out of scope: x'; do

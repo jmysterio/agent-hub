@@ -234,14 +234,14 @@ story_at() {
   gh api "repos/$REPO/contents/$1?ref=$2" 2>/dev/null | jq -r '.content // ""' | base64 -d 2>/dev/null || true
 }
 
-# is_security_story <story text>: it has a "# Security:" line that says anything but no,
-# so a typo or a blank asks for a review instead of skipping one.
+# is_security_story <story text>: any comment line that starts with the word "security", however it's
+# typed, counts, unless it's a tidy "# Security: no", with or without a reason in brackets.
+# So a typo or a blank asks for a review instead of skipping one.
 is_security_story() {
-  local tag
-  while IFS= read -r tag; do
-    [[ "$tag" =~ ^[Nn][Oo]([^[:alnum:]]|$) ]] || return 0
-  done < <(sed -nE 's/^#[[:space:]]*security:[[:space:]]*//Ip' <<<"$1")
-  return 1
+  local tags
+  tags="$(grep -iE '^[[:space:]*_]*#[[:space:]#*_]*security([^[:alnum:]]|$)' <<<"$1" |
+    grep -viE '^#[[:space:]]*security:[[:space:]]*no[[:space:]]*(\(.*)?$')"
+  [ -n "$tags" ]
 }
 
 # Security: a security story needs Vera's report on the PR's latest commit: a comment by the repo

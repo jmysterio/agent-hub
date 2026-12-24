@@ -100,6 +100,13 @@ only_i_accept_a_risk_in_writing() {
   sample other; set_row Attacks 7 fail "x"; set_row Attacks 8 fail "x"; set_row Attacks 9 "" ""
   printf '| 2027-01-04 | Attack 7 | "ok" |\n| 2027-01-04 | Attack 9 | "ok" |\n' >> "$dir/check.md"
   expect 1 "Not ready" "Attack 8, Reuse a session after sign-out: fail" "Attack 9, Database injection: no result yet" || bad=1
+  # A row nobody can see on GitHub isn't my yes, whether its comment is closed or not.
+  sample hidden; set_row Attacks 7 fail "no limit on tries"
+  printf '<!-- old, fixed in January:\n| 2027-01-04 | Attack 7 | "ok" |\n-->\n' >> "$dir/check.md"
+  expect 1 "Not ready" "Attack 7, Guess passwords without limit: fail" || bad=1
+  sample hiddenopen; set_row Attacks 7 fail "no limit on tries"
+  printf '<!--\n| 2027-01-04 | Attack 7 | "ok" |\n' >> "$dir/check.md"
+  expect 1 "Not ready" "Attack 7, Guess passwords without limit: fail" || bad=1
   # Rule 7 and Attack 7 are different things.
   sample mix; set_row Rules 7 fail "x"
   printf '| 2027-01-04 | Attack 7 | "ok" |\n' >> "$dir/check.md"
@@ -116,6 +123,13 @@ a_new_attack_on_the_page_reopens_old_checks() {
   # A rule or attack typed so the script can't number it stops it. It's never skipped.
   sample typo; sed -i '/^| 14 | /a | 15. | Read the backups | Opens a backup file | Always | It is locked | 8 |' "$dir/security.md"
   expect 2 "Can't tell: can't read the number on this line of $dir/security.md: | 15. | Read the backups | Opens a backup file | Always | It is locked | 8 |" || bad=1
+  # GitHub shows these as rows and headings too, so they stop it as well.
+  sample space; sed -i '/^| 14 | /a \ | 15 | Read the backups | Opens a backup file | Always | It is locked | 8 |' "$dir/security.md"
+  expect 2 "Can't tell: can't read the number on this line of $dir/security.md:  | 15 | Read the backups | Opens a backup file | Always | It is locked | 8 |" || bad=1
+  sample nopipe; sed -i '/^| 14 | /a 15 | Read the backups | Opens a backup file | Always | It is locked | 8 |' "$dir/security.md"
+  expect 2 "Can't tell: can't read the number on this line of $dir/security.md: 15 | Read the backups | Opens a backup file | Always | It is locked | 8 |" || bad=1
+  sample spacerule; sed -i '/^## The 14 attacks/i \ ### 9. Backups' "$dir/security.md"
+  expect 2 "Can't tell: can't read the number on this line of $dir/security.md:  ### 9. Backups" || bad=1
   sample typorule; sed -i '/^## The 14 attacks/i ### 9 Backups' "$dir/security.md"
   expect 2 "Can't tell: can't read the number on this line of $dir/security.md: ### 9 Backups" || bad=1
   return "$bad"
