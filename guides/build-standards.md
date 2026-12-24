@@ -18,9 +18,9 @@ Read this for any non-trivial build. These are defaults, not laws. If a design n
 
 ## Safety
 
-- Least privilege. Start read-only, and add one permission at a time, only when a job needs it.
+- Security rules (least access, outside input, secrets, privacy) are in [security.md](security.md). An app meets them before anyone but me uses it.
 - Get my approval before anything destructive or outward-facing: deleting, deploying, posting, emailing. Automation proposes and I confirm.
-- Validate at trust boundaries, meaning user input and external data. Keep any error handling that prevents data loss.
+- Keep any error handling that prevents data loss.
 - Know the blast radius before changing something shared: what uses it, whether it stays backwards compatible, and how to roll back.
 - To make B match A, compare against A's current state, not its change history.
 

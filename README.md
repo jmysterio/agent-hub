@@ -24,13 +24,17 @@ flowchart LR
   D --> J["Jesse · developer builds"]
   J --> PR["Jesse opens a pull request<br/>into the release branch"]
   PR --> M["Marie · designer reviews<br/>(visual only)"]
-  M --> H["Hyma · QA checks<br/>(fresh session, real test runs)"]
-  PR -. "not visual" .-> H
+  M --> V["Vera · security attacks a test copy<br/>(security stories only)"]
+  V --> H["Hyma · QA checks<br/>(fresh session, real test runs)"]
+  PR -. "not visual" .-> V
+  M -. "not security" .-> H
+  PR -. "neither" .-> H
   H --> G["Release gate green:<br/>Justin merges it<br/>(merge commit)"]
   G --> RP["Justin · release manager<br/>opens the release pull request"]
   RP --> MN["⏸ I merge<br/>into main"]
   MN --> DN(["✅ Done"])
   H -. "fail: back to Jesse" .-> J
+  V -. "fail: back to Jesse" .-> J
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef done fill:#bbf7d0,stroke:#15803d,color:#111
@@ -91,8 +95,17 @@ flowchart TD
   J --> PR["Jesse opens a pull request<br/>into the release branch<br/><b>Review ready</b>"]
   PR --> V{"Visual story?"}
   V -- "yes" --> M["Marie · designer reviews with Impeccable<br/>and owns the saved screenshots"]
-  V -- "no" --> H["Hyma · QA checks every scenario from real test runs,<br/>in a fresh session, plus the GitHub checks"]
-  M --> H
+  V -- "no" --> S{"Security story?"}
+  M --> S
+  S -- "no" --> H["Hyma · QA checks every scenario from real test runs,<br/>in a fresh session, plus the GitHub checks"]
+  S -- "yes" --> VE["Vera · security attacks a test copy:<br/>what applies of the 8 rules and 14 attacks"]
+  S -- "launch: first person<br/>but me gets in" --> LC["Vera's launch check on the whole app:<br/>all 8 rules, all 14 attacks, on Opus"]
+  VE -- "pass" --> H
+  VE -- "fail" --> J
+  LC -- "ready" --> H
+  LC -- "not ready" --> J
+  LC -- "a risk only I can take" --> RISK["⏸ I accept the risk in writing,<br/>or it goes back to Jesse"]
+  RISK -- "accepted" --> LC
   M -- "findings" --> J
   H -- "fail" --> J
   H -- "pass" --> G{"Release gate checks"}
@@ -108,7 +121,7 @@ flowchart TD
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   classDef done fill:#bbf7d0,stroke:#15803d,color:#111
-  class ND,AP,MA,REL,CAP me
+  class ND,AP,MA,REL,CAP,RISK me
   class DONE done
 ```
 
@@ -129,6 +142,7 @@ flowchart TB
   PM["📋 Dan · project manager<br/><i>Sonnet or higher</i><br/>reports the order from priorities.md, morning brief"]
   JE["🛠️ Jesse · developer<br/><i>Sonnet, Opus on hard stories</i><br/>builds one story at a time, opens its pull request"]
   MA["🎨 Marie · designer<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
+  VE["🔒 Vera · security<br/><i>Sonnet, Opus for launch checks</i><br/>attacks security stories on a test copy,<br/>launch check before anyone but me uses an app"]
   HY["🧪 Hyma · QA<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
   JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges checked features, release pull request,<br/>release notes, gets merge conflicts fixed (by Claude), rollbacks"]
   GATE{{"⚙️ Release gate<br/>says when every check is green"}}
@@ -142,6 +156,11 @@ flowchart TB
   PM -- "morning brief" --> ME
   JE -- "visual work" --> MA
   MA -- "findings" --> JE
+  JE -- "security work" --> VE
+  VE -- "holes" --> JE
+  VE -- "security pass" --> HY
+  VE -- "security pass" --> GATE
+  VE -- "risks only I accept" --> ME
   JE -- "pull request to check" --> HY
   HY -- "failures" --> JE
   HY -- "screenshot check red on a screen<br/>meant to change" --> MA
@@ -149,7 +168,7 @@ flowchart TB
   GATE -- "ready to merge" --> JU
   JU -- "release pull request" --> ME
   GATE -- "passes, fails, merges" --> PM
-  HY & JE & MA & JU & GATE -. "GitHub issues" .-> OK
+  HY & VE & JE & MA & JU & GATE -. "GitHub issues" .-> OK
 
   classDef me fill:#fde68a,stroke:#b45309,color:#111
   class ME me
@@ -189,8 +208,11 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 | `agents/design.md` | Marie. Reviews every visual story with Impeccable against the project's design file before QA, designs design-first stories, and owns the saved screenshots. |
 | `agents/developer.md` | Jesse. Builds one approved story at a time on its own feature branch, following `/start-feature`'s build steps, and opens its pull request into the release branch. |
 | `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`. A story is Done when its build pull request merges; nobody marks it. |
+| `agents/security.md` | Vera. Attacks every security story on a test copy before QA, runs the launch check before anyone but me uses an app, and sends every hole back to Jesse. |
 | `agents/qa.md` | Hyma. Checks every pull request Jesse opens against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
+| `guides/security.md` | The one page of security rules: eight rules, 14 attacks, the four result words, and what makes a story a security story. Every other file links to it. |
+| `scripts/launch-check.py` | Reads an app's `docs/security-check.md` and says ready to launch or not ready, with why. `--new` starts a blank one. |
 | `scripts/lessons-board.py` | Builds `docs/lessons-board.md`: each agent's lessons and repeats, and the learning loop. Justin runs it at release close-out. |
 | `devops/` | My DevOps kit. `devops/README.md` explains it. |
 | `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md, plus `update-my-pc.ps1`, which copies them onto my PC. |
@@ -204,6 +226,7 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 - **Order:** `priorities.md` decides. The project manager reads it and never reorders it.
 - **Intent to story:** the solution architect writes stories into the project's own repo (`docs/requirements/features/`) and lists them in its `docs/requirements/stories.md`. Merging a story into `main` makes it Ready to build. The morning post lists each project's stories by status (Review ready, Ready to build, Planning), with a backlog count.
 - **Story to code:** `/start-feature` (in `devops/claude-global/commands/`) finds a merged story in the project's list and builds it on `feature/<story-name>` (GitHub shows it In progress) with a PR into the release branch.
+- **Security:** a story tagged `# Security: yes` goes to Vera before Hyma, and the release gate holds it until she passed its newest commit. Before anyone but me uses an app, she tries every rule and attack in `guides/security.md` on the whole app. Only I can accept a risk, in writing.
 - **Code to release:** the release manager cuts the release branch when work needs one, opens the release pull request once the first feature merges, keeps its notes, and tells me when it's ready for `main`. Each story is Done once its build pull request merges, read from GitHub.
 - **Tools:** `tools.md` says which tools load on their own. The global CLAUDE.md's Tools section (from `devops/claude-global/claude-md-addition.md`) says when to use each.
 - **Rules come from one place:** branches and releases follow each repo's `DEVOPS.md` (this repo's is at the root; the app template is `devops/template/DEVOPS.md`). Agents link to those rules instead of copying them.
@@ -215,4 +238,4 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 - Each agent file starts with front matter that sets its model by family name (`model:`, plus a `model_note:` on when another is allowed); a CI check holds it to `.github/models.json` and fails on Fable.
 - Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog**.
 - Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
-- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass, every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.
+- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass (and Vera's, on a security story), every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.
