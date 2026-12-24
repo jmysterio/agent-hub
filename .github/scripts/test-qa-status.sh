@@ -331,6 +331,7 @@ each_new_commit_gets_one_new_check() {
   check "checks that finish on an older commit start nothing" env_head "$old" decides false "newer commit"
   check "a newer check of the same pull request cancels the older one" is "[jobs['hyma']['concurrency']['cancel-in-progress'], '\${{ needs.decide.outputs.pr }}' in jobs['hyma']['concurrency']['group']]" "[True, True]"
   check "as soon as the newer one's tests start" is "[jobs['tests']['concurrency'] == jobs['hyma']['concurrency']]" "[True]"
+  check "an older run whose tests were cancelled can't cancel the newer one" is "\"needs.tests.result != 'cancelled'\" in jobs['hyma']['if']" True
   check "but a comment can't cancel one (no workflow-wide group)" is "'concurrency' in w" False
   echo "    MANUAL (once this is on main): push a commit to the test pull request; one new run for it, the older run cancelled."
   report "Each new commit gets one new check"
@@ -380,7 +381,7 @@ she_runs_on_sonnet_with_only_her_four_things() {
   # The test run, on that repo: every test, with failures counted and shown.
   echo 'echo "FAIL: broken"; exit 1' >"$repo/tests/y.sh"
   echo 'echo "NOT VERIFIED: no pwsh here"; exit 1' >"$repo/tests/z.sh"
-  printf 'echo "NOT VERIFIED: no pwsh"\necho "    not ok: real break"\nexit 1\n' >"$repo/tests/both.sh"
+  printf 'echo "NOT VERIFIED: no pwsh"\necho "MISSING: the thing"\nexit 1\n' >"$repo/tests/both.sh"
   mkdir -p "$repo/.github/scripts"; echo 'echo "FAIL: hidden"; exit 1' >"$repo/.github/scripts/test-w.sh"
   check "the test run finishes even when a test fails" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t"
   check "it counts them" grep -q '^5 test scripts ran, 3 failed, 1 partly not verified' "$gh_dir/t/tests.txt"

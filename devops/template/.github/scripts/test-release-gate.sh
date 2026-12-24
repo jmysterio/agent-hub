@@ -271,7 +271,7 @@ t="Hyma's report from GitHub (claude[bot]) counts like one from the owner's acco
 new_case qa-bot
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123\n\n- all passed"}'
 run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -282,6 +282,7 @@ for comment in '' \
   '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked 999fff0."}' \
   '{"id": 2, "user": {"login": "claude[bot]"}, "body": "Looks fine.\nQA result: pass\nChecked abc123."}' \
   '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nSummary\nQA result: pass\nChecked abc123."}' \
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: 999fff0\n\nabc123 is newer."}' \
   '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
   new_case no-qa
   pr_fixture feature/x release/2026-01-01

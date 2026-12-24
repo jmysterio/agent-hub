@@ -203,7 +203,7 @@ check_reviews() {
 
 # QA: Hyma's report on the PR's latest commit, a comment by the repo owner's
 # account with a "QA result: pass" or "QA result: fail" line, or one by the Claude GitHub app
-# with her name and result as its first two lines (qa-check.yml runs her there). The newest report that names
+# with her name, result and that commit as its first three lines (qa-check.yml runs her there). The newest report that names
 # the commit decides.
 check_qa() {
   local sha owner result
@@ -212,7 +212,7 @@ check_qa() {
   result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
       [.[] | select(.user.login == $owner
-               or (.user.login == "claude[bot]" and (.body | test("^\\*\\*Hyma \\(QA\\)\\*\\*\\s*\\nQA result: (pass|fail)\\s"))))
+               or (.user.login == "claude[bot]" and (.body | test("^\\*\\*Hyma \\(QA\\)\\*\\*\\s*\\nQA result: (pass|fail)\\s*\\nCommit checked: " + $sha + "\\s*(\\n|$)"))))
            | select(.body | test("(^|\\n)\\s*QA result:"))
            | select((.body | contains($sha)) or (.body | test("\\b" + $short + "\\b")))]
       | last

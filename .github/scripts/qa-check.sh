@@ -144,8 +144,11 @@ run_tests() {
     read -r code name <"$f"
     ran=$((ran + 1))
     [ "$code" != 0 ] || continue
-    # A test that only lacked something it needs (like pwsh) says NOT VERIFIED, not FAIL.
-    if grep -q 'NOT VERIFIED' "${f%.code}" && ! grep -qiE '^ *not ok|fail|error|traceback' "${f%.code}"; then
+    # A test that only lacked something it needs (like pwsh) ends with 1 and says NOT VERIFIED, with
+    # nothing else but passes at the start of its lines. Anything else is a failure.
+    if [ "$code" = 1 ] && grep -q '^ *NOT VERIFIED' "${f%.code}" &&
+       ! grep -qvE '^(PASS|ok|NOT VERIFIED|MANUAL|[[:space:]]|$)' "${f%.code}" &&
+       ! grep -qiE '^ *not ok|fail|error|traceback' "${f%.code}"; then
       unsure=$((unsure + 1)); summary+="NOT VERIFIED, part of it couldn't run here: $name"$'\n'
     else
       failed=$((failed + 1)); summary+="FAILED (exit $code): $name"$'\n'

@@ -105,7 +105,8 @@ jobs:
     name: Hyma checks #${{ needs.decide.outputs.pr }}
     needs: [decide, tests]
     # Also when the test run broke, so the last step can say on the pull request that she couldn't finish.
-    if: ${{ !cancelled() && needs.decide.outputs.go == 'true' }}
+    # Not when a newer commit cancelled the tests: this job would then cancel the newer one's.
+    if: ${{ !cancelled() && needs.tests.result != 'cancelled' && needs.decide.outputs.go == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
