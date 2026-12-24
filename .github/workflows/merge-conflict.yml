@@ -13,6 +13,11 @@ on:
   # 2026-12-17). A push to any branch covers the same cases, so no setting needs changing.
   push:
     branches: ["**"] # branches only, not tags
+  # A merge or push made with GitHub's built-in token starts no push run, and these two make them
+  # (justin-to-actions.feature). So look again when either one ends.
+  workflow_run:
+    workflows: [Release gate, Hotfix merge-back]
+    types: [completed]
   workflow_dispatch: # "Run workflow" on the Actions tab checks every open pull request now
 
 permissions: {}
@@ -22,7 +27,10 @@ jobs:
     name: Find conflicts
     # Skip a branch being deleted (nothing to check out) and Dependabot's pushes
     # (its runs can't comment; the next push anywhere checks its pull requests too).
-    if: github.event.deleted != true && github.actor != 'dependabot[bot]'
+    # After the release gate or a hotfix merge-back, only one that really ran (not skipped or cancelled).
+    if: >-
+      github.event.deleted != true && github.actor != 'dependabot[bot]' &&
+      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -49,7 +57,7 @@ jobs:
           OWNER_LOGIN: ${{ github.repository_owner }}
           FIXER_READY: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
           # After a merge, GitHub needs a moment before it knows which pull requests now conflict.
-          FIRST_WAIT_SECONDS: ${{ github.event_name == 'push' && '20' || '0' }}
+          FIRST_WAIT_SECONDS: ${{ github.event_name != 'workflow_dispatch' && '20' || '0' }}
         run: bash .github/scripts/merge-conflict-check.sh
 
   fix:

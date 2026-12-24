@@ -37,8 +37,13 @@ eligible() {
   [[ "$(pr_field .head.ref)" == feature/* ]] || return 1
   [[ "$base" == release/* || "$base" == main ]] || return 1
   [ "$(pr_field .head.repo.full_name)" = "$REPO" ] || return 1
-  # A draft isn't finished: its checks haven't run. The gate looks once it's marked ready.
-  [ "$(pr_field '.draft // false')" != true ] || return 1
+}
+
+# A draft isn't finished: its checks haven't run. The gate says so and looks once it's marked ready.
+stop_at_draft() {
+  [ "$(pr_field '.draft // false')" = true ] || return 1
+  post_comment "Release gate: not merged. This pull request is a draft, so it waits to be marked ready. The gate looks again then."
+  log "PR $PR is a draft. Not merged."
 }
 
 # seconds_until_first_look <opened-at ISO time> <now, epoch seconds> <minutes>
@@ -551,6 +556,8 @@ merge_pr() {
   if ! out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then
     post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
     log "Merge refused: $out"
+    # GitHub's built-in token can't merge a change to a workflow file, for one. So tell me: only I can.
+    ready_alert "GitHub wouldn't let the gate merge it, so merge it yourself."
     return 0
   fi
   after_notes=()
@@ -571,25 +578,137 @@ what_changed() {
 
 # release_entry: this feature's lines for the release PR's notes.
 release_entry() {
-  local base spec
+  local base spec issue
   base="$(pr_field .base.ref)"
-  spec="$(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | head -1 || true)"
   printf '### %s ([#%s](%s))\n' "$(pr_field .title)" "$PR" "$(pr_field .html_url)"
-  if [ -n "$spec" ]; then printf -- '- Spec: [%s](https://github.com/%s/blob/%s/%s)\n' "${spec##*/}" "$REPO" "$base" "$spec"; fi
+  while IFS= read -r spec; do
+    [ -z "$spec" ] || printf -- '- Spec: [%s](https://github.com/%s/blob/%s/%s)\n' "${spec##*/}" "$REPO" "$base" "$spec"
+  done < <(linked_stories)
   what_changed
+  # A story written from an issue closes it when the release reaches main.
+  load_story
+  while IFS= read -r issue; do
+    if [[ "$issue" =~ ^#[0-9]+ ]]; then printf -- '- Closes %s\n' "${BASH_REMATCH[0]}"; fi
+  done < <(story_items 'From issue')
 }
 
-# After a merge: add the feature to the release PR into main (opening it if needed),
-# then start CI on the release branch. A merge made with the built-in token doesn't
+PLAIN_START='<!-- release-gate:plain-start -->'
+PLAIN_ROLLED_BACK='<!-- release-gate:plain-rolled-back -->'
+PLAIN_END='<!-- release-gate:plain-end -->'
+
+# agents_changed: the agents whose rulebooks this PR changes, by name ("Hyma, Justin").
+agents_changed() {
+  local file text name names=""
+  while IFS= read -r file; do
+    [[ "$file" =~ ^agents/[^/]+\.md$ ]] || continue
+    text="$(story_at "$file" "$(pr_field .head.sha)")"
+    name="$(sed -n 's/^Name:[[:space:]]*//p' <<<"$text" | sed -n '1s/[[:space:]]*$//p')"
+    names+="${names:+, }${name:-\`$file\`}"
+  done < <(changed_files)
+  printf '%s\n' "$names"
+}
+
+# plain_entry: this feature's lines for the release PR's "In plain English" part: its own
+# "What changes for you" bullets, which Jesse writes, and the agents whose rulebooks changed.
+plain_entry() {
+  local bullets agents
+  bullets="$(what_changed)"
+  agents="$(agents_changed)"
+  printf '### %s (#%s)\n%s\n' "$(pr_field .title)" "$PR" "${bullets:-- Its description has no \"What changes for you\" bullets.}"
+  if [ -n "$agents" ]; then printf -- '- Agent rulebooks changed: %s.\n' "$agents"; fi
+}
+
+# rolled_back: the last line of that part. A revert is a merged feature/revert-... pull request,
+# or one GitHub titled "Revert ...", into this release branch (agents/release-manager.md, job 9).
+rolled_back() {
+  local list
+  if ! list="$(gh api "repos/$REPO/pulls?state=closed&base=$(pr_field .base.ref)&per_page=100" 2>/dev/null |
+    jq -r --argjson me "$(jq '{number, title, head: {ref: .head.ref}}' <<<"$pr_json")" '
+      [(.[] | select(.merged_at != null)), $me]
+      | unique_by(.number)
+      | map(select((.head.ref | startswith("feature/revert-")) or (.title | startswith("Revert "))) | "\(.title) (#\(.number))")
+      | join(", ")')"; then
+    echo "The gate couldn't check whether anything was rolled back."
+  elif [ -n "$list" ]; then echo "Rolled back: $list."
+  else echo "Nothing rolled back."; fi
+}
+
+# with_plain_english <release PR body>: the body with this feature added to its "In plain English"
+# part. The part is made if it's missing, under the name line if there is one. Text written there by
+# hand stays, except an earlier "Nothing rolled back.", since the last line now says that.
+with_plain_english() {
+  local tail_lines
+  tail_lines="$PLAIN_ROLLED_BACK"$'\n\n'"$(rolled_back)"$'\n'"$PLAIN_END"
+  ENTRY="$(plain_entry)" TAIL="$tail_lines" START="$PLAIN_START" MARK="$PLAIN_ROLLED_BACK" END="$PLAIN_END" \
+    awk '
+      function block() { return ENVIRON["ENTRY"] "\n" ENVIRON["TAIL"] }
+      { line[NR] = $0
+        if ($0 == ENVIRON["START"]) start = NR
+        if ($0 == ENVIRON["MARK"]) mark = NR
+        if ($0 == ENVIRON["END"]) end = NR
+        if (!heading && $0 ~ /^## In plain English/) heading = NR
+        else if (heading && !next_heading && $0 ~ /^## /) next_heading = NR }
+      END {
+        if (start && start < mark && mark < end) {
+          for (i = 1; i <= NR; i++) { if (i == mark) print block(); if (i < mark || i > end) print line[i] }
+          exit
+        }
+        if (heading) {
+          stop = next_heading ? next_heading : NR + 1
+          for (i = 1; i < stop; i++) { if (i > heading) gsub(/ ?Nothing rolled back\./, "", line[i]); print line[i] }
+          print ENVIRON["START"] "\n" block() "\n"
+          for (i = stop; i <= NR; i++) print line[i]
+          exit
+        }
+        i = 1
+        if (line[1] ~ /^\*\*[^*]+\*\*$/) { print line[1] "\n"; i = 2 }
+        print "## In plain English\n" ENVIRON["START"] "\n" block() "\n"
+        for (; i <= NR; i++) print line[i]
+      }'  <<<"$1"
+}
+
+# update_lessons_board: when the merged PR changed a file that holds lessons, rebuild
+# docs/lessons-board.md and commit it on the release branch. Only ever pushes there, never to main.
+# Only Agent Hub has the script; other repos are left alone.
+update_lessons_board() {
+  local base dir try
+  local -a as_gate=(git -c credential.helper= -c "credential.helper=!gh auth git-credential"
+    -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+  grep -qE '^(agents/[^/]+\.md|guides/playbook\.md)$' <<<"$(changed_files)" || return 0
+  base="$(pr_field .base.ref)"
+  [[ "$base" == release/* ]] || return 0
+  # A push is refused when something else reached the branch first: start over from the new tip.
+  for try in 1 2 3; do
+    dir="$(mktemp -d)"
+    "${as_gate[@]}" clone -q --depth 1 --branch "$base" "${GATE_GIT_URL:-https://github.com/$REPO.git}" "$dir" || break
+    if [ ! -f "$dir/scripts/lessons-board.py" ]; then return 0; fi
+    # It runs without the gate's tokens: it only needs the files.
+    (cd "$dir" && env -u GH_TOKEN -u GATE_ALERTS_TOKEN python3 scripts/lessons-board.py) >&2 || break
+    if [ -z "$(git -C "$dir" status --porcelain -- docs/lessons-board.md)" ]; then return 0; fi
+    git -C "$dir" add docs/lessons-board.md || break
+    "${as_gate[@]}" -C "$dir" commit -qm "Lessons board: refreshed after #$PR" || break
+    if "${as_gate[@]}" -C "$dir" push -q origin "HEAD:refs/heads/$base"; then
+      after_notes+=("Updated \`docs/lessons-board.md\` on \`$base\`.")
+      return 0
+    fi
+    log "Lessons board push $try refused."
+  done
+  after_notes+=("Couldn't update \`docs/lessons-board.md\` on \`$base\`. Run \`python3 scripts/lessons-board.py\` there and commit it.")
+}
+
+# After a merge: refresh the lessons board, add the feature to the release PR into main
+# (opening it if needed), then start any workflow the settings list on the release branch. A merge made with the built-in token doesn't
 # start other workflows by itself, but a workflow_dispatch does.
 after_merge() {
   local base owner release entry body start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
   base="$(pr_field .base.ref)"
   owner="${REPO%%/*}"
+  update_lessons_board
   entry="$(release_entry)"
   release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"
   if [ -z "$release" ]; then
-    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The gate adds each feature it merges. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    body="$(with_plain_english "$body")"
     # A draft (draft-release-prs.feature): its checks run once, when I mark it ready, not after every merge.
     if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -F draft=true -f body="$body" >/dev/null 2>&1; then
       after_notes+=("Opened the release PR into \`main\` as a draft, with this feature in its notes. Mark it ready when you're done adding to it.")
@@ -597,7 +716,7 @@ after_merge() {
       after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).")
     fi
   else
-    body="$(jq -r '.body // ""' <<<"$release")"
+    body="$(jq -r '.body // ""' <<<"$release" | tr -d '\r')"
     if grep -qF "([#$PR](" <<<"$body"; then
       after_notes+=("The release PR into \`main\` already lists this feature.")
     else
@@ -606,6 +725,7 @@ after_merge() {
       else
         body+=$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
       fi
+      body="$(with_plain_english "$body")"
       if gh api -X PATCH "repos/$REPO/pulls/$(jq -r .number <<<"$release")" -f body="$body" >/dev/null 2>&1; then
         after_notes+=("Added this feature to the release PR into \`main\`.")
       else
@@ -697,6 +817,7 @@ main() {
 
   load_pr
   if ! eligible; then log "PR $PR isn't an open feature PR into a release branch. Nothing to do."; return 0; fi
+  if stop_at_draft; then return 0; fi
 
   # A manual run looks now. Otherwise look once, first_look_minutes after the PR opened.
   if [ "$event" != workflow_dispatch ]; then
@@ -705,6 +826,7 @@ main() {
     sleep "$wait"
     load_pr
     if ! eligible; then log "PR $PR was closed or changed. Nothing to do."; return 0; fi
+    if stop_at_draft; then return 0; fi
   fi
 
   for c in "${ALL_CHECKS[@]}"; do

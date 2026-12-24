@@ -48,6 +48,12 @@ jobs:
       - name: Hyma (QA) check tests
         run: bash .github/scripts/test-qa-status.sh
 
+      - name: Hotfix merge-back tests
+        run: bash .github/scripts/test-hotfix-merge-back.sh
+
+      - name: Justin's jobs as GitHub Actions tests
+        run: bash tests/justin-to-actions.sh
+
       - name: Adopt Agent Hub tests
         run: bash tests/adopt-agent-hub.sh
       - name: Uninstall Agent Hub tests

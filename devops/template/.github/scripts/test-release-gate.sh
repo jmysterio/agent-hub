@@ -791,7 +791,10 @@ new_case draft-skipped
 pr_fixture feature/x release/2026-01-01
 sed -i 's/"state": "open"/"state": "open", "draft": true/' "$FIXTURES/repos_me_app_pulls_7.json"
 run_gate
-if [ ! -s "$GH_LOG" ]; then pass "$t"; else fail "$t" "the gate wrote to GitHub for a draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Since justin-to-actions.feature a look started by hand says what it waits for. It still reads no checks.
+if [ "$(grep -cE '^(POST|PUT|PATCH) ' "$GH_LOG")" = 1 ] && grep -q '^body=Release gate: not merged. This pull request is a draft' "$GH_LOG" &&
+  [ ! -e "$FIXTURES/.calls_repos_me_app_commits_abc123_check-runs_per_page_100" ]; then pass "$t"
+else fail "$t" "the gate did more than say it's a draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="A check skipped while it was a draft isn't a pass"
 new_case skipped-from-draft
@@ -848,6 +851,127 @@ ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
 run_gate
 if grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG" && grep -q '^state=closed$' <<<"$(grep -A1 '^PATCH repos/me/app/issues/30$' "$GH_LOG")"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Justin's release jobs run as GitHub Actions (justin-to-actions.feature)
+pull_merged() { grep -q '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG"; }
+# after_write <method and path>: everything the gate logged from its first such write on.
+after_write() { awk -v w="$1" '$0 == w { on = 1 } on' "$GH_LOG"; }
+live_case() { new_case "$1"; echo "$live_gate" >"$GATE_CONFIG"; runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; }
+no_reverts() { echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_release_2026-01-01_per_page_100.json"; }
+
+t="The gate merges a checked feature pull request"
+live_case actions-merge
+pr_fixture feature/x release/2026-01-01
+no_reverts
+run_gate
+if [ "$(grep -c '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG")" = 1 ] &&
+  [ "$(after_write 'PUT repos/me/app/pulls/7/merge' | sed -n 2,3p | tr '\n' ' ')" = "merge_method=merge sha=abc123 " ] &&
+  grep -q '^body=Release gate: merged with a merge commit. Every gate check passed on commit abc123.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The gate never merges what waits on me"
+ok=1
+live_case waits-label; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; run_gate
+if pull_merged || ! grep -q '^- Needs approval: labeled `needs-approval`, so it waits for you' "$GH_LOG"; then ok=0; fail "$t" "labeled: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case waits-draft; pr_fixture feature/x release/2026-01-01
+jq '.draft = true' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/draft" && mv "$FIXTURES/draft" "$FIXTURES/repos_me_app_pulls_7.json"; run_gate
+if pull_merged || ! grep -q '^body=Release gate: not merged. This pull request is a draft, so it waits to be marked ready.' "$GH_LOG"; then ok=0; fail "$t" "draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case waits-main; pr_fixture feature/x main; echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+if pull_merged || ! grep -q '^- Base: this pull request goes into `main`' "$GH_LOG"; then ok=0; fail "$t" "into main: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# GitHub's built-in token can't merge a pull request that changes a workflow file, so I have to hear about it.
+t="A merge GitHub refuses tells me to merge it myself"
+live_case refused; pr_fixture feature/x release/2026-01-01; ready_issues
+run_gate 'gh() { if [[ "$*" == *"/pulls/7/merge"* ]]; then echo "refusing to allow a GitHub App to update workflow" >&2; return 1; fi; command gh "$@"; }'
+if grep -q '^body=Release gate: not merged. Every gate check passed on commit abc123, but GitHub refused' "$GH_LOG" &&
+  alert_posted && grep -q "GitHub wouldn't let the gate merge it, so merge it yourself" "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The release notes stay current without Claude"
+notes_body='## What changes for you\n- Adds y to the home screen.\n- Costs nothing: \\\\d stays.\n\n## Stories\n- [x](docs/requirements/features/x.feature): commit abc123\n\n## Tests that actually ran\n- npm test: 12 passed'
+name_fixture() { echo "{\"content\": \"$(printf '# Rulebook\nName: %s\n' "$2" | base64 -w0)\"}" >"$FIXTURES/repos_me_app_contents_agents_$1_ref_abc123.json"; }
+release_body() { jq -n --arg b "$1" '[{"number": 9, "body": $b}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"; }
+# plain_part: the "In plain English" part of the release PR the gate wrote, on one line, comments dropped.
+plain_part() { awk '/^(body=)?## In plain English/ { on = 1; print; next } on && /^## / { exit } on' "$GH_LOG" | grep -v '^<!--' | tr '\n' '~'; }
+ok=1
+live_case notes-new; pr_body="$notes_body" pr_fixture feature/x release/2026-01-01; no_reverts
+files_fixture agents/qa.md agents/release-manager.md; name_fixture qa.md Hyma; name_fixture release-manager.md Justin
+run_gate
+want='### Add x (#7)~- Adds y to the home screen.~- Costs nothing: \\d stays.~- Agent rulebooks changed: Hyma, Justin.~~Nothing rolled back.~'
+if [[ "$(plain_part)" != *"$want"* ]]; then ok=0; fail "$t" "first feature: $(plain_part)"; fi
+first_body="$(after_write 'POST repos/me/app/pulls' | sed -n '/^body=/,$p' | sed '1s/^body=//' | awk '/^(PATCH|POST) repos/ { exit } { print }')"
+# A second feature goes under the first, and the last line stays last.
+live_case notes-second; pr_fixture feature/x release/2026-01-01; no_reverts; release_body "${first_body//#7/#5}"
+run_gate
+part="$(plain_part)"
+if [[ "$part" != *"### Add x (#5)~"*"### Add x (#7)~- Adds x to the home screen.~~Nothing rolled back.~"* ]] || [ "$(grep -o 'Nothing rolled back' <<<"$part" | wc -l)" != 1 ]; then ok=0; fail "$t" "second feature: $part"; fi
+# A part written by hand stays, and so does the name line above it.
+live_case notes-by-hand; pr_fixture feature/x release/2026-01-01; no_reverts
+release_body $'**Justin (Release Manager)**\n\n## In plain English\nOne story so far. Nothing rolled back.\n\n## Risks\n- none'
+run_gate
+part="$(plain_part)"
+if [[ "$part" != *"One story so far.~"*"### Add x (#7)~"*"~Nothing rolled back.~"* ]] || [ "$(grep -o 'Nothing rolled back' <<<"$part" | wc -l)" != 1 ] ||
+  ! grep -q '^body=\*\*Justin (Release Manager)\*\*$' "$GH_LOG" || ! grep -q '^## Risks$' "$GH_LOG"; then ok=0; fail "$t" "by hand: $(tr '\n' '~' <"$GH_LOG")"; fi
+# I edited the notes on GitHub's website, which ends every line with a carriage return: still one part.
+live_case notes-edited; pr_fixture feature/x release/2026-01-01; no_reverts
+release_body "$(sed 's/$/\r/' <<<"${first_body//#7/#5}")"
+run_gate
+part="$(plain_part)"
+if [ "$(grep -c '^<!-- release-gate:plain-start -->' "$GH_LOG")" != 1 ] || [[ "$part" != *"### Add x (#5)~"*"### Add x (#7)~"* ]] ||
+  ! grep -q '^### Add x (\[#7\]' "$GH_LOG"; then ok=0; fail "$t" "edited on the website: $(tr '\n' '~' <"$GH_LOG")"; fi
+# A revert merged into the release branch takes the place of "Nothing rolled back."
+live_case notes-revert; pr_fixture feature/x release/2026-01-01
+echo '[{"number": 6, "title": "Take back w", "html_url": "u6", "merged_at": "2026-01-01T00:00:00Z", "head": {"ref": "feature/revert-w"}}, {"number": 4, "title": "Revert v", "html_url": "u4", "merged_at": null, "head": {"ref": "feature/revert-v"}}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_closed_base_release_2026-01-01_per_page_100.json"
+run_gate
+if [[ "$(plain_part)" != *"~Rolled back: Take back w (#6).~"* || "$(plain_part)" == *"Nothing rolled back"* ]]; then ok=0; fail "$t" "revert: $(plain_part)"; fi
+# If GitHub won't say, the notes don't claim that nothing was rolled back.
+live_case notes-unread; pr_fixture feature/x release/2026-01-01
+run_gate
+if [[ "$(plain_part)" == *"Nothing rolled back"* || "$(plain_part)" != *"couldn't check"* ]]; then ok=0; fail "$t" "unread: $(plain_part)"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A story from an issue closes it with the release"
+live_case notes-closes; pr_fixture feature/x release/2026-01-01; no_reverts
+spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+run_gate
+if grep -q '^- Closes #12$' < <(after_write 'POST repos/me/app/pulls'); then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# The real git and the real lessons-board.py, on a small repo in a folder instead of GitHub.
+t="The lessons board lands with the release"
+lessons_repo() {
+  export GATE_GIT_URL="file://$work/$1/origin.git"
+  local d="$work/$1/seed"
+  mkdir -p "$d/scripts" "$d/agents" "$d/docs"
+  cp "$here/../../../../scripts/lessons-board.py" "$d/scripts/"
+  printf '# QA\nName: Hyma\n\n## Lessons\n\n### 2026-01-01: Missed one\n' >"$d/agents/qa.md"
+  git -C "$d" init -q -b main
+  git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm seed
+  git -C "$d" branch release/2026-01-01
+  git clone -q --bare "$d" "$work/$1/origin.git"
+}
+if [ ! -f "$here/../../../../scripts/lessons-board.py" ]; then echo "skip $t (only Agent Hub has a lessons board)"
+else
+  ok=1
+  live_case lessons-board; pr_fixture feature/x release/2026-01-01; no_reverts; files_fixture agents/qa.md
+  lessons_repo lessons-board; o="$work/lessons-board/origin.git"; main_before="$(git -C "$o" rev-parse main)"
+  run_gate
+  if ! git -C "$o" show release/2026-01-01:docs/lessons-board.md 2>/dev/null | grep -q '^| Hyma | QA | 1 |'; then ok=0; fail "$t" "no board on the release branch: $(tail -3 "$work/lessons-board/out.txt")"; fi
+  if [ "$(git -C "$o" rev-parse main)" != "$main_before" ]; then ok=0; fail "$t" "something was pushed to main"; fi
+  if ! grep -q '^- Updated `docs/lessons-board.md` on `release/2026-01-01`.$' "$GH_LOG"; then ok=0; fail "$t" "the comment doesn't say so"; fi
+  # No lesson file changed: nothing is pushed.
+  live_case lessons-none; pr_fixture feature/x release/2026-01-01; no_reverts; lessons_repo lessons-none; run_gate
+  if [ "$(git -C "$work/lessons-none/origin.git" rev-list --count release/2026-01-01)" != 1 ]; then ok=0; fail "$t" "pushed with no lesson changed"; fi
+  # It can't push: the merge still stands, the notes are still written, and the comment says what to do.
+  live_case lessons-refused; pr_fixture feature/x release/2026-01-01; no_reverts; files_fixture guides/playbook.md; lessons_repo lessons-refused
+  printf '#!/bin/sh\nexit 1\n' >"$work/lessons-refused/origin.git/hooks/pre-receive"; chmod +x "$work/lessons-refused/origin.git/hooks/pre-receive"
+  run_gate
+  if ! grep -q '^body=Release gate: merged' "$GH_LOG" || ! grep -q "^- Couldn't update \`docs/lessons-board.md\`" "$GH_LOG" || ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG"; then ok=0; fail "$t" "a refused push: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  unset GATE_GIT_URL
+  if (( ok )); then pass "$t"; fi
+fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

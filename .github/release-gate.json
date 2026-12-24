@@ -20,5 +20,5 @@
     "devops/claude-global/hooks/*"
   ],
   "dispatch_workflows": [],
-  "dry_run": true
+  "dry_run": false
 }
