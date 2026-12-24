@@ -54,53 +54,76 @@ commands() {
     function base(w) { gsub(/.*[\/\\]/, "", w); sub(/^[{(]+/, "", w); sub(/\.[eE][xX][eE]$/, "", w); return tolower(w) }
     # open, shut: a ( ), $( ), if, loop, case or { } starts and ends. What the shell keeps of the folder:
     #   "=" all of it. ")" nothing. "}" all of it, if the group ran: && says so. "]" all of it, but it may not have run.
-    function open(k, or) { kind[++groups] = k; maybe_not[groups] = or; print "(" }
-    function shut(   k) {
+    #   "piped" is a block a pipe feeds: nothing either.
+    # A group with no git, gh or cd in it is never printed. A loop is printed twice: the second time round
+    # starts where the first one ended.
+    function open(k, or, again) { kind[++groups] = k; maybe_not[groups] = or; loop[groups] = again }
+    function emit(x) { while (shown < groups) { out[++lines] = "("; start[++shown] = lines + 1 } out[++lines] = x }
+    function note(x) { if (shown == groups) out[++lines] = x } # what && or ; says, with nothing before it in the group
+    function shut(   k, i, n) {
       k = kind[groups]
-      if (maybe_not[groups] && k != "}") print "failed" # "a || (b)": b may not have run
-      groups--; print (k == "case" ? "]" : k)
+      if (shown == groups) {
+        if (loop[groups]) {
+          emit(";"); n = lines
+          if (n - start[groups] > 5000) emit("long"); else for (i = start[groups]; i <= n; i++) emit(out[i])
+        }
+        if (maybe_not[groups] && k != "}") emit("failed") # "a || (b)": b may not have run
+        emit(k == "case" ? "]" : k == "piped" ? ")" : k); shown--
+      }
+      groups--
     }
     function shut_to(n) { while (groups > n) shut() }
     # flush: one command is complete. Print it if it is git, gh or cd; look inside "bash -c <text>".
-    function flush(seg,   w, n, i, before, not) {
+    function flush(seg,   w, n, i, before, not, fed) {
       if (seg == "") return
-      before = last; last = "word"
+      before = last; last = "word"; in_block = 0; fed = (piped != "" && !PS)
       n = split(substr(seg, 2), w, US)
-      for (i = 1; i <= n && !PS && w[i] ~ /^([{!]|if|then|else|elif|do|while|until|for|case|select)$/; i++) {
-        if (w[i] ~ /^(else|elif)$/) print "else"
+      for (i = 1; i <= n && !PS && w[i] ~ /^([{!]|if|then|else|elif|do|while|until|for|case|select|time)$/; i++) {
+        if (w[i] ~ /^(else|elif)$/) note("else")
         if (w[i] == "!") not = 1
         # After ")" the { is the body of a function.
-        if (w[i] == "{") { open((before == "||" || before == ")") ? "]" : "}", 0); before = "" }
+        if (w[i] == "{") { open(fed ? "piped" : (before == "||" || before == ")") ? "]" : "}", 0); before = ""; in_block = 1 }
         else if (w[i] == "case") open("case", 0)
-        else if (w[i] ~ /^(if|while|until|for|select)$/) { open("]", 0); before = "" }
+        else if (w[i] ~ /^(if|while|until|for|select)$/) { open(fed ? "piped" : "]", 0, w[i] != "if"); before = ""; in_block = 1 }
       }
-      if (w[1] == "function" && w[n] == "{" && !PS) open("]", 0)
+      if (w[1] == "function" && w[3] == "{" && !PS) open("]", 0)
+      if (PS) loop_next = (w[1] ~ /^(foreach|for|while|do|foreach-object|%)$/ || w[n] ~ /^(foreach-object|%)$/ || (loop_next && before == "("))
       or_else = (before == "||"); and_then = (before == "&&")
       command(seg, and_then || not)
-      if (not) print "failed" # "! x && y": y runs when x failed
+      if (not) emit("failed") # "! x && y": y runs when x failed
       if (w[1] ~ /^(fi|done|esac|[}])$/ && !PS && groups > 0 && kind[groups] != ")") shut()
       if (w[1] == "function" && !PS) last = ")"
     }
-    function command(seg, unsure,   w, n, i, j, b, line, runs, first) {
+    function command(seg, unsure,   w, n, i, j, k, t, b, line, runs, first) {
       if (piped != "" && seg ~ ("^" US "([^" US "]*/)?(ba|z|da)?sh(" US "-[a-z]+)*$")) run_words(piped) # echo "..." | bash
       n = split(substr(seg, 2), w, US); runs = 0
-      # What can stand before a command: { if then do !, and NAME=value.
-      for (first = 1; first < n && (w[first] ~ /^[A-Za-z_][A-Za-z0-9_]*=/ || w[first] ~ /^([{!]|if|then|else|elif|do|while|until|time|command|builtin)$/); first++);
+      # What can stand before a command: { if then do !, NAME=value, and "function f {".
+      for (first = (w[1] == "function" && w[3] == "{" && n > 3) ? 4 : 1; first < n && (w[first] ~ /^[A-Za-z_][A-Za-z0-9_]*=/ || w[first] ~ /^([{!]|if|then|else|elif|do|while|until|time|command|builtin)$/); first++);
       for (i = 1; i <= n; i++) {
         line = w[i]; j = ""
         if (match(line, /^[$]?[A-Za-z_][A-Za-z0-9_:]*=/)) { j = substr(line, 1, RLENGTH - 1); line = substr(line, RLENGTH + 1) }
         else for (b = 2; b < i; b++) if (w[b] == "in" || w[b] == "=") { j = w[b - 1]; break }
-        if (j != "" && line ~ /^([^:]*:)?(refs\/heads\/)?(main|master)$/) { sub(/^[$]/, "", j); print "main-in" US j }
+        if (j != "" && line ~ /^([^:]*:)?(refs\/heads\/)?(main|master)$/) { sub(/^[$]/, "", j); emit("main-in" US j) }
+      }
+      if (tolower(w[first]) ~ /^(eval|iex|invoke-expression)$/ && first < n) { # its words are one command
+        line = w[first + 1]; for (j = first + 2; j <= n; j++) line = line " " w[j]
+        run_text(line, "eval"); return
       }
       for (i = 1; i <= n; i++) {
         b = base(w[i])
-        if (i == first && b ~ /^(cd|chdir|pushd|sl|set-location)$/ && (sep == "|" || sep == "&" || (piped != "" && !PS))) return # it ends right there
+        if (i == first && b ~ /^(cd|chdir|pushd|sl|set-location)$/ && (sep == "|" || sep == "&" || (piped != "" && !PS && !in_block))) return # it ends right there
         if ((i == first && b ~ /^(cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)$/) || b == "git" || b == "gh") {
-          if (unsure && b != "git" && b != "gh") print "maybe"
-          if (or_else) print "or"
+          if (unsure && b != "git" && b != "gh") emit("maybe")
+          if (or_else) emit("or")
           line = b
-          for (j = i + 1; j <= n; j++) { gsub(/\n/, " ", w[j]); line = line US w[j] }
-          print line
+          if (b == "git") for (j = 1; j < i; j++) if (w[j] ~ /^GIT_DIR=/) line = line US "--git-dir=" substr(w[j], 9)
+          for (j = i + 1; j <= n; j++) { t = w[j]; gsub(/\n/, " ", t); line = line US t }
+          emit(line)
+          if (b == "git") for (j = i + 1; j <= n; j++) { # commands git runs itself
+            if (w[j] ~ /^(-x|--exec)$/ && w[j + 1] ~ /[ ]/) run_text(w[j + 1], ")")
+            else if (w[j] ~ /^(-x.|--exec=)/ && w[j] ~ /[ ]/) run_text(substr(w[j], w[j] ~ /^--/ ? 8 : 3), ")")
+            else if (w[j] ~ /^(foreach|run)$/) { t = ""; for (k = j + 1; k <= n; k++) t = t " " w[k]; run_text(t, ")"); break }
+          }
           return
         }
         if (b ~ /^(bash|sh|zsh|dash|ksh|pwsh|powershell|cmd|eval|iex|invoke-expression|ssh|su|wsl)$/) { runs = (b ~ /^(eval|iex|invoke-expression)$/) ? "eval" : ")"; shell_here = 1 }
@@ -146,10 +169,7 @@ commands() {
           if (has && (c == "<" || c == ">") && word ~ /^[0-9]+$/) { word = ""; has = 0 } # the 2 in 2>
           if (has) {
             if (skip == 2) docs = docs US heredash word
-            else if (PS && !quoted && word ~ /[}]$/ && word !~ /[{]/) { # {cd there}
-              sub(/[}]+$/, "", word); flush(seg US word); seg = ""; if (groups > 0 && kind[groups] == "]") shut()
-            }
-            else if (!skip) { seg = seg US word; if (PS && !quoted && word ~ /[{]$/) { flush(seg); seg = ""; open("]", 0) } }
+            else if (!skip) { seg = seg US word; if (PS && !quoted && word ~ /[{]$/) { flush(seg); seg = ""; open("]", 0, loop_next) } }
             else if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")")
             word = ""; has = 0; skip = 0; quoted = 0
           }
@@ -177,22 +197,25 @@ commands() {
           else if (c == "(") { open(")", last == "||"); last = c }
           else if (c == ")") { if (kind[groups] != "case") close_paren(); last = c }
           else {
-            if (sep != "&&" && last != "&&" && !(sep == "||" && last == sep)) print (sep == "\n" || sep == ";;" ? ";" : sep)
-            if (sep == ";;" && kind[groups] == "case") print "else"
+            if (sep != "&&" && last != "&&" && !(sep == "||" && last == sep)) note(sep == "\n" || sep == ";;" ? ";" : sep)
+            if (sep == ";;" && kind[groups] == "case") note("else")
             if (sep != "\n" || last != ")") last = sep # "f()", new line, "{"
           }
           sep = ""
           if (c == "\n") { if (docs != "") heredocs(docs); docs = ""; shell_here = 0 }
           continue
         }
-        if (PS && index("{}", c) && !has) { # a PowerShell block
+        # A PowerShell block. In "main}else{" the braces end the words, in HEAD@{1} they do not.
+        if (PS && ((c == "}" && word !~ /[{]/) || (c == "{" && (!has || tolower(word) ~ /^(else|try|finally|do|process|begin|end|catch|%|[?])$/)))) {
+          if (has && !skip) seg = seg US word
+          word = ""; has = 0; skip = 0; quoted = 0
           flush(seg); seg = ""; piped = ""; P++
-          if (c == "{") open("]", 0); else if (groups > 0 && kind[groups] == "]") shut()
+          if (c == "{") { open("]", 0, loop_next); loop_next = 0 } else if (groups > 0 && kind[groups] == "]") shut()
           last = ";"; continue
         }
         if (c == "#" && !has) { while (P <= N && substr(S, P, 1) != "\n") P++; continue }
         has = 1
-        if (PS && c == "`") { if (c2 == "\n") { if (word == "") has = 0 } else word = word c2; P += 2; continue }
+        if (PS && c == "`") { if (c2 == "\n") { if (word == "") has = 0 } else word = word c2; P += 2; quoted = 1; continue }
         if (c == "\\" && !PS) {
           if (c2 == "\n") { P += 2; if (word == "") has = 0; continue }
           if (c2 ~ /[A-Za-z0-9._-]/) word = word c c2; else word = word c2 # keeps C:\repo\git.exe whole
@@ -200,7 +223,7 @@ commands() {
         }
         if (c == "@" && (c2 == "\047" || c2 == "\"") && substr(S, P + 2, 1) == "\n") { # a PowerShell here-string
           k = index(substr(S, P + 2), "\n" c2 "@")
-          if (k) { word = word substr(S, P + 3, k - 2); P += k + 4; continue }
+          if (k) { word = word substr(S, P + 3, k - 2); P += k + 4; quoted = 1; continue }
         }
         if (c == "$" && c2 == "\047") { P++; continue }
         if (c == "\047") {
@@ -220,9 +243,9 @@ commands() {
           P++; continue
         }
         if ((c == "$" && c2 == "(") || c == "`") { word = word inner(c); continue }
-        word = word c; P++
+        word = word c; P++; quoted = 0
       }
-      if (has) { if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")"); else if (!skip) { if (PS && !quoted && word !~ /[{]/) sub(/[}]+$/, "", word); seg = seg US word } }
+      if (has) { if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")"); else if (!skip) seg = seg US word }
       flush(seg); shell_here = saved
     }
     function close_paren(   n) { for (n = groups; n > 0 && kind[n] != ")"; n--); if (n > 0) shut_to(n - 1) }
@@ -237,7 +260,7 @@ commands() {
     }
     # closes: this double quote has an end.
     function closes(i) { while (i <= N) { c9 = substr(S, i, 1); if (c9 == (PS ? "`" : "\\")) i++; else if (c9 == "\"") return 1; i++ } return 0 }
-    { US = "\037"; S = unjson($0); P = 1; N = length(S); parse("") }'
+    { US = "\037"; S = unjson($0); P = 1; N = length(S); parse(""); shut_to(0); for (i = 1; i <= lines; i++) print out[i] }'
 }
 
 # In PowerShell a \ is just a letter and ` is the escape; in Bash it's the other way round.
@@ -253,6 +276,8 @@ came_from=("0$dir") # where "cd -" goes, with the same entries as also
 line_start=("0$dir") # where the shell was at the last ; or new line
 also=()      # the other folders it may be in
 if_no_cd=()  # the ones to add if the last cd didn't run
+ended=()     # per open block: the folders its branches ended in
+folders=()   # what popd goes back to
 before=()    # all of that, to go back to at the end of each open subshell
 main_vars=() # variables that hold main
 # Per repo (its top folder): the branches it may be on by now, the ones to add if the last checkout
@@ -296,8 +321,10 @@ switched() {
   if [ "$or" = 1 ]; then merge "${may_be[$1]}${if_worked[$1]:-$was}"; may_be[$1]="$merged"; fi # "a || b": b doesn't run when a worked
 }
 # add_also, add_if_no_cd <entries>: each folder once, or a long line would double them at every cd.
-add_also() { local e; for e in "$@"; do if [ -n "$e" ] && [[ $'\036'"$(printf '%s\036' "$in_new_tree$dir" "${also[@]}")" != *$'\036'"$e"$'\036'* ]]; then also+=("$e"); fi; done; }
-add_if_no_cd() { local e; for e in "$@"; do if [ -n "$e" ] && [[ $'\036'"$(printf '%s\036' "${if_no_cd[@]}")" != *$'\036'"$e"$'\036'* ]]; then if_no_cd+=("$e"); fi; done; }
+# join <words>: puts them in $joined, one after the other. No $(...), because starting processes is slow on Windows.
+join() { local IFS=$'\036'; joined="$*"; }
+add_also() { local e; for e in "$@"; do join "" "$in_new_tree$dir" "${also[@]}" ""; if [ -n "$e" ] && [[ "$joined" != *$'\036'"$e"$'\036'* ]]; then also+=("$e"); fi; done; }
+add_if_no_cd() { local e; for e in "$@"; do join "" "${if_no_cd[@]}" ""; if [ -n "$e" ] && [[ "$joined" != *$'\036'"$e"$'\036'* ]]; then if_no_cd+=("$e"); fi; done; }
 
 # may_be_on_main <folder>: something in the line may have left this repo on main.
 may_be_on_main() {
@@ -344,9 +371,7 @@ check_push() {
   for ref in "${refs[@]}"; do
     [ "$ref" != : ] || block "$why" # every branch both sides have
     if [[ "$ref" =~ \$\{[^}]*(main|master)\} ]]; then block "$why"; fi
-    for var in "${main_vars[@]}"; do
-      if [[ "$ref" =~ \$\{?"$var"([^A-Za-z0-9_]|$) ]]; then block "$why"; fi
-    done
+    if holds_main "$ref"; then block "$why"; fi
     to="${ref##*:}"; to="${to//\\/}"
     # HEAD, @, $(...) and a variable most likely mean the branch we are on.
     case "$to" in
@@ -361,6 +386,9 @@ check_push() {
     if [[ main == $to || master == $to ]]; then block "$why"; fi
   done
 }
+
+# holds_main <word>: it uses a variable that holds main.
+holds_main() { local var; for var in "${main_vars[@]}"; do if [[ "$1" =~ \$\{?"$var"([^A-Za-z0-9_]|$) ]]; then return 0; fi; done; return 1; }
 
 # check_checkout <folder> <words after "checkout" or "switch">: remember the branch it leaves the repo on.
 check_checkout() {
@@ -394,6 +422,7 @@ check_checkout() {
     old="${previous[$top]:-$(git -C "$top" rev-parse --abbrev-ref "@{-1}" 2>/dev/null)}"
     if [ -n "${old// /}" ]; then switched "$top" "$old"; fi
   elif [ "$track" = 1 ]; then switched "$top" "${word#*/}"
+  elif holds_main "$word"; then switched "$top" main
   elif is_main "$word" || [[ "$made_here" == *" $word "* ]] || git -C "$top" show-ref --verify --quiet "refs/heads/$word"; then switched "$top" "$word"
   elif ! git -C "$at" rev-parse --verify --quiet "$word" >/dev/null 2>&1 && ! git -C "$at" ls-files --error-unmatch -- "$word" >/dev/null 2>&1; then
     unknown[$top]=" $word "; if [ "$or" = 1 ]; then unknown[$top]+="${if_worked[$top]:-$(branches "$top")}"; fi # only on GitHub, or nowhere: if the checkout works, it's on that branch
@@ -487,7 +516,11 @@ check_git() {
   while [ $# -gt 0 ]; do
     case "$1" in
       -C) go_to "${2:-.}"; at="$there"; new="$there_new"; shift ;;
-      -c | --git-dir | --work-tree | --namespace | --config-env) shift ;;
+      --git-dir | --git-dir=*)
+        word="${1#--git-dir}"; word="${word#=}"; if [ -z "$word" ]; then word="${2:-.}"; shift; fi
+        word="${word//\\//}"; word="${word%/}"; if [ "${word##*/}" = .git ]; then word="$word/.."; fi
+        go_to "$word"; at="$there"; new="$there_new" ;;
+      -c | --work-tree | --namespace | --config-env) shift ;;
       -*) ;;
       *) break ;;
     esac
@@ -584,7 +617,11 @@ run_cd() {
   done
   if [ "$maybe" = 1 ]; then add_if_no_cd "${was[@]}"; fi
   if [ "$to" = - ] || [[ "$back" == pop* ]]; then
-    in_new_tree="${came_from[0]:0:1}"; dir="${came_from[0]:1}"; also=(); add_also "${came_from[@]:1}"
+    if [ "$to" != - ]; then
+      if [ "${#folders[@]}" = 0 ]; then return 0; fi
+      IFS=$'\036' read -r -a others <<<"${folders[-1]}"; unset 'folders[-1]'
+    else others=("${came_from[@]}"); fi
+    in_new_tree="${others[0]:0:1}"; dir="${others[0]:1}"; also=(); add_also "${others[@]:1}"
   else
     for place in "${also[@]}"; do
       dir="${place:1}"; go_to "${to:-$HOME}"
@@ -595,7 +632,10 @@ run_cd() {
     add_also "${others[@]}"
   fi
   if [ "$or" = 1 ]; then add_also "${was[@]}"; fi # "a || cd there": when a worked it's still here
+  if [[ "$back" == push* ]]; then join "${was[@]}"; folders+=("$joined"); fi
+  others=(); if [ "$maybe$or" != 00 ]; then others=("${came_from[@]}"); fi # it may not have run
   came_from=("${was[@]}")
+  for place in "${others[@]}"; do join "" "${came_from[@]}" ""; if [[ "$joined" != *$'\036'"$place"$'\036'* ]]; then came_from+=("$place"); fi; done
 }
 
 # enter, leave: a ( ), $( ), block or { } starts and ends. Inside it, whatever && joined before it did work.
@@ -603,25 +643,30 @@ run_cd() {
 # leave ")" goes back to the folders from before, "]" may still be in them, and so may "}" unless && follows.
 # "else" stays in the block, but what stood before it didn't run. "=" changes nothing. A branch that was checked out stays checked out.
 enter() {
-  before+=("$(printf '%s\036' "$in_new_tree$dir" "${also[@]}")"$'\035'"$(printf '%s\036' "${if_no_cd[@]}")"$'\035'"$(for top in "${!if_failed[@]}"; do printf '%s\036' "$top" "${if_failed[$top]}"; done)"$'\035'"$(printf '%s\036' "${line_start[@]}")")
+  local all top
+  join "$in_new_tree$dir" "${also[@]}"; all="$joined"
+  join "${if_no_cd[@]}"; all+=$'\035'"$joined"
+  join "${line_start[@]}"; all+=$'\035'"$joined"$'\035'
+  for top in "${!if_failed[@]}"; do all+="$top"$'\036'"${if_failed[$top]}"$'\036'; done
+  before+=("$all"); ended[${#before[@]}]=""
   if_no_cd=(); if_failed=(); line_start=("$in_new_tree$dir" "${also[@]}")
 }
 leave() {
-  local -a parts places pending failed
-  local i
+  local -a parts places pending failed others
+  local i depth="${#before[@]}"
   [ "${#before[@]}" -gt 0 ] || return 0
   IFS=$'\035' read -r -a parts <<<"${before[-1]}"
   IFS=$'\036' read -r -a places <<<"${parts[0]:-}"
   IFS=$'\036' read -r -a pending <<<"${parts[1]:-}"
-  IFS=$'\036' read -r -a failed <<<"${parts[2]:-}"
+  IFS=$'\036' read -r -a failed <<<"${parts[3]:-}"
   case "$1" in
     ")") in_new_tree="${places[0]:0:1}"; dir="${places[0]:1}"; also=(); add_also "${places[@]:1}"; if_no_cd=() ;;
-    "]") unsure; add_also "${places[@]}" ;;
+    "]") unsure; IFS=$'\036' read -r -a others <<<"${ended[$depth]}"; add_also "${places[@]}" "${others[@]}" ;;
     "}") add_if_no_cd "${places[@]}" ;;
-    else) unsure; add_also "${places[@]}"; line_start=("$in_new_tree$dir" "${also[@]}"); return 0 ;;
+    else) unsure; add_also "${places[@]}"; join "$in_new_tree$dir" "${also[@]}"; ended[$depth]+="$joined"$'\036'; line_start=("$in_new_tree$dir" "${also[@]}"); return 0 ;;
   esac
   add_if_no_cd "${pending[@]}"
-  IFS=$'\036' read -r -a line_start <<<"${parts[3]:-}"
+  IFS=$'\036' read -r -a line_start <<<"${parts[2]:-}"
   for ((i = 0; i + 1 < ${#failed[@]}; i += 2)); do if_failed[${failed[i]}]="${if_failed[${failed[i]}]:-}${failed[i + 1]}"; done
   unset 'before[-1]'
 }
@@ -647,6 +692,7 @@ while IFS= read -r line; do
       for top in "${!unknown[@]}"; do if_worked[$top]="${unknown[$top]}"; done
       unknown=(); unsure ;;
     or) or=1; continue ;;
+    long) block "this line takes too long to check. Split it into shorter ones." ;;
     main-in) main_vars+=("${words[1]}") ;;
     maybe) maybe=1; continue ;;
     "(") enter ;;

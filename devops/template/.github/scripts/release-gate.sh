@@ -240,11 +240,13 @@ newest_report() {
             elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
             elif ($flat[0] // "" | startswith($me)) and any($lines[]; squash | contains($result + ":fail")) then "fail"
             elif any($top[]; gsub("[*_`#>\\s]"; "") == ("\($label):pass" | gsub("\\s"; ""))) 
+              and (.body | test("❌|✗|✘|⛔|🚫|withdraw|do not merge"; "i") | not)
               and all($flat[]; (rtrimstr(":") == ($me | rtrimstr(":")) or . == $result + ":pass" or test("^commitchecked:[0-9a-f]*$"))) then empty
             elif any($flat[]; contains($result + ":") or contains($result + "fail") or contains($result + "pass")) then "fail"
             elif any($flat[]; contains($me)) and any($flat[]; test("^(result:?)?fail")) then "fail"
             # Signed by her, about this commit, and not the exact pass: whatever it says, it is not a pass.
-            elif any($flat[]; contains($me)) and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
+            elif (($flat[0] // "" | startswith($me)) or any($flat[]; endswith($me) and (.[:-($me | length)] | test("^[a-z]*:?$")) and (contains("next") | not)))
+              and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
             else empty end]
       | last // "none"'
 }

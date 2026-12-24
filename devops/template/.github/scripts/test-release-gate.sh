@@ -871,7 +871,8 @@ for head in 'NAME\nLABEL: fail' '## **NAME**\nLABEL: fail' '**NAME:**\nLABEL: fa
   'One.\nTwo.\nThree.\n**NAME**\nLABEL: fail' '**NAME**\nLABEL: pass ❌' '**NAME**\nLABEL: not verified' \
   '**NAME**\nSecurity: fail' '**NAME**\nVerdict: fail' '**NAME**\nI withdraw my pass: I got in. Do not merge.' '**NAME**\nNotes first.\nOverall LABEL: FAIL' \
   '## Report\n**NAME**\nI withdraw my pass.' 'Re-check: **NAME**\nVerdict: fail' '**NAME**\nLABEL: pass\nI withdraw this. Do not merge.' \
-  '**NAME** withdrawn after another look\nLABEL: pass' '**NAME** failed on re-check\nLABEL: pass' '**NAME**\nLABEL: pass\nCommit checked: SHA, but it fails now'; do
+  '**NAME** withdrawn after another look\nLABEL: pass' '**NAME** failed on re-check\nLABEL: pass' '**NAME**\nLABEL: pass\nCommit checked: SHA, but it fails now' \
+  '**NAME** ❌\nLABEL: pass' '**NAME**\nLABEL: pass\nCommit checked: `SHA`\nI withdraw this pass.'; do
   for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
     got="$(after_a_pass "${who%|*}" "${who#*|}" "$head\\nCommit checked: SHA\\n\\nLast time:\\nLABEL: pass\\nCommit checked: $other")"
     [ "$got" = fail ] || { ok=0; break 2; }
@@ -891,6 +892,7 @@ t="A comment that isn't her report leaves her pass alone"
 ok=1
 for body in '**Jesse (Developer)**\nFix 1 of 3. NAME failed the last commit: LABEL: fail' '**Jesse (Developer)**\nCode review: found 0. Reviewed SHA. LABEL: fail before.' \
   '**Justin (Release Manager)**\nWaiting on NAME, LABEL: fail' 'Looks good, thanks' 'Did the LABEL post yet?' \
+  'Ready to release.\nNAME and Marie (Design) both passed.\nCommit checked: SHA' 'Code review: 0 found\nNext: NAME, once more\nCommit checked: SHA' \
   '**NAME**\nLoose end filed as #12: the gate fails open on X.' '**NAME**\nLABEL: pass\nCommit checked: `SHA`\n\n- Whole suite: 39 ran, 0 failed' "**NAME**\\nLABEL: fail\\nCommit checked: $other"; do
   got="$(after_a_pass 'Hyma (QA)' 'QA result' "$body")"
   [ "$got" = pass ] || { ok=0; break; }

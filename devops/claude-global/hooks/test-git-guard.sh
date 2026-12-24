@@ -235,6 +235,30 @@ for command in "(cd $work && echo \$((1+1)) && git push)" "cd $work; sleep 1 & g
   "x=\$(( (1+2) * 3 )); cd $work && git push"; do
   expect allow "$command" "$repo"
 done
+# --- From the third code review: every branch of an if, the second time round a loop, and commands git runs itself.
+scenario="Whichever part of the line ran"
+for command in "if ls; then cd $repo; else cd $plain; fi; git push" "case a in a) cd $repo;; b) cd $plain;; esac; git push" "if ls; then cd $repo; elif ls; then cd $plain; fi; git push" \
+  "echo y | { cd $repo && git push; }" "ls | while cd $repo; do git push; done" "function f { cd $repo; }; f; git push" "eval cd $repo && git push" \
+  "git --git-dir=$repo/.git push" "git --git-dir $repo/.git push" "GIT_DIR=$repo/.git git push" 'b=main; git checkout $b && git push' "for i in 1 2; do git push; cd $repo; done" \
+  'for i in 1 2; do git push; git checkout main; done' 'git submodule foreach --recursive \"git push origin main\"' 'git rebase -x \"git push origin main\" HEAD~1' "git rebase --exec='git push origin main' HEAD~1"; do
+  expect block "$command" "$work" "$main_only"
+done
+for command in "cd $work; true || cd $plain; cd -; git push" "pushd $work; pushd $plain; popd; popd; git push" "if false; then time { ls; }; cd $work; fi; git push" "echo y | { cd $work; }; git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "for d in a b; do cd $work; git push; cd ..; done" "pushd $work; pushd $plain; popd; git push" "echo y | { cd $work && git push; }"; do
+  expect allow "$command" "$repo"
+done
+tool=PowerShell
+for command in 'if ($x) { git push origin \"main\"}' 'if ($x) {git checkout \"main\"}; git push' 'if($x){git push origin main}else{ls}' 'if($x){ls}else{git push origin main}' \
+  'if($x){git checkout main}else{ls};git push' 'foreach ($i in 1..2) { git push; git checkout main }'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect block "git commit -m @'\nfix {\n'@ --no-verify" "$work"
+expect block "git commit -m @'\nfix }\n'@ --no-verify" "$work"
+expect block 'git commit -m a`} --no-verify' "$work"
+expect allow "if(\$x){ls}else{cd $work};cd $work;git push" "$repo"
+tool=Bash
 # --- From the second code review: which folder and branch a block, a ||, eval and "cd -" leave it in.
 scenario="A folder change counts only where the shell keeps it"
 for command in "eval \\\"cd $repo && git status\\\" && git push" "false || eval 'cd $repo'; git push"; do
