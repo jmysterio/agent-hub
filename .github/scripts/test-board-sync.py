@@ -221,12 +221,12 @@ def every_story_has_one_card_in_the_right_column(sync):
     run_sync(sync, {"me/app": app_repo()}, board)
     assert len(board.items) == before, "second run added cards"
     assert not board.writes(), f"second run changed {board.writes()}"
-    # Dan's real "Projects tracked" table gives the same repos as project-check.sh's REPOS list.
+    # Dan's real "Projects tracked" table can be read: every row is a project with its repo.
     with open(os.path.join(ROOT, "agents/project-manager.md"), encoding="utf-8") as f:
-        table = sync.parse_projects_table(f.read())
-    with open(os.path.join(HERE, "project-check.sh"), encoding="utf-8") as f:
-        repos = re.findall(r'^\s*"([\w.-]+/[\w.-]+)\|', f.read(), re.M)
-    assert [r for _, r in table] == repos, f"{table} vs {repos}"
+        text = f.read()
+    table = sync.parse_projects_table(text)
+    part = text.split("## Projects tracked", 1)[1].split("\n## ", 1)[0]
+    assert len(table) == len(re.findall(r"^\|", part, re.M)) - 2, table
     assert ("Portfolio Producer", "jmysterio/jmysterio.github.io") in table, table
 
 
@@ -443,6 +443,20 @@ def draft_pr_counts_as_in_progress(sync):
     assert card(board, "My App: Waiting one")[0]["status"] == "Review ready", summary
 
 
+def the_daily_check_gets_my_order_and_my_dates(sync):
+    """daily-check-shares-status.feature: what the daily check asks this script for."""
+    projects = [("Late", "me/late", "a.md"), ("Pie", "me/apple", "b.md"), ("Hub", "me/hub", "c.md")]
+    order = "1. hub-dashboard and me/hub-two aren't on the list, so only PIE counts.\n2. `hub`\nlate\n"
+    assert [p[1] for p in sync.in_my_order(projects, order)] == ["me/apple", "me/hub", "me/late"]
+    # A merge late in the evening counts for that day, not for the next one in UTC.
+    assert sync.eastern_day("2026-12-24T03:00:00Z") == "2026-12-23"
+    assert sync.eastern_day(None) == ""
+    # An old row that says Done carries the row's own date.
+    gh = FakeGitHub({"me/app": app_repo()})
+    stories = {s["story"]: s for s in sync.story_report([("My App", "me/app", "README.md")], gh)[0]["stories"]}
+    assert stories["Shipped one"]["merged_on"] == "2026-12-15", stories["Shipped one"]
+
+
 SCENARIOS = [
     ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),
     ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
@@ -455,6 +469,7 @@ SCENARIOS = [
     ("Missing board or token", missing_board_or_token_changes_nothing),
     ("Epic story reads its epic branch", epic_story_reads_its_epic_branch),
     ("Draft PR counts as In progress", draft_pr_counts_as_in_progress),
+    ("The daily check gets my order and my dates", the_daily_check_gets_my_order_and_my_dates),
 ]
 
 MANUAL = [
