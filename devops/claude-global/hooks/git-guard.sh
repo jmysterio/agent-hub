@@ -33,6 +33,7 @@ ask_json() {
 # $(...) and `...`, comments, redirects and heredocs. "bash -c '...'" is read as commands too.
 # A line "(" or ")" marks where a subshell starts and ends, because a cd in it ends with it.
 # A line ";" marks a place where the next command runs even if the one before it failed (not &&).
+# "maybe" comes before a cd that may never run: after && or ||, or inside an if, a loop, a function or { }.
 # "main-in <name>" says a variable or a for loop holds main.
 commands() {
   printf '%s\n' "$cmd" | LC_ALL=C awk -v PS="$powershell" '
@@ -52,9 +53,19 @@ commands() {
     # base: a command word without its folder or .exe: "C:\Program Files\Git\cmd\git.exe" is git.
     function base(w) { gsub(/.*[\/\\]/, "", w); sub(/^[{(]+/, "", w); sub(/\.[eE][xX][eE]$/, "", w); return tolower(w) }
     # flush: one command is complete. Print it if it is git, gh or cd; look inside "bash -c <text>".
-    function flush(seg,   w, n, i, j, b, line, runs, first) {
+    # depth counts the open if, loop, case and { } around it.
+    function flush(seg,   w, n, i, before) {
       if (seg == "") return
-      last = "word"
+      before = last; last = "word"
+      n = split(substr(seg, 2), w, US)
+      for (i = 1; i <= n && w[i] ~ /^([{!]|if|then|else|elif|do|while|until|for|case|select)$/; i++) if (w[i] !~ /^([{!]|then|else|elif|do)$/) depth++
+      for (i = 1; i <= n; i++) if (w[i] ~ /^[{]/ && w[i] !~ /[}]$/) depth++
+      command(seg, depth > 0 || before == "&&" || before == "||")
+      for (i = 1; i <= n && w[i] ~ /^([{!]|if|then|else|elif|do|while|until)$/; i++) if (w[i] == "!") print ";" # "! x && y": y runs when x failed
+      if (w[1] ~ /^(fi|done|esac)$/ && depth > 0) depth--
+      for (i = 1; i <= n; i++) if (w[i] ~ /[}]$/ && w[i] !~ /[{]/ && depth > 0) depth--
+    }
+    function command(seg, unsure,   w, n, i, j, b, line, runs, first) {
       if (piped != "" && seg ~ ("^" US "([^" US "]*/)?(ba|z|da)?sh(" US "-[a-z]+)*$")) run_words(piped) # echo "..." | bash
       n = split(substr(seg, 2), w, US); runs = 0
       # What can stand before a command: { if then do !, and NAME=value.
@@ -69,6 +80,7 @@ commands() {
         b = base(w[i])
         if (i == first && b ~ /^(cd|chdir|pushd|sl|set-location)$/ && (sep == "|" || sep == "&")) return # it ends right there
         if ((i == first && b ~ /^(cd|chdir|pushd|popd|sl|set-location|push-location|pop-location)$/) || b == "git" || b == "gh") {
+          if (unsure && b != "git" && b != "gh") print "maybe"
           line = b
           for (j = i + 1; j <= n; j++) { gsub(/\n/, " ", w[j]); line = line US w[j] }
           print line
@@ -79,7 +91,7 @@ commands() {
       }
     }
     function run_words(seg,   w, n, i) { piped = ""; n = split(substr(seg, 2), w, US); for (i = 1; i <= n; i++) if (w[i] ~ /[ \t\n]/) run_text(w[i]) }
-    function run_text(t,   s0, p0, n0) { s0 = S; p0 = P; n0 = N; S = t; P = 1; N = length(t); parse(""); S = s0; P = p0; N = n0 }
+    function run_text(t,   s0, p0, n0) { s0 = S; p0 = P; n0 = N; S = t; P = 1; N = length(t); print "("; parse(""); print ")"; S = s0; P = p0; N = n0 }
     # heredocs: the text after a line with <<EOF is data, not commands, unless a shell reads it.
     # With no closing word it was not a heredoc, so it is read as commands.
     function heredocs(list,   d, n, i, rest, body, line, k, found, tabs) {
@@ -187,8 +199,12 @@ if printf '%s' "$input" | tr -d '\n' | grep -Eq '"tool_name"[[:space:]]*:[[:spac
 # cwd from the hook JSON; Windows paths arrive as C:\\Users\\..., so turn \\ into /.
 dir="$(printf '%s' "$input" | tr -d '\n' | sed -n 's/.*"cwd"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | sed 's/\\\\/\//g')"
 dir="${dir:-.}"
-before=() # the folder to go back to, for each open subshell
 came_from="$dir"
+in_new_tree=0 # 1 when $dir stands for a worktree this line adds: its folder isn't there yet
+# After "x && cd there; ..." it's in either folder. Each entry: $in_new_tree and the folder.
+also=()      # the other folders it may be in
+if_no_cd=()  # the ones to add if the last cd didn't run
+before=()    # all of that, to go back to at the end of each open subshell
 main_vars=() # variables that hold main
 # Per repo (its top folder): the branches it may be on by now, the ones to add if the last checkout
 # failed, and the branch before that checkout. Nothing here yet: it's on the branch git says.
@@ -196,7 +212,6 @@ declare -A may_be=() if_failed=() previous=()
 made_here=" " # branches this line makes
 # The branches of the worktrees this line adds: their folders aren't there yet, so git can't say.
 new_trees=""
-in_new_tree=0
 
 # go_to <folder>: puts that folder, seen from the current one, in $there. When it isn't there, $there is
 # the current one, and $there_new says it's most likely a worktree this line adds.
@@ -224,9 +239,15 @@ switched() {
   local was; was="$(branches "$1")"
   if_failed[$1]="${if_failed[$1]:-}$was"; previous[$1]="$was"; may_be[$1]=" $2 "
 }
-# A ; or a new line: whatever was checked out before it may have failed.
+# may_be_on_main <folder>: something in the line may have left this repo on main.
+may_be_on_main() {
+  local top; top="$(top_of "$1")"
+  if [ -n "$top" ]; then may_be[$top]="$(branches "$top") main "; fi
+}
+# A ; or a new line: whatever was checked out before it may have failed, and a cd may not have run.
 unsure() {
   local top
+  also+=("${if_no_cd[@]}"); if_no_cd=()
   for top in "${!if_failed[@]}"; do may_be[$top]+="${if_failed[$top]}"; done
   if_failed=()
 }
@@ -293,10 +314,13 @@ check_checkout() {
     case "$word" in
       --) if [ $# -gt 0 ]; then files=1; fi; break ;;
       -) names+=("@{-1}") ;;
-      -b | -B | -c | -C | --orphan | --create | --force-create) next=1 ;;
-      -[bBcC]*) made="${word:2}" ;;
-      -t | --track | --track=*) track=1 ;;
-      -*) ;;
+      --orphan=* | --create=* | --force-create=*) made="${word#*=}" ;;
+      --or* | --cr* | --force-c*) next=1 ;;
+      --track | --track=*) track=1 ;;
+      --*) ;;
+      -*) # Short flags can share a dash: -qB main, -qBmain.
+        case "$word" in *t*) track=1 ;; esac
+        if [[ "$word" =~ ^-[^bBcC]*[bBcC](.*)$ ]]; then made="${BASH_REMATCH[1]}"; [ -n "$made" ] || next=1; fi ;;
       *) names+=("$word") ;;
     esac
   done
@@ -309,6 +333,41 @@ check_checkout() {
     if [ -n "${old// /}" ]; then switched "$top" "$old"; fi
   elif [ "$track" = 1 ]; then switched "$top" "${word#*/}"
   elif is_main "$word" || [[ "$made_here" == *" $word "* ]] || git -C "$top" show-ref --verify --quiet "refs/heads/$word"; then switched "$top" "$word"; fi
+}
+
+# check_other <folder> <git command> <its words>: the other commands that can change the branch.
+check_other() {
+  local at="$1" sub="$2" word next="" moves=0
+  local -a names=()
+  shift 2
+  for word in "$@"; do
+    if [ -n "$next" ]; then next=""; continue; fi
+    case "$sub:$word" in
+      branch:-[mM] | branch:--move) moves=1 ;;
+      branch:-u | branch:--set-upstream-to | rebase:--onto | rebase:-[xsXC] | rebase:--exec | rebase:--strategy | rebase:--strategy-option) next=1 ;;
+      *:-*) ;;
+      *) names+=("$word") ;;
+    esac
+  done
+  local n="${#names[@]}" top
+  top="$(top_of "$at")"
+  if [ "$n" = 0 ] || [ -z "$top" ]; then return 0; fi
+  word="${names[-1]}"
+  case "$sub" in
+    branch)
+      # A rename of the branch it's on, or a new branch, which stays where it is.
+      if [ "$moves" = 1 ] && [ "$n" = 1 ]; then
+        next="${previous[$top]:-}"; switched "$top" "$word"; previous[$top]="$next" # "checkout -" doesn't count a rename
+      elif [ "$moves" = 1 ] && is_main "$word"; then may_be_on_main "$at"
+      elif [ "$moves" = 0 ]; then made_here+=" ${names[0]} "; fi ;;
+    rebase) if [ "$n" -gt 1 ] && is_main "$word"; then switched "$top" "$word"; fi ;; # rebase <onto> <branch> checks it out
+    # These name main and stay where they are.
+    push | commit | checkout | switch | worktree | fetch | pull | merge | reset | restore | revert | cherry | cherry-pick | log | diff | show | status | add | rm | mv | tag | config | remote | \
+      rev-parse | rev-list | merge-base | ls-remote | ls-tree | ls-files | cat-file | archive | blame | grep | shortlog | describe | name-rev | reflog | clone | bundle | \
+      for-each-ref | show-ref | show-branch | range-diff | format-patch | diff-tree | diff-index | update-index | branch*) ;;
+    # Anything else that names main (symbolic-ref, stash branch, an alias) may switch to it.
+    *) for word in "${names[@]}"; do if is_main "${word#refs/heads/}"; then may_be_on_main "$at"; fi; done ;;
+  esac
 }
 
 # check_worktree <words after "worktree add">: remember the new worktree's branch.
@@ -374,6 +433,7 @@ check_git() {
       *) plain+="$word " ;;
     esac
   done
+  if [ "$new" = 0 ]; then check_other "$at" "$sub" "$@"; fi
   case "$sub" in
     push) check_push "$at" "$new" "$@" ;;
     checkout | switch)
@@ -405,7 +465,8 @@ check_gh() {
     esac
     case "$word" in
       -X | --method) next=method ;;
-      -X*) method="${word#-X}"; method="${method#=}" ;;
+      -X* | -i*X*) # -i can share the dash: -iX PUT
+        method="${word#*X}"; method="${method#=}"; [ -n "$method" ] || next=method ;;
       --method=*) method="${word#--method=}" ;;
       -R | --repo | -H | --header | -q | --jq | -t | --template | --hostname | --cache | -p | --preview) next=skip ;;
       -f | -F | --field | --raw-field | --input) next=field ;;
@@ -417,7 +478,7 @@ check_gh() {
   local merging="merging a PR. Release PRs into main are merged by the user on GitHub, not by Claude."
   if [ "${plain[0]:-} ${plain[1]:-}" = "pr merge" ]; then ask="$merging"; fi
   [ "${plain[0]:-}" = api ] || return 0
-  word="${plain[1]:-}"; word="${word%%\?*}"
+  word="${plain[1]:-}"; word="${word%%\?*}"; word="${word%/}"
   if [ "$word" = graphql ]; then
     if [[ "$text" =~ (mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest|mergeBranch) ]]; then ask="$merging"; fi
     return 0
@@ -428,33 +489,69 @@ check_gh() {
   if [[ "$word" =~ pulls/[^/]+/(merge|ccr/auto_merge)$ || "$word" =~ repos/[^/]+/[^/]+/merges$ || "$word" =~ git/refs/heads/(main|master)$ ]]; then ask="$merging"; fi
 }
 
+# run_git <words after "git">: checked in every folder it may be in.
+run_git() {
+  local place was="$dir" was_new="$in_new_tree" done_in
+  check_git "$@"
+  done_in=" $(top_of "$dir")$in_new_tree "
+  for place in "${also[@]}"; do
+    dir="${place:1}"; in_new_tree="${place:0:1}"
+    # The same repo gives the same answer, unless -C starts from the folder.
+    if [ "${1:-}" != -C ] && [[ "$done_in" == *" $(top_of "$dir")$in_new_tree "* ]]; then continue; fi
+    done_in+=" $(top_of "$dir")$in_new_tree "
+    check_git "$@"
+  done
+  dir="$was"; in_new_tree="$was_new"
+}
+
+# run_cd <1 if it may not run> <cd, pushd, popd...> <its words>
+run_cd() {
+  local maybe="$1" word to="" last="$dir" place back="$2"
+  local -a others=()
+  shift 2
+  for word in "$@"; do
+    case "$word" in -) to=-; break ;; -Path:* | -LiteralPath:*) to="${word#*:}"; break ;; -*) ;; *) to="$word"; break ;; esac
+  done
+  if [ "$maybe" = 1 ]; then if_no_cd+=("$in_new_tree$dir" "${also[@]}"); fi
+  if [ "$to" = - ] || [[ "$back" == pop* ]]; then dir="$came_from"; in_new_tree=0
+  else
+    for place in "${also[@]}"; do
+      dir="${place:1}"; go_to "${to:-$HOME}"
+      others+=("$there_new$there")
+    done
+    dir="$last"; go_to "${to:-$HOME}"; dir="$there"; in_new_tree="$there_new"
+    also=()
+    for place in "${others[@]}"; do if [ "$place" != "$in_new_tree$dir" ]; then also+=("$place"); fi; done
+  fi
+  came_from="$last"
+}
+
 ask=""
 if ! found="$(commands)"; then ask="it couldn't read this command, so check it yourself."; fi
+maybe=0
 while IFS= read -r line; do
   # Split on \037 by hand: read would drop empty words.
   words=()
   while [[ "$line" == *$'\037'* ]]; do words+=("${line%%$'\037'*}"); line="${line#*$'\037'}"; done
   words+=("$line")
   case "${words[0]}" in
-    git) check_git "${words[@]:1}" ;;
+    git) run_git "${words[@]:1}" ;;
     gh) check_gh "${words[@]:1}" ;;
     "") ;;
     ";") unsure ;;
     main-in) main_vars+=("${words[1]}") ;;
-    "(") before+=("$in_new_tree$dir") ;;
-    ")") # Only the folder goes back. A branch that was checked out stays checked out.
+    maybe) maybe=1; continue ;;
+    "(") before+=("$(printf '%s\036' "$in_new_tree$dir" "${also[@]}"; printf '\035'; printf '%s\036' "${if_no_cd[@]}")") ;;
+    ")") # Only the folders go back. A branch that was checked out stays checked out.
       if [ "${#before[@]}" -gt 0 ]; then
-        dir="${before[-1]:1}"; in_new_tree="${before[-1]:0:1}"; unset 'before[-1]'
+        IFS=$'\036' read -r -d '' -a also <<<"${before[-1]%%$'\035'*}"
+        IFS=$'\036' read -r -d '' -a if_no_cd <<<"${before[-1]#*$'\035'}"
+        unset 'also[-1]' 'if_no_cd[-1]' 'before[-1]' # the last one is only the new line at the end
+        in_new_tree="${also[0]:0:1}"; dir="${also[0]:1}"; also=("${also[@]:1}")
       fi ;;
-    *)
-      last="$dir"; to=""
-      for word in "${words[@]:1}"; do
-        case "$word" in -) to=-; break ;; -Path:* | -LiteralPath:*) to="${word#*:}"; break ;; -*) ;; *) to="$word"; break ;; esac
-      done
-      if [ "$to" = - ] || [[ "${words[0]}" == pop* ]]; then dir="$came_from"; in_new_tree=0
-      else go_to "${to:-$HOME}"; dir="$there"; in_new_tree="$there_new"; fi
-      came_from="$last" ;;
+    *) run_cd "$maybe" "${words[@]}" ;;
   esac
+  maybe=0
 done <<<"$found"
 
 # A block anywhere in the line wins, so asking comes last.

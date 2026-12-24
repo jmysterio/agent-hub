@@ -140,7 +140,7 @@ git -C "$repo" branch feature/x
 mkdir "$repo/sub" "$work/sub"
 scenario="A checkout that can fail doesn't count until && says it worked"
 for command in 'git checkout -b feature/x; git push -u origin HEAD' 'git checkout feature/x; git push' 'git checkout feature/x\ngit push' \
-  'git checkout feature/x || git push' 'git checkout feature/x | cat; git push' 'echo $(git checkout feature/x) && git push' 'git checkout feature/x && git status; git push'; do
+  'git checkout feature/x || git push' 'git checkout feature/x | cat; git push' 'echo $(git checkout feature/x) && git push' 'git checkout feature/x && git status; git push' '! git checkout feature/x && git push'; do
   expect block "$command" "$repo" "$main_only"
 done
 for command in 'git checkout feature/x && git push' 'git checkout -b feature/y && git add . && git commit -m \"x\" && git push -u origin HEAD' \
@@ -157,7 +157,7 @@ expect allow "git -C $repo checkout main && git push" "$work"
 scenario="Every way back to main counts"
 back="$(mktemp -d)"; git clone -q "$repo" "$back/r" 2>/dev/null; git -C "$back/r" checkout -q -b feature/x; touch "$back/r/DEVOPS.md"
 for command in 'git checkout - && git push' 'git switch - && git push' 'git checkout @{-1} && git push' 'git checkout main -- && git push' \
-  'git checkout -t origin/main && git push' 'git checkout -Bmain && git push'; do
+  'git checkout -t origin/main && git push' 'git checkout -Bmain && git push' 'git branch -M feature/r && git checkout - && git push'; do
   expect block "$command" "$back/r" "$main_only"
 done
 expect block 'git checkout -b feature/z && git checkout main && git checkout feature/z && git checkout - && git push' "$back/r" "$main_only"
@@ -190,5 +190,36 @@ done
 scenario="Merging through the GitHub API asks me first"
 expect ask 'gh api --cache 1h -X PUT repos/me/app/pulls/5/merge' "$plain"
 expect ask 'gh api -p corsair -X PUT repos/me/app/pulls/5/merge' "$plain"
+
+# --- From Vera's review: other commands that leave the repo on main, and a cd that never ran.
+scenario="Every command that leaves the repo on main counts"
+for command in 'git branch -M main && git push -u origin HEAD' 'git branch -m main && git push origin HEAD' 'git branch --move feature/x main && git push' \
+  'git rebase feature/x main && git push' 'git rebase --onto feature/x HEAD~1 main; git push' 'git checkout -qB main HEAD && git push origin HEAD' \
+  'git checkout -fB main HEAD && git push' 'git switch -qC main HEAD && git push origin HEAD' 'git switch --force-create=main HEAD && git push origin HEAD' \
+  'git switch --create=main origin/main && git push' 'git symbolic-ref HEAD refs/heads/main && git push' 'git stash branch main && git push' 'git checkout -qt origin/main && git push'; do
+  expect block "$command" "$work" "$main_only"
+done
+for command in 'git switch -qc feature/z && git push -u origin HEAD' 'git checkout -qb feature/z && git push -u origin HEAD' \
+  'git branch feature/z && git checkout feature/z && git push -u origin HEAD' 'git branch -m feature/z && git push -u origin HEAD'; do
+  expect allow "$command" "$repo"
+done
+for command in 'git rebase main && git push' 'git rebase -i origin/main && git push' 'git fetch origin main:main; git merge main; git push' 'git diff main; git log main..HEAD; git push' \
+  'git reset main; git push' 'git branch -f main origin/main; git push'; do
+  expect allow "$command" "$work"
+done
+scenario="A cd that may not have run"
+for command in "[ -d /nonexistent ] && cd $plain; git push origin main" "if false; then cd $plain; fi; git push origin main" "false && cd $plain; git push" \
+  "f() { cd $plain; }; git push origin main" "case x in y) cd $plain ;; esac; git push origin main" "bash -c 'cd $plain'; git push origin main" \
+  "true || cd $plain; git push" "false && cd $plain && (git status); git push" "[ -d x ] && cd $plain\ngit status\ngit push" "false && cd $plain; cd sub; git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "cd $plain; git push origin main" "cd $plain\ngit push" "false && cd /; cd $plain; git push origin main" "if true; then echo x; fi; cd $plain; git push" "[ -d x ] && cd $plain && git push"; do
+  expect allow "$command" "$repo"
+done
+tool=PowerShell; expect block "if (Test-Path x) { Set-Location $plain }; git push origin main" "$repo" "$main_only"; tool=Bash
+scenario="Merging through the GitHub API asks me first"
+expect ask 'gh api -iX PUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -iXPUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -X PUT repos/me/app/pulls/5/merge/' "$plain"
 
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1
