@@ -100,14 +100,17 @@ jobs:
         run: |
           # The gate takes 40 minutes at most (its own time limit), so 90 looks 30 seconds apart cover it.
           for _ in $(seq 90); do
-            now=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.head.sha)"')
-            if [ "$now" != "open $SHA" ]; then
+            now=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.draft) \(.head.sha)"')
+            if [ "$now" = "open true $SHA" ]; then echo "It's a draft. Marking it ready starts the gate."; exit 0; fi
+            if [ "$now" != "open false $SHA" ]; then
               echo "$SHA isn't the newest commit of an open pull request any more. Nothing to do."; exit 0
             fi
             run=$(gh api "repos/$REPO/actions/workflows/release-gate.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" \
               --jq '.workflow_runs[0] // empty | "\(.id) \(.status) \(.conclusion)"')
             if [ -z "$run" ]; then echo "No release gate run on $SHA. Nothing to start again."; exit 0; fi
-            read -r id status _ <<<"$run"
+            read -r id status conclusion <<<"$run"
+            # Skipped while it was a draft: it would skip again, and could cancel the look that marking it ready starts.
+            if [ "$conclusion" = skipped ]; then echo "The newest run was skipped. Marking it ready starts its own look."; exit 0; fi
             if [ "$status" = completed ]; then
               comment=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
                 --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- release-gate -->"))) | .body | @base64' |

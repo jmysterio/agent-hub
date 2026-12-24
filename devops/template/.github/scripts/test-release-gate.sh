@@ -1224,14 +1224,69 @@ run_gate
 if ! grep -q '^- Closes #12$' "$GH_LOG" && grep -q '^- Closes #123$' "$GH_LOG" && grep -q '^### Add x (\[#7\]' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# What changed on the pull request while the gate was looking: it's read once more right before the merge.
+# later_pr <jq edit>: the second read of the pull request says something else than the first.
+later_pr() { local f="$FIXTURES/repos_me_app_pulls_7"; cp "$f.json" "$f.1.json"; jq "$1" "$f.1.json" >"$f.json"; }
+t="A change while the gate was looking stops the merge"
+ok=1
+late() { # late <case> <jq edit> <what the comment says>
+  live_case "$1"; pr_fixture feature/x release/2026-01-01; later_pr "$2"
+  echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+  if pull_merged || ! grep -qF -- "$3" "$GH_LOG"; then ok=0; fail "$t" "$1: $(tr '\n' ' ' <"$GH_LOG")"; fi
+}
+late late-label '.labels = [{"name": "needs-approval"}]' '- Needs approval: labeled `needs-approval`'
+late late-draft '.draft = true' 'This pull request is a draft'
+late late-base '.base.ref = "main"' '- Base: this pull request now goes into `main`'
+late late-push '.head.sha = "def456"' 'Someone pushed after the checks passed on commit abc123'
+# The same push seen while GitHub was still working out whether it merges cleanly.
+live_case late-label-alert; pr_fixture feature/x release/2026-01-01; ready_issues; later_pr '.labels = [{"name": "needs-approval"}]'; run_gate
+if ! alert_posted || ! grep -q 'It waits only for your approval' "$GH_LOG"; then ok=0; fail "$t" "late-label-alert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case late-mergeable; mergeable=null pr_fixture feature/x release/2026-01-01; later_pr '.mergeable = true | .head.sha = "def456"'; run_gate
+if pull_merged || ! grep -q 'Someone pushed after the checks passed on commit abc123' "$GH_LOG"; then ok=0; fail "$t" "late-mergeable: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case late-base-reload; mergeable=null pr_fixture feature/x release/2026-01-01; later_pr '.mergeable = true | .base.ref = "main"'
+echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+if pull_merged || ! grep -q '^- Base: this pull request now goes into `main`' "$GH_LOG"; then ok=0; fail "$t" "late-base-reload: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case late-closed; pr_fixture feature/x release/2026-01-01; later_pr '.state = "closed"'; run_gate
+if pull_merged || grep -q 'body=Release gate: not merged' "$GH_LOG"; then ok=0; fail "$t" "late-closed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# I took needs-approval off, and then GitHub refused: the issue that's open still asks for my approval.
+t="An alert that's already open says it when GitHub refuses the merge"
+live_case refused-again; pr_fixture feature/x release/2026-01-01
+ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)", "body": "It waits only for your approval"}]'
+run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
+first=0; if ! alert_posted && [ "$(grep -c '^PATCH repos/me/app/issues/30$' "$GH_LOG")" = 1 ] && [ "$(grep -c '^POST repos/me/app/issues/30/comments$' "$GH_LOG")" = 1 ]; then first=1; fi
+live_case refused-said; pr_fixture feature/x release/2026-01-01
+ready_issues "[{\"number\": 30, \"title\": \"Ready to merge: Add x (#7)\", \"body\": \"GitHub wouldn't let the gate merge it, so merge it yourself.\"}]"
+run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
+if (( first )) && ! grep -q 'issues/30' "$GH_LOG"; then pass "$t"; else fail "$t" "first look right: $first. $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# Taking a label off starts a new look and cancels the one that's going, maybe right after it merged.
+t="A look cut off after its merge is finished by the next one"
+cut_off() { # cut_off <case> <who merged it> <the gate's last comment>
+  live_case "$1"; pr_fixture feature/x release/2026-01-01 closed; no_reverts; ready_issues
+  jq --arg by "$2" '.merged_at = "2026-01-01T12:00:00Z" | .merged_by = {"login": $by}' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/m" && mv "$FIXTURES/m" "$FIXTURES/repos_me_app_pulls_7.json"
+  comments_fixture "{\"id\": 3, \"user\": {\"login\": \"github-actions[bot]\"}, \"body\": \"$3\\n\\n<!-- release-gate -->\"}"
+  run_gate
+}
+ok=1
+cut_off cut-off 'github-actions[bot]' 'Release gate: not merged. Checked commit abc123.'
+if ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG" || ! grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG"; then ok=0; fail "$t" "cut off: $(tr '\n' ' ' <"$GH_LOG")"; fi
+cut_off cut-off-done 'github-actions[bot]' 'Release gate: merged with a merge commit. Every gate check passed on commit abc123.'
+if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "already finished: $(tr '\n' ' ' <"$GH_LOG")"; fi
+cut_off cut-off-mine me 'Release gate: not merged. Checked commit abc123.'
+if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "merged by me: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
 # The real git and the real lessons-board.py, on a small repo in a folder instead of GitHub.
 t="The lessons board lands with the release"
 lessons_repo() {
   export GATE_GIT_URL="file://$work/$1/origin.git"
-  local d="$work/$1/seed"
+  local d="$work/$1/seed" # a scripts/re.py of a feature's own must never run with the gate's rights
   mkdir -p "$d/scripts" "$d/agents" "$d/docs"
   cp "$here/../../../../scripts/lessons-board.py" "$d/scripts/"
   printf '# QA\nName: Hyma\n\n## Lessons\n\n### 2026-01-01: Missed one\n' >"$d/agents/qa.md"
+  printf 'open("%s/ran", "w")\nraise SystemExit(1)\n' "$work/$1" >"$d/scripts/re.py"
   git -C "$d" init -q -b main
   git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm seed
   git -C "$d" branch release/2026-01-01
@@ -1246,6 +1301,7 @@ else
   if ! git -C "$o" show release/2026-01-01:docs/lessons-board.md 2>/dev/null | grep -q '^| Hyma | QA | 1 |'; then ok=0; fail "$t" "no board on the release branch: $(tail -3 "$work/lessons-board/out.txt")"; fi
   if [ "$(git -C "$o" rev-parse main)" != "$main_before" ]; then ok=0; fail "$t" "something was pushed to main"; fi
   if ! grep -q '^- Updated `docs/lessons-board.md` on `release/2026-01-01`.$' "$GH_LOG"; then ok=0; fail "$t" "the comment doesn't say so"; fi
+  if [ -e "$work/lessons-board/ran" ]; then ok=0; fail "$t" "it ran another file from the scripts folder"; fi
   # No lesson file changed: nothing is pushed.
   live_case lessons-none; pr_fixture feature/x release/2026-01-01; no_reverts; lessons_repo lessons-none; run_gate
   if [ "$(git -C "$work/lessons-none/origin.git" rev-list --count release/2026-01-01)" != 1 ]; then ok=0; fail "$t" "pushed with no lesson changed"; fi

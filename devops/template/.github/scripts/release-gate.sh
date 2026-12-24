@@ -68,13 +68,17 @@ seconds_until_first_look() {
   if (( left > 0 )); then echo "$left"; else echo 0; fi
 }
 
+# gate_comment: the gate's own comment on the PR, as JSON, or null.
+gate_comment() {
+  get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -c --arg m "$MARKER" --arg bot "${GATE_BOT_LOGIN:-github-actions[bot]}" \
+      '[.[] | select(.user.login == $bot and (.body | contains($m)))] | last'
+}
+
 # One gate comment per PR: edit the gate's earlier comment if there is one.
 post_comment() {
-  local body="$1"$'\n\n'"$MARKER" bot id
-  bot="${GATE_BOT_LOGIN:-github-actions[bot]}"
-  id="$(get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg m "$MARKER" --arg bot "$bot" \
-      '[.[] | select(.user.login == $bot and (.body | contains($m)))] | last | .id // empty')"
+  local body="$1"$'\n\n'"$MARKER" id
+  id="$(gate_comment | jq -r '.id // empty')"
   if [ -n "$id" ]; then
     gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" >/dev/null
   else
@@ -602,13 +606,33 @@ check_merge_order() {
   done
 }
 
+# cut_off_after_merge: the gate merged this one, but a newer look cancelled it before it could say so
+# (taking a label off starts one). What follows a merge is still to do.
+cut_off_after_merge() {
+  local said
+  [ "$(pr_field '.merged_by.login // ""')" = "${GATE_BOT_LOGIN:-github-actions[bot]}" ] || return 1
+  [[ "$(pr_field .base.ref)" == release/* && "$(pr_field .head.ref)" == feature/* ]] || return 1
+  said="$(gate_comment)" || return 1
+  [[ "$(jq -r '.body // ""' <<<"$said")" != "Release gate: merged"* ]]
+}
+
 # merge_pr: merge with a merge commit, only if the PR's head is still the commit
 # every check ran on. GitHub refuses the merge if anyone pushed since.
 merge_pr() {
-  local sha out try merged=0
-  sha="$(pr_field .head.sha)"
+  local sha="$checked_sha" base="$checked_base" out try merged=0
   # GitHub also refuses when the release branch moved a moment ago: look again, then try again.
   for try in 1 2 3; do
+    # The checks can take minutes: read the pull request once more, and merge only what was checked.
+    load_pr
+    if [ "$(pr_field .state)" != open ]; then log "PR $PR was closed meanwhile. Nothing to do."; return 0; fi
+    if [ "$(pr_field .head.sha)" != "$sha" ]; then out="Head branch was modified"; break; fi
+    if stop_at_draft; then return 0; fi
+    if [ "$(pr_field .base.ref)" != "$base" ]; then
+      problems+=("Base: this pull request now goes into \`$(pr_field .base.ref)\`, but the checks looked at \`$base\`. Re-run the gate.")
+    fi
+    if has_label needs-approval; then
+      problems+=("Needs approval: labeled \`needs-approval\` while the gate was looking, so it waits for you. Take the label off and the gate looks again, or merge it yourself.")
+    fi
     check_behind
     if (( ${#problems[@]} )); then post_not_merged; return 0; fi
     if out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then merged=1; break; fi
@@ -627,12 +651,17 @@ merge_pr() {
     ready_alert "GitHub wouldn't let the gate merge it, so merge it yourself."
     return 0
   fi
+  finish_merge
+}
+
+# finish_merge: what follows a merge the gate made: the notes, the checks it starts, and the comment.
+finish_merge() {
+  local notes="" n
   after_notes=()
   if declare -F after_merge >/dev/null; then after_merge; fi
-  local notes="" n
   for n in "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
   close_ready_alert
-  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha.${notes:+$'\n'$notes}"
+  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $(pr_field .head.sha).${notes:+$'\n'$notes}"
   log "Merged."
 }
 
@@ -757,8 +786,8 @@ update_lessons_board() {
     dir="$(mktemp -d)"
     "${as_gate[@]}" clone -q --depth 1 --branch "$base" "${GATE_GIT_URL:-https://github.com/$REPO.git}" "$dir" || break
     if [ ! -f "$dir/scripts/lessons-board.py" ]; then return 0; fi
-    # It runs without the gate's tokens: it only needs the files.
-    (cd "$dir" && env -u GH_TOKEN -u GATE_ALERTS_TOKEN python3 scripts/lessons-board.py) >&2 || break
+    # It only needs the files: no tokens, and -I so no other file in scripts/ can stand in for a Python module.
+    (cd "$dir" && env -u GH_TOKEN -u GATE_ALERTS_TOKEN python3 -I scripts/lessons-board.py) >&2 || break
     if [ -z "$(git -C "$dir" status --porcelain -- docs/lessons-board.md)" ]; then return 0; fi
     git -C "$dir" add docs/lessons-board.md || break
     "${as_gate[@]}" -C "$dir" commit -qm "Lessons board: refreshed after #$PR" || break
@@ -842,15 +871,24 @@ start_workflow() {
 ready_title() { printf 'Ready to merge: %s (#%s)' "$(pr_field .title)" "$PR"; }
 open_ready_issues() {
   gh api "repos/$REPO/issues?state=open&labels=ready-to-merge&per_page=100" 2>/dev/null |
-    jq -r --arg t "$(ready_title)" '.[] | select(.title == $t) | .number' 2>/dev/null
+    jq -r --arg t "$(ready_title)" --arg said "${1:-}" \
+      '.[] | select(.title == $t and ($said == "" or (.body // "" | contains($said) | not))) | .number' 2>/dev/null
 }
 ready_alert() {
-  local found
+  local found body n
   if ! found="$(open_ready_issues)"; then log "Couldn't read the open ready-to-merge issues, so no alert."; return 0; fi
-  [ -z "$found" ] || return 0
-  gh api -X POST "repos/$REPO/issues" -f title="$(ready_title)" -f 'labels[]=ready-to-merge' \
-    -f body="**Release gate**"$'\n\n'"$(pr_field .html_url) passed every gate check on commit $(pr_field .head.sha). $1 Merging it soon keeps new pushes from running its checks again. This issue is closed when it merges." >/dev/null ||
-    log "Couldn't open the ready-to-merge alert."
+  body="**Release gate**"$'\n\n'"$(pr_field .html_url) passed every gate check on commit $(pr_field .head.sha). $1 Merging it soon keeps new pushes from running its checks again. This issue is closed when it merges."
+  if [ -z "$found" ]; then
+    gh api -X POST "repos/$REPO/issues" -f title="$(ready_title)" -f 'labels[]=ready-to-merge' -f body="$body" >/dev/null ||
+      log "Couldn't open the ready-to-merge alert."
+    return 0
+  fi
+  # One is open already. If it asks me for something else, it says the new thing, in a comment too: an edit alone doesn't notify me.
+  while IFS= read -r n; do
+    gh api -X PATCH "repos/$REPO/issues/$n" -f body="$body" >/dev/null &&
+      gh api -X POST "repos/$REPO/issues/$n/comments" -f body="**Release gate**"$'\n\n'"$1" >/dev/null ||
+      log "Couldn't update the ready-to-merge alert #$n."
+  done < <(open_ready_issues "$1")
 }
 close_ready_alert() {
   local n
@@ -884,6 +922,7 @@ post_not_merged() {
   for p in "${problems[@]}"; do list+="- $p"$'\n'; done
   post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
   log "Not merged: ${#problems[@]} problem(s)."
+  if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
 }
 
 report() {
@@ -893,7 +932,6 @@ report() {
   total="${#ALL_CHECKS[@]}"
   if (( ${#problems[@]} > 0 )); then
     post_not_merged
-    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
     return 0
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
@@ -914,7 +952,10 @@ main() {
 
   load_pr
   # I merged or closed it myself: its ready-to-merge issue has done its job.
-  if [ "$(pr_field .state)" = closed ]; then close_ready_alert; log "PR $PR is closed. Nothing else to do."; return 0; fi
+  if [ "$(pr_field .state)" = closed ]; then
+    if cut_off_after_merge; then load_changed_files || true; finish_merge; return 0; fi
+    close_ready_alert; log "PR $PR is closed. Nothing else to do."; return 0
+  fi
   if ! eligible; then log "PR $PR isn't an open feature PR into a release branch. Nothing to do."; return 0; fi
   if stop_at_draft; then return 0; fi
 
@@ -928,6 +969,8 @@ main() {
     if stop_at_draft; then return 0; fi
   fi
 
+  # Every check below looks at this commit and base, so only these may merge.
+  checked_sha="$(pr_field .head.sha)"; checked_base="$(pr_field .base.ref)"
   # Without the file list, the visual and sensitive checks see nothing, so nothing merges.
   if ! load_changed_files; then
     problems+=("Changed files: the gate couldn't read every file this pull request changes, so it can't tell whether one is visual or sensitive. Re-run the gate, or merge it yourself.")

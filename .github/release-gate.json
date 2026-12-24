@@ -17,7 +17,8 @@
     "devops/template/.github/*",
     "devops/template/.githooks/*",
     "devops/template/scripts/deploy*",
-    "devops/claude-global/hooks/*"
+    "devops/claude-global/hooks/*",
+    "scripts/lessons-board.py"
   ],
   "dispatch_workflows": [],
   "conflict_workflow": "merge-conflict.yml",
