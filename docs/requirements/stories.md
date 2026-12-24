@@ -66,3 +66,8 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | No merge without Vera's pass | Security agent | docs/requirements/features/security-gate.feature | Ready to build | 2026-12-23 |
 | The launch check | Security agent | docs/requirements/features/security-launch-check.feature | Ready to build | 2026-12-23 |
 | Vera in the README and its graphics | Security agent | docs/requirements/features/security-graphics.feature | Ready to build | 2026-12-23 |
+| The release gate reads results, files and order right | Ponytail audit fixes | docs/requirements/features/gate-reads-it-right.feature | Ready to build | 2026-12-24 |
+| The push guard reads commands the way git does | Ponytail audit fixes | docs/requirements/features/push-guard-reads-commands.feature | Ready to build | 2026-12-24 |
+| Only releases and hotfixes go into main | Ponytail audit fixes | docs/requirements/features/releases-only-into-main.feature | Ready to build | 2026-12-24 |
+| The daily check and the board agree on every story | Ponytail audit fixes | docs/requirements/features/daily-check-shares-status.feature | Ready to build | 2026-12-24 |
+| Every test runs on every ready pull request | Ponytail audit fixes | docs/requirements/features/every-test-runs.feature | Ready to build | 2026-12-24 |
