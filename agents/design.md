@@ -73,6 +73,7 @@ My answers and the design terms go into the story: Okufre adds them as my words 
 
 - **Okufre (solution architect):** tags each story `# Visual: yes` or `no`, and `# Design first: yes` when it needs a new look (`agents/solution-architect.md`).
 - **Jesse (developer):** builds from her design and fixes what she finds. Never makes or updates saved screenshots.
+- **Vera (security):** reviews a security story after Marie's pass and before Hyma (`agents/security.md`).
 - **Hyma (QA):** checks the story after Marie's pass, and confirms the screenshot check passes on visual pull requests.
 - **Justin (release manager):** never merges a `needs-approval` pull request; I approve it (`agents/release-manager.md`).
 - **Dan (project manager):** hands a design-first story to Marie, then Jesse (`agents/project-manager.md`).

@@ -10,7 +10,7 @@ MARKER='<!-- release-gate -->'
 
 # Every gate check, in the order they run. A check counts as built once a function
 # named check_<name> exists. Until every one is built, the gate only reports.
-ALL_CHECKS=(no_ci base ci reviews qa screenshots current sensitive approval merge_order)
+ALL_CHECKS=(no_ci base ci reviews security qa screenshots current sensitive approval merge_order)
 
 problems=()
 after_notes=()
@@ -224,6 +224,66 @@ check_qa() {
   esac
 }
 
+# linked_stories: the .feature files the PR's description links, one per line.
+linked_stories() {
+  pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true
+}
+
+# story_at <path> <branch or commit>: that story's text there, or nothing if it can't be read.
+story_at() {
+  gh api "repos/$REPO/contents/$1?ref=$2" 2>/dev/null | jq -r '.content // ""' | base64 -d 2>/dev/null || true
+}
+
+# is_security_story <story text>: any comment line that starts with the word "security", however it's
+# typed, counts, unless it's a tidy "# Security: no", with or without a reason in brackets.
+# So a typo or a blank asks for a review instead of skipping one.
+is_security_story() {
+  local tags
+  tags="$(grep -iE '^[[:space:]*_]*#[[:space:]#*_]*security([^[:alnum:]]|$)' <<<"$1" |
+    grep -viE '^#[[:space:]]*security:[[:space:]]*no[[:space:]]*(\(.*)?$')"
+  [ -n "$tags" ]
+}
+
+# Security: a security story needs Vera's report on the PR's latest commit: a comment by the repo
+# owner's account that starts with her name line, with "Security result: pass" and nothing after it,
+# and that commit on its "Commit checked:" line. Only the first line of each kind counts, so quoting
+# an old result further down changes nothing. The newest report decides. The tag is read on main too,
+# so a branch can't switch it off. A story the gate can't read stops the merge.
+check_security() {
+  local sha owner path ref text result needed=0 unread_main=""
+  sha="$(pr_field .head.sha)"
+  owner="${REPO%%/*}"
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    for ref in main "$sha"; do
+      text="$(story_at "$path" "$ref")"
+      if [ -z "$text" ]; then
+        if [ "$ref" = main ]; then unread_main+="${unread_main:+, }\`$path\`"; continue; fi
+        problems+=("Security review: the gate couldn't read \`$path\` on commit ${sha:0:7}, so it can't tell whether it's a security story. Re-run the gate.")
+      elif is_security_story "$text"; then
+        needed=1
+      fi
+    done
+  done < <(linked_stories)
+  if [ -n "$unread_main" ]; then
+    problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
+  fi
+  (( needed )) || return 0
+  result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -r --arg owner "$owner" --arg sha "$sha" '
+      def first_line($label): [.body | splits("\\r?\\n") | select(startswith($label)) | ltrimstr($label) | gsub("^\\s+|\\s+$"; "")][0];
+      [.[] | select(.user.login == $owner)
+           | select(.body | test("^\\s*\\*\\*Vera \\(Security\\)\\*\\*"))
+           | select(first_line("Commit checked:") == $sha)]
+      | last
+      | if . == null then "none" elif first_line("Security result:") == "pass" then "pass" else "fail" end')"
+  case "$result" in
+    pass) ;;
+    none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
+    *) problems+=("Security review: Vera's newest report on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
+  esac
+}
+
 # changed_files: every file the PR changes, one per line.
 changed_files() {
   if [ -z "${changed_cache:-}" ]; then
@@ -316,7 +376,7 @@ spec_problems() {
   local sha path first
   local -a specs
   sha="$(pr_field .head.sha)"
-  mapfile -t specs < <(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true)
+  mapfile -t specs < <(linked_stories)
   if (( ${#specs[@]} == 0 )); then
     problems+=("Spec: the PR links no \`.feature\` file. Link the approved story in the PR description.")
     return 0
@@ -366,8 +426,8 @@ load_story() {
   story_loaded=1 story_text=""
   while IFS= read -r path; do
     [ -n "$path" ] || continue
-    story_text+="$(gh api "repos/$REPO/contents/$path?ref=$(pr_field .head.sha)" 2>/dev/null | jq -r '.content // ""' | base64 -d 2>/dev/null || true)"$'\n'
-  done < <(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true)
+    story_text+="$(story_at "$path" "$(pr_field .head.sha)")"$'\n'
+  done < <(linked_stories)
 }
 
 # story_items <header>: the comma-separated items on the stories' "# <header>:" lines,

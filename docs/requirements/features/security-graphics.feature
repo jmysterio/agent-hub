@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-23
 # Epic: Security agent
 # Visual: no (visual_paths in .github/release-gate.json is empty)
 # Security: no (Agent Hub's own rules and scripts; no app, no sign-in, nobody's data)

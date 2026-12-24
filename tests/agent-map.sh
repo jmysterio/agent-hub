@@ -19,7 +19,8 @@ result() {
   esac
 }
 
-team=(Okufre Jesse Hyma Marie Justin Dan)
+# The story says six; security-agent.feature added Vera, so the count comes from this list.
+team=(Okufre Jesse Hyma Marie Vera Justin Dan)
 path=("An issue" "Okufre writes the story" "Jesse builds it" "Hyma checks it" \
   "Justin merges it into the release branch" "I sign off on main")
 
@@ -125,7 +126,7 @@ six_agent_cards() {
   [ -f "$page" ] || { echo "    no $page"; return 1; }
   local cards bad=0 name agent shown role job model
   cards="$(read_page | grep '^card' || true)"
-  [ "$(printf '%s\n' "$cards" | grep -c '^card')" -eq 6 ] || { echo "    expected 6 cards, found $(printf '%s\n' "$cards" | grep -c '^card')"; bad=1; }
+  [ "$(printf '%s\n' "$cards" | grep -c '^card')" -eq "${#team[@]}" ] || { echo "    expected ${#team[@]} cards, found $(printf '%s\n' "$cards" | grep -c '^card')"; bad=1; }
   for name in "${team[@]}"; do
     agent="$(printf '%s\n' "$cards" | field "$name" 2)"
     shown="$(printf '%s\n' "$cards" | field "$name" 3)"
@@ -155,7 +156,7 @@ card_details_match_the_rulebook() {
   local rows cards bad=0 name want_job want_model got_job got_model
   rows="$(python3 -I "$tmp/read_table.py" AGILE-PROCESS.md)"
   cards="$(read_page | grep '^card' || true)"
-  [ "$(printf '%s\n' "$rows" | grep -c .)" -eq 6 ] || { echo "    the team table doesn't have six rows"; bad=1; }
+  [ "$(printf '%s\n' "$rows" | grep -c .)" -eq "${#team[@]}" ] || { echo "    the team table doesn't have ${#team[@]} rows"; bad=1; }
   for name in "${team[@]}"; do
     want_job="$(printf '%s\n' "$rows" | tfield "$name" 2)"
     want_model="$(printf '%s\n' "$rows" | tfield "$name" 3)"

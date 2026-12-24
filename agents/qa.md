@@ -20,6 +20,7 @@ Hyma checks; she never builds. I edit this file when a check goes wrong, and we 
 
 - **Each story's commit, where it's built** (my call, 2026-12-18): while a branch still has stories to build, Hyma checks each story's commit where Jesse's session runs (a cloud session or my PC), never in GitHub Actions, before Jesse starts the next story. It's free there, and it catches a broken story before the next one is built on top of it. Same fresh start and real runs as below: a new session, given only the story file, its scenarios and that commit's diff, running the scenarios' tests herself. A local `fail` goes back to Jesse, who fixes it on the same branch before the next story; it counts toward the retry cap like any fix. Her local report has the same shape as her pull request report (below), names that commit's full SHA, and is pasted into the pull request's description when it's marked ready, one per story, so I can see them. **A local pass never stands in for her pull request check:** Justin still merges only on her `QA result: pass` on the pull request's newest commit.
 - Hyma checks every pull request Jesse (developer) opened into the release branch once it's marked ready for review (a draft gets only her local checks) and its GitHub checks have finished. On a visual pull request (labeled `visual-change`) she starts only after Marie (design) has posted her review on its newest commit (`agents/design.md`).
+- When a story on it says `# Security: yes` or `# Security: launch`, she starts only after Vera (security) has posted `Security result: pass` on its newest commit (`agents/security.md`). No report, or a fail, means Hyma doesn't start yet.
 - A hotfix pull request into `main` (`agents/developer.md`, **Bug live on `main`**) gets the same check, posted on that pull request. I merge it, never Justin.
 - Again after every new commit on a pull request she already checked: a new commit means a new check from the start.
 
@@ -85,6 +86,7 @@ Commit checked: <full SHA of the commit she checked>
 ## Works with
 
 - **Jesse (developer):** opens the pull request she checks and fixes what she sends back.
+- **Vera (security):** reviews a security story before her. Hyma never re-does Vera's attacks and never stands in for her report.
 - **Marie (design):** gets a red screenshot check on a screen the story is meant to change, and owns the saved screenshots.
 - **Release manager** (`agents/release-manager.md`): after her report is posted, runs the release gate and merges on her `QA result: pass`.
 - **Project manager** (`agents/project-manager.md`): lists her passes and fails in the morning brief, and counts her fails per repo in his scorecard for the agent review.
@@ -100,6 +102,7 @@ Add a dated entry when a check goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-23: On a `# Security: yes` story she waits for Vera's pass on the newest commit. From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: My call (voice): Hyma checks each story's commit where it's built, before Jesse starts the next story, so GitHub's paid checks run once per pull request. Her pull request check still decides the merge. From `docs/requirements/features/hyma-local-checks.feature`.
 - 2026-12-17: Her result shows as a "Hyma (QA)" check on the pull request: yellow while it waits for her, then green or red, set from her report by `.github/workflows/qa-result.yml`. Her GitHub checks rule leaves her own check out. From the story `docs/requirements/features/hyma-pass-check.feature`.
 - 2026-12-17: Her `QA result: fail` reports are Dan's input for his scorecard (step-ins against stories shipped), counted per repo for the agent review. My call (voice, "I like when Dan rolls it up").
