@@ -38,18 +38,24 @@ a_new_test_is_picked_up_by_itself() {
   says '^::group::passed: tests/brand-new\.sh'
   says '^PASS: brand new'
   says '^::group::passed: scripts/test-beside\.py'
+  # Odd names count too.
+  echo 'echo "PASS: odd"' >"$repo/tests/two words é.sh"
+  ci || no "CI is red after adding a passing test with an odd name: $out"
+  says '^::group::passed: tests/two words é\.sh'
 }
 
 one_failing_test_turns_ci_red() {
   local how
   # Each way a test can end badly: a FAIL line, a crash, a syntax error, and a fail beside a part that couldn't run.
   for how in 'echo "FAIL: the thing is broken"; exit 1' 'echo "FAIL: the thing is broken"; kill -9 $$' 'echo "the thing is broken"; if' \
-    'echo "NOT VERIFIED: a part"; echo "FAIL: the thing is broken"; exit 1' 'echo "NOT VERIFIED: a part"; echo "the thing is broken"; exit 3'; do
+    'echo "NOT VERIFIED: a part"; echo "FAIL: the thing is broken"; exit 1' 'echo "NOT VERIFIED: a part"; set -u; : "$the_thing_is_broken"; exit 3' \
+    'echo "NOT VERIFIED: a part"; echo "the thing is broken"; exit 1' 'echo "FAIL: the thing is broken"; exit 3' 'echo "FAIL: the thing is broken"' \
+    'echo "the thing is broken"; exit 3'; do
     new_repo "failing-$RANDOM"
     echo "$how" >"$repo/tests/bad.sh"
     if ci; then no "CI is green with a test that does: $how"; fi
     says '^FAILED: tests/bad\.sh'
-    [[ "$how" == *"; if" ]] || says 'the thing is broken'
+    [[ "$how" == *"; if" ]] || says 'the.thing.is.broken'
     says '^::error::.*tests/bad\.sh'
     says '^::group::passed: tests/old\.sh'
   done
@@ -57,7 +63,7 @@ one_failing_test_turns_ci_red() {
 
 a_test_that_cant_run_there_says_so() {
   new_repo cannot-run
-  printf '%s\n' 'echo "PASS: one part"' 'echo "    give a pull request number"' 'echo "NOT VERIFIED: the other part"' 'exit 1' >"$repo/tests/needs-a-pr.sh"
+  printf '%s\n' 'echo "PASS: one part"' 'echo "    give a pull request number"' 'echo "NOT VERIFIED: the other part"' 'exit 3' >"$repo/tests/needs-a-pr.sh"
   ci || no "CI is red for a test that only can't run: $out"
   says '^NOT VERIFIED: tests/needs-a-pr\.sh'
   says 'give a pull request number'

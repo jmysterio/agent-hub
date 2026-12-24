@@ -13,7 +13,7 @@ failed=0
 result() {
   case "$2" in
     0) echo "PASS: $1" ;;
-    2) echo "NOT VERIFIED: $1"; failed=1 ;;
+    2) echo "NOT VERIFIED: $1"; [ "$failed" = 1 ] || failed=3 ;; # 3: nothing failed, but not everything could run
     *) echo "FAIL: $1"; failed=1 ;;
   esac
 }

@@ -27,7 +27,7 @@ jobs:
     name: Scripts, hooks and JSON
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10 # normally about 2; one hanging test is stopped after 3 and named
     steps:
       # Only releases and hotfixes go into main (releases-only-into-main.feature). It asks GitHub for the
       # base each time, so "Re-run failed jobs" sees one that was changed after the check went red.
@@ -59,8 +59,9 @@ jobs:
 
       # Every script in tests/, and every test-*.sh or test-*.py beside the script it tests
       # (every-test-runs.feature). Nothing to add here for a new one. A test that names GATE_TESTS_OUT goes
-      # last: it reads what the release gate's long tests printed instead of running them again. "Not verified" means a test couldn't run here: it says
-      # "NOT VERIFIED" and nothing in it failed. It doesn't turn the check red and is never counted as passed.
+      # last: it reads what the release gate's long tests printed instead of running them again. A test
+      # that can't run here says "NOT VERIFIED" and exits 3: it's listed as not verified, never counted as
+      # passed, and doesn't turn the check red. Any other bad ending, a crash too, is a fail.
       - name: Every test in the repo
         run: |
           logs="$(mktemp -d)"
@@ -73,8 +74,8 @@ jobs:
             echo "$code $((SECONDS - start))" >"$log.result"
           }
           export -f run_one
-          git ls-files '*/test-*.sh' '*/test-*.py' 'tests/*.sh' 'tests/*.py' | sort -u >"$logs/all"
-          grep -l GATE_TESTS_OUT $(cat "$logs/all") >"$logs/then" || true
+          git -c core.quotePath=false ls-files '*/test-*.sh' '*/test-*.py' 'tests/*.sh' 'tests/*.py' | sort -u >"$logs/all"
+          xargs -r -d '\n' grep -l GATE_TESTS_OUT <"$logs/all" >"$logs/then" || true
           grep -vxFf "$logs/then" "$logs/all" >"$logs/first" || true
           side_by_side() { xargs -r -d '\n' -P 8 -n 1 bash -c 'run_one "$1"' _ <"$1"; }
           side_by_side "$logs/first"
@@ -85,10 +86,12 @@ jobs:
           while read -r t; do
             log="$logs/${t//\//__}"
             read -r code secs <"$log.result" || code=missing
-            if [ "$code" = 0 ] && ! grep -q '^ *NOT VERIFIED' "$log"; then
+            if grep -qE '^ *FAIL' "$log"; then
+              failed+=("$t")
+            elif [ "$code" = 0 ]; then
               passed=$((passed + 1))
               echo "::group::passed: $t (${secs}s)"; cat "$log"; echo "::endgroup::"
-            elif [[ "$code" = [01] ]] && grep -q '^ *NOT VERIFIED' "$log" && ! grep -qE '^ *(FAIL|not ok)' "$log"; then
+            elif [ "$code" = 3 ] && grep -q '^ *NOT VERIFIED' "$log"; then
               unverified+=("$t")
             else
               failed+=("$t")
