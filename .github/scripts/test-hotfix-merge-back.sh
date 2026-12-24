@@ -22,7 +22,7 @@ case "$args" in
   *"-X POST"*) printf '%s\n' "$args" >>"$CASE/gh.log" ;;
   *matching-refs*) [ ! -e "$CASE/gh-down" ] || exit 1; git -C "$CASE/origin.git" for-each-ref --format='%(refname)' refs/heads/release/ | jq -Rn '[inputs | {ref: .}]' ;;
   *"state=closed&base=main"*) if [ -e "$CASE/merged" ]; then echo '[{"merged_at": "2026-01-01T00:00:00Z"}]'; else echo '[]'; fi ;;
-  *"state=open&base=main"*) if [ -e "$CASE/no-release-pr" ]; then echo '[]'; else echo '[{"number": 9}]'; fi ;;
+  *"state=open&base=main"*) if [ -e "$CASE/no-release-pr" ]; then echo '[]'; elif [ -e "$CASE/ready" ]; then echo '[{"number": 9, "draft": false}]'; else echo '[{"number": 9, "draft": true}]'; fi ;;
   *) echo "stand-in gh: unexpected call: $args" >&2; exit 1 ;;
 esac
 FAKE
@@ -68,8 +68,14 @@ new_case clean one; run; ok=1
 if [ "$status" = 0 ] && [ "$(git -C "$CASE/origin.git" show release/2026-01-02:app.txt)" = fixed ] &&
   [ "$(at release/2026-01-02^1) $(at release/2026-01-02^2)" = "$release_before $main_before" ] &&
   [ "$(at main)" = "$main_before" ] && [ "$(at release/2026-01-01)" = "$older_before" ] &&
-  said 'issues/9/comments' && said 'The hotfix #12 is in'; then ok=0; fi
+  said 'issues/9/comments' && said 'The hotfix #12 is in' &&
+  said 'merge-conflict.yml/dispatches -f ref=main' && ! said 'ci.yml/dispatches'; then ok=0; fi
 result "A hotfix is merged back into the release branch" "$ok"
+
+# A push with the built-in token starts no checks, so a release already marked ready would go unchecked.
+new_case ready one; touch "$CASE/ready"; run; ok=1
+if said 'ci.yml/dispatches -f ref=release/2026-01-02' && said 'security.yml/dispatches -f ref=release/2026-01-02'; then ok=0; fi
+result "A release that's already marked ready is checked again" "$ok"
 
 new_case conflict other; run; ok=1
 if nothing_pushed && said 'issues/9/comments' && said '@me' && said 'merge conflict' && said 'app.txt'; then ok=0; fi
@@ -103,7 +109,8 @@ w = yaml.safe_load(open(sys.argv[1]))
 on, job = w[True], w["jobs"]["merge-back"]
 assert on == {"pull_request": {"types": ["closed"], "branches": ["main"]}}, on
 assert "github.event.pull_request.merged == true" in job["if"] and "startsWith(github.head_ref, 'hotfix/')" in job["if"], job["if"]
-assert w["permissions"] == {} and set(job["permissions"]) == {"contents", "pull-requests"}, job["permissions"]
+assert w["permissions"] == {} and set(job["permissions"]) == {"contents", "pull-requests", "actions"}, job["permissions"]
+assert "concurrency" not in w and "concurrency" in job, "skipped runs would take a hotfix's place in line"
 assert any("hotfix-merge-back.sh" in s.get("run", "") for s in job["steps"])
 PY
 result "It runs only when a hotfix pull request into main is merged" "$ok"

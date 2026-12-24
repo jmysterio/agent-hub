@@ -14,19 +14,19 @@ on:
 
 permissions: {}
 
-# One at a time, so two hotfixes merged together both get in.
-concurrency:
-  group: hotfix-merge-back
-  cancel-in-progress: false
-
 jobs:
   merge-back:
     name: Merge main into the release branch
     if: github.event.pull_request.merged == true && startsWith(github.head_ref, 'hotfix/')
+    # One at a time, so two hotfixes merged together both get in.
+    concurrency:
+      group: hotfix-merge-back
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write # to push the merge commit to the release branch
+      actions: write # to start the conflict check, and CI on a release that's marked ready
       pull-requests: write # to comment on the release pull request
     steps:
       # main, with full history, which a merge needs.

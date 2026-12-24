@@ -20,5 +20,7 @@
     "devops/claude-global/hooks/*"
   ],
   "dispatch_workflows": [],
+  "conflict_workflow": "merge-conflict.yml",
+  "release_checks": ["ci.yml", "security.yml"],
   "dry_run": false
 }

@@ -857,7 +857,9 @@ pull_merged() { grep -q '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG"; }
 # after_write <method and path>: everything the gate logged from its first such write on.
 after_write() { awk -v w="$1" '$0 == w { on = 1 } on' "$GH_LOG"; }
 live_case() { new_case "$1"; echo "$live_gate" >"$GATE_CONFIG"; runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; }
-no_reverts() { echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_release_2026-01-01_per_page_100.json"; }
+no_reverts() { for b in release_2026-01-01 main; do echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_${b}_per_page_100.json"; done; }
+# refuse_merge <GitHub's words> [how many times, default always]: a gh that turns the merge down.
+refuse_merge() { printf 'gh() { if [[ "$*" == *"/pulls/7/merge"* ]] && [ "$(cat "$FIXTURES/.refused" 2>/dev/null | wc -l)" -lt %s ]; then echo x >>"$FIXTURES/.refused"; echo "%s" >&2; return 1; fi; command gh "$@"; }' "${2:-99}" "$1"; }
 
 t="The gate merges a checked feature pull request"
 live_case actions-merge
@@ -883,9 +885,56 @@ if (( ok )); then pass "$t"; fi
 # GitHub's built-in token can't merge a pull request that changes a workflow file, so I have to hear about it.
 t="A merge GitHub refuses tells me to merge it myself"
 live_case refused; pr_fixture feature/x release/2026-01-01; ready_issues
-run_gate 'gh() { if [[ "$*" == *"/pulls/7/merge"* ]]; then echo "refusing to allow a GitHub App to update workflow" >&2; return 1; fi; command gh "$@"; }'
+run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
 if grep -q '^body=Release gate: not merged. Every gate check passed on commit abc123, but GitHub refused' "$GH_LOG" &&
   alert_posted && grep -q "GitHub wouldn't let the gate merge it, so merge it yourself" "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A merge refused because the branch just moved is tried again"
+live_case refused-once; pr_fixture feature/x release/2026-01-01; ready_issues
+run_gate "$(refuse_merge 'Base branch was modified. Review and try the merge again.' 1)"
+if pull_merged && ! alert_posted; then pass "$t"; else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A push during the merge is left to its own look"
+live_case refused-head; pr_fixture feature/x release/2026-01-01; ready_issues
+run_gate "$(refuse_merge 'Head branch was modified. Review and try the merge again.')"
+if ! pull_merged && ! alert_posted && grep -q '^body=Release gate: not merged. Someone pushed' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Another merge while the gate was looking stops this one"
+live_case behind-late; pr_fixture feature/x release/2026-01-01
+cp "$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json" "$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.1.json"
+echo '{"behind_by": 2}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"
+run_gate
+if ! pull_merged && grep -q '^- Behind the release branch by 2 commit(s).' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="My own merge closes the ready-to-merge issue"
+live_case closed-by-me; pr_fixture feature/x release/2026-01-01 closed
+ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
+run_gate
+if [ "$(grep -cE '^(POST|PUT|PATCH) ' "$GH_LOG")" = 1 ] && grep -q '^PATCH repos/me/app/issues/30$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# A merge made with the built-in token starts no other workflow, so the gate starts these by name.
+t="A merge looks for new conflicts, and checks a release that's already marked ready"
+started() { grep -oE 'workflows/[a-z-]+\.yml/dispatches' "$GH_LOG" | tr '\n' ' ' || true; }
+live_case starts-draft; pr_fixture feature/x release/2026-01-01; no_reverts
+jq '. + {"conflict_workflow": "merge-conflict.yml", "release_checks": ["ci.yml", "security.yml"]}' "$GATE_CONFIG" >"$FIXTURES/c" && cp "$FIXTURES/c" "$work/ready.json" && cp "$FIXTURES/c" "$GATE_CONFIG"
+echo '[{"number": 9, "draft": true, "body": ""}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate; draft_started="$(started)"
+live_case starts-ready; pr_fixture feature/x release/2026-01-01; no_reverts; cp "$work/ready.json" "$GATE_CONFIG"
+echo '[{"number": 9, "draft": false, "body": ""}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if [ "$draft_started" = "workflows/merge-conflict.yml/dispatches " ] &&
+  [ "$(started)" = "workflows/ci.yml/dispatches workflows/security.yml/dispatches workflows/merge-conflict.yml/dispatches " ]; then pass "$t"
+else fail "$t" "draft: $draft_started ready: $(started)"; fi
+
+t="The merge is still reported when the release PR can't be read"
+live_case notes-down; pr_fixture feature/x release/2026-01-01; no_reverts
+rm "$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if grep -q '^body=Release gate: merged' "$GH_LOG" && grep -q "^- Couldn't read the release PR" "$GH_LOG" && ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="The release notes stay current without Claude"
@@ -924,8 +973,15 @@ if [ "$(grep -c '^<!-- release-gate:plain-start -->' "$GH_LOG")" != 1 ] || [[ "$
 live_case notes-revert; pr_fixture feature/x release/2026-01-01
 echo '[{"number": 6, "title": "Take back w", "html_url": "u6", "merged_at": "2026-01-01T00:00:00Z", "head": {"ref": "feature/revert-w"}}, {"number": 4, "title": "Revert v", "html_url": "u4", "merged_at": null, "head": {"ref": "feature/revert-v"}}]' \
   >"$FIXTURES/repos_me_app_pulls_state_closed_base_release_2026-01-01_per_page_100.json"
+echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_per_page_100.json"
 run_gate
 if [[ "$(plain_part)" != *"~Rolled back: Take back w (#6).~"* || "$(plain_part)" == *"Nothing rolled back"* ]]; then ok=0; fail "$t" "revert: $(plain_part)"; fi
+# So does a release rolled back on main since this release branch was cut (job 9), not an older one.
+live_case notes-rollback; pr_fixture feature/x release/2026-01-01; no_reverts
+echo '[{"number": 8, "title": "Undo the release", "merged_at": "2026-01-02T00:00:00Z", "head": {"ref": "hotfix/rollback-w"}}, {"number": 3, "title": "Old one", "merged_at": "2025-12-30T00:00:00Z", "head": {"ref": "hotfix/rollback-v"}}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_per_page_100.json"
+run_gate
+if [[ "$(plain_part)" != *"~Rolled back: Undo the release (#8).~"* ]]; then ok=0; fail "$t" "rollback on main: $(plain_part)"; fi
 # If GitHub won't say, the notes don't claim that nothing was rolled back.
 live_case notes-unread; pr_fixture feature/x release/2026-01-01
 run_gate
@@ -937,6 +993,14 @@ live_case notes-closes; pr_fixture feature/x release/2026-01-01; no_reverts
 spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
 run_gate
 if grep -q '^- Closes #12$' < <(after_write 'POST repos/me/app/pulls'); then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A revert doesn't close its issue, and takes the feature's line back"
+live_case notes-revert-issue; pr_fixture feature/revert-x release/2026-01-01; no_reverts
+spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+release_body $'## Features merged by the release gate\n<!-- release-gate:start -->\n### Add x ([#5](u))\n- Closes #12\n- Closes #123\n<!-- release-gate:end -->'
+run_gate
+if ! grep -q '^- Closes #12$' "$GH_LOG" && grep -q '^- Closes #123$' "$GH_LOG" && grep -q '^### Add x (\[#7\]' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # The real git and the real lessons-board.py, on a small repo in a folder instead of GitHub.

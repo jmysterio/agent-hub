@@ -350,16 +350,22 @@ check_screenshots() {
   fi
 }
 
-# Current: the branch has everything on the release branch and no merge conflict.
-# (CI having run on the latest commit is part of check_ci.)
-check_current() {
-  local base head behind mergeable tries=0
+# check_behind: also asked again right before the merge, in case another PR merged meanwhile.
+check_behind() {
+  local base behind
   base="$(pr_field .base.ref)"
-  head="$(pr_field .head.sha)"
-  behind="$(gh api "repos/$REPO/compare/$base...$head" | jq -r '.behind_by')"
+  behind="$(gh api "repos/$REPO/compare/$base...$(pr_field .head.sha)" | jq -r '.behind_by')"
   if [ "$behind" != 0 ]; then
     problems+=("Behind the release branch by $behind commit(s). Merge \`$base\` into this branch and push.")
   fi
+}
+
+# Current: the branch has everything on the release branch and no merge conflict.
+# (CI having run on the latest commit is part of check_ci.)
+check_current() {
+  local base mergeable tries=0
+  base="$(pr_field .base.ref)"
+  check_behind
   # GitHub works out mergeable in the background; null means "not yet".
   mergeable="$(pr_field .mergeable)"
   while [ "$mergeable" = null ] && (( tries < 5 )); do
@@ -551,9 +557,22 @@ check_merge_order() {
 # merge_pr: merge with a merge commit, only if the PR's head is still the commit
 # every check ran on. GitHub refuses the merge if anyone pushed since.
 merge_pr() {
-  local sha out
+  local sha out try merged=0
   sha="$(pr_field .head.sha)"
-  if ! out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then
+  # GitHub also refuses when the release branch moved a moment ago: look again, then try again.
+  for try in 1 2 3; do
+    check_behind
+    if (( ${#problems[@]} )); then post_not_merged; return 0; fi
+    if out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then merged=1; break; fi
+    log "Merge try $try refused: $out"
+    [[ "$out" == *"Base branch was modified"* ]] || break
+    sleep "$(setting poll_seconds 30)"
+  done
+  if [[ "$out" == *"Head branch was modified"* ]]; then
+    post_comment "Release gate: not merged. Someone pushed after the checks passed on commit $sha. The gate looks at the new commit by itself."
+    return 0
+  fi
+  if (( ! merged )); then
     post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
     log "Merge refused: $out"
     # GitHub's built-in token can't merge a change to a workflow file, for one. So tell me: only I can.
@@ -576,6 +595,12 @@ what_changed() {
     in_section && /^[[:space:]]*- [^[:space:]]/ { print }'
 }
 
+# is_revert: this PR takes a merged feature back (agents/release-manager.md, job 9).
+is_revert() { [[ "$(pr_field .head.ref)" == feature/revert-* || "$(pr_field .title)" == "Revert "* ]]; }
+
+# closed_issues: the issues its stories were written from ("#12"), one per line.
+closed_issues() { load_story; story_items 'From issue' | grep -oE '^#[0-9]+' || true; }
+
 # release_entry: this feature's lines for the release PR's notes.
 release_entry() {
   local base spec issue
@@ -586,10 +611,10 @@ release_entry() {
   done < <(linked_stories)
   what_changed
   # A story written from an issue closes it when the release reaches main.
-  load_story
+  if is_revert; then return 0; fi
   while IFS= read -r issue; do
-    if [[ "$issue" =~ ^#[0-9]+ ]]; then printf -- '- Closes %s\n' "${BASH_REMATCH[0]}"; fi
-  done < <(story_items 'From issue')
+    if [ -n "$issue" ]; then printf -- '- Closes %s\n' "$issue"; fi
+  done < <(closed_issues)
 }
 
 PLAIN_START='<!-- release-gate:plain-start -->'
@@ -618,16 +643,18 @@ plain_entry() {
   if [ -n "$agents" ]; then printf -- '- Agent rulebooks changed: %s.\n' "$agents"; fi
 }
 
-# rolled_back: the last line of that part. A revert is a merged feature/revert-... pull request,
-# or one GitHub titled "Revert ...", into this release branch (agents/release-manager.md, job 9).
+# rolled_back: the last line of that part (agents/release-manager.md, job 9). It counts reverts merged
+# into this release branch (feature/revert-..., or GitHub's own "Revert ..." title), and releases
+# rolled back on main (hotfix/rollback-...) since the day in this branch's name.
 rolled_back() {
-  local list
-  if ! list="$(gh api "repos/$REPO/pulls?state=closed&base=$(pr_field .base.ref)&per_page=100" 2>/dev/null |
-    jq -r --argjson me "$(jq '{number, title, head: {ref: .head.ref}}' <<<"$pr_json")" '
-      [(.[] | select(.merged_at != null)), $me]
-      | unique_by(.number)
-      | map(select((.head.ref | startswith("feature/revert-")) or (.title | startswith("Revert "))) | "\(.title) (#\(.number))")
-      | join(", ")')"; then
+  local base list here on_main
+  base="$(pr_field .base.ref)"
+  if ! here="$(gh api "repos/$REPO/pulls?state=closed&base=$base&per_page=100" 2>/dev/null)" ||
+    ! on_main="$(gh api "repos/$REPO/pulls?state=closed&base=main&per_page=100" 2>/dev/null)" ||
+    ! list="$(jq -rs --arg cut "${base#release/}" '
+      (.[0] + [.[2] | .merged_at = "now"] | map(select(.merged_at != null and ((.head.ref | startswith("feature/revert-")) or (.title | startswith("Revert "))))))
+      + (.[1] | map(select(.merged_at != null and .merged_at[:10] >= $cut[:10] and (.head.ref | startswith("hotfix/rollback-")))))
+      | unique_by(.number) | map("\(.title) (#\(.number))") | join(", ")' <<<"$here $on_main $pr_json")"; then
     echo "The gate couldn't check whether anything was rolled back."
   elif [ -n "$list" ]; then echo "Rolled back: $list."
   else echo "Nothing rolled back."; fi
@@ -700,13 +727,14 @@ update_lessons_board() {
 # (opening it if needed), then start any workflow the settings list on the release branch. A merge made with the built-in token doesn't
 # start other workflows by itself, but a workflow_dispatch does.
 after_merge() {
-  local base owner release entry body start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
+  local base owner release entry body issue start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
   base="$(pr_field .base.ref)"
   owner="${REPO%%/*}"
   update_lessons_board
   entry="$(release_entry)"
-  release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"
-  if [ -z "$release" ]; then
+  if ! release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"; then
+    after_notes+=("Couldn't read the release PR into \`main\`, so this feature isn't in its notes. Add it by hand.")
+  elif [ -z "$release" ]; then
     body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The gate adds each feature it merges. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
     body="$(with_plain_english "$body")"
     # A draft (draft-release-prs.feature): its checks run once, when I mark it ready, not after every merge.
@@ -717,6 +745,12 @@ after_merge() {
     fi
   else
     body="$(jq -r '.body // ""' <<<"$release" | tr -d '\r')"
+    # A feature taken back no longer closes the issue it came from.
+    if is_revert; then
+      while IFS= read -r issue; do
+        [ -z "$issue" ] || body="$(grep -vxF -- "- Closes $issue" <<<"$body" || true)"
+      done < <(closed_issues)
+    fi
     if grep -qF "([#$PR](" <<<"$body"; then
       after_notes+=("The release PR into \`main\` already lists this feature.")
     else
@@ -734,14 +768,23 @@ after_merge() {
     fi
   fi
   [ -f "$CONFIG" ] || return 0
-  while IFS= read -r wf; do
-    [ -n "$wf" ] || continue
-    if gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref="$base" >/dev/null 2>&1; then
-      after_notes+=("Started \`$wf\` on \`$base\`.")
-    else
-      after_notes+=("Couldn't start \`$wf\` on \`$base\`. Run it by hand from the Actions tab.")
-    fi
-  done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
+  while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
+  # A draft release PR runs its checks when I mark it ready. One that's ready already needs them now.
+  if [ -n "$release" ] && [ "$(jq -r .draft <<<"$release")" = false ]; then
+    while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.release_checks // [] | .[]' "$CONFIG")
+  fi
+  # Another open PR may conflict now.
+  start_workflow "$(setting conflict_workflow "")" main
+}
+
+# start_workflow <file name> <branch>: start it by name, and say so in the gate's comment.
+start_workflow() {
+  [ -n "$1" ] || return 0
+  if gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" >/dev/null 2>&1; then
+    after_notes+=("Started \`$1\` on \`$2\`.")
+  else
+    after_notes+=("Couldn't start \`$1\` on \`$2\`. Run it by hand from the Actions tab.")
+  fi
 }
 
 # Merge-ready alert (merge-ready-alert.feature): when every gate check passed on the newest commit
@@ -786,16 +829,22 @@ count_built() {
   echo "$n"
 }
 
+# post_not_merged: the comment that lists every problem.
+post_not_merged() {
+  local sha list="" p
+  sha="$(pr_field .head.sha)"
+  for p in "${problems[@]}"; do list+="- $p"$'\n'; done
+  post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
+  log "Not merged: ${#problems[@]} problem(s)."
+}
+
 report() {
   local sha built total
   sha="$(pr_field .head.sha)"
   built="$(count_built)"
   total="${#ALL_CHECKS[@]}"
   if (( ${#problems[@]} > 0 )); then
-    local list="" p
-    for p in "${problems[@]}"; do list+="- $p"$'\n'; done
-    post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
-    log "Not merged: ${#problems[@]} problem(s)."
+    post_not_merged
     if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
     return 0
   fi
@@ -816,6 +865,8 @@ main() {
   local event="${GATE_EVENT:-workflow_dispatch}" wait c
 
   load_pr
+  # I merged or closed it myself: its ready-to-merge issue has done its job.
+  if [ "$(pr_field .state)" = closed ]; then close_ready_alert; log "PR $PR is closed. Nothing else to do."; return 0; fi
   if ! eligible; then log "PR $PR isn't an open feature PR into a release branch. Nothing to do."; return 0; fi
   if stop_at_draft; then return 0; fi
 

@@ -254,6 +254,7 @@ the_gate_looks_again_by_itself_after_hymas_report() {
   check "a new push since her report stops it" new_push_stops_it
   check "a closed pull request stops it" closed_stops_it
   check "a pull request the gate never looked at is left alone" leaves_it "" "" "No release gate run"
+  check "a late pass on an older commit doesn't stop the one that's waiting" has "$rw" 'group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}'
   check "it looks only at the pull request's own runs of the gate" has "$rw" 'actions/workflows/release-gate.yml/runs?head_sha=$SHA&event=pull_request'
   echo "    MANUAL (once this is on main): post a pass on a test pull request; its Release gate check starts again with no button pressed."
   report "The gate looks again by itself after Hyma's report"

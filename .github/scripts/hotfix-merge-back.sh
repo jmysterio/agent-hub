@@ -27,7 +27,14 @@ branch="$(gh api "repos/$REPO/git/matching-refs/heads/release/" | jq -r '.[].ref
 if [ -z "$branch" ]; then echo "No release branch. Nothing to merge back."; exit 0; fi
 merged="$(gh api "repos/$REPO/pulls?state=closed&base=main&head=$OWNER:$branch&per_page=100" | jq '[.[] | select(.merged_at != null)] | length')"
 if [ "$merged" != 0 ]; then echo "$branch already merged into main, so no release branch is open. Nothing to merge back."; exit 0; fi
-release_pr="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$OWNER:$branch" | jq -r '.[0].number // empty')"
+release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$OWNER:$branch" | jq -c '.[0] // {}')"
+release_pr="$(jq -r '.number // empty' <<<"$release")"
+
+# start <workflow file> <branch>: a push with the built-in token starts no workflow, so start it by name.
+start() {
+  gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" >/dev/null ||
+    echo "Couldn't start $1 on $2. Run it by hand from the Actions tab."
+}
 
 # Something else can reach the branch between the merge and the push: start over from its new tip.
 for try in 1 2 3; do
@@ -44,6 +51,9 @@ for try in 1 2 3; do
   if out="$(as_actions push origin "HEAD:refs/heads/$branch" 2>&1)"; then
     tell "The hotfix #$HOTFIX_PR is in: \`main\` was merged into \`$branch\` with a merge commit."
     echo "Merged main into $branch."
+    # A draft release runs its checks when it's marked ready. One that's ready already needs them now.
+    if [ "$(jq -r .draft <<<"$release")" = false ]; then start ci.yml "$branch"; start security.yml "$branch"; fi
+    start merge-conflict.yml main # another open pull request may conflict now
     exit 0
   fi
   echo "Push $try refused: $out"

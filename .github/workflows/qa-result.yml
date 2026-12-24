@@ -79,9 +79,9 @@ jobs:
     name: Start the release gate again after her pass
     needs: result
     if: needs.result.outputs.passed != ''
-    # A newer pass takes over from one that's still waiting.
+    # A second pass on the same commit takes over from one that's still waiting.
     concurrency:
-      group: gate-look-again-${{ github.event.issue.number }}
+      group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 50
