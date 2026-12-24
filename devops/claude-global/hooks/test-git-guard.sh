@@ -244,6 +244,8 @@ expect allow "if (\$true) { Write-Host x }; cd $work; git push -u origin HEAD" "
 expect allow "for (\$i = 0; \$i -lt 1; \$i++) { Write-Host x }\nSet-Location $work\ngit push" "$repo"
 expect allow "if (Test-Path x) { Set-Location $work; git push }" "$repo"
 expect block "if (Test-Path x) { Set-Location $work }\ngit push" "$repo" "$main_only"
+expect block 'if ($true) {git push origin main}' "$work" "$main_only"
+expect block "\$x = \$(cd $repo); git push" "$work" "$main_only"
 tool=Bash
 scenario="Words that only look like main, and flags that only look like a rename"
 for command in 'git submodule add -b main ../lib lib && git commit -m x && git push' 'git stash push -m main && git push' 'git subtree pull --prefix lib up main && git push' \

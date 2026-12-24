@@ -870,7 +870,8 @@ for head in 'NAME\nLABEL: fail' '## **NAME**\nLABEL: fail' '**NAME:**\nLABEL: fa
   "**NAME** re-check after Jesse (Developer)'s fix\\nLABEL: fail" '**NAME**, back to Jesse (Developer)\nLABEL: fail' \
   'One.\nTwo.\nThree.\n**NAME**\nLABEL: fail' '**NAME**\nLABEL: pass ❌' '**NAME**\nLABEL: not verified' \
   '**NAME**\nSecurity: fail' '**NAME**\nVerdict: fail' '**NAME**\nI withdraw my pass: I got in. Do not merge.' '**NAME**\nNotes first.\nOverall LABEL: FAIL' \
-  '## Report\n**NAME**\nI withdraw my pass.' 'Re-check: **NAME**\nVerdict: fail' '**NAME**\nLABEL: pass\nI withdraw this. Do not merge.'; do
+  '## Report\n**NAME**\nI withdraw my pass.' 'Re-check: **NAME**\nVerdict: fail' '**NAME**\nLABEL: pass\nI withdraw this. Do not merge.' \
+  '**NAME** withdrawn after another look\nLABEL: pass' '**NAME** failed on re-check\nLABEL: pass' '**NAME**\nLABEL: pass\nCommit checked: SHA, but it fails now'; do
   for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
     got="$(after_a_pass "${who%|*}" "${who#*|}" "$head\\nCommit checked: SHA\\n\\nLast time:\\nLABEL: pass\\nCommit checked: $other")"
     [ "$got" = fail ] || { ok=0; break 2; }

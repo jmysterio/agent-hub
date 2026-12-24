@@ -218,7 +218,7 @@ commands() {
         if ((c == "$" && c2 == "(") || c == "`") { word = word inner(c); continue }
         word = word c; P++
       }
-      if (has) { if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")"); else if (!skip) seg = seg US word }
+      if (has) { if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")"); else if (!skip) { if (PS && !quoted && word !~ /[{]/) sub(/[}]+$/, "", word); seg = seg US word } }
       flush(seg); shell_here = saved
     }
     function close_paren(   n) { for (n = groups; n > 0 && kind[n] != ")"; n--); if (n > 0) shut_to(n - 1) }
@@ -226,7 +226,7 @@ commands() {
     function inner(q,   l0, i0, g0) {
       if (q == "`" && !index(substr(S, P + 1), "`")) { P++; return "`" }
       l0 = last; i0 = piped; g0 = groups; last = "("; piped = ""
-      open(")", 1) # the line goes on even if it failed
+      open(PS ? "=" : ")", 1) # the line goes on even if it failed
       if (q == "`") { P++; parse("`") } else { P += 2; parse(")") }
       P++; shut_to(g0); last = l0; piped = i0
       return "$()"
