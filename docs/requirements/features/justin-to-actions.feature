@@ -6,7 +6,7 @@
 # Sensitive (DEVOPS.md list): yes, CI: .github/release-gate.json, .github/workflows/ and devops/template/.github/scripts/release-gate.sh. Waits for my okay.
 # Branch: feature/justin-to-actions off the open release branch (DEVOPS.md)
 # Files: .github/release-gate.json, devops/template/.github/scripts/release-gate.sh, .github/workflows/qa-result.yml, .github/workflows/hotfix-merge-back.yml (new), devops/template/.github/scripts/test-release-gate.sh, agents/release-manager.md, AGILE-PROCESS.md
-# Merge after: none
+# Merge after: ponytail-audit-fixes
 # From: my ask in the Claude Duet usage review, 2026-12-23: "let me know your opinions on if we should decommission Justin and turn it into GitHub actions specifically." Then: "Write both stories."
 # Why: so Agent Hub's releases run on free GitHub Actions, and Claude build threads stop spending my usage waiting on checks and merging pull requests.
 # Okufre's call (a guess, not the owner's): the usage review found every cloud session runs on Opus at high effort, so Justin's Haiku setting never takes effect there. Most of his jobs are already half-built in the release gate: it checks every gate rule, opens the release pull request as a draft and adds each merged feature to its notes. It only reports because dry_run is true. Turning that off and filling the last gaps with plain scripts leaves Justin one job that needs AI, the rollback summary.
