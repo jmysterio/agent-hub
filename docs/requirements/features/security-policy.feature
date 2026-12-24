@@ -1,8 +1,9 @@
 # Status: draft
 # Epic: Security agent
 # Visual: no (visual_paths in .github/release-gate.json is empty)
+# Labels: needs-approval, sensitive-change
 # Out of scope: the agent that checks these rules (security-agent); blocking a merge (security-gate); the launch check (security-launch-check); changing any app repo; the approval list in DEVOPS.md ("Stop and ask first"), which is about what waits for me, not about how an app is built
-# Sensitive (DEVOPS.md list): none (words only)
+# Sensitive (DEVOPS.md list): yes, CI settings: .github/rulebook.json lists the sections guides/security.md must have. Waits for my okay.
 # Branch: feature/security-agent off the open release branch (DEVOPS.md)
 # Files: guides/security.md (new), guides/ai-features.md, guides/build-standards.md, guides/playbook.md, .github/rulebook.json
 # Merge after: none
