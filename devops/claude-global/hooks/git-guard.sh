@@ -65,7 +65,7 @@ commands() {
       if (shown == groups) {
         if (loop[groups]) {
           emit(";"); n = lines
-          if (n - start[groups] > 5000) emit("long"); else for (i = start[groups]; i <= n; i++) emit(out[i])
+          if (n - start[groups] > 5000) emit("long"); else { emit("again"); for (i = start[groups]; i <= n; i++) emit(out[i]); emit("once") }
         }
         if (maybe_not[groups] && k != "}") emit("failed") # "a || (b)": b may not have run
         emit(k == "case" ? "]" : k == "piped" ? ")" : k); shown--
@@ -87,7 +87,7 @@ commands() {
         else if (w[i] ~ /^(if|while|until|for|select)$/) { open(fed ? "piped" : "]", 0, w[i] != "if"); before = ""; in_block = 1 }
       }
       if (w[1] == "function" && w[3] == "{" && !PS) open("]", 0)
-      if (PS) loop_next = (w[1] ~ /^(foreach|for|while|do|foreach-object|%)$/ || w[n] ~ /^(foreach-object|%)$/ || (loop_next && before == "("))
+      if (PS) loop_next = (w[1] ~ /^(foreach|for|while|do|foreach-object|%)$/ || w[n] ~ /^(foreach-object|%)$/ || loop_next)
       or_else = (before == "||"); and_then = (before == "&&")
       command(seg, and_then || not)
       if (not) emit("failed") # "! x && y": y runs when x failed
@@ -106,6 +106,7 @@ commands() {
         if (j != "" && line ~ /^([^:]*:)?(refs\/heads\/)?(main|master)$/) { sub(/^[$]/, "", j); emit("main-in" US j) }
       }
       if (tolower(w[first]) ~ /^(eval|iex|invoke-expression)$/ && first < n) { # its words are one command
+        if (w[first + 1] ~ /^-[cC]/) first++ # iex -Command
         line = w[first + 1]; for (j = first + 2; j <= n; j++) line = line " " w[j]
         run_text(line, "eval"); return
       }
@@ -122,7 +123,7 @@ commands() {
           if (b == "git") for (j = i + 1; j <= n; j++) { # commands git runs itself
             if (w[j] ~ /^(-x|--exec)$/ && w[j + 1] ~ /[ ]/) run_text(w[j + 1], ")")
             else if (w[j] ~ /^(-x.|--exec=)/ && w[j] ~ /[ ]/) run_text(substr(w[j], w[j] ~ /^--/ ? 8 : 3), ")")
-            else if (w[j] ~ /^(foreach|run)$/) { t = ""; for (k = j + 1; k <= n; k++) t = t " " w[k]; run_text(t, ")"); break }
+            else if (w[j] ~ /^(foreach|run)$/) { t = ""; for (k = j + 1; k <= n; k++) t = t " " w[k]; if (w[i + 1] != "submodule" || t ~ /push|commit/) run_text(t, ")"); break } # a checkout in there changes the submodule only
           }
           return
         }
@@ -206,7 +207,7 @@ commands() {
           continue
         }
         # A PowerShell block. In "main}else{" the braces end the words, in HEAD@{1} they do not.
-        if (PS && ((c == "}" && word !~ /[{]/) || (c == "{" && (!has || tolower(word) ~ /^(else|try|finally|do|process|begin|end|catch|%|[?])$/)))) {
+        if (PS && ((c == "}" && word !~ /[{]/) || (c == "{" && (!has || tolower(word) ~ /^(else|try|finally|do|process|begin|end|catch|%|[?]|where|where-object|foreach-object)$/)))) {
           if (has && !skip) seg = seg US word
           word = ""; has = 0; skip = 0; quoted = 0
           flush(seg); seg = ""; piped = ""; P++
@@ -511,15 +512,15 @@ check_commit() {
 }
 
 check_git() {
-  local at="$dir" new="$in_new_tree" sub word flags=" " plain=" "
+  local at="$dir" from="$dir" new="$in_new_tree" sub word flags=" " plain=" "
   # Options that come before the git command, like -C <folder> and -c <key=value>.
   while [ $# -gt 0 ]; do
     case "$1" in
-      -C) go_to "${2:-.}"; at="$there"; new="$there_new"; shift ;;
+      -C) dir="$at"; go_to "${2:-.}"; dir="$from"; at="$there"; new="$there_new"; shift ;;
       --git-dir | --git-dir=*)
         word="${1#--git-dir}"; word="${word#=}"; if [ -z "$word" ]; then word="${2:-.}"; shift; fi
         word="${word//\\//}"; word="${word%/}"; if [ "${word##*/}" = .git ]; then word="$word/.."; fi
-        go_to "$word"; at="$there"; new="$there_new" ;;
+        dir="$at"; go_to "$word"; dir="$from"; at="$there"; new="$there_new" ;;
       -c | --work-tree | --namespace | --config-env) shift ;;
       -*) ;;
       *) break ;;
@@ -616,8 +617,8 @@ run_cd() {
     case "$word" in -) to=-; break ;; -Path:* | -LiteralPath:*) to="${word#*:}"; break ;; -*) ;; *) to="$word"; break ;; esac
   done
   if [ "$maybe" = 1 ]; then add_if_no_cd "${was[@]}"; fi
-  if [ "$to" = - ] || [[ "$back" == pop* ]]; then
-    if [ "$to" != - ]; then
+  if [ "$to" = - ] || [[ "$back" == pop* ]] || [ "$back$to" = pushd ]; then
+    if [ "$to" != - ]; then # "pushd" with no folder swaps the last two
       if [ "${#folders[@]}" = 0 ]; then return 0; fi
       IFS=$'\036' read -r -a others <<<"${folders[-1]}"; unset 'folders[-1]'
     else others=("${came_from[@]}"); fi
@@ -647,6 +648,8 @@ enter() {
   join "$in_new_tree$dir" "${also[@]}"; all="$joined"
   join "${if_no_cd[@]}"; all+=$'\035'"$joined"
   join "${line_start[@]}"; all+=$'\035'"$joined"$'\035'
+  for top in "${folders[@]}"; do all+="$top"$'\034'; done
+  all+=$'\035'
   for top in "${!if_failed[@]}"; do all+="$top"$'\036'"${if_failed[$top]}"$'\036'; done
   before+=("$all"); ended[${#before[@]}]=""
   if_no_cd=(); if_failed=(); line_start=("$in_new_tree$dir" "${also[@]}")
@@ -658,9 +661,10 @@ leave() {
   IFS=$'\035' read -r -a parts <<<"${before[-1]}"
   IFS=$'\036' read -r -a places <<<"${parts[0]:-}"
   IFS=$'\036' read -r -a pending <<<"${parts[1]:-}"
-  IFS=$'\036' read -r -a failed <<<"${parts[3]:-}"
+  IFS=$'\036' read -r -a failed <<<"${parts[4]:-}"
   case "$1" in
-    ")") in_new_tree="${places[0]:0:1}"; dir="${places[0]:1}"; also=(); add_also "${places[@]:1}"; if_no_cd=() ;;
+    ")") in_new_tree="${places[0]:0:1}"; dir="${places[0]:1}"; also=(); add_also "${places[@]:1}"; if_no_cd=()
+      IFS=$'\034' read -r -a folders <<<"${parts[3]:-}" ;;
     "]") unsure; IFS=$'\036' read -r -a others <<<"${ended[$depth]}"; add_also "${places[@]}" "${others[@]}" ;;
     "}") add_if_no_cd "${places[@]}" ;;
     else) unsure; add_also "${places[@]}"; join "$in_new_tree$dir" "${also[@]}"; ended[$depth]+="$joined"$'\036'; line_start=("$in_new_tree$dir" "${also[@]}"); return 0 ;;
@@ -673,7 +677,7 @@ leave() {
 
 ask=""
 if ! found="$(commands)"; then ask="it couldn't read this command, so check it yourself."; fi
-maybe=0; or=0
+maybe=0; or=0; rounds=0; one_round=()
 while IFS= read -r line; do
   if [ "$SECONDS" -gt 20 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
   # Split on \037 by hand: read would drop empty words.
@@ -693,6 +697,8 @@ while IFS= read -r line; do
       unknown=(); unsure ;;
     or) or=1; continue ;;
     long) block "this line takes too long to check. Split it into shorter ones." ;;
+    again) if [ "$rounds" = 0 ]; then one_round=("${folders[@]}"); fi; rounds=$((rounds + 1)) ;; # popd sees one round
+    once) rounds=$((rounds - 1)); if [ "$rounds" = 0 ]; then folders=("${one_round[@]}"); fi ;;
     main-in) main_vars+=("${words[1]}") ;;
     maybe) maybe=1; continue ;;
     "(") enter ;;

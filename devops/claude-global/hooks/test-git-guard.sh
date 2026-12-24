@@ -246,12 +246,19 @@ done
 for command in "cd $work; true || cd $plain; cd -; git push" "pushd $work; pushd $plain; popd; popd; git push" "if false; then time { ls; }; cd $work; fi; git push" "echo y | { cd $work; }; git push"; do
   expect block "$command" "$repo" "$main_only"
 done
+for command in "for d in a; do pushd $work; done; popd; git push" "pushd $work; (popd; ls); popd; git push" "pushd $work; pushd; git push" "git -C $repo --git-dir=.git push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+expect block "git -C $repo --git-dir=.git push origin HEAD" "$plain" "$main_only"
+expect allow "git submodule foreach git checkout main && git push origin HEAD" "$work"
+expect allow "pushd $work; pushd $plain; pushd; git push" "$repo"
 for command in "for d in a b; do cd $work; git push; cd ..; done" "pushd $work; pushd $plain; popd; git push" "echo y | { cd $work && git push; }"; do
   expect allow "$command" "$repo"
 done
 tool=PowerShell
 for command in 'if ($x) { git push origin \"main\"}' 'if ($x) {git checkout \"main\"}; git push' 'if($x){git push origin main}else{ls}' 'if($x){ls}else{git push origin main}' \
-  'if($x){git checkout main}else{ls};git push' 'foreach ($i in 1..2) { git push; git checkout main }'; do
+  'if($x){git checkout main}else{ls};git push' 'foreach ($i in 1..2) { git push; git checkout main }' \
+  'for ($i=0; $i -lt 2; $i++) { git push origin HEAD; git checkout main }' '1..2|ForEach-Object{git push origin main}' "iex -Command 'cd $repo; git push origin HEAD'"; do
   expect block "$command" "$work" "$main_only"
 done
 expect block "git commit -m @'\nfix {\n'@ --no-verify" "$work"

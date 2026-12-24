@@ -245,7 +245,7 @@ newest_report() {
             elif any($flat[]; contains($result + ":") or contains($result + "fail") or contains($result + "pass")) then "fail"
             elif any($flat[]; contains($me)) and any($flat[]; test("^(result:?)?fail")) then "fail"
             # Signed by her, about this commit, and not the exact pass: whatever it says, it is not a pass.
-            elif (($flat[0] // "" | startswith($me)) or any($flat[]; endswith($me) and (.[:-($me | length)] | test("^[a-z]*:?$")) and (contains("next") | not)))
+            elif (($flat[0] // "" | startswith($me)) or any($top[]; (contains("**\($name)**") or (squash | endswith($me))) and (test("next|waiting|needs"; "i") | not)))
               and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
             else empty end]
       | last // "none"'
