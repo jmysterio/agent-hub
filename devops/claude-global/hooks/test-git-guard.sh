@@ -224,7 +224,41 @@ for command in "if false; then echo \\\"}\\\"; cd $plain; fi; git push origin ma
   expect block "$command" "$repo" "$main_only"
 done
 tool=PowerShell; expect block "if (Test-Path x) { Set-Location $plain }; git push origin main" "$repo" "$main_only"; tool=Bash
+# --- From the second code review: which folder and branch a block, a ||, eval and "cd -" leave it in.
+scenario="A folder change counts only where the shell keeps it"
+for command in "eval \\\"cd $repo && git status\\\" && git push" "false || eval 'cd $repo'; git push"; do
+  expect block "$command" "$work" "$main_only"
+done
+for command in "true || cd $work && git push" "true || cd $plain && git push origin main" "true ||\ngit checkout feature/x && git push" \
+  "true || bash -c 'git checkout feature/x' && git push" "[ -d /nonexistent ] && cd $work; cd /; cd -; git push" "echo a |\ncd $work; git push" \
+  "if false; then cd $work; else git push; fi" "true || { cd $work; } && git push" "if false; then cd $work; fi && git push" "f() { cd $work; } && git push" \
+  "{ cd $work; } | cat; git push" "eval 'cd $work && git status' | cat; git push" "while false; do cd $work; done; git push" "if false; then\n  if true; then cd $work; fi\nfi\ngit push"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "if [ -d $work ]; then cd $work; git add .; git push -u origin HEAD; fi" "{ cd $work; git push; }" "for i in 1; do cd $work; git push; done" \
+  "f() { cd $work; git push; }; f" "case x in x) cd $work; git push ;; esac" "true && { cd $work; } && git push" "eval 'cd $work && git status'; git push"; do
+  expect allow "$command" "$repo"
+done
+tool=PowerShell
+expect allow "if (\$true) { Write-Host x }; cd $work; git push -u origin HEAD" "$repo"
+expect allow "for (\$i = 0; \$i -lt 1; \$i++) { Write-Host x }\nSet-Location $work\ngit push" "$repo"
+expect allow "if (Test-Path x) { Set-Location $work; git push }" "$repo"
+expect block "if (Test-Path x) { Set-Location $work }\ngit push" "$repo" "$main_only"
+tool=Bash
+scenario="Words that only look like main, and flags that only look like a rename"
+for command in 'git submodule add -b main ../lib lib && git commit -m x && git push' 'git stash push -m main && git push' 'git subtree pull --prefix lib up main && git push' \
+  'git init -b main ../new && git push' 'git rebase --empty drop main && git push' 'git rebase --whitespace fix main && git push'; do
+  expect allow "$command" "$work"
+done
+expect block 'git branch -uorigin/main feature/x && git push' "$repo" "$main_only"
+expect block 'git checkout --conflict merge main && git push' "$work" "$main_only"
+expect ask 'gh api -iH Accept:x -X PUT repos/me/app/pulls/5/merge' "$plain"
+expect ask 'gh api -if a=b repos/me/app/pulls/5/merge' "$plain"
+expect allow 'gh api -iH Accept:x repos/me/app/pulls/5/merge' "$plain"
 scenario="The usual commit and push goes through from a session on main"
+expect allow "git fetch && cd $work && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
+expect allow "git worktree add ../wt -b feature/w && cd ../wt && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
+expect allow "git checkout feature/x && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
 expect allow "cd $work && git add . && git commit -m \\\"\$(cat <<'EOF'\\nmsg\\nEOF\\n)\\\" && git push -u origin HEAD" "$repo"
 expect allow "cd $work && (git status); git push" "$repo"
 expect allow "cd $work && git log -1; git push -u origin HEAD" "$repo"

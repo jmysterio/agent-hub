@@ -220,8 +220,9 @@ check_reviews() {
 # A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
 # "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: a
 # comment with "<label>:" and anything else in its first three lines, a line that starts with a fail
-# under her name, anything else she signs with a "Commit checked:" line for this commit, or "<label>: fail" at the start of any line. Not counted: a comment another agent
-# signed, one whose third line is another commit's full SHA, and a pass that names the commit some other way.
+# under her name, anything else with her name up there and a "Commit checked:" line for this commit, or "<label>: fail"
+# at the start of any line. Not counted: a comment another agent signed, one whose third line is another
+# commit's full SHA, and a pass whose three lines are only typed another way.
 newest_report() {
   get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
@@ -238,11 +239,12 @@ newest_report() {
             elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
             elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
             elif ($flat[0] // "" | startswith($me)) and any($lines[]; squash | contains($result + ":fail")) then "fail"
-            elif any($top[]; gsub("[*_`#>\\s]"; "") == ("\($label):pass" | gsub("\\s"; ""))) and (any($flat[]; contains("fail")) | not) then empty
+            elif any($top[]; gsub("[*_`#>\\s]"; "") == ("\($label):pass" | gsub("\\s"; ""))) 
+              and all($flat[]; contains($me) or . == $result + ":pass" or startswith("commitchecked:")) then empty
             elif any($flat[]; contains($result + ":") or contains($result + "fail") or contains($result + "pass")) then "fail"
             elif any($flat[]; contains($me)) and any($flat[]; test("^(result:?)?fail")) then "fail"
             # Signed by her, about this commit, and not the exact pass: whatever it says, it is not a pass.
-            elif ($flat[0] // "" | startswith($me)) and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
+            elif any($flat[]; contains($me)) and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
             else empty end]
       | last // "none"'
 }
