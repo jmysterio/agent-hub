@@ -55,9 +55,10 @@ the_six_signatures() {
     sig="$(signature "$name" "$role")"
     if [[ "$rule" != *"\`$sig\`"* ]]; then echo "    the rule doesn't list $sig (from the section 1 row: $name, $role)"; bad=1; fi
   done < <(team)
-  if [ "$count" -ne 6 ]; then echo "    the section 1 table has $count agents, not 6"; bad=1; fi
+  # The story says six; security-agent.feature added Vera.
+  if [ "$count" -ne 7 ]; then echo "    the section 1 table has $count agents, not 7"; bad=1; fi
   for line in '**Dan (Project Manager)**' '**Okufre (Solution Architect)**' '**Jesse (Developer)**' \
-    '**Hyma (QA)**' '**Marie (Design)**' '**Justin (Release Manager)**'; do
+    '**Hyma (QA)**' '**Marie (Design)**' '**Vera (Security)**' '**Justin (Release Manager)**'; do
     if [[ "$rule" != *"$line"* ]]; then echo "    the rule doesn't list $line"; bad=1; fi
   done
   return "$bad"
@@ -75,9 +76,9 @@ every_posting_agent_rulebook_says_how_it_signs() {
     fi
   done < <(team)
   # No old signature left: a bold "**Name (role)**" whose role isn't the title-case one.
-  old="$(grep -n -o -E '\*\*(Dan|Okufre|Jesse|Hyma|Marie|Justin) \([^)]*\)\*\*' agents/*.md "$process" devops/claude-global/commands/*.md |
+  old="$(grep -n -o -E '\*\*(Dan|Okufre|Jesse|Hyma|Marie|Vera|Justin) \([^)]*\)\*\*' agents/*.md "$process" devops/claude-global/commands/*.md |
     grep -v -F -e '(Project Manager)**' -e '(Solution Architect)**' -e '(Developer)**' \
-      -e '(QA)**' -e '(Design)**' -e '(Release Manager)**')"
+      -e '(QA)**' -e '(Design)**' -e '(Security)**' -e '(Release Manager)**')"
   if [ -n "$old" ]; then echo "    old signatures left:"; sed 's/^/      /' <<<"$old"; bad=1; fi
   return "$bad"
 }

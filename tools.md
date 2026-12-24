@@ -21,7 +21,7 @@ Status says what's been checked on the laptop. "Not checked" means the name come
 | **llm-council** | Talks a decision through from several sides before I pick. | Real forks with tradeoffs only: database, AI provider, hosting, a v1 feature list. Not small calls. | Global | In `~/.claude/skills` (checked 2026-12-14) |
 | **humanizer** | Tone pass that makes drafted text read like a person wrote it. | Story drafts and other writing that people will read. | Global | Installed as a plugin and on (checked 2026-12-14) |
 | **phone-check** | Opens an app on my iPhone with a QR code and lists what to check. | Every visual change to an app that runs on my iPhone (`guides/phone-apps.md`). | Global | In `~/.claude/skills` (checked 2026-12-14). Not in any repo on GitHub. |
-| **Claude-BugHunter** | Security testing playbooks. | Checking my own apps: logins, uploads, APIs, secrets and AI input. | Global (plugin) | Installed as a plugin and on (checked 2026-12-14) |
+| **Claude-BugHunter** | Security testing playbooks. | Checking my own apps: logins, uploads, APIs, secrets and AI input. Vera's attack ideas (`agents/security.md`); my rules are `guides/security.md`. | Global (plugin) | Installed as a plugin and on (checked 2026-12-14) |
 | **last30days** | Researches what people said about a topic in the last 30 days. | Checking current opinion on an idea or tool. | Global (plugin) | Installed as a plugin and on (checked 2026-12-14) |
 
 ## Only when named

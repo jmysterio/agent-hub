@@ -6,6 +6,7 @@
     "agents/developer.md": { "name": "Jesse", "model": "sonnet", "also": ["opus"] },
     "agents/qa.md": { "name": "Hyma", "model": "sonnet", "also": [] },
     "agents/design.md": { "name": "Marie", "model": "sonnet", "also": [] },
+    "agents/security.md": { "name": "Vera", "model": "sonnet", "also": ["opus"] },
     "agents/release-manager.md": { "name": "Justin", "model": "haiku", "also": ["sonnet"] },
     "agents/project-manager.md": { "name": "Dan", "model": "sonnet", "also": ["opus"] }
   }

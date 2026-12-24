@@ -20,6 +20,7 @@ TEAM = [
     ("Jesse", "Developer"),
     ("Hyma", "QA"),
     ("Marie", "Design"),
+    ("Vera", "Security"),
     ("Justin", "Release Manager"),
 ]
 

@@ -63,10 +63,10 @@
   }
   .arrow::before { content: "→"; }
 
-  /* The team: six cards. */
+  /* The team: seven cards, four across then three. */
   .cards {
     display: grid; gap: 16px;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(12, minmax(0, 1fr));
   }
   .card {
     background: var(--surface);
@@ -74,7 +74,9 @@
     border-radius: 16px;
     padding: 24px;
     display: flex; flex-direction: column; gap: 10px;
+    grid-column: span 4;
   }
+  .card:nth-child(-n + 4) { grid-column: span 3; }
   .card h3 { margin: 0; font-size: 1.75rem; line-height: 1.1; letter-spacing: -0.01em; }
   .role, .model {
     margin: 0; font: 0.8125rem/1.4 var(--mono); color: var(--muted);
@@ -91,6 +93,7 @@
     .arrow::before { content: "↓"; }
     .arrow { padding-left: 16px; align-self: flex-start; }
     .cards { grid-template-columns: minmax(0, 1fr); }
+    .card, .card:nth-child(-n + 4) { grid-column: auto; }
   }
 </style>
 </head>
@@ -98,7 +101,7 @@
 <main>
   <header>
     <h1>Agent Hub</h1>
-    <p class="lede">How a feature moves through the six agents</p>
+    <p class="lede">How a feature moves through the seven agents</p>
   </header>
 
   <section aria-labelledby="path">
@@ -144,6 +147,12 @@
         <p class="role">Design</p>
         <p class="job">Designs a <code># Design first</code> story on its branch before Jesse builds it, never touching code.</p>
         <p class="model">Sonnet</p>
+      </article>
+      <article class="card" data-agent="Vera">
+        <h3 class="name">Vera</h3>
+        <p class="role">Security</p>
+        <p class="job">Attacks a test copy of every security story after Jesse builds it and before Hyma checks it.</p>
+        <p class="model">Sonnet; Opus only for a launch check</p>
       </article>
       <article class="card" data-agent="Justin">
         <h3 class="name">Justin</h3>
