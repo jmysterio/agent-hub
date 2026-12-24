@@ -1,12 +1,22 @@
 {
   "about": "Repos that use Agent Hub (they have AGENT-HUB.md). When Agent Hub tags a new version, .github/workflows/agent-hub-update.yml opens a pull request in each one that changes only the version line in its AGENT-HUB.md. Add a repo here, like \"jmysterio/kaizen\", once its shim pull request has merged. \"joined\" records the Agent Hub version each repo first adopted and the date; the repo's own AGENT-HUB.md has the version it's on now.",
   "repos": [
-    "jmysterio/fitness-tracker"
+    "jmysterio/fitness-tracker",
+    "jmysterio/agent-hub-dashboard",
+    "jmysterio/fieldnotes-ai"
   ],
   "joined": {
     "jmysterio/fitness-tracker": {
       "version": "v2026.12.17d",
       "date": "2026-12-17"
+    },
+    "jmysterio/agent-hub-dashboard": {
+      "version": "v2026.12.19",
+      "date": "2026-12-23"
+    },
+    "jmysterio/fieldnotes-ai": {
+      "version": "v2026.12.23",
+      "date": "2026-12-23"
     }
   }
 }
