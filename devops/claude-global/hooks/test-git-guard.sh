@@ -224,6 +224,17 @@ for command in "if false; then echo \\\"}\\\"; cd $plain; fi; git push origin ma
   expect block "$command" "$repo" "$main_only"
 done
 tool=PowerShell; expect block "if (Test-Path x) { Set-Location $plain }; git push origin main" "$repo" "$main_only"; tool=Bash
+# --- From Vera's third review: brackets inside brackets, and a cd in the background.
+scenario="A cd in brackets or in the background doesn't move the shell"
+for command in "(echo \$((1+1)); cd $plain); git push origin main" "(x=\$( (true) ); cd $plain); git push origin main" "f()\n{ cd $plain; } && git push origin main" \
+  "function f\n{ cd $plain; } && git push origin main" "cd $work && sleep 1 & git push" "cd $work && npm start > log 2>&1 &\ngit push" "cd $plain && ls & git push origin main" \
+  "echo x |& cd $plain; git push origin main" "cd $work && sleep 1 | cat & git push" "true && { cd $work; } & git push" "(x=\$(case a in a) echo;; esac); cd $plain); git push origin main"; do
+  expect block "$command" "$repo" "$main_only"
+done
+for command in "(cd $work && echo \$((1+1)) && git push)" "cd $work; sleep 1 & git push" "cd $work && (sleep 1 &) && git push" "cd $work\nnpm start &\ngit push" "sleep 1 & cd $work && git push" \
+  "x=\$(( (1+2) * 3 )); cd $work && git push"; do
+  expect allow "$command" "$repo"
+done
 # --- From the second code review: which folder and branch a block, a ||, eval and "cd -" leave it in.
 scenario="A folder change counts only where the shell keeps it"
 for command in "eval \\\"cd $repo && git status\\\" && git push" "false || eval 'cd $repo'; git push"; do
@@ -272,7 +283,9 @@ made=""; for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do made+="
 SECONDS=0
 expect block "${up}git push origin main" "$deep"
 expect block "${made}git -C $repo push origin main" "$deep"
-[ "$SECONDS" -le 10 ] || { echo "FAIL: $scenario: two long lines took $SECONDS seconds"; fails=$((fails + 1)); }
+again=""; for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do again+="true || git checkout feature/x; "; done
+expect block "${again}git push origin main" "$repo"
+[ "$SECONDS" -le 15 ] || { echo "FAIL: $scenario: three long lines took $SECONDS seconds"; fails=$((fails + 1)); }
 scenario="Merging through the GitHub API asks me first"
 expect ask 'gh api -iX PUT repos/me/app/pulls/5/merge' "$plain"
 expect ask 'gh api -iXPUT repos/me/app/pulls/5/merge' "$plain"
