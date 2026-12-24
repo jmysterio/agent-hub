@@ -1,6 +1,7 @@
 # Status: draft
 # Epic: Security agent
 # Visual: no (visual_paths in .github/release-gate.json is empty)
+# Security: no (Agent Hub's own rules and scripts; no app, no sign-in, nobody's data)
 # Out of scope: the branch map and the lessons chart, which don't name reviewers; a new graphic; app repos
 # Sensitive (DEVOPS.md list): none (words and diagrams)
 # Branch: feature/security-agent off the open release branch (DEVOPS.md)

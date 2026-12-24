@@ -57,6 +57,7 @@ Commit checked: <full SHA of the commit she checked>
 
 - The first three lines are exactly as above: her name line, `Security result: pass` or `Security result: fail` with nothing after it, and the full SHA.
 - Then one line per rule and attack that applies: its number and name, one of the four result words, and the proof.
+- **The gate holds her to it.** The release gate won't say it would merge a security story until her newest report on the newest commit says `Security result: pass`. It reads the tag on `main` too, so nobody can switch it off on the branch.
 - **Any fail makes the whole result** `Security result: fail`, and it goes back to Jesse (developer), naming what got through, how she did it on the test copy, and what a stranger could do with it.
 - **Private while it's live.** If the hole is already in a live app and the repo is public, she doesn't post the steps on GitHub. She tells me in the chat, and the pull request says only that a fail went to me.
 

@@ -1,6 +1,7 @@
 # Status: draft
 # Epic: Security agent
 # Visual: no (docs/agent-map.html gets a seventh card, but visual_paths in .github/release-gate.json is empty)
+# Security: no (Agent Hub's own rules and scripts; no app, no sign-in, nobody's data)
 # Labels: needs-approval, sensitive-change
 # Out of scope: the release gate check (security-gate); the launch check (security-launch-check); README diagrams (security-graphics); running her inside GitHub Actions; a paid tool or API key
 # Sensitive (DEVOPS.md list): yes, CI settings: .github/models.json and .github/rulebook.json list the new agent file. Waits for my okay.

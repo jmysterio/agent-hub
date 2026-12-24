@@ -1,6 +1,7 @@
 # Status: draft
 # Epic: Security agent
 # Visual: no (visual_paths in .github/release-gate.json is empty)
+# Security: no (Agent Hub's own rules and scripts; no app, no sign-in, nobody's data)
 # Out of scope: running a launch check on any app now (Fieldbook, Fitness Tracker, Kaizen and the dashboard come after this reaches main); stopping a deploy by script; a paid scanner or a hired tester
 # Sensitive (DEVOPS.md list): none (a script that reads one file; it changes nothing)
 # Branch: feature/security-agent off the open release branch (DEVOPS.md)

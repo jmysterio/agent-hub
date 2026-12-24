@@ -1,11 +1,12 @@
 # Status: draft
 # Epic: Security agent
 # Visual: no (visual_paths in .github/release-gate.json is empty)
+# Security: no (Agent Hub's own rules and scripts; no app, no sign-in, nobody's data)
 # Labels: needs-approval, sensitive-change
 # Out of scope: a colored "Vera (Security)" check like Hyma's; running her inside GitHub Actions; hotfix pull requests into main, which the gate never looks at and I merge myself; turning the gate's dry_run off
 # Sensitive (DEVOPS.md list): yes, CI: devops/template/.github/scripts/release-gate.sh decides what may merge. Waits for my okay.
 # Branch: feature/security-agent off the open release branch (DEVOPS.md)
-# Files: devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, AGILE-PROCESS.md, agents/release-manager.md
+# Files: devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, AGILE-PROCESS.md, agents/security.md, devops/template/DEVOPS.md
 # Merge after: none
 # From: the design I said yes to, 2026-12-23: a fail blocks the merge.
 # Why: a rule that lives only in a rulebook gets skipped on a busy day. The gate doesn't have busy days.
