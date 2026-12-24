@@ -11,6 +11,8 @@
 # From: found by Claude on 2026-12-24 while building hyma-in-github. Not in either lessons file.
 # Why: the merge conflict fixer has never fixed a conflict. Its one real try (Actions run 50359137989, 2026-12-18) stopped with "Unsupported event type: push".
 # Checked 2026-12-24: Claude's GitHub action takes a run started by name (workflow_dispatch) and refuses one started by a push. Pull request #177 starts this workflow by name after the gate merges, which should work. A push or a merge by hand still fails.
+# Owner's call, 2026-12-24: "we should fix it if its a simple fix and dosnt slow down other work." So it's built last, after every other open story from the two rollout files.
+# Stop rule: if the fix needs more than the files listed above, or the one real try after main fails, stop. Take the Claude step out instead, let the comment tag the owner, and handle conflicts one at a time.
 # Okufre's call (a guess, not the owner's): on a push, the check starts this same workflow by name when it finds a conflict, and leaves the fix to that run. GitHub's built-in token may start a run by name.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
@@ -43,4 +45,4 @@ Feature: The merge conflict fixer really starts
 
 # Test script
 # 1-4. Automated tests of those names in .github/scripts/test-merge-conflict-check.sh, with its stand-in gh; test 1 also reads the workflow's conditions.
-# After main (a look for the owner, once): a test pull request with a planted conflict, labeled test-only -> expect Claude's merge commit on it, then close it without merging.
+# After main (a look for the owner, once): a test pull request with a planted conflict, labeled test-only -> expect Claude's merge commit on it, then close it without merging. If it fails, the stop rule above applies.

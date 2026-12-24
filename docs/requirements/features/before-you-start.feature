@@ -5,6 +5,7 @@
 # Out of scope: new rules (every line repeats one that exists, and links to it); getting the list into repos that already follow Agent Hub (updates-carry-more.feature); the push guard's message
 # Sensitive (DEVOPS.md list): none
 # Branch: feature/before-you-start off the open release branch (DEVOPS.md)
+# Merge after: env-files-are-mine
 # Files: devops/shim/claude-md-process.md, tests/before-you-start.sh (new), tests/adopt-agent-hub.sh
 # From: the owner's Field Notes rollout file, 2026-12-24, lesson 5
 # Why: the rules run to about 200 KB, so a session skipped them and read them only after the push guard blocked it twice.
@@ -21,7 +22,7 @@ Feature: A short list to read before you start
     Given a repo that just adopted Agent Hub
     When a session opens its CLAUDE.md
     Then the Process section has a "Before you start" list of at most ten lines
-    And it says: read DEVOPS.md before the first branch; one release branch at a time, and the next one the same day gets a letter; features branch off it and merge into it; a draft release pull request opens after the first merge; four or more stories are one epic on one branch; a story is approved once it's on main; only I merge into main, then /deploy; never stop a server you didn't start
+    And it says: read DEVOPS.md before the first branch; one release branch at a time, and the next one the same day gets a letter; features branch off it and merge into it; a draft release pull request opens after the first merge; four or more stories are one epic on one branch; a story is approved once it's on main; only I merge into main, then /deploy; never stop a server you didn't start; only I open a .env file
 
   Scenario: It says which version to read
     Given an app whose AGENT-HUB.md names v2026.12.24 and a laptop folder that's on a newer version

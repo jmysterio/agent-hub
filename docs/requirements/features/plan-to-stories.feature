@@ -9,8 +9,9 @@
 # Merge after: hyma-in-github
 # From: the owner's Field Notes rollout file, 2026-12-24, lesson 6
 # Why: the owner gave a finished plan and asked for few questions. The process had no route for that, so the gate kept saying the stories weren't approved.
-# Okufre's call (a guess, not the owner's): the gate keeps its rule that a story is approved only on main. The stories go into a release branch by themselves, and that release goes into main before any code is built. It's how the five audit stories went in on 2026-12-24 (pull requests #175, then #176). The other way, letting the gate accept a story from the release branch, would let a script approve stories once the gate merges by itself.
-# Okufre's call (a guess): when a release branch is already open with unfinished work, the stories wait for that release. One open release branch at a time stays the rule.
+# Owner's call, 2026-12-24: "I dont want a script to approve stories. That should be my job." So the gate keeps its rule that a story is approved only on main, where only the owner merges. The stories go into a release branch by themselves, and that release goes into main before any code is built. It's how the five audit stories went in on 2026-12-24 (pull requests #175, then #176).
+# How a story gets marked today (checked 2026-12-24): the owner's merge into main is the approval. When the build starts, Jesse changes the story's first line from draft to approved, with the date it reached main (/start-feature, step 0b). That line records the approval and never gives it. No script changes it, and the git history shows none that ever did.
+# Okufre's call (a guess, not the owner's): when a release branch is already open with unfinished work, the stories wait for that release. One open release branch at a time stays the rule.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: A finished plan goes straight to stories
@@ -31,6 +32,12 @@ Feature: A finished plan goes straight to stories
     And the steps say which two merges approve them: that one, then its release into main
     And no build starts before both
 
+  Scenario: Only my merge approves a story
+    Given the stories are in the release branch and not on main
+    When Claude, the gate or any script looks at them
+    Then they count as waiting for me, whatever their status line says
+    And the release pull request names each story my merge will approve
+
   Scenario: The plan is built as one epic
     Given a plan with four or more stories, all on main
     When the build starts
@@ -42,5 +49,5 @@ Feature: A finished plan goes straight to stories
     Then the steps tell me the stories wait for that release, and name it
 
 # Test script
-# 1-4. Automated tests of those names in tests/plan-to-stories.sh: a script finds each rule in both files.
+# 1-5. Automated tests of those names in tests/plan-to-stories.sh: a script finds each rule in both files. Test 3 also runs the real gate against a stand-in gh: a story marked approved that isn't on main is refused.
 # After main (a look for the owner): hand over a small plan in a test repo -> expect one message of questions at most, then one pull request.

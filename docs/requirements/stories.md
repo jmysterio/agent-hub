@@ -72,7 +72,8 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | The daily check and the board agree on every story | Ponytail audit fixes | docs/requirements/features/daily-check-shares-status.feature | Ready to build | 2026-12-24 |
 | Every test runs on every ready pull request | Ponytail audit fixes | docs/requirements/features/every-test-runs.feature | Ready to build | 2026-12-24 |
 | The release pull request keeps up when I merge by hand | none | docs/requirements/features/release-pr-on-hand-merge.feature | Ready to build | 2026-12-24 |
-| A deploy stops when live settings are missing | none | docs/requirements/features/live-settings-check.feature | Ready to build | 2026-12-24 |
+| A deploy tells me which settings to add, and I add them | none | docs/requirements/features/live-settings-check.feature | Ready to build | 2026-12-24 |
+| Only I open a .env file | none | docs/requirements/features/env-files-are-mine.feature | Ready to build | 2026-12-24 |
 | The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Ready to build | 2026-12-24 |
 | A short list to read before you start | none | docs/requirements/features/before-you-start.feature | Ready to build | 2026-12-24 |
 | A finished plan goes straight to stories | none | docs/requirements/features/plan-to-stories.feature | Ready to build | 2026-12-24 |

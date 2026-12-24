@@ -1,53 +1,61 @@
 # Status: draft
 # Epic: none
 # Visual: no (Agent Hub has no screens)
-# Security: yes (a script reads the live app's settings file, which holds secrets)
+# Security: yes (it's about the file that holds an app's secrets, and nothing here may open it)
 # Labels: needs-approval, sensitive-change
-# Out of scope: checking that a value is right, only that it's there; adding settings to the live file; settings that aren't kept in a .env file; a warning inside the app itself
-# Sensitive (DEVOPS.md list): yes, deploy scripts and secrets. deploy.ps1 would read the live .env. Merging this story is the owner's yes to that.
+# Out of scope: reading, checking or changing any .env file; knowing whether I typed a value right; settings kept anywhere else
+# Sensitive (DEVOPS.md list): yes, deploy scripts: devops/template/scripts/deploy.ps1. Waits for the owner's okay.
 # Branch: feature/live-settings-check off the open release branch (DEVOPS.md)
-# Files: devops/template/scripts/deploy.ps1, devops/template/scripts/deploy.config.ps1, devops/template/.github/PULL_REQUEST_TEMPLATE.md, devops/template/docs/recovery.md, tests/live-settings-check.ps1 (new), .github/workflows/ci.yml
-# From: the owner's Field Notes rollout file, 2026-12-24, lesson 3
-# Why: a deploy passed its health check while the live app had no photo folder set and its home-word guard was off.
-# Okufre's call (a guess, not the owner's): the app lists the names it needs in deploy.config.ps1. An app with no list deploys as it does today.
-# Okufre's call (a guess): a name with nothing after the "=" counts as missing.
-# Okufre's call (a guess): a rollback skips this check. When the app is down, a missing name must not stop the way back.
+# Files: devops/template/scripts/deploy.ps1, devops/template/scripts/required-settings.txt (new), devops/template/.github/PULL_REQUEST_TEMPLATE.md, devops/template/docs/recovery.md, devops/claude-global/commands/deploy.md, tests/live-settings-check.ps1 (new), .github/workflows/ci.yml
+# From: the owner's Field Notes rollout file, 2026-12-24, lesson 3. Rewritten the same day from the owner's answer.
+# Why: a deploy passed its health check while the live app had no photo folder set and its home-word guard was off. Nobody had said the live app has its own .env.
+# Owner's call, 2026-12-24: "claude nor anyone else should read that file. I think this should always be a manual step for me" and "anytime this needs done you just give me specific instructions on how to navigate and do it myself". The first draft let deploy.ps1 read the live .env. That's gone.
+# Okufre's call (a guess, not the owner's): the names an app needs, never the values, are kept in scripts/required-settings.txt, one per line with a few words on what each is for. The deploy compares that list with the one in the version that's live now, so it knows what's new without opening a .env.
+# Okufre's call (a guess): the steps use VS Code, because the owner couldn't see the file in the file browser window.
+# Okufre's call (a guess): only the app can tell that a setting is still missing, so each new setting comes with the app saying so itself, by name.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
-Feature: A deploy stops when live settings are missing
+Feature: A deploy tells me which settings to add, and I add them
   As the owner of apps that run on my laptop
-  I want a deploy to check that the live app has every setting it needs
-  So that a deploy that says it worked did
+  I want a deploy to stop and give me exact steps when a version needs a new setting
+  So that the live app has what it needs and nobody but me opens its .env
 
-  Scenario: A missing setting stops the deploy
-    Given deploy.config.ps1 lists PHOTO_DIR as required and the live .env has no PHOTO_DIR, or an empty one
+  Scenario: A new setting stops the deploy with steps
+    Given a version whose list has PHOTO_DIR, and a live version whose list doesn't
     When a deploy runs, or deploy.ps1 -Check
     Then it stops before the running app is touched
-    And it names PHOTO_DIR and the file to add it to
+    And it names PHOTO_DIR and what it's for
+    And it gives numbered steps: open VS Code, File > Open File, the full path of the live .env to paste, the line to add with the value left for me, save, and tell Claude it's done
 
-  Scenario: Values are never shown
-    Given a live .env that holds secrets, one of them on a badly written line
-    When the check passes, fails or can't read the file
-    Then no value from the file is in the output or in the deploy log
+  Scenario: I say it's done and the deploy carries on
+    Given I followed the steps and said so
+    When Claude runs the deploy again with the option that says the settings are done
+    Then it deploys, and the restart makes the app read the new setting
+    And with no new names on the list, a deploy never asks
 
-  Scenario: The first deploy says what to fill in
+  Scenario: Nothing opens the .env
+    Given a live .env with a made-up secret in it
+    When a check, a stopped deploy, a full deploy and a rollback run
+    Then deploy.ps1 never opens that file
+    And the made-up secret is in no output and no log
+
+  Scenario: The first deploy
     Given the live folder doesn't exist yet
-    When the first deploy runs with a list of required settings
-    Then it makes the folder, names the settings to add there, and stops before it starts the app
-    And running it again after I add them carries on
+    When the first deploy runs for an app with a list
+    Then it makes the folder, shows the steps for every name on the list, and stops before it starts the app
 
   Scenario: A rollback is never held up
-    Given a required setting is missing from the live .env
+    Given a version that added a setting
     When I run deploy.ps1 -Rollback
-    Then the rollback goes ahead
+    Then the rollback goes ahead without asking about settings
 
-  Scenario: A new setting is announced
+  Scenario: A new setting is announced in its pull request
     Given a pull request that adds a setting
     When it's written from the template
-    Then it has a "New settings" line with the name, whether it's required, and "add it to dev and live, then restart"
-    And docs/recovery.md has a "Changed a setting" row that says the app reads its settings only when it starts, and how to restart it
+    Then a "New settings" line has the name, what it's for, whether it's required, and how the app says it's missing
+    And docs/recovery.md has a "Changed a setting" section with the same steps for the dev and the live file, and the restart command, because an app reads its settings only when it starts
 
 # Test script
-# 1-4. Automated tests of those names in tests/live-settings-check.ps1, on a throwaway live folder with made-up values. Test 2 searches all output and the log for each made-up value.
-# 5. A new setting is announced: automated (the test reads both template files).
-# After main (a look for the owner): on the laptop, run deploy.ps1 -Check in XR Fieldbook -> expect names only, or "Check passed".
+# 1-5. Automated tests of those names in tests/live-settings-check.ps1, on a throwaway live folder with made-up values. Test 3 also makes the .env unreadable, so any try to open it fails the test.
+# 6. A new setting is announced in its pull request: automated (the test reads both template files).
+# After main (a look for the owner): the next version of XR Fieldbook that adds a setting -> expect a stop with steps you can follow without asking.

@@ -11,6 +11,7 @@
 # Files: devops/claude-global/hooks/git-guard.sh, devops/claude-global/hooks/test-git-guard.sh, devops/claude-global/commands/start-session.md, devops/claude-global/commands/adopt-agent-hub.md
 # Merge after: ponytail-audit-fixes
 # Checked 2026-12-24: the guard in pull request #179 still lets "git push origin main" through in a repo that has only AGENT-HUB.md. Kaizen is one.
+# Owner's call, 2026-12-24: build it right after pull request #179, not inside it.
 # Assumptions (Okufre's calls): today the hook and /start-session only switch on in a repo that has DEVOPS.md.
 #   AGENT-HUB.md becomes the second file that switches them on. Repos with neither file stay untouched, so other folders on my PC aren't affected.
 # Why: the "never push to main" guard and /start-session don't work in a repo set up the new way.
