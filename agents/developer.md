@@ -79,6 +79,10 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 Add a dated entry when a build goes wrong or I change how I want it.
 
+### 2026-12-23: I built the security epic before its stories were approved, then aimed it at `main`
+- **What happened:** the owner said yes to the design in the chat, and I took that as approval of the stories. I built all five, then opened PR 171 from the session's own branch straight into `main`. No release branch was open, and I didn't cut one or ask. The owner caught it: "We didnt follow any of the cicd process with a feature or release branch." It was closed and redone through PRs 172 and 173.
+- **Change:** a yes in the chat approves a design, never a story. I start when the stories are on `main`. With no release branch open, I cut one first. If the session may only push to its own branch, I ask for the right branches before I build, and I never point a feature at `main`.
+
 ### 2026-12-17: Moving Fitness Tracker onto Agent Hub hit four snags
 - **What happened:** (1) I was asked to run `/update-agent-hub`, a command that doesn't exist yet (backlog story), and `/adopt-agent-hub` refused the repo because it was an older one. Neither was clear until I read the story and the script. (2) The agent-hub checkout was sitting on an old feature branch, 18 commits behind, so I had to switch to `main` before `update-my-pc.ps1`. (3) A freshly installed command isn't loaded until Claude Code restarts, so I followed its file by hand. (4) I wrote a PR body with a `cat > "$TMP/..." || cat > /tmp/...` fallback; `$TMP` was unset, `cat` waited on stdin and `gh pr create` hung for two minutes.
 - **Change:** when asked to run a command, look for its file under `~/.claude/commands` and its story first, and say right away if it isn't built. Check the branch and how far behind it is before pulling Agent Hub. Write PR bodies with one plain `--body-file` path in the scratchpad, no fallbacks.
