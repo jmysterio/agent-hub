@@ -218,27 +218,28 @@ check_reviews() {
 # newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
 # newest report on the PR's latest commit, among comments by the repo owner's account.
 # A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
-# "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: any
-# comment with her name or label in its first three lines that has a result or says fail, however it's
-# typed. Not counted: a comment another agent signed, one whose third line is another commit's full
-# SHA, and a pass that names the commit some other way.
+# "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: a
+# comment with "<label>:" and anything else in its first three lines, a line that starts with a fail
+# under her name, or "<label>: fail" at the start of any line. Not counted: a comment another agent
+# signed, one whose third line is another commit's full SHA, and a pass that names the commit some other way.
 newest_report() {
   get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
-      # Letters and digits only, in lower case: "**QA  Result:**" and "qa-result" read the same.
-      def squash: ascii_downcase | gsub("[^a-z0-9]"; "");
-      . as $all
+      # Letters, digits and colons, in lower case: "**QA  Result:**" and "qa-result:" read the same.
+      def squash: ascii_downcase | gsub("[^a-z0-9:]"; "");
+      . as $all | ($name | squash) as $me | ($label | squash) as $result
       | ["Dan (Project Manager)", "Okufre (Solution Architect)", "Jesse (Developer)", "Hyma (QA)", "Marie (Design)",
-        "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
-      | [$all[] | select(.user.login == $owner) | .body as $body
-          | [$body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")][0:3] as $top
-          | ($top | map(squash)) as $flat
+          "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
+      | [$all[] | select(.user.login == $owner)
+          | [.body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $lines
+          | $lines[0:3] as $top | ($top | map(squash)) as $flat
           | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then "pass"
-            elif any($others[]; . as $o | $flat[0] // "" | contains($o)) then empty
+            elif any($others[]; . as $o | $flat[0] // "" | startswith($o)) then empty
             elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
-            elif any($flat[]; . == ($label + "pass" | squash)) and ($body | test("fail"; "i") | not) then empty
-            elif any($flat[]; contains($label | squash)) then "fail"
-            elif any($flat[]; contains($name | squash)) and ($body | test("fail"; "i")) then "fail"
+            elif any($top[]; gsub("[*_`#>\\s]"; "") == ("\($label):pass" | gsub("\\s"; ""))) and (any($flat[]; contains("fail")) | not) then empty
+            elif any($flat[]; contains($result + ":") or contains($result + "fail") or contains($result + "pass")) then "fail"
+            elif any($flat[]; contains($me)) and any($flat[]; test("^(result:?)?fail")) then "fail"
+            elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
             else empty end]
       | last // "none"'
 }
@@ -334,6 +335,14 @@ matching_files() {
   done < <(changed_files)
 }
 
+# first_match <settings key>: the first of those files, or nothing. Not "| head -1": with many files
+# that closes the pipe early, and the gate would stop without a word.
+first_match() {
+  local all
+  all="$(matching_files "$1")"
+  printf '%s\n' "${all%%$'\n'*}"
+}
+
 # has_label <name>: the PR carries that label.
 has_label() { jq -e --arg l "$1" '(.labels // []) | any(.name == $l)' <<<"$pr_json" >/dev/null; }
 
@@ -364,7 +373,7 @@ owner_approved() {
 # The screenshot tests themselves run in the repo's CI as a required check.
 check_screenshots() {
   local first
-  first="$(matching_files visual_paths | head -1)"
+  first="$(first_match visual_paths)"
   if [ -n "$first" ] && ! owner_approved; then
     problems+=("Visual PR: it changes \`$first\`, so it waits for your phone check. Take \`needs-approval\` off once the screens look right, or merge it yourself.")
   fi
@@ -436,7 +445,7 @@ alert_problems() {
 # spec, or a repo with an open serious security alert.
 check_sensitive() {
   local first
-  first="$(matching_files sensitive_paths | head -1)"
+  first="$(first_match sensitive_paths)"
   if [ -n "$first" ] && ! owner_approved; then
     problems+=("Sensitive change: it changes \`$first\`, which is on the stop-and-ask list in \`DEVOPS.md\`. It waits for you.")
   fi
@@ -476,8 +485,8 @@ wanted_labels() {
   local -a want
   local l
   mapfile -t want < <(story_items Labels)
-  if [ -n "$(matching_files visual_paths | head -1)" ]; then want+=(visual-change); fi
-  if [ -n "$(matching_files sensitive_paths | head -1)" ]; then want+=(sensitive-change); fi
+  if [ -n "$(first_match visual_paths)" ]; then want+=(visual-change); fi
+  if [ -n "$(first_match sensitive_paths)" ]; then want+=(sensitive-change); fi
   if in_list visual-change "${want[@]}" || in_list sensitive-change "${want[@]}"; then want+=(needs-approval); fi
   for l in needs-approval visual-change sensitive-change; do
     if in_list "$l" "${want[@]}"; then echo "$l"; fi

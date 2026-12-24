@@ -866,7 +866,9 @@ ok=1
 for head in 'NAME\nLABEL: fail' '## **NAME**\nLABEL: fail' '**NAME:**\nLABEL: fail' 'LABEL: fail' '**NAME**\n## LABEL: fail' '**NAME**\n> LABEL: fail' \
   '**NAME**\nLABEL : fail' '**NAME** LABEL: fail' '**NAME**\n**LABEL:** fail' '❌ **NAME**\nLABEL: fail' 'Re-check: **NAME**\nLABEL: fail' \
   '## Report\n**NAME**\nLABEL: fail' '<!-- x -->\nLABEL: fail' '\ufeff**NAME**\nLABEL: fail' '1. LABEL: fail' '**NAME**\nLABEL: FAIL' \
-  '**NAME**\nResult: fail' '**NAME**\nFAIL, scenario 2 broke' '**NAME**\nLABEL: pass, with one open risk' '**NAME**\nLABEL: pass\nThen it failed'; do
+  '**NAME**\nResult: fail' '**NAME**\nFAIL, scenario 2 broke' '**NAME**\nLABEL: pass, with one open risk' '**NAME**\nLABEL: pass\nThen it failed' \
+  "**NAME** re-check after Jesse (Developer)'s fix\\nLABEL: fail" '**NAME**, back to Jesse (Developer)\nLABEL: fail' \
+  'One.\nTwo.\nThree.\n**NAME**\nLABEL: fail' '**NAME**\nLABEL: pass ❌' '**NAME**\nLABEL: not verified'; do
   for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
     got="$(after_a_pass "${who%|*}" "${who#*|}" "$head\\nCommit checked: SHA\\n\\nLast time:\\nLABEL: pass\\nCommit checked: $other")"
     [ "$got" = fail ] || { ok=0; break 2; }
@@ -885,7 +887,8 @@ if (( ok )); then pass "$t"; else fail "$t" "'$head' read as '$got'"; fi
 t="A comment that isn't her report leaves her pass alone"
 ok=1
 for body in '**Jesse (Developer)**\nFix 1 of 3. NAME failed the last commit: LABEL: fail' '**Jesse (Developer)**\nCode review: found 0. Reviewed SHA. LABEL: fail before.' \
-  '**Justin (Release Manager)**\nWaiting on NAME, LABEL: fail' 'Looks good, thanks' "**NAME**\\nLABEL: fail\\nCommit checked: $other"; do
+  '**Justin (Release Manager)**\nWaiting on NAME, LABEL: fail' 'Looks good, thanks' 'Did the LABEL post yet?' \
+  '**NAME**\nLoose end filed as #12: the gate fails open on X.' '**NAME**\nLABEL: pass\nCommit checked: `SHA`\n\n- Whole suite: 39 ran, 0 failed' "**NAME**\\nLABEL: fail\\nCommit checked: $other"; do
   got="$(after_a_pass 'Hyma (QA)' 'QA result' "$body")"
   [ "$got" = pass ] || { ok=0; break; }
 done
@@ -918,6 +921,14 @@ pr_fixture feature/x release/2026-01-01
 echo '[{"filename": "notes/ci.yml", "previous_filename": ".github/workflows/ci.yml", "status": "renamed"}]' >"$FIXTURES/$files_page.json"
 run_gate
 if grep -q '^- Sensitive change: it changes `.github/workflows/ci.yml`' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A lot of visual and sensitive files don't stop the gate from answering"
+new_case many-matches
+pr_fixture feature/x release/2026-01-01
+many 90 '{filename: "src/app/\($i)/migrations/a-rather-long-file-name-to-fill-the-pipe.css"}' >"$FIXTURES/$files_page.json"
+run_gate
+if grep -q '^- Visual PR: it changes `src/app/0/' "$GH_LOG" && grep -q '^- Sensitive change: it changes `src/app/0/' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="The gate's own comment is found after the first 100"
