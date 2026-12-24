@@ -7,7 +7,7 @@
 #   qa-check.sh decide                            is it time to check, and which commit? (go, pr, sha, base)
 #   qa-check.sh tests <checkout> <base> <out dir> runs every test in that checkout
 #   qa-check.sh inputs <pr> <sha> <out dir>       writes the story, the diff and the check results
-#   qa-check.sh posted <pr> <sha>                 did her report arrive? If not, says so on the pull request
+#   qa-check.sh posted <pr> <sha> [since]         did her report arrive? If not, says so on the pull request
 #
 # decide's env: EVENT, HEAD_BRANCH and HEAD_SHA (when a workflow finished) or PR_NUMBER, SECRET_SET.
 set -euo pipefail
@@ -17,6 +17,7 @@ set -euo pipefail
 # shellcheck source=/dev/null
 source "$(dirname "${BASH_SOURCE[0]}")/../../devops/template/.github/scripts/release-gate.sh"
 REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
+# shellcheck disable=SC2034 # the gate's functions read it
 CONFIG="${GATE_CONFIG:-.github/release-gate.json}"
 OWNER="${REPO%%/*}"
 PR=""
@@ -24,6 +25,11 @@ NOTE_MARKER='<!-- hyma-in-github -->'
 
 out() { printf '%s\n' "$1" >>"${GITHUB_OUTPUT:-/dev/stdout}"; }
 stop() { echo "Hyma doesn't start: $1"; out "go=false"; exit 0; }
+# stuck <sha> <why>: stop, and say so on the pull request, because nothing will start her again by itself.
+stuck() {
+  note "Hyma (QA) couldn't start in GitHub on commit $1: $2 Run **Hyma (QA) in GitHub** again from the Actions tab once that's sorted, or a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
+  stop "$2"
+}
 comments() { gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" | jq -s 'add // []'; }
 
 # note <text>: the one comment this workflow keeps on a pull request, edited if it's already there.
@@ -36,9 +42,11 @@ note() {
   else gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$body" >/dev/null; fi
 }
 
-# has_report <sha>: her report on that commit is there, with its first three lines in the right shape.
+# has_report <sha> [since, ISO time]: her report on that commit is there, posted since then, with its
+# first three lines in the right shape.
 has_report() {
-  comments | jq -e --arg owner "$OWNER" --arg sha "$1" 'any(.[];
+  comments | jq -e --arg owner "$OWNER" --arg sha "$1" --arg since "${2:-}" 'any(.[];
+    (.created_at // "") >= $since and
     (.user.login == $owner or .user.login == "claude[bot]")
     and ((.body | split("\n") | map(sub("\\s+$"; "")))
       | .[0] == "**Hyma (QA)**" and (.[1] // "" | test("^QA result: (pass|fail)$")) and .[2] == "Commit checked: " + $sha))' >/dev/null
@@ -79,7 +87,7 @@ decide() {
 
   deadline=$(( $(date +%s) + ${QA_MAX_WAIT:-900} ))
   while waiting="$(unfinished "$sha")"; [ -n "$waiting" ]; do
-    if (( $(date +%s) >= deadline )); then stop "these checks aren't finished: ${waiting//$'\n'/, }."; fi
+    if (( $(date +%s) >= deadline )); then stuck "$sha" "these checks aren't finished: ${waiting//$'\n'/, }."; fi
     sleep "${QA_POLL:-20}"
   done
 
@@ -91,7 +99,10 @@ decide() {
   problems=()
   check_security
   if (( ${#problems[@]} )); then
-    for p in "${problems[@]}"; do echo "$p"; done
+    for p in "${problems[@]}"; do
+      # Anything but Vera's missing or failed report means the gate couldn't read a story.
+      [[ "$p" == *Vera* ]] || stuck "$sha" "$p"
+    done
     stop "Vera hasn't passed $sha yet. Her pass starts this again."
   fi
 
@@ -119,7 +130,7 @@ run_tests() {
   logs="$(mktemp -d)"
   # shellcheck disable=SC2016 # expanded by the inner bash
   xargs -r -P 4 -I{} bash -c '
-    log="$1/$(tr / _ <<<"$2")"
+    log="$1/log-$(tr / _ <<<"$2")"
     case "$2" in *.py) run=python3 ;; *) run=bash ;; esac
     timeout 600 "$run" "$2" >"$log" 2>&1 </dev/null; echo "$? $2" >"$log.code"' _ "$logs" {}
   for f in "$logs"/*.code; do
@@ -177,6 +188,9 @@ inputs() {
     [ -n "$path" ] || continue
     git show "$sha:$path" >"$dir/stories/$(basename "$path")" || echo "$path isn't on $sha." >"$dir/stories/$(basename "$path")"
   done < <(linked_stories)
+  if [ -z "$(ls "$dir/stories")" ]; then
+    echo "The pull request links no story file, so there are no scenarios to check. That's a QA result: fail." >"$dir/stories/no-story.txt"
+  fi
   git diff "origin/$(pr_field .base.ref)...$sha" >"$dir/diff.patch"
   check_runs_for "$sha" | jq -r '.check_runs | group_by(.name) | map(max_by(.id)) | .[]
     | select(.name != "Release gate") | "\(.name): \(.conclusion // .status) (\(.html_url))"' >"$dir/checks.txt"
@@ -184,7 +198,7 @@ inputs() {
 
 posted() {
   PR="$1"
-  if has_report "$2"; then echo "Her report on $2 is posted."; return 0; fi
+  if has_report "$2" "${3:-}"; then echo "Her report on $2 is posted."; return 0; fi
   note "Hyma (QA) couldn't finish in GitHub: no report in her format came back for commit $2 ([run](${RUN_URL:-})). Run it again from the Actions tab, or a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
   echo "No report from her on $2."
   return 1

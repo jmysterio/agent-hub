@@ -245,7 +245,7 @@ STUB
   chmod +x "$gh_dir/gh"; : >"$gh_dir/log"; : >"$gh_dir/out"
 }
 change() { local t; t="$(jq "$2" "$gh_dir/$1.json")" && printf '%s\n' "$t" >"$gh_dir/$1.json"; }
-comment_by() { change comments ". + [$(jq -n --arg u "$1" --arg b "$2" '{id: 9, user: {login: $u}, body: $b}')]"; }
+comment_by() { change comments ". + [$(jq -n --arg u "$1" --arg b "$2" '{id: 9, user: {login: $u}, body: $b, created_at: "2026-01-01T10:00:00Z"}')]"; }
 qa_check() { # qa_check <subcommand> [args]: runs the real script, what it says goes to $gh_dir/said
   PATH="$gh_dir:$PATH" GITHUB_REPOSITORY=owner/repo GITHUB_OUTPUT="$gh_dir/out" RUN_URL=https://run QA_MAX_WAIT=0 QA_POLL=0 \
     bash "$cs" "$@" >"$gh_dir/said" 2>&1
@@ -293,6 +293,13 @@ hyma_starts_when_the_pull_request_is_ready_and_its_checks_are_done() {
   comment_by owner "$(printf '**Vera (Security)**\nSecurity result: pass\nCommit checked: %s\n' "$new")"
   : >"$gh_dir/out"
   check "and starts when Vera's pass is posted" env_event issue_comment decides true
+  check "waiting for Vera isn't a problem to comment on" test "$(posts)" = 0
+  new_github; : >"$gh_dir/story"
+  check "a story the gate can't read isn't blamed on Vera" decides false "couldn't read"
+  check "and is said on the pull request, since nothing starts it again" test "$(posts)" = 1
+  new_github; change runs '.check_runs[1].status = "in_progress"'
+  check "checks that never finish" decides false "aren't finished"
+  check "are said on the pull request too" test "$(posts)" = 1
   new_github; change pr '.labels = [{name: "visual-change"}]'
   check "a visual change waits for Marie" decides false "Marie"
   comment_by owner "$(printf '**Marie (Design)**\nReviewed %s\n' "$new")"
@@ -335,9 +342,9 @@ she_runs_on_sonnet_with_only_her_four_things() {
     "[t for t in ['agents/qa.md', 'qa-input/stories', 'qa-input/diff.patch', 'qa-input/checks.txt', 'qa-input/tests.txt'] if t not in prompt]" "[]"
   check "the tools she's allowed: read, and one comment on this pull request" is \
     "[l.strip() for l in args.splitlines() if 'allowedTools' in l][0]" \
-    '--allowedTools "Read,Grep,Glob,Bash(gh pr comment ${{ needs.decide.outputs.pr }} --body:*)"'
+    '--allowedTools "Read(./**),Bash(gh pr comment ${{ needs.decide.outputs.pr }} --body:*)"'
   check "pushing, committing and editing are refused by name too" is \
-    "[t for t in ['Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)', 'Bash(git commit:*)'] if t not in [l for l in args.splitlines() if 'disallowedTools' in l][0]]" "[]"
+    "[t for t in ['Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)', 'Bash(git commit:*)', 'Read(//proc/**)'] if t not in [l for l in args.splitlines() if 'disallowedTools' in l][0]]" "[]"
   check "the pull request's code never sits in the job that holds the secret" is \
     "[s['uses'] for s in jobs['hyma']['steps'] if 'actions/checkout' in s.get('uses','') and 'ref' in s.get('with',{})]" "[]"
   check "the job that runs the pull request's tests has no secret and can only read" is \
@@ -359,20 +366,25 @@ she_runs_on_sonnet_with_only_her_four_things() {
   check "the story is there" grep -q 'Feature: X' "$repo/qa-input/stories/x.feature"
   check "the diff is there" grep -q '+echo "PASS: it works"' "$repo/qa-input/diff.patch"
   check "the GitHub check results are there" grep -q 'Rulebook check: success' "$repo/qa-input/checks.txt"
+  change pr '.body = "No story here"'
+  ( cd "$repo" && qa_check inputs 7 "$sha" "$gh_dir/none" ) || { scenario_ok=0; echo "    not ok: inputs failed with no story"; }
+  check "no story linked: she's told that's a fail" grep -q 'QA result: fail' "$gh_dir/none/stories/no-story.txt"
   check "nothing of Jesse's: no description, no commit message" bash -c "! grep -rE 'Jesse says|secret note' '$repo/qa-input'"
 
   # The test run, on that repo: every test, with failures counted and shown.
   echo 'echo "FAIL: broken"; exit 1' >"$repo/tests/y.sh"
   echo 'echo "NOT VERIFIED: no pwsh here"; exit 1' >"$repo/tests/z.sh"
+  mkdir -p "$repo/.github/scripts"; echo 'echo "FAIL: hidden"; exit 1' >"$repo/.github/scripts/test-w.sh"
   check "the test run finishes even when a test fails" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t"
-  check "it counts them" grep -q '^3 test scripts ran, 1 failed, 1 partly not verified' "$gh_dir/t/tests.txt"
+  check "it counts them" grep -q '^4 test scripts ran, 2 failed, 1 partly not verified' "$gh_dir/t/tests.txt"
   check "names the failure" grep -q '^FAILED (exit 1): tests/y.sh' "$gh_dir/t/tests.txt"
+  check "a failure under .github/scripts too" grep -q '^FAILED (exit 1): .github/scripts/test-w.sh' "$gh_dir/t/tests.txt"
   check "a test that couldn't run there isn't called failed" grep -q "^NOT VERIFIED, part of it couldn't run here: tests/z.sh" "$gh_dir/t/tests.txt"
   check "and shows each one's whole output" grep -q 'PASS: it works' "$gh_dir/t/tests.txt"
   check "no fix story, no second run" test ! -s "$gh_dir/t/without-fix.txt"
 
   # A fix story's test also runs on the release branch without the fix (agents/qa.md, item 8).
-  ( cd "$repo" && rm tests/y.sh tests/z.sh && printf '# Status: approved\n# From issue: #1\n' >"$story" && echo fixed >app
+  ( cd "$repo" && rm -r tests/y.sh tests/z.sh .github/scripts && printf '# Status: approved\n# From issue: #1\n' >"$story" && echo fixed >app
     echo 'grep -q fixed app' >tests/x.sh && git add . && git commit -q -m fix )
   check "a fix story runs its test without the fix too" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t2"
   check "where it fails" grep -q '^FAILED (exit [12]): tests/x.sh' "$gh_dir/t2/without-fix.txt"
@@ -392,6 +404,9 @@ her_report_counts_like_before() {
   new_github; comment_by 'claude[bot]' "$(report_on fail $new)"
   check "a posted report, pass or fail, ends the run well" qa_check posted 7 $new
   check "with no extra comment" test "$(posts)" = 0
+  check "a report from before a re-run by hand isn't the re-run's report" fails_with "couldn't finish" qa_check posted 7 $new 2026-01-01T11:00:00Z
+  check "one posted since it started is" qa_check posted 7 $new 2026-01-01T09:00:00Z
+  check "the workflow passes that start time" is "[s['run'].split()[-1] for s in jobs['hyma']['steps'] if ' posted ' in s.get('run', '')]" "['\"\$STARTED\"']"
   new_github; comment_by 'claude[bot]' "$(printf '**Hyma (QA)**\nLooks good to me\n')"
   check "a report in the wrong shape ends the run red" fails_with "couldn't finish" qa_check posted 7 $new
   new_github; comment_by 'claude[bot]' "$(report_on pass $old)"

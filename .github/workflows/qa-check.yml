@@ -135,6 +135,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_ENV"
           gh run download "$GITHUB_RUN_ID" --name hyma-tests --dir qa-input
           bash .github/scripts/qa-check.sh inputs "$PR" "$SHA" qa-input
 
@@ -180,12 +181,12 @@ jobs:
           claude_args: |
             --model sonnet
             --max-turns 40
-            --allowedTools "Read,Grep,Glob,Bash(gh pr comment ${{ needs.decide.outputs.pr }} --body:*)"
-            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Bash(git push:*),Bash(git commit:*)"
+            --allowedTools "Read(./**),Bash(gh pr comment ${{ needs.decide.outputs.pr }} --body:*)"
+            --disallowedTools "Read(//proc/**),Edit,Write,NotebookEdit,WebFetch,WebSearch,Bash(git push:*),Bash(git commit:*)"
 
       - name: Did her report arrive?
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/qa-check.sh posted "$PR" "$SHA"
+        run: bash .github/scripts/qa-check.sh posted "$PR" "$SHA" "$STARTED"
