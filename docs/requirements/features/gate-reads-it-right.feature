@@ -8,7 +8,7 @@
 # Branch: feature/ponytail-audit-fixes off the open release branch (the epic's branch)
 # Files: devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh
 # Merge after: security-agent
-# From: the Ponytail audit of Agent Hub, 2026-12-24, findings 1, 2, 7 and 8, each shown with the gate's own fake GitHub
+# From: the Ponytail audit of Agent Hub, 2026-12-24, findings 1, 2, 7 and 8, each shown with the gate's own fake GitHub; the comments part is Hyma's find on #174 the same night, from reading the code
 # Why: the gate can say "would merge" on a build Hyma failed, or on a sensitive change it never saw. Once justin-to-actions is built, the gate merges on its own, so this comes first.
 # Okufre's call (a guess, not the owner's): build this before justin-to-actions. That story's "# Merge after:" line now names this epic.
 # Okufre's call (a guess): "# Merge after: security-agent" and "ponytail-audit-fixes" name the epics' branches, because today the gate only looks for a branch called feature/<name>. Scenario 5 lets later stories name the story itself. A name with no story file still means a branch called feature/<name>.
@@ -25,11 +25,12 @@ Feature: The release gate reads results, files and order right
     When the release gate checks the pull request
     Then its comment says "not merged" and that Hyma's newest report isn't a pass
 
-  Scenario: Every changed file is looked at
+  Scenario: Every changed file and every comment is looked at
     Given a pull request changes more than 100 files
     And the only one on the sensitive list comes after the first 100
     When the release gate checks it
     Then its comment names that file as a sensitive change that waits for me
+    And with more than 100 comments, a fail from Hyma or Vera after the first 100 still stops the merge
 
   Scenario: No file list, no merge
     Given GitHub refuses to give the gate the pull request's changed files
