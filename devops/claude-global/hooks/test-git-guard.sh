@@ -12,16 +12,25 @@ repo="$(mktemp -d)"
 git -C "$repo" init -q -b main
 touch "$repo/DEVOPS.md"
 git -C "$repo" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+# The same on a feature branch, and a repo without DEVOPS.md, on main.
+work="$(mktemp -d)"
+git -C "$work" init -q -b main
+touch "$work/DEVOPS.md"
+git -C "$work" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+git -C "$work" checkout -q -b feature/x
+plain="$(mktemp -d)"
+git -C "$plain" init -q -b main
 cd "$(mktemp -d)" || exit 1   # run from a folder that is not a repo
 
-# expect <block|ask|allow> <command, JSON-escaped as Claude Code sends it> [cwd]
+# expect <block|ask|allow> <command, JSON-escaped as Claude Code sends it> [cwd] [words the answer must have]
 expect() {
-  out="$(printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "${3:-}" "$2" | bash "$guard" 2>/dev/null)"
+  out="$(printf '{"cwd":"%s","tool_input":{"command":"%s"}}' "${3:-}" "$2" | bash "$guard" 2>&1)"
   code=$?
   if [ "$code" = 2 ]; then got=block
   elif printf '%s' "$out" | grep -q '"permissionDecision":"ask"'; then got=ask
   else got=allow; fi
-  [ "$got" = "$1" ] || { echo "FAIL: expected $1, got $got: $2"; fails=$((fails + 1)); }
+  if [ "$got" != "$1" ]; then echo "FAIL: ${scenario:-basics}: expected $1, got $got: $2"; fails=$((fails + 1))
+  elif [[ "$out" != *"${4:-}"* ]]; then echo "FAIL: ${scenario:-basics}: the answer doesn't say '$4': $2"; fails=$((fails + 1)); fi
 }
 
 expect block 'git push --force'
@@ -44,5 +53,68 @@ expect allow 'git push -u origin release/2026-12-12' "$repo"
 expect allow 'git push origin main'
 expect allow 'git status'
 expect allow 'ls -la'
+
+# --- The push guard reads commands the way git does (push-guard-reads-commands.feature)
+scenario="A push to main is blocked however it's written"
+main_only="Main only changes through an approved pull request"
+for command in 'git push origin \"main\"' "git push origin 'main'" 'git push origin \"HEAD:main\"' 'git push --all origin' \
+  'git push origin main 2>&1 | tail -3' 'git push origin main>log.txt' 'git push -u origin refs/heads/main' 'git push origin feature/x main' \
+  'git push origin feature/x:main' 'git push origin --delete main' 'git push origin :main' 'git push origin :' 'git push --branches origin' \
+  "git push origin 'refs/heads/*'" 'git push -o ci.skip origin main' 'git --no-pager push origin main' 'git push \\\n  origin main' \
+  'git status\ngit push origin main' 'GIT_TRACE=1 git push origin main' '(git push origin main)' 'if git push origin main; then echo ok; fi' \
+  'echo \"$(git push origin main)\"' 'echo `git push origin main`' 'bash -c \"git push origin main\"' 'bash <<EOF\ngit push origin main\nEOF' \
+  'echo \"git push origin main\" | bash' 'timeout 60 git push origin main' 'git checkout main && git push' 'git switch main; git push origin HEAD' 'echo $((1<<2))\ngit push origin main' \
+  'git push origin feature/x \u0026\u0026 git push origin main' "echo it\\\\'s; git push origin main"; do
+  expect block "$command" "$work" "$main_only"
+done
+expect block "cd $work && git push origin main" "" "$main_only"
+expect block "git -C $work push origin main" "" "$main_only"
+expect block 'git push origin \"$(git branch --show-current)\"' "$repo" "$main_only"
+expect block 'git push origin HEAD' "$repo" "$main_only"
+
+scenario="Force pushes and skipped hooks are blocked however they're written"
+for command in 'git push origin \"+feature/x\"' 'git push \"--force\" origin feature/x' "git push origin '+main'" 'git push -uf origin feature/x' \
+  'git push --mirror' 'git push --force-with-lease=feature/x origin feature/x'; do
+  expect block "$command" "$work" "force push is not allowed"
+  expect block "$command" "$plain" "force push is not allowed"
+done
+for command in 'git commit -n -m \"wip\"' 'git commit -nm \"wip\"' 'git commit -anm wip' 'git commit -m wip -n' 'git commit \"--no-verify\" -m wip' \
+  'git push --no-verify origin feature/x' 'git merge --no-verify x'; do
+  expect block "$command" "$plain" "skips the safety hooks"
+done
+expect block 'git branch -D \"main\"' "$plain" "deleting main"
+expect block 'git branch --delete --force main' "$plain" "deleting main"
+
+scenario="Merging through the GitHub API asks me first"
+for command in 'gh api -X PUT repos/me/app/pulls/5/merge' 'gh api repos/me/app/pulls/5/merge --method PUT -f merge_method=merge' \
+  'gh api -XPUT \"repos/me/app/pulls/5/merge\"' 'gh api --method=put /repos/me/app/pulls/$n/merge' 'gh api repos/me/app/merges -f base=main -f head=x' \
+  "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: 1}) { clientMutationId } }'" \
+  'gh api -X PATCH repos/me/app/git/refs/heads/main -f sha=abc' 'gh -R me/app pr merge 5' 'gh pr merge 5'; do
+  expect ask "$command" "$plain"
+done
+
+scenario="Harmless commands go through"
+for command in 'git push -u origin feature/x && git checkout main' 'git fetch origin main && git push -u origin feature/x' \
+  'git commit -m \"docs: never use --no-verify\"' 'git commit -m \"docs: git push --force and git push origin main are blocked\"' \
+  "git commit -m \\\"\$(cat <<'EOF'\\ndocs: it's true (git push origin main :) is blocked\\n\\ngit push --force too\\nEOF\\n)\\\"" \
+  "git commit -m @'\\ndocs: it's true\\ngit push origin main\\n'@" 'git commit -m -n' 'git commit -am \"no news\"' 'git commit -F notes.txt' 'git commit -mnew' \
+  'git push origin feature/x # not main' 'git push origin main:feature/y' 'git push origin feature/main' 'git push origin fix-main' 'git push origin feature/x > main' \
+  'git push -n origin feature/x' 'git push -o fast origin feature/x' 'git push origin feature/x; git log main' 'git merge -n origin/main' \
+  'grep -rn \"git push origin main\" docs' 'gh api repos/me/app/pulls/5/merge' 'gh api repos/me/app/pulls/5' 'gh pr view 5 && echo merge' \
+  'gh pr create --title \"gh pr merge asks\" --body x' 'git restore --staged .' 'cat <<EOF >notes.md\ngit push origin main\nEOF'; do
+  expect allow "$command" "$work"
+done
+expect allow "cd $work && git push" "$repo"
+expect allow "git -C $plain push origin main" "$work"
+
+scenario="A bad command after a good one is still blocked"
+for command in 'git push origin feature/x && git push origin main' 'git push origin feature/x; git push origin main' 'git push origin feature/x || git push origin main' \
+  'git push origin feature/x & git push origin main' 'gh pr merge 5 && git push origin main'; do
+  expect block "$command" "$work" "$main_only"
+done
+expect ask 'git status && gh pr merge 5' "$work"
+expect ask 'git checkout -- .' "$work"
+expect ask 'git clean -fd' "$work"
+expect ask 'git stash drop' "$work"
 
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1
