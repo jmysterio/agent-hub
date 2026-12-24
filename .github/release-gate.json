@@ -17,8 +17,11 @@
     "devops/template/.github/*",
     "devops/template/.githooks/*",
     "devops/template/scripts/deploy*",
-    "devops/claude-global/hooks/*"
+    "devops/claude-global/hooks/*",
+    "scripts/lessons-board.py"
   ],
   "dispatch_workflows": [],
-  "dry_run": true
+  "conflict_workflow": "merge-conflict.yml",
+  "release_checks": ["ci.yml", "security.yml"],
+  "dry_run": false
 }

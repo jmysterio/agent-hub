@@ -1,0 +1,43 @@
+# Hotfix merge-back (the release manager's job 8, agents/release-manager.md).
+# When a hotfix pull request merges into main, this merges main into the open release branch with a
+# merge commit, so the fix isn't lost at the next release. A merge conflict tags the owner on the
+# release pull request instead of pushing anything. It never pushes to main.
+# Script: .github/scripts/hotfix-merge-back.sh (tests: test-hotfix-merge-back.sh).
+# Story: docs/requirements/features/justin-to-actions.feature.
+# Free: GitHub's built-in token, no Claude.
+name: Hotfix merge-back
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  merge-back:
+    name: Merge main into the release branch
+    if: github.event.pull_request.merged == true && startsWith(github.head_ref, 'hotfix/')
+    # One at a time, so two hotfixes merged together both get in.
+    concurrency:
+      group: hotfix-merge-back
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # to push the merge commit to the release branch
+      actions: write # to start the conflict check, and CI on a release that's marked ready
+      pull-requests: write # to comment on the release pull request
+    steps:
+      # main, with full history, which a merge needs.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Merge main into the open release branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HOTFIX_PR: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/hotfix-merge-back.sh

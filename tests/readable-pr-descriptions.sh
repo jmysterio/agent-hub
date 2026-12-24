@@ -8,6 +8,14 @@ result() { if [ "$2" -eq 0 ]; then echo "PASS: $1"; else echo "FAIL: $1"; failed
 has() { grep -qF -- "$2" "$1" || { echo "    $1 doesn't say: $2"; return 1; }; }
 TEMPLATES=(devops/template/.github/PULL_REQUEST_TEMPLATE.md .github/PULL_REQUEST_TEMPLATE.md)
 
+# notes_from <description>: what release-gate.sh's own what_changed takes from it.
+notes_from() (
+  body="$1"
+  pr_field() { printf '%s\n' "$body"; }
+  eval "$(sed -n '/^what_changed() {/,/^}/p' devops/template/.github/scripts/release-gate.sh)"
+  what_changed
+)
+
 it_opens_with_what_changes_for_me() {
   local bad=0 t first
   for t in "${TEMPLATES[@]}"; do
@@ -46,8 +54,11 @@ the_gates_sections_stay() {
     has "$t" "## Tests that actually ran" || bad=1
     has "$t" "## Sensitive changes" || bad=1
   done
-  # The release notes still find the plain-English bullets under the new heading.
-  has devops/template/.github/scripts/release-gate.sh '/^## / { in_section = ($0 ~ /^## What chang(ed|es)/); next }' || bad=1
+  # The release notes still find the plain-English bullets: the gate's own function, on each template with a bullet filled in.
+  for t in "${TEMPLATES[@]}"; do
+    [ "$(notes_from "$(sed '/^## What changes for you/a - Adds y to the home screen.' "$t")")" = "- Adds y to the home screen." ] ||
+      { echo "    the gate's release notes don't find the bullets in $t"; bad=1; }
+  done
   return "$bad"
 }
 

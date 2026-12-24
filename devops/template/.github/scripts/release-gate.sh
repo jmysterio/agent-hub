@@ -28,6 +28,20 @@ setting() {
 load_pr() { pr_json="$(gh api "repos/$REPO/pulls/$PR")"; }
 pr_field() { jq -r "$1" <<<"$pr_json"; }
 
+# get_all <path ending in per_page=100>: every item of a GitHub list, all pages, as one JSON list.
+# Fails if any page can't be read or isn't a list, so a half-read list never looks complete.
+get_all() {
+  local got all='[]' page=1 url="$1"
+  while :; do
+    got="$(gh api "$url")" || return 1
+    jq -e 'type == "array"' <<<"$got" >/dev/null 2>&1 || { log "Not a list: $url"; return 1; }
+    all="$(printf '%s\n%s\n' "$all" "$got" | jq -sc 'add')" || return 1
+    [ "$(jq length <<<"$got")" -ge 100 ] || break
+    page=$((page + 1)); url="$1&page=$page"
+  done
+  printf '%s\n' "$all"
+}
+
 # Only open PRs from feature/... in this repo into release/... are ever looked at, and
 # into main, which fails the base check (a feature never goes straight into main).
 eligible() {
@@ -37,8 +51,13 @@ eligible() {
   [[ "$(pr_field .head.ref)" == feature/* ]] || return 1
   [[ "$base" == release/* || "$base" == main ]] || return 1
   [ "$(pr_field .head.repo.full_name)" = "$REPO" ] || return 1
-  # A draft isn't finished: its checks haven't run. The gate looks once it's marked ready.
-  [ "$(pr_field '.draft // false')" != true ] || return 1
+}
+
+# A draft isn't finished: its checks haven't run. The gate says so and looks once it's marked ready.
+stop_at_draft() {
+  [ "$(pr_field '.draft // false')" = true ] || return 1
+  post_comment "Release gate: not merged. This pull request is a draft, so it waits to be marked ready. The gate looks again then."
+  log "PR $PR is a draft. Not merged."
 }
 
 # seconds_until_first_look <opened-at ISO time> <now, epoch seconds> <minutes>
@@ -49,13 +68,17 @@ seconds_until_first_look() {
   if (( left > 0 )); then echo "$left"; else echo 0; fi
 }
 
+# gate_comment: the gate's own comment on the PR, as JSON, or null.
+gate_comment() {
+  get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -c --arg m "$MARKER" --arg bot "${GATE_BOT_LOGIN:-github-actions[bot]}" \
+      '[.[] | select(.user.login == $bot and (.body | contains($m)))] | last'
+}
+
 # One gate comment per PR: edit the gate's earlier comment if there is one.
 post_comment() {
-  local body="$1"$'\n\n'"$MARKER" bot id
-  bot="${GATE_BOT_LOGIN:-github-actions[bot]}"
-  id="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg m "$MARKER" --arg bot "$bot" \
-      '[.[] | select(.user.login == $bot and (.body | contains($m)))] | last | .id // empty')"
+  local body="$1"$'\n\n'"$MARKER" id
+  id="$(gate_comment | jq -r '.id // empty')"
   if [ -n "$id" ]; then
     gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$body" >/dev/null
   else
@@ -187,7 +210,7 @@ check_reviews() {
   local sha owner found
   sha="$(pr_field .head.sha)"
   owner="${REPO%%/*}"
-  found="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
+  found="$(get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
       [.[] | select(.user.login == $owner)
            | select(.body | test("(^|\\n)\\s*(Ponytail|Code) review:"))
@@ -201,25 +224,51 @@ check_reviews() {
   fi
 }
 
-# QA: Hyma's report on the PR's latest commit, a comment by the repo owner's
-# account with a "QA result: pass" or "QA result: fail" line. The newest report
-# that names the commit decides.
+# newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
+# newest report on the PR's latest commit, among comments by the repo owner's account.
+# Hyma's can also come from the Claude GitHub app, which posts them when she runs in GitHub (qa-check.yml).
+# A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
+# "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: a
+# comment with "<label>:" and anything else in its first three lines, a line that starts with a fail
+# under her name, anything else with her name up there and a "Commit checked:" line for this commit, or "<label>: fail"
+# at the start of any line. Not counted: a comment another agent signed, one whose third line is another
+# commit's full SHA, and a pass whose three lines are only typed another way.
+newest_report() {
+  get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
+    jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
+      # Letters, digits and colons, in lower case: "**QA  Result:**" and "qa-result:" read the same.
+      def squash: ascii_downcase | gsub("[^a-z0-9:]"; "");
+      . as $all | ($name | squash) as $me | ($label | squash) as $result
+      | ["Dan (Project Manager)", "Okufre (Solution Architect)", "Jesse (Developer)", "Hyma (QA)", "Marie (Design)",
+          "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
+      | [$all[] | select(.user.login == $owner or ($name == "Hyma (QA)" and .user.login == "claude[bot]"))
+          | [.body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $lines
+          | $lines[0:3] as $top | ($top | map(squash)) as $flat
+          | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then "pass"
+            elif any($others[]; . as $o | $flat[0] // "" | startswith($o)) then empty
+            elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
+            elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
+            elif ($flat[0] // "" | startswith($me)) and any($lines[]; squash | contains($result + ":fail")) then "fail"
+            elif any($top[]; gsub("[*_`#>\\s]"; "") == ("\($label):pass" | gsub("\\s"; ""))) 
+              and (.body | test("❌|✗|✘|⛔|🚫|withdraw|do not merge"; "i") | not)
+              and all($flat[]; (rtrimstr(":") == ($me | rtrimstr(":")) or . == $result + ":pass" or test("^commitchecked:[0-9a-f]*$"))) then empty
+            elif any($flat[]; contains($result + ":") or contains($result + "fail") or contains($result + "pass")) then "fail"
+            elif any($flat[]; contains($me)) and any($flat[]; test("^(result:?)?fail")) then "fail"
+            # Signed by her, about this commit, and not the exact pass: whatever it says, it is not a pass.
+            elif (($flat[0] // "" | startswith($me)) or any($top[]; (contains("**\($name)**") or (squash | endswith($me))) and (test("next|waiting|needs"; "i") | not)))
+              and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
+            else empty end]
+      | last // "none"'
+}
+
+# QA: Hyma's report on the PR's latest commit. The newest one decides.
 check_qa() {
-  local sha owner result
+  local sha result
   sha="$(pr_field .head.sha)"
-  owner="${REPO%%/*}"
-  result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg owner "$owner" --arg sha "$sha" --arg short "${sha:0:7}" '
-      [.[] | select(.user.login == $owner)
-           | select(.body | test("(^|\\n)\\s*QA result:"))
-           | select((.body | contains($sha)) or (.body | test("\\b" + $short + "\\b")))]
-      | last
-      | if . == null then "none"
-        elif (.body | test("(^|\\n)\\s*QA result:\\s*pass\\b")) then "pass"
-        else "fail" end')"
+  result="$(newest_report 'Hyma (QA)' 'QA result')"
   case "$result" in
     pass) ;;
-    none) problems+=("QA: no report from Hyma names commit ${sha:0:7}. She checks the latest commit, and her report (\`QA result: pass\`) is posted on the pull request.") ;;
+    none) problems+=("QA: no report from Hyma names commit ${sha:0:7}. She checks the latest commit, and her report (\`QA result: pass\`, then \`Commit checked:\` and the full SHA) is posted on the pull request.") ;;
     *) problems+=("QA: Hyma's newest report on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
   esac
 }
@@ -244,15 +293,11 @@ is_security_story() {
   [ -n "$tags" ]
 }
 
-# Security: a security story needs Vera's report on the PR's latest commit: a comment by the repo
-# owner's account that starts with her name line, with "Security result: pass" and nothing after it,
-# and that commit on its "Commit checked:" line. Only the first line of each kind counts, so quoting
-# an old result further down changes nothing. The newest report decides. The tag is read on main too,
-# so a branch can't switch it off. A story the gate can't read stops the merge.
+# Security: a security story needs Vera's pass on the PR's latest commit (newest_report). The tag is
+# read on main too, so a branch can't switch it off. A story the gate can't read stops the merge.
 check_security() {
-  local sha owner path ref text result needed=0 unread_main=""
+  local sha path ref text result needed=0 unread_main=""
   sha="$(pr_field .head.sha)"
-  owner="${REPO%%/*}"
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     for ref in main "$sha"; do
@@ -269,14 +314,7 @@ check_security() {
     problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
   fi
   (( needed )) || return 0
-  result="$(gh api "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg owner "$owner" --arg sha "$sha" '
-      def first_line($label): [.body | splits("\\r?\\n") | select(startswith($label)) | ltrimstr($label) | gsub("^\\s+|\\s+$"; "")][0];
-      [.[] | select(.user.login == $owner)
-           | select(.body | test("^\\s*\\*\\*Vera \\(Security\\)\\*\\*"))
-           | select(first_line("Commit checked:") == $sha)]
-      | last
-      | if . == null then "none" elif first_line("Security result:") == "pass" then "pass" else "fail" end')"
+  result="$(newest_report 'Vera (Security)' 'Security result')"
   case "$result" in
     pass) ;;
     none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
@@ -284,13 +322,18 @@ check_security() {
   esac
 }
 
-# changed_files: every file the PR changes, one per line.
-changed_files() {
-  if [ -z "${changed_cache:-}" ]; then
-    changed_cache="$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" | jq -r '.[].filename')"
-  fi
-  printf '%s\n' "$changed_cache"
+# load_changed_files: read every file the PR changes, once. It fails if GitHub refuses a page, or gives
+# fewer files than the pull request says it has (GitHub never lists more than 3,000).
+load_changed_files() {
+  local got
+  changed_cache=""
+  got="$(get_all "repos/$REPO/pulls/$PR/files?per_page=100")" || return 1
+  changed_cache="$(jq -r '.[] | .filename, .previous_filename // empty' <<<"$got")"
+  [ "$(jq length <<<"$got")" -ge "$(pr_field '.changed_files // 0')" ]
 }
+
+# changed_files: every file the PR changes (a renamed one under both names), one per line, as load_changed_files read them.
+changed_files() { printf '%s\n' "${changed_cache:-}"; }
 
 # matching_files <settings key>: changed files that match any pattern listed under
 # that key. A pattern is a shell pattern where * also crosses folders.
@@ -309,6 +352,14 @@ matching_files() {
   done < <(changed_files)
 }
 
+# first_match <settings key>: the first of those files, or nothing. Not "| head -1": with many files
+# that closes the pipe early, and the gate would stop without a word.
+first_match() {
+  local all
+  all="$(matching_files "$1")"
+  printf '%s\n' "${all%%$'\n'*}"
+}
+
 # has_label <name>: the PR carries that label.
 has_label() { jq -e --arg l "$1" '(.labels // []) | any(.name == $l)' <<<"$pr_json" >/dev/null; }
 
@@ -321,7 +372,7 @@ owner_approved() {
   local events last ev who when pushed
   if [ -z "${approved_cache:-}" ]; then
     approved_cache=no
-    if ! has_label needs-approval && events="$(gh api "repos/$REPO/issues/$PR/events?per_page=100")"; then
+    if ! has_label needs-approval && events="$(get_all "repos/$REPO/issues/$PR/events?per_page=100")"; then
       last="$(jq -r '[.[] | select((.event == "labeled" or .event == "unlabeled") and .label.name == "needs-approval")]
         | last | if . == null then "" else .event + " " + .actor.login + " " + (.created_at // "") end' <<<"$events")"
       read -r ev who when <<<"$last"
@@ -339,22 +390,28 @@ owner_approved() {
 # The screenshot tests themselves run in the repo's CI as a required check.
 check_screenshots() {
   local first
-  first="$(matching_files visual_paths | head -1)"
+  first="$(first_match visual_paths)"
   if [ -n "$first" ] && ! owner_approved; then
     problems+=("Visual PR: it changes \`$first\`, so it waits for your phone check. Take \`needs-approval\` off once the screens look right, or merge it yourself.")
+  fi
+}
+
+# check_behind: also asked again right before the merge, in case another PR merged meanwhile.
+check_behind() {
+  local base behind
+  base="$(pr_field .base.ref)"
+  behind="$(gh api "repos/$REPO/compare/$base...$(pr_field .head.sha)" | jq -r '.behind_by')"
+  if [ "$behind" != 0 ]; then
+    problems+=("Behind the release branch by $behind commit(s). Merge \`$base\` into this branch and push.")
   fi
 }
 
 # Current: the branch has everything on the release branch and no merge conflict.
 # (CI having run on the latest commit is part of check_ci.)
 check_current() {
-  local base head behind mergeable tries=0
+  local base mergeable tries=0
   base="$(pr_field .base.ref)"
-  head="$(pr_field .head.sha)"
-  behind="$(gh api "repos/$REPO/compare/$base...$head" | jq -r '.behind_by')"
-  if [ "$behind" != 0 ]; then
-    problems+=("Behind the release branch by $behind commit(s). Merge \`$base\` into this branch and push.")
-  fi
+  check_behind
   # GitHub works out mergeable in the background; null means "not yet".
   mergeable="$(pr_field .mergeable)"
   while [ "$mergeable" = null ] && (( tries < 5 )); do
@@ -411,7 +468,7 @@ alert_problems() {
 # spec, or a repo with an open serious security alert.
 check_sensitive() {
   local first
-  first="$(matching_files sensitive_paths | head -1)"
+  first="$(first_match sensitive_paths)"
   if [ -n "$first" ] && ! owner_approved; then
     problems+=("Sensitive change: it changes \`$first\`, which is on the stop-and-ask list in \`DEVOPS.md\`. It waits for you.")
   fi
@@ -451,8 +508,8 @@ wanted_labels() {
   local -a want
   local l
   mapfile -t want < <(story_items Labels)
-  if [ -n "$(matching_files visual_paths | head -1)" ]; then want+=(visual-change); fi
-  if [ -n "$(matching_files sensitive_paths | head -1)" ]; then want+=(sensitive-change); fi
+  if [ -n "$(first_match visual_paths)" ]; then want+=(visual-change); fi
+  if [ -n "$(first_match sensitive_paths)" ]; then want+=(sensitive-change); fi
   if in_list visual-change "${want[@]}" || in_list sensitive-change "${want[@]}"; then want+=(needs-approval); fi
   for l in needs-approval visual-change sensitive-change; do
     if in_list "$l" "${want[@]}"; then echo "$l"; fi
@@ -491,11 +548,12 @@ check_approval() {
 }
 
 # Merge order (the three-per-file limit): a story with a "# Merge after:" line waits until
-# every pull request (#<n>) or story (its feature/<name> branch) it names has merged.
+# every pull request (#<n>) or story it names has merged. A story's branch is the one on its
+# "# Branch:" line (an epic's stories share one), or feature/<name> when there's no story file.
 # Without that line, a file on the story's "# Files:" line may be changed by at most three
 # open pull requests into the release branch, this one included.
 check_merge_order() {
-  local item name merged base n file count list open
+  local item name branch merged base n file count list open
   local -a after files
   load_story
   mapfile -t after < <(story_items 'Merge after')
@@ -512,7 +570,12 @@ check_merge_order() {
             problems+=("Merge order: the gate can't read \`$item\` on the story's \`# Merge after:\` line. Name a pull request (\`#12\`) or a story (\`habit-streak\`).")
             continue
           fi
-          merged="$(gh api "repos/$REPO/pulls?state=closed&head=${REPO%%/*}:feature/$name&per_page=100" 2>/dev/null |
+          branch="$(story_at "docs/requirements/features/$name.feature" main |
+            sed -nE 's#^\# Branch:[[:space:]`]*(feature/[A-Za-z0-9._/-]*[A-Za-z0-9]).*#\1#p' | head -1)"
+          branch="${branch:-feature/$name}"
+          # Built on this same branch, so they merge together.
+          [ "$branch" != "$(pr_field .head.ref)" ] || continue
+          merged="$(gh api "repos/$REPO/pulls?state=closed&head=${REPO%%/*}:$branch&per_page=100" 2>/dev/null |
             jq '[.[] | select(.merged_at != null)] | length > 0' || echo false)" ;;
       esac
       if [ "$merged" != true ]; then
@@ -524,13 +587,13 @@ check_merge_order() {
   mapfile -t files < <(story_items Files)
   (( ${#files[@]} )) || return 0
   base="$(pr_field .base.ref)"
-  if ! open="$(gh api "repos/$REPO/pulls?state=open&base=$base&per_page=100" | jq -r --arg me "$PR" '.[].number | tostring | select(. != $me)')"; then
+  if ! open="$(get_all "repos/$REPO/pulls?state=open&base=$base&per_page=100" | jq -r --arg me "$PR" '.[].number | tostring | select(. != $me)')"; then
     problems+=("Merge order: the gate couldn't list the open pull requests into \`$base\`. Re-run the gate.")
     return 0
   fi
   declare -A changes=()
   for n in $open; do
-    changes[$n]="$(gh api "repos/$REPO/pulls/$n/files?per_page=100" 2>/dev/null | jq -r '.[].filename' || true)"
+    changes[$n]="$(get_all "repos/$REPO/pulls/$n/files?per_page=100" 2>/dev/null | jq -r '.[].filename' || true)"
   done
   for file in "${files[@]}"; do
     list=""; count=1
@@ -543,22 +606,62 @@ check_merge_order() {
   done
 }
 
+# cut_off_after_merge: the gate merged this one, but a newer look cancelled it before it could say so
+# (taking a label off starts one). What follows a merge is still to do.
+cut_off_after_merge() {
+  local said
+  [ "$(pr_field '.merged_by.login // ""')" = "${GATE_BOT_LOGIN:-github-actions[bot]}" ] || return 1
+  [[ "$(pr_field .base.ref)" == release/* && "$(pr_field .head.ref)" == feature/* ]] || return 1
+  said="$(gate_comment)" || return 1
+  [[ "$(jq -r '.body // ""' <<<"$said")" != "Release gate: merged"* ]]
+}
+
 # merge_pr: merge with a merge commit, only if the PR's head is still the commit
 # every check ran on. GitHub refuses the merge if anyone pushed since.
 merge_pr() {
-  local sha out
-  sha="$(pr_field .head.sha)"
-  if ! out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then
-    post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
-    log "Merge refused: $out"
+  local sha="$checked_sha" base="$checked_base" out try merged=0
+  # GitHub also refuses when the release branch moved a moment ago: look again, then try again.
+  for try in 1 2 3; do
+    # The checks can take minutes: read the pull request once more, and merge only what was checked.
+    load_pr
+    if [ "$(pr_field .state)" != open ]; then log "PR $PR was closed meanwhile. Nothing to do."; return 0; fi
+    if [ "$(pr_field .head.sha)" != "$sha" ]; then out="Head branch was modified"; break; fi
+    if stop_at_draft; then return 0; fi
+    if [ "$(pr_field .base.ref)" != "$base" ]; then
+      problems+=("Base: this pull request now goes into \`$(pr_field .base.ref)\`, but the checks looked at \`$base\`. Re-run the gate.")
+    fi
+    if has_label needs-approval; then
+      problems+=("Needs approval: labeled \`needs-approval\` while the gate was looking, so it waits for you. Take the label off and the gate looks again, or merge it yourself.")
+    fi
+    check_behind
+    if (( ${#problems[@]} )); then post_not_merged; return 0; fi
+    if out="$(gh api -X PUT "repos/$REPO/pulls/$PR/merge" -f merge_method=merge -f sha="$sha" 2>&1)"; then merged=1; break; fi
+    log "Merge try $try refused: $out"
+    [[ "$out" == *"Base branch was modified"* ]] || break
+    sleep "$(setting poll_seconds 30)"
+  done
+  if [[ "$out" == *"Head branch was modified"* ]]; then
+    post_comment "Release gate: not merged. Someone pushed after the checks passed on commit $sha. The gate looks at the new commit by itself."
     return 0
   fi
+  if (( ! merged )); then
+    post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
+    log "Merge refused: $out"
+    # GitHub's built-in token can't merge a change to a workflow file, for one. So tell me: only I can.
+    ready_alert "GitHub wouldn't let the gate merge it, so merge it yourself."
+    return 0
+  fi
+  finish_merge
+}
+
+# finish_merge: what follows a merge the gate made: the notes, the checks it starts, and the comment.
+finish_merge() {
+  local notes="" n
   after_notes=()
   if declare -F after_merge >/dev/null; then after_merge; fi
-  local notes="" n
   for n in "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
   close_ready_alert
-  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $sha.${notes:+$'\n'$notes}"
+  post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $(pr_field .head.sha).${notes:+$'\n'$notes}"
   log "Merged."
 }
 
@@ -569,27 +672,148 @@ what_changed() {
     in_section && /^[[:space:]]*- [^[:space:]]/ { print }'
 }
 
+# is_revert: this PR takes a merged feature back (agents/release-manager.md, job 9).
+is_revert() { [[ "$(pr_field .head.ref)" == feature/revert-* || "$(pr_field .title)" == "Revert "* ]]; }
+
+# closed_issues: the issues its stories were written from ("#12"), one per line.
+closed_issues() { load_story; story_items 'From issue' | grep -oE '^#[0-9]+' || true; }
+
 # release_entry: this feature's lines for the release PR's notes.
 release_entry() {
-  local base spec
+  local base spec issue
   base="$(pr_field .base.ref)"
-  spec="$(pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | head -1 || true)"
   printf '### %s ([#%s](%s))\n' "$(pr_field .title)" "$PR" "$(pr_field .html_url)"
-  if [ -n "$spec" ]; then printf -- '- Spec: [%s](https://github.com/%s/blob/%s/%s)\n' "${spec##*/}" "$REPO" "$base" "$spec"; fi
+  while IFS= read -r spec; do
+    [ -z "$spec" ] || printf -- '- Spec: [%s](https://github.com/%s/blob/%s/%s)\n' "${spec##*/}" "$REPO" "$base" "$spec"
+  done < <(linked_stories)
   what_changed
+  # A story written from an issue closes it when the release reaches main.
+  if is_revert; then return 0; fi
+  while IFS= read -r issue; do
+    if [ -n "$issue" ]; then printf -- '- Closes %s\n' "$issue"; fi
+  done < <(closed_issues)
 }
 
-# After a merge: add the feature to the release PR into main (opening it if needed),
-# then start CI on the release branch. A merge made with the built-in token doesn't
+PLAIN_START='<!-- release-gate:plain-start -->'
+PLAIN_ROLLED_BACK='<!-- release-gate:plain-rolled-back -->'
+PLAIN_END='<!-- release-gate:plain-end -->'
+
+# agents_changed: the agents whose rulebooks this PR changes, by name ("Hyma, Justin").
+agents_changed() {
+  local file text name names=""
+  while IFS= read -r file; do
+    [[ "$file" =~ ^agents/[^/]+\.md$ ]] || continue
+    text="$(story_at "$file" "$(pr_field .head.sha)")"
+    name="$(sed -n 's/^Name:[[:space:]]*//p' <<<"$text" | sed -n '1s/[[:space:]]*$//p')"
+    names+="${names:+, }${name:-\`$file\`}"
+  done < <(changed_files)
+  printf '%s\n' "$names"
+}
+
+# plain_entry: this feature's lines for the release PR's "In plain English" part: its own
+# "What changes for you" bullets, which Jesse writes, and the agents whose rulebooks changed.
+plain_entry() {
+  local bullets agents
+  bullets="$(what_changed)"
+  agents="$(agents_changed)"
+  printf '### %s (#%s)\n%s\n' "$(pr_field .title)" "$PR" "${bullets:-- Its description has no \"What changes for you\" bullets.}"
+  if [ -n "$agents" ]; then printf -- '- Agent rulebooks changed: %s.\n' "$agents"; fi
+}
+
+# rolled_back: the last line of that part (agents/release-manager.md, job 9). It counts reverts merged
+# into this release branch (feature/revert-..., or GitHub's own "Revert ..." title), and releases
+# rolled back on main (hotfix/rollback-...) since the day in this branch's name.
+rolled_back() {
+  local base list here on_main
+  base="$(pr_field .base.ref)"
+  if ! here="$(gh api "repos/$REPO/pulls?state=closed&base=$base&per_page=100" 2>/dev/null)" ||
+    ! on_main="$(gh api "repos/$REPO/pulls?state=closed&base=main&per_page=100" 2>/dev/null)" ||
+    ! list="$(jq -rs --arg cut "${base#release/}" '
+      (.[0] + [.[2] | .merged_at = "now"] | map(select(.merged_at != null and ((.head.ref | startswith("feature/revert-")) or (.title | startswith("Revert "))))))
+      + (.[1] | map(select(.merged_at != null and .merged_at[:10] >= $cut[:10] and (.head.ref | startswith("hotfix/rollback-")))))
+      | unique_by(.number) | map("\(.title) (#\(.number))") | join(", ")' <<<"$here $on_main $pr_json")"; then
+    echo "The gate couldn't check whether anything was rolled back."
+  elif [ -n "$list" ]; then echo "Rolled back: $list."
+  else echo "Nothing rolled back."; fi
+}
+
+# with_plain_english <release PR body>: the body with this feature added to its "In plain English"
+# part. The part is made if it's missing, under the name line if there is one. Text written there by
+# hand stays, except an earlier "Nothing rolled back.", since the last line now says that.
+with_plain_english() {
+  local tail_lines
+  tail_lines="$PLAIN_ROLLED_BACK"$'\n\n'"$(rolled_back)"$'\n'"$PLAIN_END"
+  ENTRY="$(plain_entry)" TAIL="$tail_lines" START="$PLAIN_START" MARK="$PLAIN_ROLLED_BACK" END="$PLAIN_END" \
+    awk '
+      function block() { return ENVIRON["ENTRY"] "\n" ENVIRON["TAIL"] }
+      { line[NR] = $0
+        if ($0 == ENVIRON["START"]) start = NR
+        if ($0 == ENVIRON["MARK"]) mark = NR
+        if ($0 == ENVIRON["END"]) end = NR
+        if (!heading && $0 ~ /^## In plain English/) heading = NR
+        else if (heading && !next_heading && $0 ~ /^## /) next_heading = NR }
+      END {
+        if (start && start < mark && mark < end) {
+          for (i = 1; i <= NR; i++) { if (i == mark) print block(); if (i < mark || i > end) print line[i] }
+          exit
+        }
+        if (heading) {
+          stop = next_heading ? next_heading : NR + 1
+          for (i = 1; i < stop; i++) { if (i > heading) gsub(/ ?Nothing rolled back\./, "", line[i]); print line[i] }
+          print ENVIRON["START"] "\n" block() "\n"
+          for (i = stop; i <= NR; i++) print line[i]
+          exit
+        }
+        i = 1
+        if (line[1] ~ /^\*\*[^*]+\*\*$/) { print line[1] "\n"; i = 2 }
+        print "## In plain English\n" ENVIRON["START"] "\n" block() "\n"
+        for (; i <= NR; i++) print line[i]
+      }'  <<<"$1"
+}
+
+# update_lessons_board: when the merged PR changed a file that holds lessons, rebuild
+# docs/lessons-board.md and commit it on the release branch. Only ever pushes there, never to main.
+# Only Agent Hub has the script; other repos are left alone.
+update_lessons_board() {
+  local base dir try
+  local -a as_gate=(git -c credential.helper= -c "credential.helper=!gh auth git-credential"
+    -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+  grep -qE '^(agents/[^/]+\.md|guides/playbook\.md)$' <<<"$(changed_files)" || return 0
+  base="$(pr_field .base.ref)"
+  [[ "$base" == release/* ]] || return 0
+  # A push is refused when something else reached the branch first: start over from the new tip.
+  for try in 1 2 3; do
+    dir="$(mktemp -d)"
+    "${as_gate[@]}" clone -q --depth 1 --branch "$base" "${GATE_GIT_URL:-https://github.com/$REPO.git}" "$dir" || break
+    if [ ! -f "$dir/scripts/lessons-board.py" ]; then return 0; fi
+    # It only needs the files: no tokens, and -I so no other file in scripts/ can stand in for a Python module.
+    (cd "$dir" && env -u GH_TOKEN -u GATE_ALERTS_TOKEN python3 -I scripts/lessons-board.py) >&2 || break
+    if [ -z "$(git -C "$dir" status --porcelain -- docs/lessons-board.md)" ]; then return 0; fi
+    git -C "$dir" add docs/lessons-board.md || break
+    "${as_gate[@]}" -C "$dir" commit -qm "Lessons board: refreshed after #$PR" || break
+    if "${as_gate[@]}" -C "$dir" push -q origin "HEAD:refs/heads/$base"; then
+      after_notes+=("Updated \`docs/lessons-board.md\` on \`$base\`.")
+      return 0
+    fi
+    log "Lessons board push $try refused."
+  done
+  after_notes+=("Couldn't update \`docs/lessons-board.md\` on \`$base\`. Run \`python3 scripts/lessons-board.py\` there and commit it.")
+}
+
+# After a merge: refresh the lessons board, add the feature to the release PR into main
+# (opening it if needed), then start any workflow the settings list on the release branch. A merge made with the built-in token doesn't
 # start other workflows by itself, but a workflow_dispatch does.
 after_merge() {
-  local base owner release entry body start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
+  local base owner release entry body issue start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
   base="$(pr_field .base.ref)"
   owner="${REPO%%/*}"
+  update_lessons_board
   entry="$(release_entry)"
-  release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"
-  if [ -z "$release" ]; then
-    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The release manager fills in the rest from \`.github/PULL_REQUEST_TEMPLATE.md\`. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+  if ! release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"; then
+    after_notes+=("Couldn't read the release PR into \`main\`, so this feature isn't in its notes. Add it by hand.")
+  elif [ -z "$release" ]; then
+    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The gate adds each feature it merges. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    body="$(with_plain_english "$body")"
     # A draft (draft-release-prs.feature): its checks run once, when I mark it ready, not after every merge.
     if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -F draft=true -f body="$body" >/dev/null 2>&1; then
       after_notes+=("Opened the release PR into \`main\` as a draft, with this feature in its notes. Mark it ready when you're done adding to it.")
@@ -597,7 +821,13 @@ after_merge() {
       after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).")
     fi
   else
-    body="$(jq -r '.body // ""' <<<"$release")"
+    body="$(jq -r '.body // ""' <<<"$release" | tr -d '\r')"
+    # A feature taken back no longer closes the issue it came from.
+    if is_revert; then
+      while IFS= read -r issue; do
+        [ -z "$issue" ] || body="$(grep -vxF -- "- Closes $issue" <<<"$body" || true)"
+      done < <(closed_issues)
+    fi
     if grep -qF "([#$PR](" <<<"$body"; then
       after_notes+=("The release PR into \`main\` already lists this feature.")
     else
@@ -606,6 +836,7 @@ after_merge() {
       else
         body+=$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
       fi
+      body="$(with_plain_english "$body")"
       if gh api -X PATCH "repos/$REPO/pulls/$(jq -r .number <<<"$release")" -f body="$body" >/dev/null 2>&1; then
         after_notes+=("Added this feature to the release PR into \`main\`.")
       else
@@ -614,14 +845,23 @@ after_merge() {
     fi
   fi
   [ -f "$CONFIG" ] || return 0
-  while IFS= read -r wf; do
-    [ -n "$wf" ] || continue
-    if gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref="$base" >/dev/null 2>&1; then
-      after_notes+=("Started \`$wf\` on \`$base\`.")
-    else
-      after_notes+=("Couldn't start \`$wf\` on \`$base\`. Run it by hand from the Actions tab.")
-    fi
-  done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
+  while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
+  # A draft release PR runs its checks when I mark it ready. One that's ready already needs them now.
+  if [ -n "$release" ] && [ "$(jq -r .draft <<<"$release")" = false ]; then
+    while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.release_checks // [] | .[]' "$CONFIG")
+  fi
+  # Another open PR may conflict now.
+  start_workflow "$(setting conflict_workflow "")" main
+}
+
+# start_workflow <file name> <branch>: start it by name, and say so in the gate's comment.
+start_workflow() {
+  [ -n "$1" ] || return 0
+  if gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" >/dev/null 2>&1; then
+    after_notes+=("Started \`$1\` on \`$2\`.")
+  else
+    after_notes+=("Couldn't start \`$1\` on \`$2\`. Run it by hand from the Actions tab.")
+  fi
 }
 
 # Merge-ready alert (merge-ready-alert.feature): when every gate check passed on the newest commit
@@ -631,15 +871,24 @@ after_merge() {
 ready_title() { printf 'Ready to merge: %s (#%s)' "$(pr_field .title)" "$PR"; }
 open_ready_issues() {
   gh api "repos/$REPO/issues?state=open&labels=ready-to-merge&per_page=100" 2>/dev/null |
-    jq -r --arg t "$(ready_title)" '.[] | select(.title == $t) | .number' 2>/dev/null
+    jq -r --arg t "$(ready_title)" --arg said "${1:-}" \
+      '.[] | select(.title == $t and ($said == "" or (.body // "" | contains($said) | not))) | .number' 2>/dev/null
 }
 ready_alert() {
-  local found
+  local found body n
   if ! found="$(open_ready_issues)"; then log "Couldn't read the open ready-to-merge issues, so no alert."; return 0; fi
-  [ -z "$found" ] || return 0
-  gh api -X POST "repos/$REPO/issues" -f title="$(ready_title)" -f 'labels[]=ready-to-merge' \
-    -f body="**Release gate**"$'\n\n'"$(pr_field .html_url) passed every gate check on commit $(pr_field .head.sha). $1 Merging it soon keeps new pushes from running its checks again. This issue is closed when it merges." >/dev/null ||
-    log "Couldn't open the ready-to-merge alert."
+  body="**Release gate**"$'\n\n'"$(pr_field .html_url) passed every gate check on commit $(pr_field .head.sha). $1 Merging it soon keeps new pushes from running its checks again. This issue is closed when it merges."
+  if [ -z "$found" ]; then
+    gh api -X POST "repos/$REPO/issues" -f title="$(ready_title)" -f 'labels[]=ready-to-merge' -f body="$body" >/dev/null ||
+      log "Couldn't open the ready-to-merge alert."
+    return 0
+  fi
+  # One is open already. If it asks me for something else, it says the new thing, in a comment too: an edit alone doesn't notify me.
+  while IFS= read -r n; do
+    gh api -X PATCH "repos/$REPO/issues/$n" -f body="$body" >/dev/null &&
+      gh api -X POST "repos/$REPO/issues/$n/comments" -f body="**Release gate**"$'\n\n'"$1" >/dev/null ||
+      log "Couldn't update the ready-to-merge alert #$n."
+  done < <(open_ready_issues "$1")
 }
 close_ready_alert() {
   local n
@@ -649,12 +898,12 @@ close_ready_alert() {
   done < <(open_ready_issues || true)
 }
 
-# only_waits_on_me: every problem is my approval (the needs-approval label, a sensitive change).
+# only_waits_on_me: every problem is my approval (the needs-approval label, a sensitive or visual change).
 only_waits_on_me() {
   local p
   (( ${#problems[@]} > 0 )) || return 1
   for p in "${problems[@]}"; do
-    [[ "$p" == "Needs approval:"* || "$p" == "Sensitive change:"* ]] || return 1
+    [[ "$p" == "Needs approval:"* || "$p" == "Sensitive change:"* || "$p" == "Visual PR:"* ]] || return 1
   done
 }
 
@@ -666,17 +915,23 @@ count_built() {
   echo "$n"
 }
 
+# post_not_merged: the comment that lists every problem.
+post_not_merged() {
+  local sha list="" p
+  sha="$(pr_field .head.sha)"
+  for p in "${problems[@]}"; do list+="- $p"$'\n'; done
+  post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
+  log "Not merged: ${#problems[@]} problem(s)."
+  if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
+}
+
 report() {
   local sha built total
   sha="$(pr_field .head.sha)"
   built="$(count_built)"
   total="${#ALL_CHECKS[@]}"
   if (( ${#problems[@]} > 0 )); then
-    local list="" p
-    for p in "${problems[@]}"; do list+="- $p"$'\n'; done
-    post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
-    log "Not merged: ${#problems[@]} problem(s)."
-    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
+    post_not_merged
     return 0
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
@@ -696,7 +951,13 @@ main() {
   local event="${GATE_EVENT:-workflow_dispatch}" wait c
 
   load_pr
+  # I merged or closed it myself: its ready-to-merge issue has done its job.
+  if [ "$(pr_field .state)" = closed ]; then
+    if cut_off_after_merge; then load_changed_files || true; finish_merge; return 0; fi
+    close_ready_alert; log "PR $PR is closed. Nothing else to do."; return 0
+  fi
   if ! eligible; then log "PR $PR isn't an open feature PR into a release branch. Nothing to do."; return 0; fi
+  if stop_at_draft; then return 0; fi
 
   # A manual run looks now. Otherwise look once, first_look_minutes after the PR opened.
   if [ "$event" != workflow_dispatch ]; then
@@ -705,8 +966,15 @@ main() {
     sleep "$wait"
     load_pr
     if ! eligible; then log "PR $PR was closed or changed. Nothing to do."; return 0; fi
+    if stop_at_draft; then return 0; fi
   fi
 
+  # Every check below looks at this commit and base, so only these may merge.
+  checked_sha="$(pr_field .head.sha)"; checked_base="$(pr_field .base.ref)"
+  # Without the file list, the visual and sensitive checks see nothing, so nothing merges.
+  if ! load_changed_files; then
+    problems+=("Changed files: the gate couldn't read every file this pull request changes, so it can't tell whether one is visual or sensitive. Re-run the gate, or merge it yourself.")
+  fi
   for c in "${ALL_CHECKS[@]}"; do
     if declare -F "check_$c" >/dev/null; then "check_$c"; fi
   done

@@ -11,7 +11,8 @@ on:
     # ("synchronize"), so fixes pushed after a failed look get checked, and when a
     # label comes off ("unlabeled"), so taking needs-approval off is looked at again. A draft is
     # skipped until it's marked ready ("ready_for_review"), which is when its checks run.
-    types: [opened, reopened, synchronize, unlabeled, ready_for_review]
+    # "closed" only closes its ready-to-merge issue, for one I merged myself.
+    types: [opened, reopened, synchronize, unlabeled, ready_for_review, closed]
     branches: ["release/**", main]
   workflow_dispatch:
     inputs:

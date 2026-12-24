@@ -13,7 +13,7 @@ failed=0
 result() {
   case "$2" in
     0) echo "PASS: $1" ;;
-    2) echo "NOT VERIFIED: $1"; failed=1 ;;
+    2) echo "NOT VERIFIED: $1"; [ "$failed" = 1 ] || failed=3 ;; # 3: nothing failed, but not everything could run
     *) echo "FAIL: $1"; failed=1 ;;
   esac
 }
@@ -21,8 +21,13 @@ result() {
 # Job 7 of Justin's rulebook (one long line starting "7. ").
 job7() { grep -m1 -E '^7\. \*\*Merge checked feature pull requests' agents/release-manager.md; }
 
-# The gate's "not merged" comment line in the script.
-not_merged_line() { grep -m1 -F 'post_comment "Release gate: not merged. Checked commit $sha."' devops/template/.github/scripts/release-gate.sh; }
+# What the gate's "not merged" comment says: the script's own line, run with a stand-in that prints the comment.
+not_merged_line() (
+  # shellcheck disable=SC2034 # the script's line uses both
+  sha=abc123 list="- a problem"
+  post_comment() { printf '%s\n' "$1"; }
+  eval "$(grep -m1 -F 'post_comment "Release gate: not merged. Checked commit $sha."' devops/template/.github/scripts/release-gate.sh)"
+)
 
 second_look_after_hymas_report() {
   # A real PR whose own Release gate run was re-run after Hyma's report: its run shows a later attempt
@@ -72,7 +77,7 @@ rulebook_says_how() {
 the_gates_comment_says_how() {
   local line bad=0
   line="$(not_merged_line)"
-  [ -n "$line" ] || { echo "    no \"not merged\" comment line in release-gate.sh"; return 1; }
+  [ -n "$line" ] || { echo "    release-gate.sh posts no \"not merged\" comment"; return 1; }
   [[ "$line" == *"re-run this PR's own **Release gate** check"* ]] \
     || { echo "    the comment doesn't say to re-run this PR's own Release gate check"; bad=1; }
   [[ "$line" == *"Re-run all jobs"* ]] \

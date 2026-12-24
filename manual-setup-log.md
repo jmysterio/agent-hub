@@ -5,10 +5,17 @@ Dan (project manager) keeps this file current: `agents/project-manager.md`, sect
 
 - **Hand fixes too.** A fix I made by hand in any repo Agent Hub runs in goes here once I say it's done, with the repo, so Dan's scorecard counts it (`agents/project-manager.md`, **Scorecard**).
 - **Only steps I've done.** My open to-dos stay on my Tasks page, not in a repo. A step goes in here once I've said it's done.
+- **GitHub settings are read back first.** One goes in as done only after Claude reads it back from GitHub. For a protected `main`, `gh api repos/<owner>/<repo>/branches/main --jq .protected` prints `true`. If it can't be read back, the entry says "not checked".
 - **Never a secret's value.** A token or secret is logged by its name, where it lives, what it's for and when it expires. Nothing else.
 - Newest first. Each entry: the date, what I did, where (repo or setting), and why.
 
 ## Log
+
+### 2026-12-24: Protected main on Kaizen, for real this time
+- **What:** added a classic branch protection rule for `main` on `jmysterio/kaizen`: pull requests required, the `build` check required, no bypassing.
+- **Why:** so nothing lands on `main` without a pull request. The 2026-12-14 entry below said this was done, and it wasn't.
+- **Read back:** my Kaizen install notes say GitHub showed `main` as protected on 2026-12-24.
+- **Why by hand:** the one-command way hasn't been tested yet (`docs/requirements/features/adopt-agent-hub-one-run.feature`).
 
 ### 2026-12-15: Made the "Agent Hub stories" project board
 - **What:** created a GitHub Projects board (a Kanban board) named **Agent Hub stories**, owned by `jmysterio`, on github.com.
@@ -28,6 +35,7 @@ Dan (project manager) keeps this file current: `agents/project-manager.md`, sect
 - **What:** protected `main` on `jmysterio/kaizen` and `jmysterio/jmysterio.github.io` (both public, where it's free).
 - **Why:** so nothing lands on `main` without a pull request. Private repos (this one, `fieldnotes-ai`, `fitness-tracker`) can't use it for free, so they rely on the git-guard hook instead (`devops/README.md`).
 - **Note (2026-12-16):** when this log was written, GitHub's API showed `main` as unprotected in both repos. Worth a look on github.com.
+- **Correction (2026-12-24):** Kaizen's was still off that day, and is on now (entry above). `jmysterio.github.io`: not checked.
 
 ### 2026-12-14: Checked the Claude GitHub app is on every repo
 - **What:** confirmed the Claude GitHub app is installed on all my repos.
@@ -46,7 +54,7 @@ What each one is for, so a missing or expired one is easy to trace. This is a re
 |---|---|---|
 | `PROJECT_CHECK_TOKEN` secret | Agent Hub → Settings → Secrets and variables → Actions | The daily project check reading private repos. |
 | `PROJECT_BOARD_TOKEN` secret (classic token, `project` scope) | Same place | The board sync editing the "Agent Hub stories" board. |
-| `CLAUDE_CODE_OAUTH_TOKEN` secret (from `claude setup-token` on my PC) | Same place | The merge conflict fixer (`.github/workflows/merge-conflict.yml`). Without it, conflicts are flagged to me. |
+| `CLAUDE_CODE_OAUTH_TOKEN` secret (from `claude setup-token` on my PC) | Same place | The merge conflict fixer (`.github/workflows/merge-conflict.yml`) and Hyma's pull request check (`.github/workflows/qa-check.yml`). Without it, conflicts are flagged to me, and a Claude session has to run Hyma. |
 | `RELEASE_GATE_ALERTS_TOKEN` secret (fine-grained, Dependabot alerts read-only) | Same place | The release gate reading security alerts (`.github/workflows/release-gate.yml`). Without it, the gate never merges. |
 | Allow GitHub Actions to create pull requests | Settings → Actions → General → Workflow permissions | The release gate opening the release pull request (`devops/README.md`). |
 | Automatically delete head branches | Settings → General → Pull Requests | Cleaning up merged branches (`devops/claude-global/commands/deploy.md`). |

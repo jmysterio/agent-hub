@@ -37,7 +37,7 @@ nothing_merges_while_its_a_draft() {
 
 the_daily_check_counts_drafts_as_in_progress() {
   local bad=0
-  has .github/scripts/project-check.sh 'if [ "$draft" = true ]; then status="In progress"; else status="Review ready"; fi' || bad=1
+  bash tests/project-check.sh a_draft_is_in_progress || bad=1
   has agents/project-manager.md "open and not a draft" || bad=1
   return "$bad"
 }

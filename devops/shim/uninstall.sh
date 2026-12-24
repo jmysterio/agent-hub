@@ -10,8 +10,8 @@
 #   bash uninstall.sh apply <repo folder> [--also <path>]... makes the plan's changes
 #        --also CLAUDE.md, --also .github/workflows/version-tag.yml or
 #        --also .github/scripts/next-version-tag.sh: remove that one even though it was changed by hand
-#   bash uninstall.sh unlist <Agent Hub folder> <owner/repo> takes the repo off Agent Hub's update list,
-#        the daily project check and Dan's project table
+#   bash uninstall.sh unlist <Agent Hub folder> <owner/repo> takes the repo off Agent Hub's update list
+#        and Dan's project table (the daily project check reads its projects from that table)
 # AGENT_HUB_DIR points at another Agent Hub folder for the comparisons (the tests use this).
 set -euo pipefail
 
@@ -177,7 +177,7 @@ apply() {
 }
 
 unlist() {
-  local hub_dir="$1" name="$2" json pm check tmp changed=0
+  local hub_dir="$1" name="$2" json pm tmp changed=0
   if ! command -v jq >/dev/null 2>&1; then
     echo "jq isn't installed here, and it's needed to edit .github/agent-hub-repos.json. Nothing changed. Install it (on Windows: winget install jqlang.jq) and run this again." >&2
     exit 1
@@ -187,7 +187,6 @@ unlist() {
     exit 2
   fi
   json="$hub_dir/.github/agent-hub-repos.json"
-  check="$hub_dir/.github/scripts/project-check.sh"
   pm="$hub_dir/agents/project-manager.md"
   tmp="$(mktemp)"
   if [ -f "$json" ] && jq -e --arg r "$name" '.repos | index($r)' "$json" >/dev/null; then
@@ -195,19 +194,14 @@ unlist() {
     echo "Took $name off the update list (.github/agent-hub-repos.json)."
     changed=1
   fi
-  if [ -f "$check" ] && grep -qF "\"$name|" "$check"; then
-    awk -v r="\"$name|" 'index($0, r) == 0 || $0 !~ /^[[:space:]]*"/' "$check" >"$tmp" && cat "$tmp" >"$check"
-    echo "Took $name off the daily project check (.github/scripts/project-check.sh)."
-    changed=1
-  fi
   if [ -f "$pm" ] && grep -qF "\`$name\`" "$pm"; then
     awk -v r="\`$name\`" '!(index($0, r) > 0 && $0 ~ /^\|/)' "$pm" >"$tmp" && cat "$tmp" >"$pm"
-    echo "Took $name off Dan's project table (agents/project-manager.md)."
+    echo "Took $name off Dan's project table (agents/project-manager.md), and so off the daily project check."
     changed=1
   fi
   rm -f -- "$tmp"
   if [ "$changed" = 0 ]; then
-    echo "$name isn't on the update list, the daily project check or Dan's project table. Nothing changed." >&2
+    echo "$name isn't on the update list or Dan's project table. Nothing changed." >&2
     exit 1
   fi
 }

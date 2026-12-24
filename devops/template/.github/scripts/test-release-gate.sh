@@ -46,7 +46,7 @@ new_case() {
   mkdir -p "$FIXTURES"; : >"$GH_LOG"
   echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": ["*migrations/*", ".github/*", "DEVOPS.md"], "dry_run": true}' >"$GATE_CONFIG"
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: found 1, fixed 1, declined 0. Reviewed abc123."}' \
-    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'
   pr_body='## What changed\n<!-- Simple bullets. -->\n- Adds x to the home screen.\n-\n\n## Features\n- [x](docs/requirements/features/x.feature): all scenarios tested\n\n## Tests that actually ran\n- npm test: 12 passed\n\n## Risks\n- none'
   runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success"
   files_fixture README.md
@@ -254,7 +254,7 @@ t="A Code review comment after an agent's name line counts"
 new_case code-review-ok
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nCode review: found 0. Reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'
 run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -267,11 +267,20 @@ run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="Hyma's report from GitHub (claude[bot]) counts like one from the owner's account"
+new_case qa-bot
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "claude[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123\n\n- all passed"}'
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- QA:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="No Hyma pass on the latest commit"
 ok=1
 for comment in '' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked 999fff0."}' \
-  '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}'; do
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: 999fff0"}' \
+  '{"id": 2, "user": {"login": "someone-else"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'; do
   new_case no-qa
   pr_fixture feature/x release/2026-01-01
   review='{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}'
@@ -281,12 +290,25 @@ for comment in '' \
 done
 if (( ok )); then pass "$t"; else fail "$t" "passed with: ${comment:-no QA comment}"; fi
 
+t="A claude[bot] comment that isn't Hyma's exact report is never her pass"
+ok=1
+for body in 'Looks fine.\nQA result: pass\nChecked abc123.' '**Hyma (QA)**\nSummary\nQA result: pass\nCommit checked: abc123' \
+  '**Hyma (QA)**\nQA result: pass\nCommit checked: 999fff0\n\nabc123 is newer.' '**Hyma (QA)**\nQA result: fail\nCommit checked: abc123\n\nQA result: pass'; do
+  new_case qa-bot-unclear
+  pr_fixture feature/x release/2026-01-01
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+    "{\"id\": 2, \"user\": {\"login\": \"claude[bot]\"}, \"body\": \"$body\"}"
+  run_gate
+  grep -q '^- QA: ' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "passed with: $body"; fi
+
 t="Hyma's newest report on the latest commit is a fail"
 new_case qa-fail
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}' \
-  '{"id": 3, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: fail\nChecked abc123. Scenario 2 failed."}'
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' \
+  '{"id": 3, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: fail\nCommit checked: abc123\n\nScenario 2 failed."}'
 run_gate
 if grep -q "^- QA: Hyma's newest report on commit abc123 isn't a pass." "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -295,7 +317,7 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 # vera_comments [<comment JSON>...]: the usual review and Hyma pass, plus Vera's comments.
 vera_comments() {
   comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
-    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}' "$@"
+    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' "$@"
 }
 # vera_report <id> <login> <result line> <commit>: one report from Vera, as comment JSON.
 vera_report() { printf '{"id": %s, "user": {"login": "%s"}, "body": "**Vera (Security)**\\n%s\\nCommit checked: %s\\n\\n- Attack 1: x"}' "$@"; }
@@ -584,7 +606,7 @@ t="All checks green, Justin merges"
 new_case all-checks-green
 pr_fixture feature/x release/2026-01-01
 comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "**Jesse (developer)**\nPonytail review: found 0. Reviewed abc123."}' \
-  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123.\n- Scenario 1: bash tests/x.sh PASS"}'
+  '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123\n- Scenario 1: bash tests/x.sh PASS"}'
 run_gate
 if grep -q '^body=Release gate: would merge. Checked commit abc123.' "$GH_LOG" && ! grep -q '^labels\[\]=bug$' "$GH_LOG" && ! grep -q '/labels$' "$GH_LOG"; then
   new_case all-checks-green-live
@@ -791,7 +813,10 @@ new_case draft-skipped
 pr_fixture feature/x release/2026-01-01
 sed -i 's/"state": "open"/"state": "open", "draft": true/' "$FIXTURES/repos_me_app_pulls_7.json"
 run_gate
-if [ ! -s "$GH_LOG" ]; then pass "$t"; else fail "$t" "the gate wrote to GitHub for a draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Since justin-to-actions.feature a look started by hand says what it waits for. It still reads no checks.
+if [ "$(grep -cE '^(POST|PUT|PATCH) ' "$GH_LOG")" = 1 ] && grep -q '^body=Release gate: not merged. This pull request is a draft' "$GH_LOG" &&
+  [ ! -e "$FIXTURES/.calls_repos_me_app_commits_abc123_check-runs_per_page_100" ]; then pass "$t"
+else fail "$t" "the gate did more than say it's a draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="A check skipped while it was a draft isn't a pass"
 new_case skipped-from-draft
@@ -799,6 +824,205 @@ pr_fixture feature/x release/2026-01-01
 runs_fixture "" "test:completed:skipped" "Secret scan (blocking):completed:success"
 run_gate
 if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: The release gate reads results, files and order right (gate-reads-it-right.feature)
+# many <how many> <jq object using $i>: a JSON list of that many made-up items, to fill a page.
+many() { jq -nc --argjson n "$1" "[range(\$n) as \$i | $2]"; }
+files_page="repos_me_app_pulls_7_files_per_page_100"
+comments_page="repos_me_app_issues_7_comments_per_page_100"
+
+t="A fail that quotes a pass is still a fail"
+ok=1
+for body in 'QA result: fail\nCommit checked: abc123\n\nLast time I wrote:\nQA result: pass' \
+  'QA result: fail\r\nCommit checked: abc123\r\n\r\nQA result: pass\r\n' \
+  '**QA result:** fail\nCommit checked: abc123\n\nQA result: pass'; do
+  new_case qa-quote
+  pr_fixture feature/x release/2026-01-01
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+    "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**Hyma (QA)**\\n$body\"}"
+  run_gate
+  if ! grep -q "^- QA: Hyma's newest report on commit abc123 isn't a pass." "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "let through: $body"; fi
+
+t="Another agent quoting Hyma's pass isn't her report"
+new_case qa-quoted-by-jesse
+pr_fixture feature/x release/2026-01-01
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "me"}, "body": "**Jesse (Developer)**\nHyma said:\nQA result: pass\nCommit checked: abc123"}'
+run_gate
+if grep -q '^- QA: no report from Hyma names commit abc123.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# A real SHA, because the short form is the point here. An older pass must never outlive a newer fail,
+# however that fail writes the commit. A fail on another commit still changes nothing.
+t="A newer fail counts however it writes the commit"
+new_case fail-sha
+ok=1; long=abc1234def5678900000000000000000deadbeef
+for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
+  for row in "Commit checked: abc1234|fail" "Commit checked: abc1234def|fail" "Commit checked: \`$long\`|fail" "Commit checked: \`abc1234\`|fail" \
+    "**Commit checked:** $long|fail" "Commit checked: ABC1234DEF|fail" "Commit checked: commit [abc1234](https://github.com/me/app/commit/$long)|fail" \
+    "I forgot to name it|fail" "Commit checked: the facade build|fail" "Commit checked: the one pushed 20261224|fail" "Commit checked: 9990000|fail" \
+    "Commit checked: 9990000def5678900000000000000000deadbeef|pass" "Commit checked: \`9990000def5678900000000000000000deadbeef\`|pass"; do
+    comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|}: pass\\nCommit checked: $long\"}" \
+      "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"**${who%|*}**\\n${who#*|}: fail\\n${row%|*}\"}"
+    # The gate's own function, on its own: the whole gate runs once per agent in the next test.
+    got="$(PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json="{\"head\": {\"sha\": \"$long\"}}" newest_report "${who%|*}" "${who#*|}")"
+    [ "$got" = "${row##*|}" ] || { ok=0; break 2; }
+  done
+done
+if (( ok )); then pass "$t"; else fail "$t" "${who%|*} fail with '${row%|*}' read as '$got', not ${row##*|}"; fi
+
+# Hyma's tries (2026-12-24): each of these, posted after a real pass, said "would merge" on some
+# version of the gate. NAME and LABEL stand for hers; SHA for this commit.
+t="A newer fail counts however its first lines are typed"
+new_case fail-typed
+# after_a_pass <Name (Role)> <label> <the newer comment, JSON-escaped>: what the gate reads.
+after_a_pass() {
+  local body="$3"
+  body="${body//NAME/$1}"; body="${body//LABEL/$2}"; body="${body//SHA/abc123}"
+  comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**$1**\\n$2: pass\\nCommit checked: abc123\"}" \
+    "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"$body\"}"
+  PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json='{"head": {"sha": "abc123"}}' newest_report "$1" "$2"
+}
+other=9990000def5678900000000000000000deadbeef
+ok=1
+for head in 'NAME\nLABEL: fail' '## **NAME**\nLABEL: fail' '**NAME:**\nLABEL: fail' 'LABEL: fail' '**NAME**\n## LABEL: fail' '**NAME**\n> LABEL: fail' \
+  '**NAME**\nLABEL : fail' '**NAME** LABEL: fail' '**NAME**\n**LABEL:** fail' '❌ **NAME**\nLABEL: fail' 'Re-check: **NAME**\nLABEL: fail' \
+  '## Report\n**NAME**\nLABEL: fail' '<!-- x -->\nLABEL: fail' '\ufeff**NAME**\nLABEL: fail' '1. LABEL: fail' '**NAME**\nLABEL: FAIL' \
+  '**NAME**\nResult: fail' '**NAME**\nFAIL, scenario 2 broke' '**NAME**\nLABEL: pass, with one open risk' '**NAME**\nLABEL: pass\nThat was last time. Now:\nLABEL: fail' '**NAME**\nLABEL: pass\nThen it failed' \
+  "**NAME** re-check after Jesse (Developer)'s fix\\nLABEL: fail" '**NAME**, back to Jesse (Developer)\nLABEL: fail' \
+  'One.\nTwo.\nThree.\n**NAME**\nLABEL: fail' '**NAME**\nLABEL: pass ❌' '**NAME**\nLABEL: not verified' \
+  '**NAME**\nSecurity: fail' '**NAME**\nVerdict: fail' '**NAME**\nI withdraw my pass: I got in. Do not merge.' '**NAME**\nNotes first.\nOverall LABEL: FAIL' \
+  '## Report\n**NAME**\nI withdraw my pass.' 'Re-check: **NAME**\nVerdict: fail' '**NAME**\nLABEL: pass\nI withdraw this. Do not merge.' \
+  '**NAME** withdrawn after another look\nLABEL: pass' '**NAME** failed on re-check\nLABEL: pass' '**NAME**\nLABEL: pass\nCommit checked: SHA, but it fails now' \
+  '**NAME** ❌\nLABEL: pass' '**NAME**\nLABEL: pass\nCommit checked: `SHA`\nI withdraw this pass.' \
+  '## Report 2 - NAME\nI got in without a password.' '## Report\n**NAME**, second look\nI got in.'; do
+  for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
+    got="$(after_a_pass "${who%|*}" "${who#*|}" "$head\\nCommit checked: SHA\\n\\nLast time:\\nLABEL: pass\\nCommit checked: $other")"
+    [ "$got" = fail ] || { ok=0; break 2; }
+  done
+done
+if (( ok )); then
+  # Her name and label in other letters, dashes or spaces.
+  for head in '**HYMA (QA)**\nQA result: fail' '**hyma (qa)**\nqa result: fail' 'Hyma(QA)\nQA  Result: fail' '**Hyma (QA)**\nQA\u00a0result: fail' \
+    '**Hyma (QA)**\nQA-result: fail' '**Hyma (QA)**\nQA [result]: fail'; do
+    got="$(after_a_pass 'Hyma (QA)' 'QA result' "$head\\nCommit checked: SHA")"
+    [ "$got" = fail ] || { ok=0; break; }
+  done
+fi
+if (( ok )); then pass "$t"; else fail "$t" "'$head' read as '$got'"; fi
+
+t="A comment that isn't her report leaves her pass alone"
+ok=1
+for body in '**Jesse (Developer)**\nFix 1 of 3. NAME failed the last commit: LABEL: fail' '**Jesse (Developer)**\nCode review: found 0. Reviewed SHA. LABEL: fail before.' \
+  '**Justin (Release Manager)**\nWaiting on NAME, LABEL: fail' 'Looks good, thanks' 'Did the LABEL post yet?' \
+  'Ready to release.\nNAME and Marie (Design) both passed.\nCommit checked: SHA' 'Code review: 0 found\nNext: NAME, once more\nCommit checked: SHA' \
+  '**NAME**\nLoose end filed as #12: the gate fails open on X.' '**NAME**\nLABEL: pass\nCommit checked: `SHA`\n\n- Whole suite: 39 ran, 0 failed' "**NAME**\\nLABEL: fail\\nCommit checked: $other"; do
+  got="$(after_a_pass 'Hyma (QA)' 'QA result' "$body")"
+  [ "$got" = pass ] || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "'$body' read as '$got'"; fi
+
+t="Every changed file and every comment is looked at"
+new_case second-page-file
+pr_fixture feature/x release/2026-01-01
+many 100 '{filename: "docs/\($i).md"}' >"$FIXTURES/$files_page.json"
+many 100 '{filename: "notes/\($i).md"}' >"$FIXTURES/${files_page}_page_2.json"
+echo '[{"filename": "db/migrations/001_add.sql"}]' >"$FIXTURES/${files_page}_page_3.json"
+run_gate
+if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It waits for you.' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then
+  ok=1
+  for report in '**Hyma (QA)**\nQA result: fail\nCommit checked: abc123|Hyma' '**Vera (Security)**\nSecurity result: fail\nCommit checked: abc123|Vera'; do
+    security_case second-page-comment "# Security: yes" "# Security: yes"
+    { printf '%s\n' '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+        '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' "$(vera_report 3 me 'Security result: pass' abc123)"
+      many 97 '{id: ($i + 10), user: {login: "me"}, body: "note"}' | jq -c '.[]'; } | jq -sc . >"$FIXTURES/$comments_page.json"
+    echo "[{\"id\": 200, \"user\": {\"login\": \"me\"}, \"body\": \"${report%|*}\"}]" >"$FIXTURES/${comments_page}_page_2.json"
+    run_gate
+    if ! grep -q "^- .*: ${report#*|}'s newest report on commit abc123 isn't a pass." "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+  done
+  if (( ok )); then pass "$t"; else fail "$t" "missed ${report#*|}'s fail after the first 100 comments: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "missed the sensitive file after the first 100: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A sensitive file that's renamed away still waits for me"
+new_case renamed-away
+pr_fixture feature/x release/2026-01-01
+echo '[{"filename": "notes/ci.yml", "previous_filename": ".github/workflows/ci.yml", "status": "renamed"}]' >"$FIXTURES/$files_page.json"
+run_gate
+if grep -q '^- Sensitive change: it changes `.github/workflows/ci.yml`' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A lot of visual and sensitive files don't stop the gate from answering"
+new_case many-matches
+pr_fixture feature/x release/2026-01-01
+many 90 '{filename: "src/app/\($i)/migrations/a-rather-long-file-name-to-fill-the-pipe.css"}' >"$FIXTURES/$files_page.json"
+run_gate
+if grep -q '^- Visual PR: it changes `src/app/0/' "$GH_LOG" && grep -q '^- Sensitive change: it changes `src/app/0/' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The gate's own comment is found after the first 100"
+new_case second-page-own-comment
+pr_fixture feature/x release/2026-01-01
+many 100 '{id: $i, user: {login: "me"}, body: "note"}' >"$FIXTURES/$comments_page.json"
+echo '[{"id": 300, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged.\n\n<!-- release-gate -->"}]' >"$FIXTURES/${comments_page}_page_2.json"
+run_gate
+if grep -q '^PATCH repos/me/app/issues/comments/300$' "$GH_LOG" && ! grep -q '^POST repos/me/app/issues/7/comments$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No file list, no merge"
+ok=1
+for how in refused half not-a-list short; do
+  new_case "no-file-list-$how"
+  pr_fixture feature/x release/2026-01-01
+  case "$how" in
+    refused) rm "$FIXTURES/$files_page.json" ;;
+    half) many 100 '{filename: "docs/\($i).md"}' >"$FIXTURES/$files_page.json" ;; # page 2 is refused
+    not-a-list) echo '{"message": "Server Error"}' >"$FIXTURES/$files_page.json" ;;
+    # GitHub never lists more than 3,000 files. The pull request itself says how many there are.
+    short) sed -i 's/"number": 7,/"number": 7, "changed_files": 2,/' "$FIXTURES/repos_me_app_pulls_7.json" ;;
+  esac
+  run_gate
+  if ! grep -q "^- Changed files: the gate couldn't read" "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "$how: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A visual pull request that waits only on me sends the email"
+new_case visual-waits-on-me
+labels='[{"name": "needs-approval"}, {"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
+files_fixture src/app/page.tsx
+echo '[]' >"$FIXTURES/repos_me_app_issues_state_open_labels_ready-to-merge_per_page_100.json"
+run_gate
+if [ "$(grep -c '^title=Ready to merge: Add x (#7)$' "$GH_LOG")" = 1 ] && grep -q 'It waits only for your approval' "$GH_LOG" &&
+  grep -q '^- Visual PR:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A story can wait on a story inside an epic"
+# epic_case <name> <PRs merged from feature/habits, as JSON>: x waits for habit-streak, built on feature/habits.
+epic_case() {
+  new_case "$1"
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: habit-streak"
+  echo "{\"content\": \"$(printf '%s\n' '# Status: draft' '# Branch: `feature/habits`. The epic'"'"'s branch' 'Feature: h' | base64 -w0)\"}" \
+    >"$FIXTURES/repos_me_app_contents_docs_requirements_features_habit-streak.feature_ref_main.json"
+  echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habit-streak_per_page_100.json"
+  echo "$2" >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_habits_per_page_100.json"
+}
+epic_case epic-waits '[{"number": 4, "merged_at": null}]'
+run_gate
+if grep -q "^- Merge order: the story says it merges after habit-streak, which hasn't merged yet." "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then
+  epic_case epic-merged '[{"number": 4, "merged_at": "2026-01-01T00:00:00Z"}]'
+  run_gate
+  if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
+  else fail "$t" "still waits after feature/habits merged: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "didn't wait: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Stories on one branch never wait for each other"
+epic_case epic-same-branch '[]'
+pr_fixture feature/habits release/2026-01-01
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Story: Tell me when a pull request is ready to merge (merge-ready-alert.feature)
@@ -848,6 +1072,247 @@ ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
 run_gate
 if grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG" && grep -q '^state=closed$' <<<"$(grep -A1 '^PATCH repos/me/app/issues/30$' "$GH_LOG")"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: Justin's release jobs run as GitHub Actions (justin-to-actions.feature)
+pull_merged() { grep -q '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG"; }
+# after_write <method and path>: everything the gate logged from its first such write on.
+after_write() { awk -v w="$1" '$0 == w { on = 1 } on' "$GH_LOG"; }
+live_case() { new_case "$1"; echo "$live_gate" >"$GATE_CONFIG"; runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; }
+no_reverts() { for b in release_2026-01-01 main; do echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_${b}_per_page_100.json"; done; }
+# refuse_merge <GitHub's words> [how many times, default always]: a gh that turns the merge down.
+refuse_merge() { printf 'gh() { if [[ "$*" == *"/pulls/7/merge"* ]] && [ "$(cat "$FIXTURES/.refused" 2>/dev/null | wc -l)" -lt %s ]; then echo x >>"$FIXTURES/.refused"; echo "%s" >&2; return 1; fi; command gh "$@"; }' "${2:-99}" "$1"; }
+
+t="The gate merges a checked feature pull request"
+live_case actions-merge
+pr_fixture feature/x release/2026-01-01
+no_reverts
+run_gate
+if [ "$(grep -c '^PUT repos/me/app/pulls/7/merge$' "$GH_LOG")" = 1 ] &&
+  [ "$(after_write 'PUT repos/me/app/pulls/7/merge' | sed -n 2,3p | tr '\n' ' ')" = "merge_method=merge sha=abc123 " ] &&
+  grep -q '^body=Release gate: merged with a merge commit. Every gate check passed on commit abc123.' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The gate never merges what waits on me"
+ok=1
+live_case waits-label; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; run_gate
+if pull_merged || ! grep -q '^- Needs approval: labeled `needs-approval`, so it waits for you' "$GH_LOG"; then ok=0; fail "$t" "labeled: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case waits-draft; pr_fixture feature/x release/2026-01-01
+jq '.draft = true' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/draft" && mv "$FIXTURES/draft" "$FIXTURES/repos_me_app_pulls_7.json"; run_gate
+if pull_merged || ! grep -q '^body=Release gate: not merged. This pull request is a draft, so it waits to be marked ready.' "$GH_LOG"; then ok=0; fail "$t" "draft: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case waits-main; pr_fixture feature/x main; echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+if pull_merged || ! grep -q '^- Base: this pull request goes into `main`' "$GH_LOG"; then ok=0; fail "$t" "into main: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# GitHub's built-in token can't merge a pull request that changes a workflow file, so I have to hear about it.
+t="A merge GitHub refuses tells me to merge it myself"
+live_case refused; pr_fixture feature/x release/2026-01-01; ready_issues
+run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
+if grep -q '^body=Release gate: not merged. Every gate check passed on commit abc123, but GitHub refused' "$GH_LOG" &&
+  alert_posted && grep -q "GitHub wouldn't let the gate merge it, so merge it yourself" "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A merge refused because the branch just moved is tried again"
+live_case refused-once; pr_fixture feature/x release/2026-01-01; ready_issues
+run_gate "$(refuse_merge 'Base branch was modified. Review and try the merge again.' 1)"
+if pull_merged && ! alert_posted; then pass "$t"; else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A push during the merge is left to its own look"
+live_case refused-head; pr_fixture feature/x release/2026-01-01; ready_issues
+run_gate "$(refuse_merge 'Head branch was modified. Review and try the merge again.')"
+if ! pull_merged && ! alert_posted && grep -q '^body=Release gate: not merged. Someone pushed' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Another merge while the gate was looking stops this one"
+live_case behind-late; pr_fixture feature/x release/2026-01-01
+cp "$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json" "$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.1.json"
+echo '{"behind_by": 2}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"
+run_gate
+if ! pull_merged && grep -q '^- Behind the release branch by 2 commit(s).' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="My own merge closes the ready-to-merge issue"
+live_case closed-by-me; pr_fixture feature/x release/2026-01-01 closed
+ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)"}]'
+run_gate
+if [ "$(grep -cE '^(POST|PUT|PATCH) ' "$GH_LOG")" = 1 ] && grep -q '^PATCH repos/me/app/issues/30$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# A merge made with the built-in token starts no other workflow, so the gate starts these by name.
+t="A merge looks for new conflicts, and checks a release that's already marked ready"
+started() { grep -oE 'workflows/[a-z-]+\.yml/dispatches' "$GH_LOG" | tr '\n' ' ' || true; }
+live_case starts-draft; pr_fixture feature/x release/2026-01-01; no_reverts
+jq '. + {"conflict_workflow": "merge-conflict.yml", "release_checks": ["ci.yml", "security.yml"]}' "$GATE_CONFIG" >"$FIXTURES/c" && cp "$FIXTURES/c" "$work/ready.json" && cp "$FIXTURES/c" "$GATE_CONFIG"
+echo '[{"number": 9, "draft": true, "body": ""}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate; draft_started="$(started)"
+live_case starts-ready; pr_fixture feature/x release/2026-01-01; no_reverts; cp "$work/ready.json" "$GATE_CONFIG"
+echo '[{"number": 9, "draft": false, "body": ""}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if [ "$draft_started" = "workflows/merge-conflict.yml/dispatches " ] &&
+  [ "$(started)" = "workflows/ci.yml/dispatches workflows/security.yml/dispatches workflows/merge-conflict.yml/dispatches " ]; then pass "$t"
+else fail "$t" "draft: $draft_started ready: $(started)"; fi
+
+t="The merge is still reported when the release PR can't be read"
+live_case notes-down; pr_fixture feature/x release/2026-01-01; no_reverts
+rm "$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if grep -q '^body=Release gate: merged' "$GH_LOG" && grep -q "^- Couldn't read the release PR" "$GH_LOG" && ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The release notes stay current without Claude"
+notes_body='## What changes for you\n- Adds y to the home screen.\n- Costs nothing: \\\\d stays.\n\n## Stories\n- [x](docs/requirements/features/x.feature): commit abc123\n\n## Tests that actually ran\n- npm test: 12 passed'
+name_fixture() { echo "{\"content\": \"$(printf '# Rulebook\nName: %s\n' "$2" | base64 -w0)\"}" >"$FIXTURES/repos_me_app_contents_agents_$1_ref_abc123.json"; }
+release_body() { jq -n --arg b "$1" '[{"number": 9, "body": $b}]' >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"; }
+# plain_part: the "In plain English" part of the release PR the gate wrote, on one line, comments dropped.
+plain_part() { awk '/^(body=)?## In plain English/ { on = 1; print; next } on && /^## / { exit } on' "$GH_LOG" | grep -v '^<!--' | tr '\n' '~'; }
+ok=1
+live_case notes-new; pr_body="$notes_body" pr_fixture feature/x release/2026-01-01; no_reverts
+files_fixture agents/qa.md agents/release-manager.md; name_fixture qa.md Hyma; name_fixture release-manager.md Justin
+run_gate
+want='### Add x (#7)~- Adds y to the home screen.~- Costs nothing: \\d stays.~- Agent rulebooks changed: Hyma, Justin.~~Nothing rolled back.~'
+if [[ "$(plain_part)" != *"$want"* ]]; then ok=0; fail "$t" "first feature: $(plain_part)"; fi
+first_body="$(after_write 'POST repos/me/app/pulls' | sed -n '/^body=/,$p' | sed '1s/^body=//' | awk '/^(PATCH|POST) repos/ { exit } { print }')"
+# A second feature goes under the first, and the last line stays last.
+live_case notes-second; pr_fixture feature/x release/2026-01-01; no_reverts; release_body "${first_body//#7/#5}"
+run_gate
+part="$(plain_part)"
+if [[ "$part" != *"### Add x (#5)~"*"### Add x (#7)~- Adds x to the home screen.~~Nothing rolled back.~"* ]] || [ "$(grep -o 'Nothing rolled back' <<<"$part" | wc -l)" != 1 ]; then ok=0; fail "$t" "second feature: $part"; fi
+# A part written by hand stays, and so does the name line above it.
+live_case notes-by-hand; pr_fixture feature/x release/2026-01-01; no_reverts
+release_body $'**Justin (Release Manager)**\n\n## In plain English\nOne story so far. Nothing rolled back.\n\n## Risks\n- none'
+run_gate
+part="$(plain_part)"
+if [[ "$part" != *"One story so far.~"*"### Add x (#7)~"*"~Nothing rolled back.~"* ]] || [ "$(grep -o 'Nothing rolled back' <<<"$part" | wc -l)" != 1 ] ||
+  ! grep -q '^body=\*\*Justin (Release Manager)\*\*$' "$GH_LOG" || ! grep -q '^## Risks$' "$GH_LOG"; then ok=0; fail "$t" "by hand: $(tr '\n' '~' <"$GH_LOG")"; fi
+# I edited the notes on GitHub's website, which ends every line with a carriage return: still one part.
+live_case notes-edited; pr_fixture feature/x release/2026-01-01; no_reverts
+release_body "$(sed 's/$/\r/' <<<"${first_body//#7/#5}")"
+run_gate
+part="$(plain_part)"
+if [ "$(grep -c '^<!-- release-gate:plain-start -->' "$GH_LOG")" != 1 ] || [[ "$part" != *"### Add x (#5)~"*"### Add x (#7)~"* ]] ||
+  ! grep -q '^### Add x (\[#7\]' "$GH_LOG"; then ok=0; fail "$t" "edited on the website: $(tr '\n' '~' <"$GH_LOG")"; fi
+# A revert merged into the release branch takes the place of "Nothing rolled back."
+live_case notes-revert; pr_fixture feature/x release/2026-01-01
+echo '[{"number": 6, "title": "Take back w", "html_url": "u6", "merged_at": "2026-01-01T00:00:00Z", "head": {"ref": "feature/revert-w"}}, {"number": 4, "title": "Revert v", "html_url": "u4", "merged_at": null, "head": {"ref": "feature/revert-v"}}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_closed_base_release_2026-01-01_per_page_100.json"
+echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_per_page_100.json"
+run_gate
+if [[ "$(plain_part)" != *"~Rolled back: Take back w (#6).~"* || "$(plain_part)" == *"Nothing rolled back"* ]]; then ok=0; fail "$t" "revert: $(plain_part)"; fi
+# So does a release rolled back on main since this release branch was cut (job 9), not an older one.
+live_case notes-rollback; pr_fixture feature/x release/2026-01-01; no_reverts
+echo '[{"number": 8, "title": "Undo the release", "merged_at": "2026-01-02T00:00:00Z", "head": {"ref": "hotfix/rollback-w"}}, {"number": 3, "title": "Old one", "merged_at": "2025-12-30T00:00:00Z", "head": {"ref": "hotfix/rollback-v"}}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_per_page_100.json"
+run_gate
+if [[ "$(plain_part)" != *"~Rolled back: Undo the release (#8).~"* ]]; then ok=0; fail "$t" "rollback on main: $(plain_part)"; fi
+# If GitHub won't say, the notes don't claim that nothing was rolled back.
+live_case notes-unread; pr_fixture feature/x release/2026-01-01
+run_gate
+if [[ "$(plain_part)" == *"Nothing rolled back"* || "$(plain_part)" != *"couldn't check"* ]]; then ok=0; fail "$t" "unread: $(plain_part)"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A story from an issue closes it with the release"
+live_case notes-closes; pr_fixture feature/x release/2026-01-01; no_reverts
+spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+run_gate
+if grep -q '^- Closes #12$' < <(after_write 'POST repos/me/app/pulls'); then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A revert doesn't close its issue, and takes the feature's line back"
+live_case notes-revert-issue; pr_fixture feature/revert-x release/2026-01-01; no_reverts
+spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+release_body $'## Features merged by the release gate\n<!-- release-gate:start -->\n### Add x ([#5](u))\n- Closes #12\n- Closes #123\n<!-- release-gate:end -->'
+run_gate
+if ! grep -q '^- Closes #12$' "$GH_LOG" && grep -q '^- Closes #123$' "$GH_LOG" && grep -q '^### Add x (\[#7\]' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# What changed on the pull request while the gate was looking: it's read once more right before the merge.
+# later_pr <jq edit>: the second read of the pull request says something else than the first.
+later_pr() { local f="$FIXTURES/repos_me_app_pulls_7"; cp "$f.json" "$f.1.json"; jq "$1" "$f.1.json" >"$f.json"; }
+t="A change while the gate was looking stops the merge"
+ok=1
+late() { # late <case> <jq edit> <what the comment says>
+  live_case "$1"; pr_fixture feature/x release/2026-01-01; later_pr "$2"
+  echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+  if pull_merged || ! grep -qF -- "$3" "$GH_LOG"; then ok=0; fail "$t" "$1: $(tr '\n' ' ' <"$GH_LOG")"; fi
+}
+late late-label '.labels = [{"name": "needs-approval"}]' '- Needs approval: labeled `needs-approval`'
+late late-draft '.draft = true' 'This pull request is a draft'
+late late-base '.base.ref = "main"' '- Base: this pull request now goes into `main`'
+late late-push '.head.sha = "def456"' 'Someone pushed after the checks passed on commit abc123'
+# The same push seen while GitHub was still working out whether it merges cleanly.
+live_case late-label-alert; pr_fixture feature/x release/2026-01-01; ready_issues; later_pr '.labels = [{"name": "needs-approval"}]'; run_gate
+if ! alert_posted || ! grep -q 'It waits only for your approval' "$GH_LOG"; then ok=0; fail "$t" "late-label-alert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case late-mergeable; mergeable=null pr_fixture feature/x release/2026-01-01; later_pr '.mergeable = true | .head.sha = "def456"'; run_gate
+if pull_merged || ! grep -q 'Someone pushed after the checks passed on commit abc123' "$GH_LOG"; then ok=0; fail "$t" "late-mergeable: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case late-base-reload; mergeable=null pr_fixture feature/x release/2026-01-01; later_pr '.mergeable = true | .base.ref = "main"'
+echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+if pull_merged || ! grep -q '^- Base: this pull request now goes into `main`' "$GH_LOG"; then ok=0; fail "$t" "late-base-reload: $(tr '\n' ' ' <"$GH_LOG")"; fi
+live_case late-closed; pr_fixture feature/x release/2026-01-01; later_pr '.state = "closed"'; run_gate
+if pull_merged || grep -q 'body=Release gate: not merged' "$GH_LOG"; then ok=0; fail "$t" "late-closed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# I took needs-approval off, and then GitHub refused: the issue that's open still asks for my approval.
+t="An alert that's already open says it when GitHub refuses the merge"
+live_case refused-again; pr_fixture feature/x release/2026-01-01
+ready_issues '[{"number": 30, "title": "Ready to merge: Add x (#7)", "body": "It waits only for your approval"}]'
+run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
+first=0; if ! alert_posted && [ "$(grep -c '^PATCH repos/me/app/issues/30$' "$GH_LOG")" = 1 ] && [ "$(grep -c '^POST repos/me/app/issues/30/comments$' "$GH_LOG")" = 1 ]; then first=1; fi
+live_case refused-said; pr_fixture feature/x release/2026-01-01
+ready_issues "[{\"number\": 30, \"title\": \"Ready to merge: Add x (#7)\", \"body\": \"GitHub wouldn't let the gate merge it, so merge it yourself.\"}]"
+run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
+if (( first )) && ! grep -q 'issues/30' "$GH_LOG"; then pass "$t"; else fail "$t" "first look right: $first. $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# Taking a label off starts a new look and cancels the one that's going, maybe right after it merged.
+t="A look cut off after its merge is finished by the next one"
+cut_off() { # cut_off <case> <who merged it> <the gate's last comment>
+  live_case "$1"; pr_fixture feature/x release/2026-01-01 closed; no_reverts; ready_issues
+  jq --arg by "$2" '.merged_at = "2026-01-01T12:00:00Z" | .merged_by = {"login": $by}' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/m" && mv "$FIXTURES/m" "$FIXTURES/repos_me_app_pulls_7.json"
+  comments_fixture "{\"id\": 3, \"user\": {\"login\": \"github-actions[bot]\"}, \"body\": \"$3\\n\\n<!-- release-gate -->\"}"
+  run_gate
+}
+ok=1
+cut_off cut-off 'github-actions[bot]' 'Release gate: not merged. Checked commit abc123.'
+if ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG" || ! grep -q '^body=Release gate: merged with a merge commit' "$GH_LOG"; then ok=0; fail "$t" "cut off: $(tr '\n' ' ' <"$GH_LOG")"; fi
+cut_off cut-off-done 'github-actions[bot]' 'Release gate: merged with a merge commit. Every gate check passed on commit abc123.'
+if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "already finished: $(tr '\n' ' ' <"$GH_LOG")"; fi
+cut_off cut-off-mine me 'Release gate: not merged. Checked commit abc123.'
+if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "merged by me: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# The real git and the real lessons-board.py, on a small repo in a folder instead of GitHub.
+t="The lessons board lands with the release"
+lessons_repo() {
+  export GATE_GIT_URL="file://$work/$1/origin.git"
+  local d="$work/$1/seed" # a scripts/re.py of a feature's own must never run with the gate's rights
+  mkdir -p "$d/scripts" "$d/agents" "$d/docs"
+  cp "$here/../../../../scripts/lessons-board.py" "$d/scripts/"
+  printf '# QA\nName: Hyma\n\n## Lessons\n\n### 2026-01-01: Missed one\n' >"$d/agents/qa.md"
+  printf 'open("%s/ran", "w")\nraise SystemExit(1)\n' "$work/$1" >"$d/scripts/re.py"
+  git -C "$d" init -q -b main
+  git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm seed
+  git -C "$d" branch release/2026-01-01
+  git clone -q --bare "$d" "$work/$1/origin.git"
+}
+if [ ! -f "$here/../../../../scripts/lessons-board.py" ]; then echo "skip $t (only Agent Hub has a lessons board)"
+else
+  ok=1
+  live_case lessons-board; pr_fixture feature/x release/2026-01-01; no_reverts; files_fixture agents/qa.md
+  lessons_repo lessons-board; o="$work/lessons-board/origin.git"; main_before="$(git -C "$o" rev-parse main)"
+  run_gate
+  if ! git -C "$o" show release/2026-01-01:docs/lessons-board.md 2>/dev/null | grep -q '^| Hyma | QA | 1 |'; then ok=0; fail "$t" "no board on the release branch: $(tail -3 "$work/lessons-board/out.txt")"; fi
+  if [ "$(git -C "$o" rev-parse main)" != "$main_before" ]; then ok=0; fail "$t" "something was pushed to main"; fi
+  if ! grep -q '^- Updated `docs/lessons-board.md` on `release/2026-01-01`.$' "$GH_LOG"; then ok=0; fail "$t" "the comment doesn't say so"; fi
+  if [ -e "$work/lessons-board/ran" ]; then ok=0; fail "$t" "it ran another file from the scripts folder"; fi
+  # No lesson file changed: nothing is pushed.
+  live_case lessons-none; pr_fixture feature/x release/2026-01-01; no_reverts; lessons_repo lessons-none; run_gate
+  if [ "$(git -C "$work/lessons-none/origin.git" rev-list --count release/2026-01-01)" != 1 ]; then ok=0; fail "$t" "pushed with no lesson changed"; fi
+  # It can't push: the merge still stands, the notes are still written, and the comment says what to do.
+  live_case lessons-refused; pr_fixture feature/x release/2026-01-01; no_reverts; files_fixture guides/playbook.md; lessons_repo lessons-refused
+  printf '#!/bin/sh\nexit 1\n' >"$work/lessons-refused/origin.git/hooks/pre-receive"; chmod +x "$work/lessons-refused/origin.git/hooks/pre-receive"
+  run_gate
+  if ! grep -q '^body=Release gate: merged' "$GH_LOG" || ! grep -q "^- Couldn't update \`docs/lessons-board.md\`" "$GH_LOG" || ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG"; then ok=0; fail "$t" "a refused push: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  unset GATE_GIT_URL
+  if (( ok )); then pass "$t"; fi
+fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

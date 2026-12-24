@@ -10,7 +10,9 @@ has() { grep -qF -- "$2" "$1" || { echo "    $1 doesn't say: $2"; return 1; }; }
 
 gate_scenarios() {
   local out t bad=0
-  out="$(bash devops/template/.github/scripts/test-release-gate.sh 2>&1)"
+  # This CI run's result of the gate's tests when there is one, else run them now.
+  if [ -s "${GATE_TESTS_OUT:-}" ]; then out="$(cat "$GATE_TESTS_OUT")"
+  else out="$(bash devops/template/.github/scripts/test-release-gate.sh 2>&1)"; fi
   for t in "An alert when only my approval is left" "An alert when only Justin's merge is left" \
     "Never two alerts for one pull request" "No alert while anything else is wrong" "The alert closes when it merges"; do
     grep -qxF "ok   $t" <<<"$out" || { echo "    gate test not passing: $t"; bad=1; }
