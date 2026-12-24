@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-24
 # Epic: Ponytail audit fixes (story 1 of 5)
 # Visual: no (Agent Hub has no screens)
 # Security: no (reads pull requests; touches nothing on the list in guides/security.md)

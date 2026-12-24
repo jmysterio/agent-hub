@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-24
 # From issue: #121 (the brief ignores the priorities.md order), and the Ponytail audit
 # Proposed solution: the daily check stops working out story statuses itself and asks the board sync's script, which already has the rules and gets drafts right.
 # Epic: Ponytail audit fixes (story 4 of 5)
