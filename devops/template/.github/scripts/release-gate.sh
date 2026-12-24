@@ -216,26 +216,30 @@ check_reviews() {
 }
 
 # newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
-# newest report on the PR's latest commit, among comments by the repo owner's account. A comment is hers
-# when it starts with her name, or straight with the result. Only the first result line counts, so
-# quoting an old result further down changes nothing. A pass has to be typed exactly as the rulebooks
-# say: "<label>: pass" and "Commit checked: <full SHA>". Anything else is a fail, however it's typed,
-# and it counts unless its commit line is the full SHA of another commit, so an older pass never outlives it.
+# newest report on the PR's latest commit, among comments by the repo owner's account.
+# A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
+# "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: any
+# comment with her name or label in its first three lines that has a result or says fail, however it's
+# typed. Not counted: a comment another agent signed, one whose third line is another commit's full
+# SHA, and a pass that names the commit some other way.
 newest_report() {
   get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
     jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
-      def trim: gsub("^\\s+|\\s+$"; "");
-      # A line without its Markdown (bold, code, heading, quote, bullet), to find what it is.
-      def plain: gsub("[*_`#>]"; "") | sub("^[\\s-]+"; "") | trim;
-      def lines: [.body | splits("\\r?\\n") | select(test("\\S"))];
-      [.[] | select(.user.login == $owner) | lines | select(length > 0)
-           | select(.[0] | plain | startswith($name) or startswith($label))
-           | ([.[] | select(plain | contains($label))][0] // empty | trim) as $result
-           | ([.[] | select(plain | startswith("Commit checked"))][0] // "" | trim) as $commit
-           | if $result == $label + ": pass"
-             then select($commit == "Commit checked: " + $sha) | "pass"
-             else ($commit | plain | sub("^Commit checked\\s*:?\\s*"; "")) as $named
-               | select(($named | test("^[0-9a-f]{40}$") | not) or $named == $sha) | "fail" end]
+      # Letters and digits only, in lower case: "**QA  Result:**" and "qa-result" read the same.
+      def squash: ascii_downcase | gsub("[^a-z0-9]"; "");
+      . as $all
+      | ["Dan (Project Manager)", "Okufre (Solution Architect)", "Jesse (Developer)", "Hyma (QA)", "Marie (Design)",
+        "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
+      | [$all[] | select(.user.login == $owner) | .body as $body
+          | [$body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")][0:3] as $top
+          | ($top | map(squash)) as $flat
+          | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then "pass"
+            elif any($others[]; . as $o | $flat[0] // "" | contains($o)) then empty
+            elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
+            elif any($flat[]; . == ($label + "pass" | squash)) and ($body | test("fail"; "i") | not) then empty
+            elif any($flat[]; contains($label | squash)) then "fail"
+            elif any($flat[]; contains($name | squash)) and ($body | test("fail"; "i")) then "fail"
+            else empty end]
       | last // "none"'
 }
 

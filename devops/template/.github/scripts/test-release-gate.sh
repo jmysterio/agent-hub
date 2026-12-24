@@ -849,21 +849,47 @@ for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
 done
 if (( ok )); then pass "$t"; else fail "$t" "${who%|*} fail with '${row%|*}' read as '$got', not ${row##*|}"; fi
 
-# Hyma's tries (2026-12-24): each of these fails, posted after a real pass, said "would merge".
+# Hyma's tries (2026-12-24): each of these, posted after a real pass, said "would merge" on some
+# version of the gate. NAME and LABEL stand for hers; SHA for this commit.
 t="A newer fail counts however its first lines are typed"
 new_case fail-typed
+# after_a_pass <Name (Role)> <label> <the newer comment, JSON-escaped>: what the gate reads.
+after_a_pass() {
+  local body="$3"
+  body="${body//NAME/$1}"; body="${body//LABEL/$2}"; body="${body//SHA/abc123}"
+  comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**$1**\\n$2: pass\\nCommit checked: abc123\"}" \
+    "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"$body\"}"
+  PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json='{"head": {"sha": "abc123"}}' newest_report "$1" "$2"
+}
+other=9990000def5678900000000000000000deadbeef
 ok=1
-for who in 'Hyma (QA)|QA' 'Vera (Security)|Security'; do
-  name="${who%|*}" label="${who#*|} result"
-  for head in "$name\\n$label: fail" "## **$name**\\n$label: fail" "**$name:**\\n$label: fail" "$label: fail" "**$name**\\n## $label: fail" \
-    "**$name**\\n- $label: fail" "**$name**\\n> $label: fail" "**$name**\\n$label : fail" "**$name** $label: fail" "**$name**\\n**$label:** fail"; do
-    comments_fixture "{\"id\": 2, \"user\": {\"login\": \"me\"}, \"body\": \"**$name**\\n$label: pass\\nCommit checked: abc123\"}" \
-      "{\"id\": 4, \"user\": {\"login\": \"me\"}, \"body\": \"$head\\nCommit checked: abc123\\n\\nLast time:\\n$label: pass\"}"
-    got="$(PATH="$work/bin:$PATH" REPO=me/app PR=7 pr_json='{"head": {"sha": "abc123"}}' newest_report "$name" "$label")"
+for head in 'NAME\nLABEL: fail' '## **NAME**\nLABEL: fail' '**NAME:**\nLABEL: fail' 'LABEL: fail' '**NAME**\n## LABEL: fail' '**NAME**\n> LABEL: fail' \
+  '**NAME**\nLABEL : fail' '**NAME** LABEL: fail' '**NAME**\n**LABEL:** fail' '❌ **NAME**\nLABEL: fail' 'Re-check: **NAME**\nLABEL: fail' \
+  '## Report\n**NAME**\nLABEL: fail' '<!-- x -->\nLABEL: fail' '\ufeff**NAME**\nLABEL: fail' '1. LABEL: fail' '**NAME**\nLABEL: FAIL' \
+  '**NAME**\nResult: fail' '**NAME**\nFAIL, scenario 2 broke' '**NAME**\nLABEL: pass, with one open risk' '**NAME**\nLABEL: pass\nThen it failed'; do
+  for who in 'Hyma (QA)|QA result' 'Vera (Security)|Security result'; do
+    got="$(after_a_pass "${who%|*}" "${who#*|}" "$head\\nCommit checked: SHA\\n\\nLast time:\\nLABEL: pass\\nCommit checked: $other")"
     [ "$got" = fail ] || { ok=0; break 2; }
   done
 done
+if (( ok )); then
+  # Her name and label in other letters, dashes or spaces.
+  for head in '**HYMA (QA)**\nQA result: fail' '**hyma (qa)**\nqa result: fail' 'Hyma(QA)\nQA  Result: fail' '**Hyma (QA)**\nQA\u00a0result: fail' \
+    '**Hyma (QA)**\nQA-result: fail' '**Hyma (QA)**\nQA [result]: fail'; do
+    got="$(after_a_pass 'Hyma (QA)' 'QA result' "$head\\nCommit checked: SHA")"
+    [ "$got" = fail ] || { ok=0; break; }
+  done
+fi
 if (( ok )); then pass "$t"; else fail "$t" "'$head' read as '$got'"; fi
+
+t="A comment that isn't her report leaves her pass alone"
+ok=1
+for body in '**Jesse (Developer)**\nFix 1 of 3. NAME failed the last commit: LABEL: fail' '**Jesse (Developer)**\nCode review: found 0. Reviewed SHA. LABEL: fail before.' \
+  '**Justin (Release Manager)**\nWaiting on NAME, LABEL: fail' 'Looks good, thanks' "**NAME**\\nLABEL: fail\\nCommit checked: $other"; do
+  got="$(after_a_pass 'Hyma (QA)' 'QA result' "$body")"
+  [ "$got" = pass ] || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "'$body' read as '$got'"; fi
 
 t="Every changed file and every comment is looked at"
 new_case second-page-file
