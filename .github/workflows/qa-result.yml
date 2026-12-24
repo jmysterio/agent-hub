@@ -2,6 +2,8 @@
 # request into a release branch. qa-status.yml sets it yellow on each new commit; this sets her
 # result on the commit her report names, and on no other. Rules: agents/qa.md, "Her report".
 # Story: docs/requirements/features/hyma-pass-check.feature.
+# After a pass, a second job starts the pull request's own Release gate run again, because a comment
+# doesn't start the gate (docs/requirements/features/justin-to-actions.feature).
 # GitHub runs comment-triggered workflows only from the default branch's copy, so this works
 # once it's on main.
 # Free: GitHub's built-in token. It never checks out code. Her report's text is read as data only.
@@ -13,11 +15,6 @@ on:
 
 permissions: {}
 
-# Reports on the same pull request are handled one at a time, in order, so the newest one wins.
-concurrency:
-  group: qa-result-${{ github.event.issue.number }}
-  cancel-in-progress: false
-
 jobs:
   result:
     name: Set Hyma's check from her report
@@ -26,6 +23,12 @@ jobs:
       github.event.issue.pull_request &&
       github.event.comment.user.login == github.repository_owner &&
       startsWith(github.event.comment.body, '**Hyma (QA)**')
+    # Reports on the same pull request are handled one at a time, in order, so the newest one wins.
+    concurrency:
+      group: qa-result-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    outputs:
+      passed: ${{ steps.report.outputs.passed }} # the commit she passed, if she did
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -33,6 +36,7 @@ jobs:
       pull-requests: read
     steps:
       - name: Turn the check green or red on the commit she checked
+        id: report
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -66,3 +70,53 @@ jobs:
           fi
           gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context="Hyma (QA)" -f description="$text"
           echo "Hyma (QA) set to $state on $sha."
+          if [ "$result" = pass ]; then echo "passed=$sha" >>"$GITHUB_OUTPUT"; fi
+
+  # The gate may have looked before her report was there. This starts its newest run for that commit
+  # again, so the result lands on the pull request's own check. GitHub won't start a run again while
+  # it's still going, so it waits for it to finish first.
+  look-again:
+    name: Start the release gate again after her pass
+    needs: result
+    if: needs.result.outputs.passed != ''
+    # A second pass on the same commit takes over from one that's still waiting.
+    concurrency:
+      group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      actions: write
+      pull-requests: read
+    steps:
+      - name: Start the gate's newest run again
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.issue.number }}
+          SHA: ${{ needs.result.outputs.passed }}
+        run: |
+          # The gate takes 40 minutes at most (its own time limit), so 90 looks 30 seconds apart cover it.
+          for _ in $(seq 90); do
+            now=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.head.sha)"')
+            if [ "$now" != "open $SHA" ]; then
+              echo "$SHA isn't the newest commit of an open pull request any more. Nothing to do."; exit 0
+            fi
+            run=$(gh api "repos/$REPO/actions/workflows/release-gate.yml/runs?head_sha=$SHA&event=pull_request&per_page=1" \
+              --jq '.workflow_runs[0] // empty | "\(.id) \(.status) \(.conclusion)"')
+            if [ -z "$run" ]; then echo "No release gate run on $SHA. Nothing to start again."; exit 0; fi
+            read -r id status _ <<<"$run"
+            if [ "$status" = completed ]; then
+              comment=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+                --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- release-gate -->"))) | .body | @base64' |
+                tail -n 1 | base64 -d)
+              if grep -qF "$SHA" <<<"$comment" && ! grep -q '^- QA:' <<<"$comment"; then
+                echo "The gate already read her pass. Nothing to do."; exit 0
+              fi
+              gh api -X POST "repos/$REPO/actions/runs/$id/rerun"
+              echo "Started release gate run $id again."; exit 0
+            fi
+            sleep 30
+          done
+          echo "Release gate run $id is still going after 45 minutes. Re-run it by hand once it ends."
+          exit 1

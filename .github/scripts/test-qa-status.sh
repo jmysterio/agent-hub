@@ -52,11 +52,21 @@ keeps_result() { ! run_step "$1" | grep 'statuses/abc123' || { echo "overwrote \
 
 # Runs qa-result.yml's step for pull request 7 (base $BASE, default release/2026-12-17c; commits
 # old111… and new222…) on the report text in $1, with a stand-in gh. Prints the gh calls.
+# job_script <job id>: the script of that job's one step in qa-result.yml.
+job_script() {
+  awk -v job="  $1:" '
+    /^  [a-z-]+:$/ { in_job = ($0 == job); on = 0; next }
+    in_job && /^        run: \|$/ { on = 1; next }
+    on' "$rw" | sed 's/^          //'
+}
+# job_perms <job id>: what that job may do, on one line.
+job_perms() { awk -v job="  $1:" '/^  [a-z-]+:$/ { in_job = ($0 == job) } in_job' "$rw" | grep -E '^ +[a-z-]+: (read|write)$' | tr -d ' ' | sort -u | tr '\n' ' '; }
+perms_are() { [ "$(job_perms "$1")" = "$2 " ] || { echo "$1 asks for: $(job_perms "$1")"; return 1; }; }
 old=1111111111111111111111111111111111111111
 new=2222222222222222222222222222222222222222
 run_result() {
   local dir; dir="$(mktemp -d)"
-  sed -n '/^        run: |$/,$p' "$rw" | sed '1d;s/^          //' >"$dir/step.sh"
+  job_script result >"$dir/step.sh"
   cat >"$dir/gh" <<STUB
 #!/usr/bin/env bash
 echo "gh \$*" >>"$dir/log"
@@ -69,9 +79,65 @@ exit 0
 STUB
   chmod +x "$dir/gh"
   : >"$dir/log"
-  PATH="$dir:$PATH" REPO=owner/repo PR=7 BODY="$1" bash -eo pipefail "$dir/step.sh" >"$dir/said" 2>&1 || echo "step exit $?" >>"$dir/log"
+  : >"$dir/output"
+  PATH="$dir:$PATH" GITHUB_OUTPUT="$dir/output" REPO=owner/repo PR=7 BODY="$1" bash -eo pipefail "$dir/step.sh" >"$dir/said" 2>&1 || echo "step exit $?" >>"$dir/log"
+  sed 's/^/output: /' "$dir/output" >>"$dir/log"
   cat "$dir/log" "$dir/said"
   rm -rf "$dir"
+}
+
+# Runs the "look-again" job's step for commit $new with a stand-in gh. The gate's newest run is $1
+# ("<id> <status> <conclusion>", several calls apart by |, "" = none), its newest comment is $2, and
+# the pull request's newest commit is $HEAD_SHA (default $new). Prints the gh calls and what it said.
+run_again() {
+  local dir; dir="$(mktemp -d)"
+  job_script look-again >"$dir/step.sh"
+  tr '|' '\n' <<<"$1" >"$dir/runs"
+  printf '%s' "$2" | base64 -w0 >"$dir/comment"
+  cat >"$dir/gh" <<STUB
+#!/usr/bin/env bash
+echo "gh \$*" >>"$dir/log"
+case "\$*" in
+  *"/rerun"*) ;;
+  *"actions/workflows/release-gate.yml/runs"*) sed -n 1p "$dir/runs"; [ "\$(wc -l <"$dir/runs")" -gt 1 ] && sed -i 1d "$dir/runs" ;;
+  *"issues/7/comments"*) cat "$dir/comment"; echo ;;
+  *"pulls/7 --jq"*) echo "${STATE:-open} ${HEAD_SHA:-$new}" ;;
+esac
+exit 0
+STUB
+  printf '#!/bin/sh\necho slept >>"%s"\n' "$dir/log" >"$dir/sleep"
+  chmod +x "$dir/gh" "$dir/sleep"
+  : >"$dir/log"
+  PATH="$dir:$PATH" REPO=owner/repo PR=7 SHA=$new bash -eo pipefail "$dir/step.sh" >"$dir/said" 2>&1 || echo "step exit $?" >>"$dir/log"
+  cat "$dir/log" "$dir/said"
+  rm -rf "$dir"
+}
+waiting_comment="Release gate: not merged. Checked commit $new.
+
+- QA: no report from Hyma names commit ${new:0:7}."
+starts_again() { # starts_again <runs> <comment>: exactly one re-run, of run 55
+  local log; log="$(run_again "$1" "$2")"
+  [ "$(grep -c -- '-X POST repos/owner/repo/actions/runs/55/rerun$' <<<"$log")" = 1 ] && [ "$(grep -c -- '-X ' <<<"$log")" = 1 ] ||
+    { echo "expected one re-run of run 55; it did:"; echo "$log"; return 1; }
+}
+leaves_it() { # leaves_it <runs> <comment> <the reason it must give>
+  local log; log="$(run_again "$1" "$2")"
+  ! grep -- '-X POST' <<<"$log" || { echo "started something it shouldn't have"; return 1; }
+  grep -qF -- "$3" <<<"$log" || { echo "didn't say \"$3\"; it said:"; echo "$log"; return 1; }
+}
+waits_first() {
+  local log; log="$(run_again "55 in_progress null|55 in_progress null|55 completed success" "$waiting_comment")"
+  [ "$(grep -c slept <<<"$log")" = 2 ] && grep -q '55/rerun$' <<<"$log" || { echo "didn't wait for the run to finish, then re-run it:"; echo "$log"; return 1; }
+}
+gives_up_red() {
+  local log; log="$(run_again "55 in_progress null" "$waiting_comment")"
+  grep -q 'step exit 1' <<<"$log" && ! grep -q 'rerun$' <<<"$log" || { echo "a run that never finishes should end red:"; tail -3 <<<"$log"; return 1; }
+}
+new_push_stops_it() { HEAD_SHA=$old leaves_it "55 completed success" "$waiting_comment" "isn't the newest commit"; }
+closed_stops_it() { STATE=closed leaves_it "55 completed success" "$waiting_comment" "isn't the newest commit"; }
+nothing_pasted_in() { ! { job_script result; job_script look-again; } | grep -nF '${{' || { echo "a value is pasted into a script"; return 1; }; }
+passes_on() { # passes_on <pass or fail>: the commit handed to look-again, or nothing
+  run_result "$(report_on "$1" $new)" | sed -n 's/^output: passed=//p'
 }
 report_on() { printf '**Hyma (QA)**\nQA result: %s\nCommit checked: %s\n\n- Scenario: x: passed\n' "$1" "$2"; }
 sets() { # sets <report result> <commit> <state> <description>
@@ -171,6 +237,29 @@ hyma_doesnt_wait_on_her_own_check() {
   report "Hyma doesn't wait on her own check"
 }
 
+# Scenario: The gate looks again by itself after Hyma's report (justin-to-actions.feature)
+the_gate_looks_again_by_itself_after_hymas_report() {
+  scenario_ok=1
+  check "a pass is handed on with its commit" test "$(passes_on pass)" = $new
+  check "a fail isn't" test -z "$(passes_on fail)"
+  check "the second job runs only on a pass" has "$rw" "if: needs.result.outputs.passed != ''"
+  check "it starts the pull request's own newest gate run again" starts_again "55 completed success" "$waiting_comment"
+  check "also when that run was cancelled before it could comment" starts_again "55 completed cancelled" "Release gate: not merged. Checked commit $old."
+  check "also after a fail on the same commit" starts_again "55 completed success" "Release gate: not merged. Checked commit $new.
+
+- QA: Hyma's newest report on commit ${new:0:7} isn't a pass."
+  check "a run that's still going is waited for first" waits_first
+  check "one that never finishes ends red, not quietly" gives_up_red
+  check "a gate that already read her pass is left alone" leaves_it "55 completed success" "Release gate: would merge. Checked commit $new." "already read"
+  check "a new push since her report stops it" new_push_stops_it
+  check "a closed pull request stops it" closed_stops_it
+  check "a pull request the gate never looked at is left alone" leaves_it "" "" "No release gate run"
+  check "a late pass on an older commit doesn't stop the one that's waiting" has "$rw" 'group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}'
+  check "it looks only at the pull request's own runs of the gate" has "$rw" 'actions/workflows/release-gate.yml/runs?head_sha=$SHA&event=pull_request'
+  echo "    MANUAL (once this is on main): post a pass on a test pull request; its Release gate check starts again with no button pressed."
+  report "The gate looks again by itself after Hyma's report"
+}
+
 # Scenario: It stays free
 it_stays_free() {
   scenario_ok=1
@@ -183,10 +272,11 @@ it_stays_free() {
   check "the result workflow uses GitHub's built-in token" has "$rw" 'GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}'
   check "it names no other secret" lacks_re "$rw" 'secrets\.[A-Za-z_]*' -v
   check "nothing is granted by default there either" has_re "$rw" '^permissions: \{\}'
-  check "its job asks only to set statuses and read pull requests" bash -c "grep -E '^ +[a-z-]+: (read|write)$' '$rw' | tr -d ' ' | sort -u | tr '\n' ' ' | grep -qx 'pull-requests:read statuses:write '"
+  check "the job that sets her check asks only to set statuses and read pull requests" perms_are result "pull-requests:read statuses:write"
+  check "the job that starts the gate again asks only for that and to read pull requests" perms_are look-again "actions:write pull-requests:read"
   check "it never checks out code" lacks_re "$rw" 'actions/checkout'
   check "her report's text reaches the script only as data (an env value)" has "$rw" 'BODY: ${{ github.event.comment.body }}'
-  check "and is never pasted into the script" bash -c "sed -n '/run: |/,\$p' '$rw' | grep -q 'github.event' && exit 1 || exit 0"
+  check "and is never pasted into the script" nothing_pasted_in
   check "CI runs every test beside a script, this one too" has "$root/.github/workflows/ci.yml" "'*/test-*.sh'"
   report "It stays free"
 }
@@ -206,6 +296,7 @@ hymas_fail_turns_it_red
 a_new_push_turns_it_yellow_again
 a_report_for_an_older_commit_doesnt_clear_the_newest_one
 hyma_doesnt_wait_on_her_own_check
+the_gate_looks_again_by_itself_after_hymas_report
 it_stays_free
 
 if [ "$failed" -gt 0 ]; then
