@@ -256,7 +256,6 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
-- 2026-12-24: A GitHub setting is logged as done only after it's read back from GitHub. The log said Kaizen's `main` was protected; GitHub showed it wasn't on Dec 16 or Dec 24. From my Kaizen install notes.
 - 2026-12-23: The post lists Vera's security passes and fails next to Hyma's (item 3b). From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: The post has my GitHub minutes this month and, until the end of December, Agent Hub's own minutes as if it were private (item 8c); the Usage alerts workflow opens one issue at 50%, 75% and 90% each month, so GitHub emails me. From `docs/requirements/features/usage-alerts.feature`.
 - 2026-12-18: The post lists every open `ready-to-merge` issue with its pull request (item 3b). From `docs/requirements/features/merge-ready-alert.feature`.
