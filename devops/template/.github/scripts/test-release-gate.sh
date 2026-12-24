@@ -159,7 +159,7 @@ new_case report-only
 pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
 run_gate "unset -f check_current"
-if grep -q '^body=Release gate: would merge.*(9 of 10 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
+if grep -q '^body=Release gate: would merge.*(10 of 11 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
@@ -289,6 +289,89 @@ comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: r
   '{"id": 3, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: fail\nChecked abc123. Scenario 2 failed."}'
 run_gate
 if grep -q "^- QA: Hyma's newest report on commit abc123 isn't a pass." "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Story: No merge without Vera's pass (security-gate.feature)
+# vera_comments [<comment JSON>...]: the usual review and Hyma pass, plus Vera's comments.
+vera_comments() {
+  comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+    '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nChecked abc123."}' "$@"
+}
+# vera_report <id> <login> <result line> <commit>: one report from Vera, as comment JSON.
+vera_report() { printf '{"id": %s, "user": {"login": "%s"}, "body": "**Vera (Security)**\\n%s\\nCommit checked: %s\\n\\n- Attack 1: x"}' "$@"; }
+# security_case <name> <# Security: line on main> <the same on the branch>: a new case with that story.
+security_case() {
+  new_case "$1"
+  pr_fixture feature/x release/2026-01-01
+  spec_fixture main "# Status: draft" "$2"
+  spec_fixture abc123 "# Status: approved 2026-01-01" "$3"
+}
+
+t="Vera's pass names the latest commit"
+security_case vera-ok "# Security: yes" "# Security: yes"
+vera_comments "$(vera_report 3 me 'Security result: pass' abc123)"
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- Security review:' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="No Vera pass on the latest commit"
+ok=1
+# Each way to write the tag, with no report at all.
+for line in '# Security: yes' '# Security: Yes (sign-in)' '# Security: launch' '# Security:' '# security: yes'; do
+  security_case no-vera "$line" "$line"
+  run_gate
+  if ! grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+# Each comment that isn't her report on this commit: an older commit, another account, another agent
+# quoting her, and a report on an older commit that only mentions this one.
+if (( ok )); then
+  line='# Security: yes'
+  for comment in "$(vera_report 3 me 'Security result: pass' 999fff0)" "$(vera_report 3 someone-else 'Security result: pass' abc123)" \
+    '{"id": 3, "user": {"login": "me"}, "body": "**Jesse (Developer)**\nVera said:\nSecurity result: pass\nCommit checked: abc123"}' \
+    '{"id": 3, "user": {"login": "me"}, "body": "**Vera (Security)**\nSecurity result: pass\nCommit checked: 999fff0\n\nabc123 came in after this."}'; do
+    security_case no-vera "$line" "$line"
+    vera_comments "$comment"
+    run_gate
+    grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || { ok=0; break; }
+  done
+fi
+if (( ok )); then pass "$t"; else fail "$t" "let through '$line' with: ${comment:-no Vera comment}"; fi
+
+t="Vera's newest report on the latest commit isn't a pass"
+ok=1
+for line in 'Security result: fail' 'Security result: pass, with one open risk' 'Security result: passed most of it'; do
+  security_case vera-fail "# Security: yes" "# Security: yes"
+  vera_comments "$(vera_report 3 me 'Security result: pass' abc123)" "$(vera_report 4 me "$line" abc123)"
+  run_gate
+  if ! grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass. The work goes back to Jesse." "$GH_LOG" ||
+    ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+done
+if (( ok )); then pass "$t"; else fail "$t" "counted as a pass: $line"; fi
+
+t="A story that isn't a security story skips Vera"
+ok=1
+for line in '# Security: no' '# Security: no (words only)' '# Security: No' '# Out of scope: x'; do
+  security_case not-security "$line" "$line"
+  run_gate
+  grep -q '^body=Release gate: would merge' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "'$line': $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The tag can't be switched off on the branch"
+ok=1
+for line in '# Security: no' '# Out of scope: x'; do
+  security_case tag-off "# Security: yes" "$line"
+  run_gate
+  grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "switched off with '$line'"; fi
+
+t="The gate can't read the story"
+security_case unreadable "# Security: no" "# Security: no"
+rm -f "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_abc123.json"
+run_gate
+if grep -q "^- Security review: the gate couldn't read \`docs/requirements/features/x.feature\` on commit abc123" "$GH_LOG" &&
+  grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="Tests section is blank or a placeholder"
