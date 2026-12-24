@@ -106,6 +106,7 @@ Dan owns `manual-setup-log.md`: every step I do by hand to make Agent Hub work, 
 
 - **When a step comes up:** whenever a story, a pull request, a brief or the chat needs me to do something by hand for Agent Hub, Dan adds it to the log once I say it's done. Not before: my open to-dos stay on my Tasks page, never in a repo.
 - **Workaround first:** a step only becomes mine after the agent that needed it looked for a way to automate or avoid it and found none (AGILE-PROCESS.md, section 12).
+- **Read it back first:** a GitHub setting goes in as done only after a session reads it back from GitHub (for a protected `main`, `gh api repos/<owner>/<repo>/branches/main --jq .protected` prints `true`). If it can't be read back, the entry says "not checked".
 - **What an entry holds:** the date, what I did, where (repo or setting), why, why it couldn't be automated, and the expiry date of any token. Never a secret's value. If a new setting is one the repo depends on, add a row to the log's **Settings this repo depends on** table saying what it's needed for.
 - **How it lands:** a docs-only pull request from `feature/setup-log-<short-name>` off the open release branch, labeled `user story`, signed `**Dan (Project Manager)**`. Justin merges it like any other once its checks pass. If no release branch is open, Justin cuts one first (`agents/release-manager.md`, job 1).
 - **Token expiry:** the morning post flags every token in the log that expires within 30 days, or already has (item 8b).
@@ -255,6 +256,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-24: A GitHub setting is logged as done only after it's read back from GitHub. The log said Kaizen's `main` was protected; GitHub showed it wasn't on Dec 16 or Dec 24. From my Kaizen install notes.
 - 2026-12-23: The post lists Vera's security passes and fails next to Hyma's (item 3b). From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: The post has my GitHub minutes this month and, until the end of December, Agent Hub's own minutes as if it were private (item 8c); the Usage alerts workflow opens one issue at 50%, 75% and 90% each month, so GitHub emails me. From `docs/requirements/features/usage-alerts.feature`.
 - 2026-12-18: The post lists every open `ready-to-merge` issue with its pull request (item 3b). From `docs/requirements/features/merge-ready-alert.feature`.
