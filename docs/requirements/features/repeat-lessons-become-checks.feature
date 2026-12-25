@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none for this story (rulebook text and a test script). Each check story it leads to will usually touch .github/ or hooks, so those wait for your approval as sensitive changes.
 # Branch: feature/repeat-lessons-become-checks off the open release branch (DEVOPS.md)
 # Files: agents/project-manager.md, agents/solution-architect.md, AGILE-PROCESS.md, tests/repeat-lessons-become-checks.sh
+# Merge after: slim-agent-files
 # From: your voice call, 2026-12-17, picking idea 1 ("repeat lessons become checks") from the research on how others build self-healing agents
 # Why: a lesson is only a note, so an agent can read it and still make the same mistake; a check in GitHub stops it every time.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
