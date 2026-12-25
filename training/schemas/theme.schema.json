@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "How every training video looks",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["name", "canvas", "colors", "meaning", "type", "background", "panel", "spacing", "diagram", "captions", "transitions", "intro", "outro"],
+  "properties": {
+    "name": { "type": "string", "pattern": "^[a-z-]+$" },
+    "canvas": { "$ref": "#/$defs/numbers", "required": ["width", "height"] },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["bg", "teal", "cyan", "amber", "violet", "text", "muted", "surface", "line", "line_strong"],
+      "patternProperties": { "^[a-z_]+$": { "$ref": "#/$defs/color" } }
+    },
+    "meaning": { "type": "object", "additionalProperties": { "type": "string" } },
+    "type": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mono", "sans", "sizes"],
+      "properties": {
+        "mono": { "$ref": "#/$defs/font" },
+        "sans": { "$ref": "#/$defs/font" },
+        "sizes": { "$ref": "#/$defs/numbers", "required": ["title", "heading", "body", "label", "caption"] }
+      }
+    },
+    "background": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["grid_px", "grid_color"],
+      "properties": { "grid_px": { "type": "integer", "minimum": 1 }, "grid_color": { "$ref": "#/$defs/color" } }
+    },
+    "panel": { "$ref": "#/$defs/numbers", "required": ["border_px", "tick_px"] },
+    "spacing": { "$ref": "#/$defs/numbers", "required": ["margin_px", "gap_px", "panel_padding_px"] },
+    "diagram": { "$ref": "#/$defs/numbers", "required": ["font_px", "unlit_opacity", "node_spacing", "rank_spacing"] },
+    "captions": { "$ref": "#/$defs/numbers", "required": ["band_px", "max_lines", "max_chars", "outline_px"] },
+    "transitions": { "$ref": "#/$defs/numbers", "required": ["state_seconds", "scene_seconds"] },
+    "intro": { "$ref": "#/$defs/numbers", "required": ["seconds"] },
+    "outro": { "$ref": "#/$defs/numbers", "required": ["seconds"] }
+  },
+  "$defs": {
+    "color": { "type": "string", "pattern": "^(#[0-9A-Fa-f]{6}|rgba\\(\\d+, \\d+, \\d+, [0-9.]+\\))$" },
+    "font": { "type": "string", "pattern": "^[A-Za-z0-9 ]+$" },
+    "numbers": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 } }
+  }
+}
