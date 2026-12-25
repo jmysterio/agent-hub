@@ -1,4 +1,5 @@
 import copy
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -11,7 +12,8 @@ SCRIPT = "training/videos/tiny-overview/script.json"
 
 
 def save(repo, video):
-    write_json(repo.path / SCRIPT, video)
+    (repo.path / SCRIPT).parent.mkdir(parents=True, exist_ok=True)
+    (repo.path / SCRIPT).write_text(json.dumps(video, indent=2), encoding="utf-8")  # a line each, as in the real ones
     repo.git("add", "-A")
     repo.git("commit", "-q", "-m", "script")
     return repo.git("rev-parse", "HEAD")
@@ -180,8 +182,6 @@ def test_the_shared_respellings_must_be_the_merged_ones(world):
 def test_only_the_owners_merge_changes_how_a_name_is_said(world):
     merge_respellings(world, {"CI": "C I"}, by="stranger")
     assert refused(world) == "wrong-approver"
-    merge_respellings(world, {"CI": "see eye"}, number=14)
-    assert verify(world).pr_number == 12
 
 
 def test_respellings_pushed_straight_to_main_are_not_approved(world):
@@ -204,3 +204,93 @@ def test_the_pull_request_showed_the_same_respellings(world):
     pull = merge_respellings(world, {"CI": "C I"})
     pull["head"] = world.pull["head"]
     assert refused(world) == "head-mismatch"
+
+
+def merge_script(world, video, number, by="owner", start="main"):
+    """The script reaches main through a pull request of its own, branched from `start`."""
+    repo = world.repo
+    repo.git("switch", "-q", "-c", f"script/{number}", start)
+    head = save(repo, video)
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--no-ff", "-m", f"Merge pull request #{number}", f"script/{number}")
+    repo.git("push", "-q", "origin", "main")
+    world.others.append(dict(world.pull, number=number, merge_commit_sha=repo.git("rev-parse", "HEAD"), head={"sha": head}, merged_by={"login": by}))
+
+
+def push_script(world, video):
+    save(world.repo, video)
+    world.repo.git("push", "-q", "origin", "main")
+
+
+def code_of(world):
+    with pytest.raises(ApprovalError) as caught:
+        verify(world)
+    return caught.value.code
+
+
+@pytest.mark.parametrize("how,code", [("push", "no-merged-pr"), ("stranger", "wrong-approver")])
+def test_a_later_owner_merge_does_not_approve_someone_elses_line(world, how, code):
+    """The owner's pull request only showed the owner its own line."""
+    sneaky = copy.deepcopy(world.video)
+    sneaky["scenes"][0]["segments"][0]["text"] = "Nobody read this."
+    push_script(world, sneaky) if how == "push" else merge_script(world, sneaky, 20, by="stranger")
+    merge_script(world, sneaky | {"audience": "The owner changed this line"}, 21)
+    assert code_of(world) == code
+
+
+@pytest.mark.parametrize("how,code", [("push", "no-merged-pr"), ("stranger", "wrong-approver")])
+def test_a_later_owner_merge_does_not_approve_someone_elses_respelling(world, how, code):
+    merge_respellings(world, {"CI": "C I"})
+    if how == "push":
+        write_json(world.repo.path / SAID, {"CI": "rude"})
+        world.repo.git("commit", "-q", "-am", "sneaky")
+        world.repo.git("push", "-q", "origin", "main")
+    else:
+        merge_respellings(world, {"CI": "rude"}, number=20, by="stranger")
+    merge_respellings(world, {"CI": "rude", "PR": "P R"}, number=21)
+    assert code_of(world) == code
+
+
+def test_moving_the_file_does_not_hide_an_older_change(world):
+    """GitHub shows a moved file as moved, with only the lines that changed."""
+    old = world.repo.path / "training/videos/old/script.json"
+    old.parent.mkdir(parents=True)
+    world.repo.git("mv", SCRIPT, "training/videos/old/script.json")
+    old.write_text(json.dumps(world.video | {"title": "Nobody read this"}, indent=2), encoding="utf-8")
+    world.repo.git("commit", "-q", "-am", "sneaky")
+    world.repo.git("push", "-q", "origin", "main")
+    world.repo.git("switch", "-q", "-c", "move")
+    (world.repo.path / SCRIPT).parent.mkdir(parents=True, exist_ok=True)
+    world.repo.git("mv", "training/videos/old/script.json", SCRIPT)
+    merge_script(world, world.video | {"title": "Nobody read this"}, 21, start="move")
+    assert code_of(world) == "no-merged-pr"
+
+
+def test_a_file_the_owner_puts_back_whole_is_approved_again(world):
+    """The way out after a bad change: take the file off main, then merge all of it."""
+    push_script(world, world.video | {"title": "Nobody read this"})
+    world.repo.git("rm", "-q", SCRIPT)
+    world.repo.git("commit", "-q", "-m", "gone")
+    merge_script(world, world.video, 21)
+    assert verify(world).pr_number == 21
+
+
+def test_two_honest_pull_requests_at_once_are_both_approved(world):
+    """The second was opened before the first was merged, so its own copy lacks the first one's line."""
+    before = world.repo.git("rev-parse", "main")
+    merge_script(world, world.video | {"title": "A new title"}, 20)
+    merge_script(world, world.video | {"required_subjects": [{"number": 1, "text": "Another"}]}, 21, start=before)
+    assert verify(world).pr_number == 21
+
+
+def test_a_clone_without_its_history_cannot_tell(world, tmp_path):
+    push_script(world, world.video | {"title": "Nobody read this"})
+    world.repo.commit("README.md", "newer")
+    world.repo.git("push", "-q", "origin", "main")
+    world.pull["merge_commit_sha"] = world.merge = world.repo.git("rev-parse", "HEAD")
+    world.pull["head"] = {"sha": world.merge}
+    world.repo.git("clone", "-q", "--depth", "1", (tmp_path / "origin").as_uri(), str(tmp_path / "short"))
+    world.repo.path = tmp_path / "short"
+    with pytest.raises(ApprovalError, match="unshallow"):
+        verify(world)
+

@@ -107,11 +107,12 @@ FLAT = b"\0" * 54  # 6 rows of 8 pixels, each with its filter byte
     png(rows=b"\0" * 6, bits=0), png(rows=FLAT, bits=3), png(rows=FLAT, color=3), png(rows=FLAT, color=3, extra=chunk(b"PLTE", b"")),
     png(rows=FLAT, color=3, extra=chunk(b"PLTE", b"\0" * 4)), png(rows=b"\0" * 45 + b"\7" + b"\0" * 8), png(packing=1), png(sieve=1),
     png(interlaced=2), png(rows=b"\0" * 102, bits=16, color=3, extra=chunk(b"PLTE", b"\0" * 3)), png(extra=chunk(b"ABCD", b"x")),
+    png(extra=chunk(b"acTL", struct.pack(">II", 9, 0))), png(wide=1, high=1_000_001),
     png(idat=zlib.compress(FLAT)[:-4]), PNG[:33] + chunk(b"IDAT", b"") + chunk(b"tEXt", b"a") + PNG[33:],
 ], ids=["no bit depth", "odd bit depth", "no palette", "empty palette", "broken palette", "bad row filter", "bad packing", "bad filter method",
-        "bad interlacing", "palette too deep", "unknown part", "no checksum at the end", "pixels in pieces"])
+        "bad interlacing", "palette too deep", "unknown part", "animated", "far too long", "no checksum at the end", "pixels in pieces"])
 def test_a_png_no_browser_can_draw_is_refused(bad):
-    with pytest.raises(UserError, match="isn't a whole PNG"):
+    with pytest.raises(UserError, match="isn't a whole PNG|animated|by 1000001"):
         picture_size(bad, "x")
 
 

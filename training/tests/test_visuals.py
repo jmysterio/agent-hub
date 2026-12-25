@@ -1,4 +1,5 @@
 """These draw real slides, so they need Node, the packages in training/node_modules, and Chrome or Edge."""
+import hashlib
 import json
 import re
 import shutil
@@ -10,8 +11,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from conftest import TRAINING
+from test_assets import chunk, png
 from test_captions import AWKWARD
 
+from training_video import visuals
 from training_video.config import UserError
 from training_video.doctor import find_browser
 from training_video.store import Store
@@ -232,6 +235,20 @@ def test_slides_never_open_a_web_address(drawn, cfg, tmp_path, listener):
     assert asked == []
 
 
+def browse(tmp_path, page):
+    """Open a page in the browser that draws the slides."""
+    (tmp_path / "deck.html").write_text(page, encoding="utf-8")
+    (tmp_path / "open.mjs").write_text(f"""
+        import {{ pathToFileURL }} from "node:url";
+        const {{ launch }} = await import(pathToFileURL({json.dumps(str(TRAINING / "render/browser.mjs"))}));
+        const browser = await launch({json.dumps(str(find_browser()))}, [{json.dumps(str(tmp_path))}]);
+        const page = await browser.newPage();
+        await page.goto(pathToFileURL({json.dumps(str(tmp_path / "deck.html"))}));
+        await new Promise((done) => setTimeout(done, 1500));
+        await browser.close().catch(() => {{}});""", encoding="utf-8")
+    subprocess.run(["node", str(tmp_path / "open.mjs")], check=True, timeout=60)
+
+
 @pytest.mark.parametrize("page", [
     "<script>new WebSocket('ws://ADDRESS/socket')</script>", "<link rel='preconnect' href='http://ADDRESS'>",
     "<script>window.open('http://ADDRESS/popup')</script>", "<script>navigator.sendBeacon('http://ADDRESS/beacon')</script>",
@@ -240,15 +257,26 @@ def test_nothing_on_a_slide_can_reach_the_network(cfg, tmp_path, page):
     """Not every way out is a request the browser asks us about, so this counts connections, not questions."""
     with socket.create_server(("127.0.0.1", 0)) as server:
         server.settimeout(0.2)
-        (tmp_path / "deck.html").write_text(page.replace("ADDRESS", "127.0.0.1:%d" % server.getsockname()[1]), encoding="utf-8")
-        (tmp_path / "open.mjs").write_text(f"""
-            import {{ pathToFileURL }} from "node:url";
-            const {{ launch }} = await import(pathToFileURL({json.dumps(str(TRAINING / "render/browser.mjs"))}));
-            const browser = await launch({json.dumps(str(find_browser()))}, [{json.dumps(str(tmp_path))}]);
-            const page = await browser.newPage();
-            await page.goto(pathToFileURL({json.dumps(str(tmp_path / "deck.html"))}));
-            await new Promise((done) => setTimeout(done, 1500));
-            await browser.close().catch(() => {{}});""", encoding="utf-8")
-        subprocess.run(["node", str(tmp_path / "open.mjs")], check=True, timeout=60)
+        browse(tmp_path, page.replace("ADDRESS", "127.0.0.1:%d" % server.getsockname()[1]))
         with pytest.raises(TimeoutError):
             server.accept()
+
+
+def test_webrtc_cannot_reach_the_network_either(cfg, tmp_path):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as ear:
+        ear.bind(("127.0.0.1", 0))
+        ear.settimeout(0.2)
+        browse(tmp_path, f"""<script>const c = new RTCPeerConnection({{ iceServers: [{{ urls: "stun:127.0.0.1:{ear.getsockname()[1]}" }}] }});
+            c.createDataChannel("x"); c.createOffer().then((o) => c.setLocalDescription(o));</script>""")
+        with pytest.raises(TimeoutError):
+            ear.recvfrom(100)
+
+
+def test_a_picture_the_browser_cannot_draw_stops_the_render(drawn, video, monkeypatch):
+    """Whatever our own check misses, the browser is the one that has to draw it."""
+    broken = png(extra=chunk(b"acTL", struct.pack(">II", 2, 0)) + chunk(b"fcTL", b"junk"))
+    monkeypatch.setattr(visuals, "picture_size", lambda *_: (8, 6))
+    monkeypatch.setattr(visuals, "read_asset", lambda *_: broken)
+    video["assets"] = [{"id": "dash", "path": "dash.png", "source": "x", "licence": "own work", "sha256": hashlib.sha256(broken).hexdigest()}]
+    with pytest.raises(UserError, match="can't draw"):
+        drawn(screenshot="dash", demo_data=True)

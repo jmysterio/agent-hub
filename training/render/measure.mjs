@@ -14,6 +14,12 @@ try {
   const slides = await page.evaluate(async ({ band, minFont, families }) => {
     await Promise.all(Array.from(document.fonts, (font) => font.load()));
     await document.fonts.ready;
+    const broken = new Set();
+    for (const picture of document.querySelectorAll("img, image")) {
+      const copy = new Image();
+      copy.src = picture.href?.baseVal ?? picture.src;
+      await copy.decode().catch(() => broken.add(picture));
+    }
     return Array.from(document.querySelectorAll("section"), (section) => {
       const frame = section.getBoundingClientRect();
       const scale = frame.width / section.offsetWidth;
@@ -59,6 +65,9 @@ try {
       }
       for (const image of section.querySelectorAll("img")) {
         if (!image.naturalWidth) problems.add("A picture didn't load");
+      }
+      for (const picture of section.querySelectorAll("img, image")) {
+        if (broken.has(picture)) problems.add("The browser can't draw one of its pictures");
       }
       return { problems: [...problems], text: section.textContent };
     });

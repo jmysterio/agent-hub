@@ -154,7 +154,7 @@ def download_models(models: list[dict], folder: Path) -> dict[str, str]:
                 too_big = UserError(f"{model['file']} is more than {model['max_mb']} MB, the limit in training/config/tts.json. It was thrown away.")
                 with urllib.request.urlopen(model["url"], timeout=60) as source, open(partial, "wb") as target:
                     promised = source.headers.get("Content-Length")
-                    promised = int(promised) if (promised or "").isdecimal() else None
+                    promised = int(promised[:18]) if (promised or "").isdecimal() else None  # 18 digits is far past any limit
                     if promised and promised > most:
                         raise too_big
                     while block := source.read(1 << 20):

@@ -150,14 +150,20 @@ def check_script(script: dict, cfg: Config) -> list[Finding]:
     return found
 
 
+def _seen(text: str) -> str:
+    """Text with marks nobody can see spelled out. Some of them turn the words after them around."""
+    return "".join(f"(U+{ord(c):04X})" if unicodedata.category(c) in ("Cc", "Cf") and c != "\t" else c for c in text)
+
+
 def _line(text: str) -> str:
-    """Text on one line, with marks nobody can see spelled out. Some of them turn the words after them around."""
-    return "".join(f"(U+{ord(c):04X})" if unicodedata.category(c) in ("Cc", "Cf") else c for c in " ".join(text.split()))
+    return _seen(" ".join(text.split()))
 
 
 def _md(text: str) -> str:
     """Text that shows as it is, so nothing in a script can hide or restyle what comes after it."""
     text = re.sub(r"([\\`*_\[\]<>|#~&$])", r"\\\1", _line(text))
+    # GitHub turns a bare web address into a link, and reads the marks after it as part of the link. So it mustn't see one.
+    text = re.sub(r"(:)(?=//)|(?<=www)(\.)", r"\\\g<0>", text, flags=re.IGNORECASE)
     return re.sub(r"^(\d*)([-+=.)])", r"\1\\\2", text)  # what starts a list, a rule or a heading
 
 
@@ -180,7 +186,7 @@ def _clock(seconds: float) -> str:
 def _state_line(state: dict) -> str:
     parts = [f"**{_md(state['heading'])}**"] + [_md(line) for line in state["body"]]
     if "diagram" in state:
-        lit = f", lit up: {', '.join(state['highlight'])}" if state.get("highlight") else ""
+        lit = f", lit up: {', '.join(map(_md, state['highlight']))}" if state.get("highlight") else ""
         parts.append(f"diagram {state['diagram']}{lit}")
     if "screenshot" in state:
         parts.append(f"screenshot {state['screenshot']}{', labelled Demo data' if state.get('demo_data') else ''}")
@@ -192,7 +198,7 @@ def _state_line(state: dict) -> str:
         lines = state["code"].get("lines", [])
         lit = f", lit up: line {', '.join(map(str, lines))}" if lines else ""
         parts.append(f"{_md(state['code']['language'])} code{lit}")
-        parts[-1] += "\n\n" + "\n".join(f"      {line}" for line in state["code"]["text"].splitlines()) + "\n"
+        parts[-1] += "\n\n" + "\n".join(f"      {_seen(line)}" for line in state["code"]["text"].splitlines()) + "\n"
     return f"- From {state['at_segment']}: " + "; ".join(parts)
 
 
@@ -224,7 +230,7 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
     if script["diagrams"]:
         out += ["", "## Diagrams"]
         for id, source in script["diagrams"].items():
-            out += ["", f"**{id}**", "", f"{_fence(source, 3)}mermaid", source, _fence(source, 3)]
+            out += ["", f"**{id}**", "", f"{_fence(source, 3)}mermaid", *map(_seen, source.splitlines()), _fence(source, 3)]
     if script["assets"]:
         out += ["", "## Pictures", ""]
         out += [f"- {a['id']}: {_code(a['path'])}, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
