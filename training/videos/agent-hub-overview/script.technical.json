@@ -591,7 +591,7 @@
             "x": 1935,
             "y": 148,
             "w": 906,
-            "h": 1064
+            "h": 704
           },
           "demo_data": true
         },
@@ -1059,27 +1059,27 @@
     {
       "id": "dashboard",
       "repo": "agent-hub-dashboard",
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "path": "docs/screenshots/dashboard-dusk.png",
-      "source": "agent-hub-dashboard, commit 20da32e",
+      "source": "agent-hub-dashboard, commit 649472f",
       "licence": "The owner's own app, showing made-up data",
       "sha256": "d92d0c966d27537bcf1b0dfdcfb1db28326ab00e31cebb42061f703d96cfe9d7"
     },
     {
       "id": "unclassified",
       "repo": "agent-hub-dashboard",
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "path": "docs/screenshots/kanban-evidence.png",
-      "source": "agent-hub-dashboard, commit 20da32e",
+      "source": "agent-hub-dashboard, commit 649472f",
       "licence": "The owner's own app, showing made-up data",
       "sha256": "3612eb895efbede6d41fa030fd2dddc2507023fb926d203e47780bc34a02f3bf"
     },
     {
       "id": "sync-failed",
       "repo": "agent-hub-dashboard",
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "path": "docs/screenshots/stale-and-failed-sync.png",
-      "source": "agent-hub-dashboard, commit 20da32e",
+      "source": "agent-hub-dashboard, commit 649472f",
       "licence": "The owner's own app, showing made-up data",
       "sha256": "f8d7b6fc01bef161bfd9774f775554732d97512ba0ba14328b356ee8daca1f1a"
     }

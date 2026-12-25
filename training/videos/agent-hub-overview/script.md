@@ -7,7 +7,7 @@ What Agent Hub is, how its repositories are organized, and how their work shows 
 - Version: 1.0
 - For: Someone new to Agent Hub who knows roughly what GitHub is
 - Length: about 6:39 with a voice, 6:09 without (953 words)
-- Fingerprint: `97b0bbc9db0d`
+- Fingerprint: `d8055656431e`
 
 ## After this video you can
 
@@ -136,7 +136,7 @@ presentation, about 31 s
 On screen:
 
 - From s1: **Attention required**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
-- From s2: **Pull requests**; screenshot dashboard, labelled Demo data; the part 906 by 1064 at 1935, 148
+- From s2: **Pull requests**; screenshot dashboard, labelled Demo data; the part 906 by 704 at 1935, 148
 - From s3: **Repositories**; screenshot dashboard, labelled Demo data; the part 694 by 650 at 40, 1122
 - From s4: **Story lifecycle**; screenshot dashboard, labelled Demo data; the part 2078 by 398 at 764, 1402
 
@@ -285,9 +285,9 @@ flowchart LR
 
 ## Pictures
 
-- dashboard: `docs/screenshots/dashboard-dusk.png`, from agent-hub-dashboard, commit 20da32e. The owner's own app, showing made-up data.
-- unclassified: `docs/screenshots/kanban-evidence.png`, from agent-hub-dashboard, commit 20da32e. The owner's own app, showing made-up data.
-- sync-failed: `docs/screenshots/stale-and-failed-sync.png`, from agent-hub-dashboard, commit 20da32e. The owner's own app, showing made-up data.
+- dashboard: `docs/screenshots/dashboard-dusk.png`, from agent-hub-dashboard, commit 649472f. The owner's own app, showing made-up data.
+- unclassified: `docs/screenshots/kanban-evidence.png`, from agent-hub-dashboard, commit 649472f. The owner's own app, showing made-up data.
+- sync-failed: `docs/screenshots/stale-and-failed-sync.png`, from agent-hub-dashboard, commit 649472f. The owner's own app, showing made-up data.
 
 ## Evidence
 
@@ -298,9 +298,9 @@ flowchart LR
 - **owner-decides**: The person says what is wanted, approves stories and decides [agent-hub, AGILE-PROCESS.md, 1. The team](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **stories-in-repos**: Every other project keeps its stories in its own repository [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
 - **story-meaning**: A story says what is wanted, with acceptance criteria and a test script [agent-hub, AGILE-PROCESS.md, 2. Words](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
-- **app-reads**: The app reads branches, pull requests and check runs [agent-hub-dashboard, docs/live-github.md, What it reads](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/docs/live-github.md)
-- **app-purpose**: NEON//OPS is a read-only console for Agent Hub that answers what needs you [agent-hub-dashboard, README.md, NEON//OPS](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **app-only-reads**: The app only ever reads [agent-hub-dashboard, docs/live-github.md, Live GitHub](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/docs/live-github.md)
+- **app-reads**: The app reads branches, pull requests and check runs [agent-hub-dashboard, docs/live-github.md, What it reads](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/docs/live-github.md)
+- **app-purpose**: NEON//OPS is a read-only console for Agent Hub that answers what needs you [agent-hub-dashboard, README.md, NEON//OPS](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **app-only-reads**: The app only ever reads [agent-hub-dashboard, docs/live-github.md, Live GitHub](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/docs/live-github.md)
 - **map-agents**: agents/ holds one rulebook per agent [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
 - **map-guides**: guides/ says how any app is built [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
 - **map-security**: guides/ also holds the security rules [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
@@ -314,45 +314,45 @@ flowchart LR
 - **shim-version**: AGENT-HUB.md names the version a repository follows [agent-hub, devops/shim/AGENT-HUB.md, Agent Hub](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/devops/shim/AGENT-HUB.md)
 - **hub-list**: Agent Hub keeps a list of the repositories that use it [agent-hub, .github/agent-hub-repos.json, repos](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/.github/agent-hub-repos.json)
 - **version-pr**: A new version opens a pull request that changes only the version line, and the owner merges it [agent-hub, devops/shim/AGENT-HUB.md, Agent Hub](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/devops/shim/AGENT-HUB.md)
-- **app-add-repo**: You add repositories to the app yourself, from a list or as owner/name [agent-hub-dashboard, docs/live-github.md, Turn it on](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/docs/live-github.md)
-- **app-own-list**: The app keeps its own list of repositories in its database [agent-hub-dashboard, src/core/sync/store.ts, registerRepository](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/sync/store.ts)
-- **app-adoption**: The app shows whether a repository has adopted Agent Hub [agent-hub-dashboard, src/ui/ReposPanel.tsx, agentHubLine](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/ReposPanel.tsx)
-- **live-desktop**: Live data needs the desktop app [agent-hub-dashboard, docs/live-github.md, Turn it on](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/docs/live-github.md)
-- **live-token**: The token needs read-only access [agent-hub-dashboard, docs/live-github.md, Turn it on](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/docs/live-github.md)
-- **flow**: GitHub to TypeScript core to SQLite to React [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **core-parts**: The core holds the client, parsers, lifecycle engine and sync [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **local-sqlite**: Everything is stored in a local SQLite file [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **react-limits**: React never calls GitHub and never decides a status [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **not-modified**: Unchanged answers don't count against the hourly limit [agent-hub-dashboard, docs/live-github.md, What it costs](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/docs/live-github.md)
-- **token-in-rust**: Rust attaches the token; the page never sees it [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **shots-are-demo**: The screenshots show made-up data [agent-hub-dashboard, README.md, More screenshots](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **panel-attention**: The attention panel lists what needs you [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/AttentionPanel.tsx)
-- **panel-pulls**: The pull request panel shows open ones and the branch each goes into [agent-hub-dashboard, src/ui/PullsPanel.tsx, PullsPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/PullsPanel.tsx)
-- **panel-pull-checks**: Each pull request shows its check result [agent-hub-dashboard, src/ui/PullsPanel.tsx, CI](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/PullsPanel.tsx)
-- **panel-repos**: Each repository shows open pull requests, active stories and what needs you [agent-hub-dashboard, src/ui/ReposPanel.tsx, ReposPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/ReposPanel.tsx)
-- **panel-repo-health**: Each repository shows its health [agent-hub-dashboard, src/ui/ReposPanel.tsx, HEALTH](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/ReposPanel.tsx)
-- **panel-board**: The board has a column per status [agent-hub-dashboard, src/ui/KanbanPanel.tsx, KanbanPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/KanbanPanel.tsx)
-- **six-statuses**: There are exactly six statuses [agent-hub-dashboard, src/core/lifecycle/types.ts, STATUSES](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/lifecycle/types.ts)
+- **app-add-repo**: You add repositories to the app yourself, from a list or as owner/name [agent-hub-dashboard, docs/live-github.md, Turn it on](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/docs/live-github.md)
+- **app-own-list**: The app keeps its own list of repositories in its database [agent-hub-dashboard, src/core/sync/store.ts, registerRepository](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/sync/store.ts)
+- **app-adoption**: The app shows whether a repository has adopted Agent Hub [agent-hub-dashboard, src/ui/ReposPanel.tsx, agentHubLine](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/ReposPanel.tsx)
+- **live-desktop**: Live data needs the desktop app [agent-hub-dashboard, docs/live-github.md, Turn it on](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/docs/live-github.md)
+- **live-token**: The token needs read-only access [agent-hub-dashboard, docs/live-github.md, Turn it on](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/docs/live-github.md)
+- **flow**: GitHub to TypeScript core to SQLite to React [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **core-parts**: The core holds the client, parsers, lifecycle engine and sync [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **local-sqlite**: Everything is stored in a local SQLite file [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **react-limits**: React never calls GitHub and never decides a status [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **not-modified**: Unchanged answers don't count against the hourly limit [agent-hub-dashboard, docs/live-github.md, What it costs](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/docs/live-github.md)
+- **token-in-rust**: Rust attaches the token; the page never sees it [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **shots-are-demo**: The screenshots show made-up data [agent-hub-dashboard, README.md, More screenshots](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **panel-attention**: The attention panel lists what needs you [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/AttentionPanel.tsx)
+- **panel-pulls**: The pull request panel shows open ones and the branch each goes into [agent-hub-dashboard, src/ui/PullsPanel.tsx, PullsPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/PullsPanel.tsx)
+- **panel-pull-checks**: Each pull request shows its check result [agent-hub-dashboard, src/ui/PullsPanel.tsx, CI](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/PullsPanel.tsx)
+- **panel-repos**: Each repository shows open pull requests, active stories and what needs you [agent-hub-dashboard, src/ui/ReposPanel.tsx, ReposPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/ReposPanel.tsx)
+- **panel-repo-health**: Each repository shows its health [agent-hub-dashboard, src/ui/ReposPanel.tsx, HEALTH](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/ReposPanel.tsx)
+- **panel-board**: The board has a column per status [agent-hub-dashboard, src/ui/KanbanPanel.tsx, KanbanPanel](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/KanbanPanel.tsx)
+- **six-statuses**: There are exactly six statuses [agent-hub-dashboard, src/core/lifecycle/types.ts, STATUSES](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/lifecycle/types.ts)
 - **by-hand**: Backlog is the only status written by hand [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **from-github**: The later statuses come from GitHub [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **planning-place**: Planning comes from where the story file is [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
-- **lamp-shape**: Lamps differ by shape and fill, not only color [agent-hub-dashboard, src/ui/Lamp.tsx, Lamp](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/Lamp.tsx)
-- **lamp-ok**: The healthy lamp is solid teal [agent-hub-dashboard, src/ui/tokens.css, 44-44](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/tokens.css)
-- **lamp-wait**: The waiting lamp is an amber ring [agent-hub-dashboard, src/ui/tokens.css, 45-45](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/tokens.css)
-- **lamp-fail**: The failed lamp is solid amber [agent-hub-dashboard, src/ui/tokens.css, 46-46](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/tokens.css)
-- **lamp-agent**: The agent lamp is a violet diamond [agent-hub-dashboard, src/ui/tokens.css, 47-47](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/tokens.css)
-- **lamp-unknown**: The no-evidence lamp is a hollow square [agent-hub-dashboard, src/ui/tokens.css, 48-48](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/tokens.css)
-- **unclassified**: A story it can't place goes to the Unclassified tray with the missing evidence [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **att-release**: A release waiting for review is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-story**: A story waiting for approval is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-decision**: An issue that needs your decision is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-ci**: Failing checks are an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-qa**: A failed QA result is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-retry**: A build at its retry cap is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-reason**: Each item shows why it needs you [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionRow](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/AttentionPanel.tsx)
-- **att-link**: Items link to GitHub when they have a page there [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionRow](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/AttentionPanel.tsx)
-- **poll**: The default time between syncs is five minutes [agent-hub-dashboard, src/core/dashboard.ts, DEFAULT\_POLL\_MS](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/dashboard.ts)
-- **last-good**: Stale and failed syncs keep showing the last good data [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
+- **lamp-shape**: Lamps differ by shape and fill, not only color [agent-hub-dashboard, src/ui/Lamp.tsx, Lamp](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/Lamp.tsx)
+- **lamp-ok**: The healthy lamp is solid teal [agent-hub-dashboard, src/ui/tokens.css, 44-44](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/tokens.css)
+- **lamp-wait**: The waiting lamp is an amber ring [agent-hub-dashboard, src/ui/tokens.css, 45-45](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/tokens.css)
+- **lamp-fail**: The failed lamp is solid amber [agent-hub-dashboard, src/ui/tokens.css, 46-46](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/tokens.css)
+- **lamp-agent**: The agent lamp is a violet diamond [agent-hub-dashboard, src/ui/tokens.css, 47-47](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/tokens.css)
+- **lamp-unknown**: The no-evidence lamp is a hollow square [agent-hub-dashboard, src/ui/tokens.css, 48-48](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/tokens.css)
+- **unclassified**: A story it can't place goes to the Unclassified tray with the missing evidence [agent-hub-dashboard, README.md, How it is put together](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **att-release**: A release waiting for review is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/attention.ts)
+- **att-story**: A story waiting for approval is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/attention.ts)
+- **att-decision**: An issue that needs your decision is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/attention.ts)
+- **att-ci**: Failing checks are an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/attention.ts)
+- **att-qa**: A failed QA result is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/attention.ts)
+- **att-retry**: A build at its retry cap is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/attention.ts)
+- **att-reason**: Each item shows why it needs you [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionRow](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/AttentionPanel.tsx)
+- **att-link**: Items link to GitHub when they have a page there [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionRow](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/ui/AttentionPanel.tsx)
+- **poll**: The default time between syncs is five minutes [agent-hub-dashboard, src/core/dashboard.ts, DEFAULT\_POLL\_MS](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/src/core/dashboard.ts)
+- **last-good**: Stale and failed syncs keep showing the last good data [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
 - **okufre**: Okufre turns ideas into user stories [agent-hub, AGILE-PROCESS.md, 1. The team](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **ready**: A story merged into main is Ready to build [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **approval**: The owner's merge into main is the approval [agent-hub, AGILE-PROCESS.md, 4. Writing stories (Okufre)](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
@@ -363,5 +363,5 @@ flowchart LR
 - **merge-when-checked**: A feature pull request is merged into the release branch once every check passes [agent-hub, AGILE-PROCESS.md, 5. Building (Jesse, Marie, Vera, Hyma)](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **done**: A story is Done when its build merges into a release branch or main [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **release-mine**: The owner always reviews and merges the release into main [agent-hub, DEVOPS.md, Same rules as every app](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/DEVOPS.md)
-- **agents-unknown**: Agent status always reads Unknown [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
-- **windows**: Windows hasn't been tested [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
+- **agents-unknown**: Agent status always reads Unknown [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)
+- **windows**: Windows hasn't been tested [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/649472ff467953621ea4cda41bab4e3c5a873aa0/README.md)

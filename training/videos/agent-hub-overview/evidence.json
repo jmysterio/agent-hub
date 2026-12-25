@@ -100,7 +100,7 @@
         "type": "heading",
         "value": "What it reads"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "For each repository: the repository, branches, open and recently closed pull requests, their files, reviews and check runs",
       "fingerprint": "9ae40ef980b6fcb247864ea5bda485a0ec778328e7198432c07bb1114558b44d"
     },
@@ -113,7 +113,7 @@
         "type": "heading",
         "value": "NEON//OPS"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "A read-only operations console for [Agent Hub](https://github.com/jmysterio/agent-hub) and the GitHub repositories that use it. It answers one question first: **what needs me right now?**",
       "fingerprint": "39f93cfa3fa3f9967c984d280a8baf474a01566d8fcc57b311452c386b5e2233"
     },
@@ -126,7 +126,7 @@
         "type": "heading",
         "value": "Live GitHub"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "It only ever reads.",
       "fingerprint": "a0e1a4c74ac85b222a58280f1dfbcdd9f99379972eb43c448e101f79f8e572c6"
     },
@@ -308,7 +308,7 @@
         "type": "heading",
         "value": "Turn it on"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "Add the repositories you want from the list under Repositories, or type `owner/name`.",
       "fingerprint": "ae11fcb1e05fbb0d79c3458cff291455cc29c105096b85dcfc2e339ca690ae17"
     },
@@ -321,7 +321,7 @@
         "type": "symbol",
         "value": "registerRepository"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "INSERT INTO repositories (id, owner, name, full_name, html_url, registered_at)",
       "fingerprint": "cf9240078280d449bb36ac30b048bd16400fee26ef9364b259e12adbeda99ba8"
     },
@@ -334,7 +334,7 @@
         "type": "symbol",
         "value": "agentHubLine"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "if (r.adoptionState === 'not-adopted') return 'Agent Hub: not adopted';",
       "fingerprint": "864c0d8212da6f635416b97ef908426dea0c4cbf8d0a12a5a0a31c8892c6a199"
     },
@@ -347,7 +347,7 @@
         "type": "heading",
         "value": "Turn it on"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "You need the **desktop app**.",
       "fingerprint": "8d254e62d40b362f336fcacca9dd912ebae338af970b32641fc6f35a1e70838f"
     },
@@ -360,7 +360,7 @@
         "type": "heading",
         "value": "Turn it on"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "Make a **fine-grained** token on GitHub, with read-only access to just the repositories you want to watch.",
       "fingerprint": "d659b4f41651719a03c220d44a1c956133df04388b0a23e3692e1a0571538af5"
     },
@@ -373,7 +373,7 @@
         "type": "heading",
         "value": "How it is put together"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "GitHub (or the fixture)  ->  TypeScript core  ->  SQLite  ->  React",
       "fingerprint": "6fe549070a7e9495c2c942994aaa9355994bfe9a4b171a966a5720c8f1deb83c"
     },
@@ -386,7 +386,7 @@
         "type": "heading",
         "value": "How it is put together"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "GitHub client, parsers, **lifecycle engine**, sync, attention rules, dashboard view model.",
       "fingerprint": "936005be0129932c2a01c542a2ba17a12ee1742d7f76b2d49c2112819231e9ac"
     },
@@ -399,7 +399,7 @@
         "type": "heading",
         "value": "Status, in plain words"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "A desktop shell (Tauri 2) that stores everything in a local SQLite file.",
       "fingerprint": "eae2ebfe96771bd95a5d4ac4a84cdd13ad92d1581848e376a44dc79ebd07e807"
     },
@@ -412,7 +412,7 @@
         "type": "heading",
         "value": "How it is put together"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "React never calls GitHub and never decides a story's status.",
       "fingerprint": "8ab08febe26450f5acbbe48191dc40d72052e377da897fbb680ea47b1b45bd6d"
     },
@@ -425,7 +425,7 @@
         "type": "heading",
         "value": "What it costs"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "**all answered \"not modified\"** | GitHub does not count these against the hourly limit |",
       "fingerprint": "f9feaafda1d8b2774eabe29808421fd7bf26a5b393eac807bfbfc11b81bf23cb"
     },
@@ -438,7 +438,7 @@
         "type": "heading",
         "value": "How it is put together"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "`github.rs` makes read-only GETs to `api.github.com` with the token attached in Rust, after checking the path against an allow-list. The page names a path; it never sees the token or builds a URL.",
       "fingerprint": "c86fa1f4bf79d20957d18a465b57b623ad59e0cfae08d29d05c8262439f2d5cf"
     },
@@ -451,7 +451,7 @@
         "type": "heading",
         "value": "More screenshots"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "Unless a line says \"desktop app\", they are the browser build on fixture data",
       "fingerprint": "a1e7aebf63fb7da7f55ac9922a7cbc21d9beeac91349d2dc0206bb8261ae7f5e"
     },
@@ -464,7 +464,7 @@
         "type": "symbol",
         "value": "AttentionPanel"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "When a pull request, issue or run needs a human, it lands here.",
       "fingerprint": "ea2b81cec54a5d370c164299fdf64a6575c397382482268168f40033e5388453"
     },
@@ -477,7 +477,7 @@
         "type": "symbol",
         "value": "PullsPanel"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "<span>into {p.baseRef}</span>",
       "fingerprint": "7d64028467a21f2910325b6c3887cbfe2766036509c921aa63e00af17a405af1"
     },
@@ -490,7 +490,7 @@
         "type": "symbol",
         "value": "CI"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "passing: ['ok', 'CI passing'], failing: ['fail', 'CI failed'],",
       "fingerprint": "d895ca4a0032dd260da193b20a657f39c6fcd3c1ecca3980fbb60491439467cb"
     },
@@ -503,7 +503,7 @@
         "type": "symbol",
         "value": "ReposPanel"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "{r.openPulls} PRs open, {r.activeStories} stories active, {r.attentionCount} need you",
       "fingerprint": "495ebad2b0b32e0f62fc2ad756696df01a0dec5a58f4129c8651bced14af4ee3"
     },
@@ -516,7 +516,7 @@
         "type": "symbol",
         "value": "HEALTH"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "healthy: ['ok', 'Healthy'], 'needs-you': ['wait', 'Needs you'],",
       "fingerprint": "662e7c9ee2179d930557ec006df8a8184cdf48a2054efb6e845ecaab54f6dfa6"
     },
@@ -529,7 +529,7 @@
         "type": "symbol",
         "value": "KanbanPanel"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "{columns.map((status: Status) => {",
       "fingerprint": "f8d465f9964865f3fc082a9d278fba50538a0de53b361d0933abffa4e73b4ced"
     },
@@ -542,7 +542,7 @@
         "type": "symbol",
         "value": "STATUSES"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "['Planning', 'Backlog', 'Ready to build', 'In progress', 'Review ready', 'Done'] as const",
       "fingerprint": "d77ca35bb43301d280c8d77151a10de1787cf13b2214e036aaf1dd940b0fa68b"
     },
@@ -594,7 +594,7 @@
         "type": "symbol",
         "value": "Lamp"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "Shape and fill carry the meaning, so it still reads without colour.",
       "fingerprint": "a500f454e71b55e3df03c4db8ea4096850253b115bd2018dbe054972b049b8e0"
     },
@@ -607,7 +607,7 @@
         "type": "lines",
         "value": "44-44"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": ".lamp.ok { background: var(--teal); }",
       "fingerprint": "59401670a363688d92c6f43ead2ac76679fbebc703ada2b05456d4992844c382"
     },
@@ -620,7 +620,7 @@
         "type": "lines",
         "value": "45-45"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": ".lamp.wait { border: 2px solid var(--amber); }",
       "fingerprint": "574e0fd7f8379d49b4dc94fea40b11adf0f8a203fa2e747be8002a041bb99e24"
     },
@@ -633,7 +633,7 @@
         "type": "lines",
         "value": "46-46"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": ".lamp.fail { background: var(--amber); box-shadow: 0 0 8px var(--amber); } /* the only glow */",
       "fingerprint": "da4be7c9b44df226bb7b17a1a16fe677af74be18fa38c0caf5b4a8d3e3c2fc80"
     },
@@ -646,7 +646,7 @@
         "type": "lines",
         "value": "47-47"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": ".lamp.agent { background: var(--violet); border-radius: 0; transform: rotate(45deg); width: 8px; height: 8px; }",
       "fingerprint": "30f5e249c7ae78e36f7a74b91cbfde49f77ab2ce0a96691611718fcf45ca3aa4"
     },
@@ -659,7 +659,7 @@
         "type": "lines",
         "value": "48-48"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": ".lamp.unknown { border: 1.5px solid var(--muted); border-radius: 0; width: 9px; height: 9px; } /* hollow square: no evidence */",
       "fingerprint": "819d18c8e5e1de730f681b6bf5f49bec5b79c53482518b7e3c5a68105ee606b7"
     },
@@ -672,7 +672,7 @@
         "type": "heading",
         "value": "How it is put together"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "A story it cannot place gets no status and lands in the Unclassified tray with the missing evidence listed.",
       "fingerprint": "18ba72c6bc31574a39529449036d99ef799999b74f5070c9df00278719ff5187"
     },
@@ -685,7 +685,7 @@
         "type": "symbol",
         "value": "deriveAttention"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "A release is waiting for you to review and merge it into main.",
       "fingerprint": "79c3e538c06525d0efeb4244026c8e0261d8ddaeb713167917663c5c9473bacd"
     },
@@ -698,7 +698,7 @@
         "type": "symbol",
         "value": "deriveAttention"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "A story is waiting for your approval: merging it is the approval.",
       "fingerprint": "e9aa8caf0e60d65112ab852bcd32db68f70501dc63422412eb7e81e4a815797e"
     },
@@ -711,7 +711,7 @@
         "type": "symbol",
         "value": "deriveAttention"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "This issue needs a decision only you can make.",
       "fingerprint": "b80352d27ee9e5c9121a5f82194aa4d9429a5e6003dc4d1eeee6c510ea7dc8c5"
     },
@@ -724,7 +724,7 @@
         "type": "symbol",
         "value": "deriveAttention"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "Checks are failing on this pull request.",
       "fingerprint": "e5341abe0e676b2858c096b89680a25ee36e2f1e342abcfa211cbe336bcd4d3e"
     },
@@ -737,7 +737,7 @@
         "type": "symbol",
         "value": "deriveAttention"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "QA failed this pull request, so it cannot merge.",
       "fingerprint": "f6f5250e3b2763e49690e8c0372756d069e34989ae34a693c62e0d741046c118"
     },
@@ -750,7 +750,7 @@
         "type": "symbol",
         "value": "deriveAttention"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "The build stopped at its retry cap after repeated failures and is waiting for you.",
       "fingerprint": "34223a5884508f6e2df6d22922f307a7a15168062548248542b4b39059171fee"
     },
@@ -763,7 +763,7 @@
         "type": "symbol",
         "value": "AttentionRow"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "<span>{item.reason}</span>",
       "fingerprint": "f7f5cc1d644fd01ea8c91b13ee6b5e0a89d74e3db7b042a0e33adbe0544f43be"
     },
@@ -776,7 +776,7 @@
         "type": "symbol",
         "value": "AttentionRow"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "{item.htmlUrl ? <ExtLink href={item.htmlUrl}>Open on GitHub</ExtLink> : <span className=\"muted\">Not on GitHub</span>}",
       "fingerprint": "2e165f149baab698ec07a97ba6c4dc7cd259dd1f25709ccba06cf9777d91dc42"
     },
@@ -789,7 +789,7 @@
         "type": "symbol",
         "value": "DEFAULT_POLL_MS"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "export const DEFAULT_POLL_MS = 5 * 60_000;",
       "fingerprint": "d23ee1fcfdbf060a53744fc84b310d2c7f8b13851e40b3b47d84686bafd03dca"
     },
@@ -802,7 +802,7 @@
         "type": "heading",
         "value": "Status, in plain words"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "stale and failed states that keep showing the last good data.",
       "fingerprint": "efa99bf6561cbe391f1f4cbeb78aecf88a9678f47d830c35a8d8dad65e873e19"
     },
@@ -945,7 +945,7 @@
         "type": "heading",
         "value": "Status, in plain words"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "Agent status always reads **Unknown**. Agents do not write events yet.",
       "fingerprint": "b9c4b44408c6e681c75425e56379b9492c2a09674e6abb5feac27a393e1690ca"
     },
@@ -958,7 +958,7 @@
         "type": "heading",
         "value": "Status, in plain words"
       },
-      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "commit": "649472ff467953621ea4cda41bab4e3c5a873aa0",
       "excerpt": "**Windows has not been tested.**",
       "fingerprint": "6090dea6001dd9f23cfca2e4a5df378ef9d038557150833d873c5e037670b92d"
     }
