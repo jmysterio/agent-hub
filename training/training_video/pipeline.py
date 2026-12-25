@@ -9,11 +9,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
-from .approval import Approval, ask_github, verify_approval
+from .approval import PRONUNCIATION, Approval, ask_github, verify_approval
 from .assemble import build_audio, join, render_scene
 from .assets import check_assets
 from .captions import Cue, SceneTimeline, Span, scene_timeline, shift, write_ass, write_vtt
-from .config import Config, UserError
+from .config import Config, UserError, read_json
 from .contract import Finding, check_script, content_hash, load_script
 from .evidence import app_drift, check_evidence, fetch_sources, git, load_evidence
 from .qa import QaCheck, QaContext, QaReport, report_markdown, run_qa
@@ -24,7 +24,6 @@ from .theme import load_theme
 from .visuals import prepare_fonts, render_card, render_states
 
 AT_ONCE = 3  # scenes
-HUB = "agent-hub"  # this repo's name in production.json
 RECORDED = ("video_id", "version", "content_hash", "evidence_hash", "config_hashes", "tools", "stages", "outputs", "git_commit", "created")
 
 
@@ -93,16 +92,24 @@ def _card(name: str, seconds: float) -> tuple[SceneTimeline, str]:
     return SceneTimeline(seconds, [], [Span(0.0, seconds)], []), name
 
 
-def _settings(cfg: Config) -> dict:
-    """A fingerprint of every setting that shapes the video."""
-    prints = {name: file_hash(cfg.repo / f"training/config/{name}.json") for name in ("theme", "tts", "pronunciation")}
-    return prints | {"production": text_hash(json.dumps([cfg.video, cfg.limits], sort_keys=True))}
+@dataclass(frozen=True)
+class Settings:
+    """What shapes a video besides its script. A render reads each file once, so what was approved is what it uses."""
+    theme: dict
+    tts: dict
+    pronunciation: dict
+    prints: dict[str, str]
 
 
-def _refuse_changes(video_id: str, script: dict, settings: dict, cfg: Config) -> None:
+def _settings(cfg: Config) -> Settings:
+    read = {"theme": load_theme(cfg.repo), "tts": load_tts(cfg.repo), "pronunciation": read_json(cfg.repo / PRONUNCIATION)}
+    return Settings(**read, prints={name: text_hash(json.dumps(data, sort_keys=True)) for name, data in (read | {"production": [cfg.video, cfg.limits]}).items()})
+
+
+def _refuse_changes(video_id: str, script: dict, settings: Settings, cfg: Config) -> None:
     """What was checked and approved must be what the video is made with, and saving a file takes one second of a long render."""
-    now, path = _settings(cfg), f"training/videos/{video_id}/script.json"
-    changed = [f"training/config/{name}.json" for name in now if now[name] != settings[name]]
+    now, path = _settings(cfg).prints, f"training/videos/{video_id}/script.json"
+    changed = [f"training/config/{name}.json" for name in now if now[name] != settings.prints[name]]
     if content_hash(load_script(cfg.repo / path)) != content_hash(script):
         changed.append(path)
     if changed:
@@ -113,20 +120,20 @@ def _errors(findings: list[Finding]) -> str:
     return "\n".join(f"  {f.where}: {f.message}" for f in findings if f.level == "error")
 
 
-def _approve(video_id: str, script: dict, folder: Path, cfg: Config) -> Approval:
+def _approve(video_id: str, script: dict, evidence: dict, settings: Settings, cfg: Config) -> Approval:
     """What only a finished video needs. A draft skips it, says so, and is never delivered."""
     if unreachable := fetch_sources(cfg):
         raise UserError("The evidence can't be checked against the newest repos:\n" + "\n".join(f"  {f.where}: {f.message}" for f in unreachable))
-    if wrong := _errors(check_evidence(script, load_evidence(folder / "evidence.json"), cfg)):
+    if wrong := _errors(check_evidence(script, evidence, cfg)):
         raise UserError(f"The evidence doesn't hold any more:\n{wrong}")
-    if wrong := _errors(app_drift(cfg)):
+    if wrong := _errors(app_drift(settings.theme, cfg)):
         raise UserError(f"The app looks different now, so training/config/theme.json has to follow first:\n{wrong}")
-    return verify_approval(cfg.repo, f"training/videos/{video_id}/script.json", cfg.approver, ask_github, cfg.github[HUB])
+    return verify_approval(cfg.repo, f"training/videos/{video_id}/script.json", script, settings.pronunciation, ask_github)
 
 
-def _record_checks(record: dict, script: dict, cfg: Config) -> list[QaCheck]:
+def _record_checks(record: dict, script: dict, settings: Settings) -> list[QaCheck]:
     """Does the record tell the whole story, and is it still true?"""
-    now, words = _settings(cfg), content_hash(script)
+    now, words = settings.prints, content_hash(script)
     changed = sorted(name for name in now if record.get("config_hashes", {}).get(name) != now[name])
     needed = {stage["name"] for stage in record.get("stages", [])} | ({"voice"} if record["mode"] == "narrated" else set())
     missing = sorted(name for name in needed if not record.get("tools", {}).get(name)) + [name for name in RECORDED if name not in record]
@@ -158,15 +165,14 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
         raise UserError("One scene is never a finished video. Add --draft to look at it.")
     source = cfg.repo / "training/videos" / video_id
     whole, settings = load_script(source / "script.json"), _settings(cfg)
+    proof = source / "evidence.json"
+    evidence = load_evidence(proof) if proof.is_file() or not draft else {"claims": []}
     _refuse_errors(whole, cfg)
-    approval = None if draft else _approve(video_id, whole, source, cfg)
+    approval = None if draft else _approve(video_id, whole, evidence, settings, cfg)
     if approval:
         _refuse_changes(video_id, whole, settings, cfg)
-        if approval.content_hash != content_hash(whole):
-            raise UserError("The script changed while its approval was being checked. Run this again.")
         say(f"Approved: pull request {approval.pr_number}, merged by {approval.merged_by}.")
-    script, theme = _pick(whole, scene), load_theme(cfg.repo)
-    evidence = load_evidence(source / "evidence.json") if (source / "evidence.json").is_file() else {"claims": []}
+    script, theme = _pick(whole, scene), settings.theme
     created = datetime.now(timezone.utc).isoformat(timespec="seconds")
 
     with Store(cfg, script["library"]["project"], video_id) as store:
@@ -174,7 +180,7 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
             told = Narration("text-led")
         else:
             say("Making the voice")
-            told = narrate(script, cfg, store, default_providers(cfg) if providers is None else providers)
+            told = narrate(script, settings.tts, settings.pronunciation, store, default_providers(settings.tts, cfg) if providers is None else providers)
         fonts = prepare_fonts(cfg, store, theme) / "ttf"
         parts = [(scene_timeline(part, told, cfg, theme, script["protected_terms"]), part) for part in script["scenes"]]
         if scene is None:
@@ -215,13 +221,13 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
         record = {
             "video_id": video_id, "version": script["version"], "draft": draft, "mode": told.mode, "scenes": [s["id"] for s in script["scenes"]],
             "approval": asdict(approval) if approval else None,
-            "content_hash": content_hash(whole), "evidence_hash": text_hash(json.dumps(evidence, sort_keys=True, ensure_ascii=False)), "config_hashes": settings,
-            "tools": dict(sorted(store.tools.items())), "models": load_tts(cfg.repo)["providers"][told.provider]["models"] if told.provider else [],
+            "content_hash": content_hash(whole), "evidence_hash": text_hash(json.dumps(evidence, sort_keys=True, ensure_ascii=False)), "config_hashes": settings.prints,
+            "tools": dict(sorted(store.tools.items())), "models": settings.tts["providers"][told.provider]["models"] if told.provider else [],
             "voice": {"asked_for": not text_led, "provider": told.provider, "voice": told.voice}, "fallback": told.failures,
             "stages": _stages(store), "outputs": {video.name: file_hash(joined), vtt.name: file_hash(captions), sheet.name: file_hash(pictures.sheet)},
             "seconds": round(begins, 3), "words": words, "speech": speech, "git_commit": _commit(cfg.repo), "created": created,
         }
-        qa = QaReport(run_qa(joined, captions, _context(record, cfg, theme)).checks + _record_checks(record, whole, cfg))
+        qa = QaReport(run_qa(joined, captions, _context(record, cfg, theme)).checks + _record_checks(record, whole, settings))
         record["qa"] = {"passed": qa.passed, "checks": {c.name: c.ok for c in qa.checks}}
         warnings = {part["id"]: [f.message for f in check_script(whole, cfg) if f.where.startswith(f"scenes/{part['id']}/")] for part in script["scenes"]}
         status = "DRAFT. Not approved." if draft else f"Approved in pull request {approval.pr_number}."
@@ -244,7 +250,7 @@ def _commit(repo: Path) -> str | None:
 
 def check_again(video_id: str, cfg: Config) -> list[tuple[Path, QaReport]]:
     """Run the checks on every render of this video that's still in the workspace."""
-    script, done, theme = load_script(cfg.repo / "training/videos" / video_id / "script.json"), [], load_theme(cfg.repo)
+    script, done, settings = load_script(cfg.repo / "training/videos" / video_id / "script.json"), [], _settings(cfg)
     with Store(cfg, script["library"]["project"], video_id) as store:
         for path in sorted((store.folder / "renders").glob("*.json")):
             record = json.loads(path.read_text(encoding="utf-8"))
@@ -255,9 +261,9 @@ def check_again(video_id: str, cfg: Config) -> list[tuple[Path, QaReport]]:
             video, vtt = path.with_suffix(".mp4"), path.with_suffix(".vtt")
             other = [name for name, digest in record["outputs"].items() if not (path.parent / name).is_file() or file_hash(path.parent / name) != digest]
             same = QaCheck("technical", "same files as recorded", not other, f"changed or missing: {', '.join(other)}" if other else "unchanged since the render")
-            checks = [same, *run_qa(video, vtt, _context(record, cfg, theme)).checks, *_record_checks(record, script, cfg)]
+            checks = [same, *run_qa(video, vtt, _context(record, cfg, settings.theme)).checks, *_record_checks(record, script, settings)]
             if not record["draft"]:
-                stale = _errors(check_evidence(script, load_evidence(cfg.repo / "training/videos" / video_id / "evidence.json"), cfg) + app_drift(cfg))
+                stale = _errors(check_evidence(script, load_evidence(cfg.repo / "training/videos" / video_id / "evidence.json"), cfg) + app_drift(settings.theme, cfg))
                 checks.append(QaCheck("integrity", "facts and look are current", not stale, stale.strip() or "the evidence and the app's look still hold"))
             notes = path.with_name(f"{path.stem}-qa.md")
             _publish({notes: report_markdown(QaReport(checks))}, last=[notes])

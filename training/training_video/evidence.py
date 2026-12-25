@@ -9,7 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from .config import Config, UserError, check_schema, read_json
 from .contract import Finding, error
-from .theme import load_theme, token_drift
+from .theme import token_drift
 
 DEFINES = r"(?:function|const|let|var|class|interface|type|enum|def|fn|struct|trait|mod)"
 
@@ -166,9 +166,8 @@ def fetch_sources(cfg: Config) -> list[Finding]:
             for name in cfg.sources if not fetch_main(clone_of(name, cfg))]
 
 
-def app_drift(cfg: Config) -> list[Finding]:
+def app_drift(theme: dict, cfg: Config) -> list[Finding]:
     """Where our look and the app's newest one no longer agree."""
-    theme = load_theme(cfg.repo)
     look = theme["source"]
     clone = clone_of(look["repo"], cfg)
     tokens = git(clone, "show", f"{default_branch(clone)}:{look['path']}")

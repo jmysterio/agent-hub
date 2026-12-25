@@ -8,6 +8,7 @@ from pathlib import Path
 from .assemble import probe
 from .captions import parse_vtt
 from .config import Config, UserError
+from .contract import as_markdown
 from .run import run_tool
 
 DISCLAIMER = "These checks are technical. They don't prove the lesson is right."
@@ -140,5 +141,5 @@ def run_qa(video: Path, vtt: Path, context: QaContext) -> QaReport:
 
 
 def report_markdown(report: QaReport) -> str:
-    rows = [f"| {'ok' if c.ok else 'FAILED'} | {c.group} | {c.name} | {c.detail.replace('|', '/').replace(chr(10), ' ')} |" for c in report.checks]
+    rows = [f"| {'ok' if c.ok else 'FAILED'} | {c.group} | {c.name} | {as_markdown(c.detail)} |" for c in report.checks]
     return "\n".join([f"# QA {'passed' if report.passed else 'FAILED'}", "", DISCLAIMER, "", "| Result | Kind | Check | Found |", "|---|---|---|---|", *rows]) + "\n"

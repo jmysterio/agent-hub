@@ -16,6 +16,7 @@ from .evidence import app_drift, check_evidence, clone_of, default_branch, fetch
 from .qa import DISCLAIMER, QaReport
 from .refine import compare
 from .speech import default_providers, download_models, load_tts
+from .theme import load_theme
 
 HUB = Path(__file__).resolve().parents[2]
 
@@ -44,7 +45,8 @@ def run_doctor(cfg: Config, args: argparse.Namespace) -> int:
 def run_benchmark(cfg: Config, args: argparse.Namespace) -> int:
     cfg.ensure_dirs()
     out = cfg.workspace / "voice-benchmark"
-    print(table(benchmark(default_providers(cfg), load_tts(cfg.repo), cfg, out)))
+    tts = load_tts(cfg.repo)
+    print(table(benchmark(default_providers(tts, cfg), tts, cfg, out)))
     print(f"Listen to the recordings in {out}")
     return 0
 
@@ -133,7 +135,7 @@ def run_audit(cfg: Config, args: argparse.Namespace) -> int:
     write_json(inventory, {"repos": repos})
     print(f"Listed every file in {len(repos)} repos: {inventory}")
 
-    findings += check_evidence(script, load_evidence(folder / "evidence.json"), cfg) + app_drift(cfg)
+    findings += check_evidence(script, load_evidence(folder / "evidence.json"), cfg) + app_drift(load_theme(cfg.repo), cfg)
     return report(findings)
 
 

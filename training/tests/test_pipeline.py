@@ -17,6 +17,7 @@ from training_video.captions import parse_vtt
 from training_video.config import UserError
 from training_video.contract import content_hash, error, load_script
 from training_video.doctor import find_browser
+from training_video.store import text_hash
 
 pytestmark = pytest.mark.skipif(
     not (shutil.which("ffmpeg") and shutil.which("node") and find_browser() and (TRAINING / "node_modules/@marp-team").is_dir()),
@@ -77,8 +78,8 @@ def approved(hub, video, monkeypatch):
     write_json(hub.repo / "training/videos/tiny-overview/evidence.json", {"claims": []})
     monkeypatch.setattr(pipeline, "fetch_sources", lambda cfg: [])
     monkeypatch.setattr(pipeline, "check_evidence", lambda script, evidence, cfg: [])
-    monkeypatch.setattr(pipeline, "app_drift", lambda cfg: [])
-    monkeypatch.setattr(pipeline, "verify_approval", lambda repo, path, *rest: replace(YES, content_hash=content_hash(load_script(repo / path))))
+    monkeypatch.setattr(pipeline, "app_drift", lambda theme, cfg: [])
+    monkeypatch.setattr(pipeline, "verify_approval", lambda repo, path, script, said, gh: replace(YES, content_hash=content_hash(script)))
     return hub
 
 
@@ -223,7 +224,7 @@ def test_a_broken_script_is_not_rendered(hub, video):
 
 
 def test_commands_say_where_the_draft_is(hub, capsys, monkeypatch):
-    monkeypatch.setattr(pipeline, "default_providers", lambda cfg: [])
+    monkeypatch.setattr(pipeline, "default_providers", lambda tts, cfg: [])
     local = json.loads((hub.repo / "training/config/production.local.json").read_text(encoding="utf-8"))
     write_json(hub.repo / "training/config/production.local.json", local | {"video": {"preset": "ultrafast"}})
     assert cli.main(["--repo", str(hub.repo), "render", "tiny-overview", "--draft", "--scene", "intro"]) == 0
@@ -275,13 +276,42 @@ def test_settings_that_change_while_it_renders_stop_it(approved, monkeypatch):
     """Whatever was checked and approved is what the video has to be made with."""
     said = approved.repo / "training/config/pronunciation.json"
 
-    def verify(repo, path, *_):
+    def verify(repo, path, script, said_now, gh):
         write_json(said, {"NEON//OPS": "something else"})  # saved while GitHub is being asked
-        return replace(YES, content_hash=content_hash(load_script(repo / path)))
+        return replace(YES, content_hash=content_hash(script))
     monkeypatch.setattr(pipeline, "verify_approval", verify)
     with pytest.raises(UserError, match="pronunciation.*changed while"):
         whole(approved, draft=False)
     assert not list(approved.workspace.rglob("renders/*"))
+
+
+def test_only_what_was_approved_reaches_the_video(approved):
+    """Files changed after the approval, and put back before the end, are never looked at."""
+    config, folder = approved.repo / "training/config", approved.repo / "training/videos/tiny-overview"
+    files = [config / "pronunciation.json", config / "tts.json", config / "theme.json", folder / "evidence.json", folder / "script.json"]
+    kept, voice = {file: file.read_bytes() for file in files}, Voice("kokoro")
+
+    def swap(line):
+        if line.startswith("Approved"):
+            write_json(files[0], {"Agent Hub": "words nobody approved"})
+            write_json(files[3], {"claims": [{"id": "c1", "claim": "Nobody checked this", "repo": "agent-hub", "path": "../x", "commit": "a" * 40, "anchor": {"value": "x"}}]})
+            for file in (files[1], files[2], files[4]):
+                file.write_text("{}", encoding="utf-8")
+        elif line.startswith("Joining"):
+            for file, data in kept.items():
+                file.write_bytes(data)
+    made = render(approved, [voice], draft=False, scene=None, say=swap)
+    assert made.qa.passed and "words nobody approved" not in " ".join(voice.said)
+    assert "Nobody checked this" not in made.report.read_text(encoding="utf-8")
+    assert json.loads(made.manifest.read_text(encoding="utf-8"))["evidence_hash"] == text_hash(json.dumps({"claims": []}))
+
+
+def test_the_approval_is_asked_for_what_will_be_said(approved, monkeypatch):
+    asked = []
+    monkeypatch.setattr(pipeline, "verify_approval", lambda repo, path, script, said, gh: asked.append((script, said)) or replace(YES, content_hash=content_hash(script)))
+    whole(approved, draft=False, text_led=True)
+    folder = approved.repo / "training"
+    assert asked == [(load_script(folder / "videos/tiny-overview/script.json"), json.loads((folder / "config/pronunciation.json").read_text(encoding="utf-8")))]
 
 
 def test_the_script_that_was_approved_is_the_one_that_renders(approved, monkeypatch):

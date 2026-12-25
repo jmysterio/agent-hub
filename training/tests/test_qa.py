@@ -4,9 +4,11 @@ import subprocess
 from dataclasses import replace
 
 import pytest
+from conftest import TRAINING
+from test_review_copy import READ
 
 from training_video.captions import Cue, write_vtt
-from training_video.qa import QaContext, report_markdown, run_qa
+from training_video.qa import QaCheck, QaContext, QaReport, report_markdown, run_qa
 from training_video.theme import load_theme
 
 pytestmark = pytest.mark.skipif(not (shutil.which("ffmpeg") and shutil.which("ffprobe")), reason="checking video needs FFmpeg")
@@ -104,6 +106,15 @@ def test_report_does_not_claim_the_lesson_is_right(check):
     text = report_markdown(check(cues=[CUES[0]]))
     assert text.splitlines()[2] == "These checks are technical. They don't prove the lesson is right."
     assert "FAILED" in text and "every word is captioned" in text
+
+
+@pytest.mark.skipif(not (shutil.which("node") and (TRAINING / "node_modules/markdown-it").is_dir()), reason="needs Node and npm ci in training/")
+def test_caption_text_in_the_report_stays_text():
+    words = "[seen](https://e.example/a.png) `` <img src=https://e.example/i.png>` `` | ![x](y) www.e.example\n<b>"
+    page = report_markdown(QaReport([QaCheck("captions", "caption reading speed", False, words)]))
+    read = json.loads(subprocess.run(["node", "--input-type=module", "-e", READ], input=page, cwd=TRAINING, capture_output=True, text=True, encoding="utf-8", check=True).stdout)
+    assert not {"image", "html_inline", "html_block", "link_open", "code_inline"} & set(read["kinds"])
+    assert words.replace("\n", " ") in read["lines"]
 
 
 def test_sound_that_stops_early_fails(check, good, tmp_path):
