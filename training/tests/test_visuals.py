@@ -2,6 +2,7 @@
 import json
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import threading
@@ -229,3 +230,25 @@ def test_slides_never_open_a_web_address(drawn, cfg, tmp_path, listener):
         with pytest.raises(UserError, match="asked for http"):
             _node(cfg, script, {"html": str(tmp_path / "deck.html"), "folder": str(tmp_path), "band": 200, "minFont": 1, "families": [], "fonts": [], **CAMERA}, tmp_path)
     assert asked == []
+
+
+@pytest.mark.parametrize("page", [
+    "<script>new WebSocket('ws://ADDRESS/socket')</script>", "<link rel='preconnect' href='http://ADDRESS'>",
+    "<script>window.open('http://ADDRESS/popup')</script>", "<script>navigator.sendBeacon('http://ADDRESS/beacon')</script>",
+], ids=["socket", "preconnect", "popup", "beacon"])
+def test_nothing_on_a_slide_can_reach_the_network(cfg, tmp_path, page):
+    """Not every way out is a request the browser asks us about, so this counts connections, not questions."""
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        server.settimeout(0.2)
+        (tmp_path / "deck.html").write_text(page.replace("ADDRESS", "127.0.0.1:%d" % server.getsockname()[1]), encoding="utf-8")
+        (tmp_path / "open.mjs").write_text(f"""
+            import {{ pathToFileURL }} from "node:url";
+            const {{ launch }} = await import(pathToFileURL({json.dumps(str(TRAINING / "render/browser.mjs"))}));
+            const browser = await launch({json.dumps(str(find_browser()))}, [{json.dumps(str(tmp_path))}]);
+            const page = await browser.newPage();
+            await page.goto(pathToFileURL({json.dumps(str(tmp_path / "deck.html"))}));
+            await new Promise((done) => setTimeout(done, 1500));
+            await browser.close().catch(() => {{}});""", encoding="utf-8")
+        subprocess.run(["node", str(tmp_path / "open.mjs")], check=True, timeout=60)
+        with pytest.raises(TimeoutError):
+            server.accept()

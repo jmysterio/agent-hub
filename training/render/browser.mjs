@@ -20,11 +20,13 @@ function isOurs(address, folders) {
   return folders.some((folder) => path.startsWith(folder + sep));
 }
 
-/** A browser whose pages can read these folders and the drawing packages, and nothing else: no web, no other files. */
+/** A browser whose pages can load only these folders and the drawing packages. Everything a page asks for is checked.
+ *  Sockets, pop-ups and early connections are never asked about, so all network traffic also goes to a proxy that isn't there. */
 export async function launch(executablePath, folders) {
   // Chrome's sandbox can't start as root on Linux, which is how cloud machines run. Everywhere else it stays on.
   const root = process.platform === "linux" && process.getuid() === 0;
-  const browser = await puppeteer.launch({ executablePath, args: root ? ["--no-sandbox"] : [] });
+  const nowhere = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>"];
+  const browser = await puppeteer.launch({ executablePath, args: root ? ["--no-sandbox", ...nowhere] : nowhere });
   const open = browser.newPage.bind(browser);
   const close = browser.close.bind(browser);
   const refused = new Set();

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -149,9 +150,22 @@ def check_script(script: dict, cfg: Config) -> list[Finding]:
     return found
 
 
+def _line(text: str) -> str:
+    """Text on one line, with marks nobody can see spelled out. Some of them turn the words after them around."""
+    return "".join(f"(U+{ord(c):04X})" if unicodedata.category(c) in ("Cc", "Cf") else c for c in " ".join(text.split()))
+
+
 def _md(text: str) -> str:
-    """Text on one line that shows as it is, so nothing in a script can hide or restyle what comes after it."""
-    return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", " ".join(text.split()))
+    """Text that shows as it is, so nothing in a script can hide or restyle what comes after it."""
+    text = re.sub(r"([\\`*_\[\]<>|#~&$])", r"\\\1", _line(text))
+    return re.sub(r"^(\d*)([-+=.)])", r"\1\\\2", text)  # what starts a list, a rule or a heading
+
+
+def _code(text: str) -> str:
+    """The same, for a path. A backtick at either end needs a space, or it joins the ones around it."""
+    text, ticks = _line(text), _fence(text, 1)
+    room = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{ticks}{room}{text}{room}{ticks}"
 
 
 def _fence(text: str, shortest: int) -> str:
@@ -213,9 +227,7 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
             out += ["", f"**{id}**", "", f"{_fence(source, 3)}mermaid", source, _fence(source, 3)]
     if script["assets"]:
         out += ["", "## Pictures", ""]
-        paths = {a["id"]: " ".join(a["path"].split()) for a in script["assets"]}
-        ticks = {id: _fence(path, 1) for id, path in paths.items()}
-        out += [f"- {a['id']}: {ticks[a['id']]}{paths[a['id']]}{ticks[a['id']]}, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
+        out += [f"- {a['id']}: {_code(a['path'])}, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
     out += ["", "## Evidence", ""]
     for id, claim in claims.items():
         url = f"https://github.com/{quote(cfg.github.get(claim['repo'], claim['repo']))}/blob/{claim['commit']}/{quote(claim['path'])}"
