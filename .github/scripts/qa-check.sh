@@ -255,8 +255,8 @@ inputs() {
 
 # last_report <sha> <dir>: her newest report on this pull request, on this commit or an older one, and the diff since
 # that commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
-# Only the exact three lines make a report. Anything newer about her result that isn't one (the gate reads those as a
-# fail) goes in above it, so it neither hides nor replaces hers. She gets no diff then, and so nothing to carry over.
+# Only the exact three lines make a report. Anything newer about her result that isn't one (the gate reads most of
+# those as a fail) goes in above it, so it neither hides nor replaces hers. She gets no diff then, and so nothing to carry over.
 # Nor when the report is on this same commit, its commit can't be found, or it has no proof (vera_proof). A pass with
 # no proof is left out, and so is another agent's comment.
 last_report() {

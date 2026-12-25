@@ -51,6 +51,7 @@ new_github() {
 #!/usr/bin/env bash
 d="$(dirname "$0")"
 printf 'gh %s\n' "$*" >>"$d/log"
+if [ -s "$d/refuses-reads" ] && [[ "$*" == *"$(cat "$d/refuses-reads")" ]]; then echo "gh: Forbidden (HTTP 403)" >&2; exit 1; fi
 if [ -s "$d/fails-once" ] && [[ "$*" == *"$(cat "$d/fails-once")"* ]]; then : >"$d/fails-once"; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi
 case "$*" in
   *"-X "*"$(cat "$d/refuses" 2>/dev/null || echo nothing)"*) echo "gh: Server Error (HTTP 500)" >&2; [ ! -f "$d/refuses-once" ] || rm "$d/refuses"; exit 1 ;;
@@ -368,6 +369,10 @@ she_cant_run() {
   new_github; change pr '.base.ref = "main" | .head.ref = "hotfix/x"'; printf 'Feature: X\n' >"$gh_dir/story"
   check "a hotfix nobody tagged doesn't slip past" decides false "this hotfix links no story"
   check "and one comment says so" said_once "this hotfix links no story"
+  new_github; echo "pulls/7" >"$gh_dir/refuses-reads"
+  dies() { ! EVENT=workflow_dispatch PR_NUMBER=7 qa_check decide; }
+  check "when GitHub won't give the pull request, the run ends red" dies
+  check "and its log says why" grep -qF "GitHub didn't give repos/owner/repo/pulls/7: gh: Forbidden (HTTP 403)" "$gh_dir/said"
   no_post() { ! qa_check post 7 "$new" "$1"; }
   new_github; vera_report pass "$old" >"$gh_dir/wrong"
   check "a report on another commit is never posted" no_post "$gh_dir/wrong"

@@ -30,9 +30,10 @@ ask() {
   local got try
   for try in 1 2 3; do
     if got="$(gh api "$1" 2>&1)"; then printf '%s\n' "$got"; return 0; fi
-    if [[ "$got" == *"HTTP 404"* ]]; then return 1; fi
+    if [[ "$got" == *"HTTP 404"* ]]; then log "GitHub has no $1"; return 1; fi
     (( try == 3 )) || sleep "${GATE_RETRY_SECONDS:-3}"
   done
+  log "GitHub didn't give $1: $got"
   return 2
 }
 
