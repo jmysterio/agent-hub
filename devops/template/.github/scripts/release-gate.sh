@@ -25,7 +25,18 @@ setting() {
   jq -r --arg k "$1" --arg d "$2" 'if has($k) then .[$k] else $d end | tostring' "$CONFIG"
 }
 
-load_pr() { pr_json="$(gh api "repos/$REPO/pulls/$PR")"; }
+# ask <path>: GitHub's answer. Ends 1 when GitHub says there's no such thing, and 2 when it gave no answer in three tries.
+ask() {
+  local got try
+  for try in 1 2 3; do
+    if got="$(gh api "$1" 2>&1)"; then printf '%s\n' "$got"; return 0; fi
+    if [[ "$got" == *"HTTP 404"* ]]; then return 1; fi
+    (( try == 3 )) || sleep "${GATE_RETRY_SECONDS:-3}"
+  done
+  return 2
+}
+
+load_pr() { pr_json="$(ask "repos/$REPO/pulls/$PR")"; }
 pr_field() { jq -r "$1" <<<"$pr_json"; }
 
 # get_all <path ending in per_page=100>: every item of a GitHub list, all pages, as one JSON list.
@@ -33,7 +44,7 @@ pr_field() { jq -r "$1" <<<"$pr_json"; }
 get_all() {
   local got all='[]' page=1 url="$1"
   while :; do
-    got="$(gh api "$url")" || return 1
+    got="$(ask "$url")" || return 1
     jq -e 'type == "array"' <<<"$got" >/dev/null 2>&1 || { log "Not a list: $url"; return 1; }
     all="$(printf '%s\n%s\n' "$all" "$got" | jq -sc 'add')" || return 1
     [ "$(jq length <<<"$got")" -ge 100 ] || break
@@ -224,30 +235,21 @@ check_reviews() {
   fi
 }
 
-# ask <path>: GitHub's answer. Ends 1 when GitHub says there's no such thing, and 2 when it gave no answer in three tries.
-ask() {
-  local got try
-  for try in 1 2 3; do
-    if got="$(gh api "$1" 2>&1)"; then printf '%s\n' "$got"; return 0; fi
-    if [[ "$got" == *"HTTP 404"* ]]; then return 1; fi
-    (( try == 3 )) || sleep "${GATE_RETRY_SECONDS:-3}"
-  done
-  return 2
-}
-
 # vera_proof <sha> <pass or fail> <comment JSON>: did main's own security-check.yml post this report? Any job, on any
 # branch, can write a comment or a status as GitHub's own bot, so neither proves a thing. GitHub's record of the run does:
 # the comment links a run of that workflow, on code that is on main, whose own job is named after this result and commit,
-# and it was written before that job began. Ends 0 for yes, 1 for no, and 2 when GitHub didn't answer.
+# and it was written before that job began. The run was also started by an event that always takes main's copy of the
+# file, or by hand on main: a pull request's run takes the copy from its own branches, whatever commit GitHub records. Ends 0 for yes, 1 for no, and 2 when GitHub didn't answer.
 vera_proof() {
   local id run got
   id="$(jq -r --arg link "/$REPO/actions/runs/" '.body | split($link) | if length > 1 then last | capture("^(?<id>[0-9]+)").id else empty end' <<<"$3")"
   [ -n "$id" ] || return 1
   run="$(ask "repos/$REPO/actions/runs/$id")" || return $?
-  jq -e '.path // "" | split("@")[0] == ".github/workflows/security-check.yml"' <<<"$run" >/dev/null || return 1
-  got="$(ask "repos/$REPO/compare/main...$(jq -r .head_sha <<<"$run")")" || return $?
+  jq -e '(.path // "" | split("@")[0]) == ".github/workflows/security-check.yml" and .head_branch == "main"
+    and (.event | IN("workflow_run", "issue_comment", "workflow_dispatch"))' <<<"$run" >/dev/null || return 1
+  got="$(ask "repos/$REPO/compare/refs/heads/main...$(jq -r .head_sha <<<"$run")")" || return $?
   jq -e '.status == "identical" or .status == "behind"' <<<"$got" >/dev/null || return 1
-  got="$(ask "repos/$REPO/actions/runs/$id/jobs?per_page=100")" || return $?
+  got="$(ask "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100")" || return $?
   jq -e --arg name "Vera's report: $2 on $1" --arg from "$(jq -r .created_at <<<"$run")" --arg at "$(jq -r .created_at <<<"$3")" '
     any(.jobs[]; .name == $name and .conclusion != "skipped" and .conclusion != "cancelled" and $at >= $from and $at <= (.started_at // ""))' <<<"$got" >/dev/null || return 1
 }
@@ -359,11 +361,11 @@ check_security() {
     problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
   fi
   (( needed )) || return 0
-  result="$(newest_report 'Vera (Security)' 'Security result')"
+  result="$(newest_report 'Vera (Security)' 'Security result')" || result=unread
   case "$result" in
     pass) ;;
     # Without her name: Hyma's workflow then says on the pull request that it's stuck, instead of waiting for a report.
-    unread) problems+=("Security review: GitHub didn't give the run behind the security report on commit ${sha:0:7}, so the gate can't tell whether it counts. Re-run the gate.") ;;
+    unread) problems+=("Security review: GitHub didn't give the security report, or the run behind it, on commit ${sha:0:7}, so the gate can't tell whether it counts. Re-run the gate.") ;;
     none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
     *) problems+=("Security review: Vera's newest report on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
   esac

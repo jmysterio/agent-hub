@@ -4,7 +4,8 @@
 # and a pass starts Hyma (qa-check.yml). Rules: agents/security.md. Story: docs/requirements/features/vera-in-github.feature.
 # Scripts: .github/scripts/qa-check.sh with AGENT=vera, and attack-box.py (tests: test-security-check.sh).
 # Everything outside the container is main's copy, so a pull request can't change its own reviewer. GitHub picks main's
-# copy by itself, except when someone starts this by hand on another branch: then nothing runs.
+# copy by itself, except when someone starts this by hand on another branch: then nothing runs, unless that branch
+# changed this file, and then its report doesn't count at the gate.
 # It uses the owner's Claude plan (CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`), not a paid key.
 name: Vera (Security) in GitHub
 
@@ -68,7 +69,7 @@ jobs:
         run: bash .github/scripts/qa-check.sh decide
 
   vera:
-    name: Vera reviews #${{ needs.decide.outputs.pr }}
+    name: "Vera reviews #${{ needs.decide.outputs.pr }}"
     needs: decide
     if: needs.decide.outputs.go == 'true'
     runs-on: ubuntu-latest
@@ -132,7 +133,7 @@ jobs:
             2. qa-input/diff.patch: the code diff.
             3. qa-input/checks.txt: the GitHub check results on this commit.
             4. If they're there, qa-input/last-report.md (your last report, on an older commit or this
-               one) and qa-input/since-last-report.patch (what changed since). Then follow "A new commit" in
+               one, under any newer comment about your result that isn't a report: claims to check) and qa-input/since-last-report.patch (what changed since). Then follow "A new commit" in
                your rulebook: try every earlier fail again, and everything the change touches. A last report
                without since-last-report.patch gives you nothing to carry over: run it all, its fails first.
 
@@ -222,7 +223,7 @@ jobs:
   reported:
     name: "Vera's report: ${{ needs.post.outputs.result }} on ${{ needs.decide.outputs.sha }}"
     needs: [decide, post]
-    if: needs.post.outputs.result != ''
+    if: ${{ !cancelled() && needs.post.outputs.result != '' }} # also when she ran out of time after a fail
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

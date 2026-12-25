@@ -325,10 +325,10 @@ vera_report() { printf '{"id": %s, "created_at": "2026-01-01T10:00:00Z", "user":
 export GATE_RETRY_SECONDS=0
 vera_run() {
   local at="$FIXTURES/repos_me_app"
-  jq -n '{path: ".github/workflows/security-check.yml", head_sha: "m1", created_at: "2026-01-01T09:00:00Z"}' | jq "${1:-.}" >"${at}_actions_runs_55.json"
+  jq -n '{path: ".github/workflows/security-check.yml", head_sha: "m1", head_branch: "main", event: "workflow_run", created_at: "2026-01-01T09:00:00Z"}' | jq "${1:-.}" >"${at}_actions_runs_55.json"
   jq -n '{name: "Vera'"'"'s report: pass on abc123", conclusion: "success", started_at: "2026-01-01T10:00:05Z"}' | jq "${2:-.} | {jobs: [{name: \"Post her report\", conclusion: \"success\", started_at: \"2026-01-01T09:59:00Z\"}, .]}" \
-    >"${at}_actions_runs_55_jobs_per_page_100.json"
-  echo "{\"status\": \"${3:-behind}\"}" >"${at}_compare_main...m1.json"
+    >"${at}_actions_runs_55_jobs_filter_all_per_page_100.json"
+  echo "{\"status\": \"${3:-behind}\"}" >"${at}_compare_refs_heads_main...m1.json"
 }
 # security_case <name> <# Security: line on main> <the same on the branch>: a new case with that story.
 security_case() {
@@ -375,6 +375,12 @@ while IFS='~' read -r run job compared; do
   grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass." "$GH_LOG" || { ok=0; break; }
 done <<'ROWS'
 .path = ".github/workflows/other.yml"~.~behind
+.event = "pull_request"~.~behind
+.event = "pull_request_review"~.~behind
+.event = "pull_request_target"~.~behind
+.event = "push"~.~behind
+.head_branch = "feature/x"~.~behind
+.event = "pull_request" | .head_branch = "side"~.~identical
 .~.~ahead
 .~.~diverged
 .~.name = "Vera's report: fail on abc123"~behind
@@ -391,11 +397,21 @@ if (( ok )); then
 fi
 if (( ok )); then pass "$t"; else fail "$t" "$run ~ $job ~ $compared: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="Her pass counts however main's workflow was started"
+ok=1
+for how in workflow_run issue_comment workflow_dispatch; do
+  security_case vera-events "# Security: yes" "# Security: yes"; vera_run ".event = \"$how\""
+  vera_comments "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)"
+  run_gate
+  grep -q '^body=Release gate: would merge' "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "$how: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="A run GitHub won't give stops the merge and says why"
 security_case vera-unread "# Security: yes" "# Security: yes"
 vera_comments "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)"
 run_gate
-if grep -q "^- Security review: GitHub didn't give the run behind the security report on commit abc123" "$GH_LOG" &&
+if grep -q "^- Security review: GitHub didn't give the security report, or the run behind it, on commit abc123" "$GH_LOG" &&
   [ "$(cat "$FIXTURES/.calls_repos_me_app_actions_runs_55")" -ge 3 ]; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 

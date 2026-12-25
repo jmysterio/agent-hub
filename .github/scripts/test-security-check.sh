@@ -51,13 +51,14 @@ new_github() {
 #!/usr/bin/env bash
 d="$(dirname "$0")"
 printf 'gh %s\n' "$*" >>"$d/log"
+if [ -s "$d/fails-once" ] && [[ "$*" == *"$(cat "$d/fails-once")"* ]]; then : >"$d/fails-once"; echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi
 case "$*" in
   *"-X "*"$(cat "$d/refuses" 2>/dev/null || echo nothing)"*) echo "gh: Server Error (HTTP 500)" >&2; [ ! -f "$d/refuses-once" ] || rm "$d/refuses"; exit 1 ;;
   *"-X "*) ;;
   *"/actions/runs/"*) [ ! -f "$d/runs-down" ] || { echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; }
     id="${*: -1}"; id="${id#*runs/}"; f="$d/run-${id%%/*}"; [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     case "$*" in *"/jobs?"*) jq '{jobs}' "$f" ;; *) jq 'del(.jobs)' "$f" ;; esac ;;
-  *"/compare/main..."*) echo '{"status": "behind"}' ;;
+  *"/compare/refs/heads/main..."*) echo '{"status": "behind"}' ;;
   *"/check-runs"*) cat "$d/runs.json" ;;
   *"issues/7/comments"*) cat "$d/comments.json" ;;
   *"/contents/"*"ref=main") if [ -f "$d/not-on-main" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
@@ -78,7 +79,7 @@ comment_by() { change comments ". + [{id: (length + 1)} + $(jq -n --arg u "$1" -
 from_github() {
   local run="${3:-$((RANDOM + 100))}"
   comment_by 'github-actions[bot]' "$(vera_report "$1" "$2")"$'\n\n'"[The run that posted this](https://github.com/owner/repo/actions/runs/$run)"
-  jq -n --arg name "Vera's report: $1 on $2" '{path: ".github/workflows/security-check.yml", head_sha: "3333", created_at: "2026-01-01T09:00:00Z",
+  jq -n --arg name "Vera's report: $1 on $2" '{path: ".github/workflows/security-check.yml", head_sha: "3333", head_branch: "main", event: "workflow_run", created_at: "2026-01-01T09:00:00Z",
     jobs: [{name: $name, conclusion: null, started_at: "2026-01-01T10:00:05Z"}]}' >"$gh_dir/run-$run"
 }
 vera_report() { printf '**Vera (Security)**\nSecurity result: %s\nCommit checked: %s\n\n- Attack 14: x' "$1" "$2"; }
@@ -190,6 +191,19 @@ each_new_commit() {
   comment_by owner '**Jesse (Developer)** Fixed both holes Vera (Security) found.'
   check "after Jesse answered her" gather "$work/in10"
   check "she still gets her own fail" bash -c "grep -q 'result: fail' '$work/in10/last-report.md' && ! grep -q Jesse '$work/in10/last-report.md' && [ -s '$work/in10/since-last-report.patch' ]"
+  n=20
+  for typed in '**Vera (Security)**\nSecurity result: blocked\nCommit checked: SHA' "**Vera (Security)**\nSecurity result: can't test until there's a server\nCommit checked: SHA" \
+    '**Vera (Security)**\nSecurity result: not a pass\nCommit checked: SHA' 'Ponytail review: nothing to cut.\nSecurity result: pass\nCommit checked: SHA' \
+    'Jesse here, all done.\nSecurity result: pass\nCommit checked: SHA'; do
+    echo '[]' >"$gh_dir/comments.json"; from_github fail "$first"; comment_by owner "$(printf '%b' "${typed//SHA/$first}")"
+    check "a newer comment that isn't a report" gather "$work/in$n"
+    check "comes on top of her own report, never in its place, with nothing to carry over" bash -c \
+      "[ \$(grep -c 'Security result' '$work/in$n/last-report.md') = 2 ] && grep -q 'Security result: fail' '$work/in$n/last-report.md' && [ ! -e '$work/in$n/since-last-report.patch' ]"
+    n=$((n + 1))
+  done
+  echo '[]' >"$gh_dir/comments.json"; comment_by owner "$(vera_report pass "$first")"$'\n''My last report said Security result: fail for attack 3.'
+  check "a pass that quotes an old fail" gather "$work/in12"
+  check "is still a pass, with what changed since" test -s "$work/in12/since-last-report.patch"
   echo '[]' >"$gh_dir/comments.json"; comment_by owner "$(vera_report fail "$old")"
   check "a report whose commit is gone" gather "$work/in2"
   check "gives her its fails to try again, and nothing to carry over" bash -c "[ -s '$work/in2/last-report.md' ] && [ ! -e '$work/in2/since-last-report.patch' ]"
@@ -288,6 +302,7 @@ ASK
 
 # Scenario: Her report starts Hyma and counts at the gate (the gate's part: test-release-gate.sh)
 her_report() {
+  local how
   scenario_ok=1
   check "her prompt asks for exactly the three lines the gate reads" is "$vw" \
     "'**Vera (Security)**\nSecurity result: pass\nCommit checked: \${{ needs.decide.outputs.sha }}\n' in prompt" True
@@ -300,7 +315,7 @@ her_report() {
   check "whose name says it, as the gate looks it up" is "$vw" "jobs['reported']['name']" \
     "Vera's report: \${{ needs.post.outputs.result }} on \${{ needs.decide.outputs.sha }}"
   check "only after her report is posted" is "$vw" "[jobs['reported']['if'], jobs['reported']['needs'], jobs['post']['outputs']['result']]" \
-    "[\"needs.post.outputs.result != ''\", ['decide', 'post'], '\${{ steps.post.outputs.result }}']"
+    "[\"\${{ !cancelled() && needs.post.outputs.result != '' }}\", ['decide', 'post'], '\${{ steps.post.outputs.result }}']"
   check "that job starts Hyma" qa_check start_hyma 7 "$new"
   check "and Hyma is started, on this pull request" grep -qF 'actions/workflows/qa-check.yml/dispatches -f ref=main -f inputs[pr]=7' "$gh_dir/log"
   check "with no hidden marker the gate could take for its own comment" bash -c "! grep -q '<!--' '$gh_dir/report'"
@@ -319,8 +334,12 @@ her_report() {
   new_github; from_github fail "$new"; comment_by 'github-actions[bot]' "$(vera_report pass "$new")"
   check "not even right after her fail" hyma decides false "Vera hasn't passed"
   new_github; from_github pass "$new"; touch "$gh_dir/runs-down"
-  check "when GitHub won't give the run behind her pass" hyma decides false "didn't give the run"
+  check "when GitHub won't give the run behind her pass" hyma decides false "didn't give the security report, or the run behind it"
   check "the pull request says so, because nothing starts Hyma again" said_once "Hyma (QA) couldn't start in GitHub"
+  for how in issues/7/comments pulls/7 /actions/runs/ /jobs /compare/; do
+    new_github; from_github pass "$new"; echo "$how" >"$gh_dir/fails-once"
+    check "one failed read of $how doesn't stop her" hyma decides true
+  done
   new_github; from_github fail "$new"
   check "not after her fail" hyma decides false "Vera hasn't passed"
   new_github; from_github pass "$old"

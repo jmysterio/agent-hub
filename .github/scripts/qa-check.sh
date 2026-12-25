@@ -106,7 +106,7 @@ security_kind() {
 decide() {
   local sha base head waiting deadline p path kind fix=false
   if [ "$EVENT" = workflow_run ]; then
-    PR="$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$HEAD_BRANCH&per_page=100" |
+    PR="$(ask "repos/$REPO/pulls?state=open&head=$OWNER:$HEAD_BRANCH&per_page=100" |
       jq -r --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha)] | first | .number // empty')"
     [ -n "$PR" ] || stop "no open pull request has $HEAD_SHA as its newest commit. It may have a newer commit."
   else
@@ -253,20 +253,21 @@ inputs() {
   if [ "$AGENT" = vera ]; then last_report "$sha" "$dir"; fi
 }
 
-# last_report <sha> <dir>: her newest report on this pull request, on this commit or an older one, and the diff
-# since that commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
-# Any line that gives her result counts, however it's typed, so she's never handed an older pass instead of a newer
-# fail. Another agent's comment never does. A pass from GitHub's own bot needs its proof (vera_proof). There's no diff,
-# and so nothing to carry over, when the report has no proof, is on this same commit, or its commit can't be found.
+# last_report <sha> <dir>: her newest report on this pull request, on this commit or an older one, and the diff since
+# that commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
+# Only the exact three lines make a report. Anything newer about her result that isn't one (the gate reads those as a
+# fail) goes in above it, so it neither hides nor replaces hers. She gets no diff then, and so nothing to carry over.
+# Nor when the report is on this same commit, its commit can't be found, or it has no proof (vera_proof). A pass with
+# no proof is left out, and so is another agent's comment.
 last_report() {
-  local row old result code
+  local row old result code plain=1
   while IFS= read -r row; do
-    old="$(jq -r .commit <<<"$row")"; result="$(jq -r .result <<<"$row")"; code=0
-    old="$(git rev-parse -q --verify "${old:-none}^{commit}" 2>/dev/null)" || old=""
-    if [ "$(jq -r .user.login <<<"$row")" = "$BOT" ]; then vera_proof "$old" "$result" "$row" || code=$?; fi
+    result="$(jq -r .result <<<"$row")"; old="$(jq -r .commit <<<"$row")"; code=0
+    if [ "$result" != unclear ] && [ "$(jq -r .user.login <<<"$row")" = "$BOT" ]; then vera_proof "$old" "$result" "$row" || code=$?; fi
     if [ "$code" = 1 ] && [ "$result" = pass ]; then continue; fi
-    jq -r '.body | gsub("\r"; "")' <<<"$row" >"$2/last-report.md"
-    if [ "$code" = 0 ] && [ -n "$old" ] && [ "$old" != "$1" ] && git merge-base --is-ancestor "$old" "$1"; then
+    jq -r '.body | gsub("\r"; "") + "\n"' <<<"$row" >>"$2/last-report.md"
+    if [ "$result" = unclear ]; then plain=0; continue; fi
+    if [ "$plain$code" = 10 ] && [ "$old" != "$1" ] && git merge-base --is-ancestor "$old" "$1" 2>/dev/null; then
       git diff "$old..$1" >"$2/since-last-report.patch"
     fi
     return 0
@@ -276,12 +277,12 @@ last_report() {
     | (["Dan (Project Manager)", "Okufre (Solution Architect)", "Jesse (Developer)", "Hyma (QA)", "Marie (Design)",
         "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash)) as $others
     | [.[] | select(.user.login == $owner or (.user.login == $bot and (.body | startswith("**\($name)**"))))
-      | [.body | splits("\r?\n") | squash | select(. != "")] as $lines
-      | select(any($others[]; . as $o | $lines[0] // "" | startswith($o)) | not)
-      | select(any($lines[]; test("^" + $result + ":?(pass|fail)"))
-          or (($lines[0] // "" | startswith($me)) and any($lines[]; contains($result + ":fail"))))
-      | .result = (if any($lines[]; contains($result + ":fail") or contains($result + "fail")) then "fail" else "pass" end)
-      | .commit = ([.body | scan("(?i)commit checked:[^0-9a-f\n]*([0-9a-f]{7,40})\\b")[0]] | first // "")]
+      | [.body | splits("\r?\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $lines | ($lines | map(squash)) as $flat
+      | select(any($others[]; . as $o | $flat[0] // "" | startswith($o)) | not)
+      | if $lines[0] == "**\($name)**" and ($lines[1] // "" | test("^\($label): (pass|fail)$")) and ($lines[2] // "" | test("^Commit checked: [0-9a-f]{40}$"))
+        then .result = $lines[1][-4:] | .commit = $lines[2][-40:]
+        elif any($flat[]; contains($result)) or any($flat[0:3][]; contains($me)) then .result = "unclear"
+        else empty end]
     | reverse | .[]')
 }
 
