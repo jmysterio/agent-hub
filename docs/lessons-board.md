@@ -1,6 +1,6 @@
 # Lessons board
 
-How the agents learn from their misses. Built by `python3 scripts/lessons-board.py` from the Lessons in `agents/` and `guides/playbook.md`; newest lesson: 2026-12-23. Justin runs it when he closes out a release (`agents/release-manager.md`, job 5).
+How the agents learn from their misses. Built by `python3 scripts/lessons-board.py` from the Lessons in `agents/` and `guides/playbook.md`; newest lesson: 2026-12-24. Justin runs it when he closes out a release (`agents/release-manager.md`, job 5).
 
 ```mermaid
 flowchart TD
@@ -17,7 +17,7 @@ A lesson whose title ends with "(repeat)" counts under Repeats, and its row is m
 
 | Agent | Role | Lessons | Repeats | Newest lesson |
 |---|---|---|---|---|
-| Dan | Project Manager | 2 | 0 | 2026-12-17 |
+| Dan | Project Manager | 3 | 0 | 2026-12-24 |
 | Okufre | Solution Architect | 3 | 0 | 2026-12-19 |
 | Jesse | Developer | 9 | 0 | 2026-12-23 |
 | Hyma | QA | 0 | 0 | none yet |

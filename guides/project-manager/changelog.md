@@ -4,7 +4,7 @@ What changed in Dan's rulebook (`agents/project-manager.md`) and why. History on
 
 ## Changelog
 
-- 2026-12-24: My ask: this changelog moved here from `agents/project-manager.md`, so Dan's daily checks stop reading it. The **Noon story check** now says the three-fix retry cap, like every other file (it still said two).
+- 2026-12-24: My ask: this changelog moved here from `agents/project-manager.md`, so Dan's daily checks stop reading it. The **Noon story check** now says the three-fix retry cap, like every other file (it still said two). The **Agent review** also looks at the size of each agent's files (`guides/agent-files.md`).
 - 2026-12-24: The daily check asks the board sync's script for every story's status, so the two always agree, and it reads its projects from **Projects tracked**, in `priorities.md` order. A repo it can't read says so and lists no stories. From `docs/requirements/features/daily-check-shares-status.feature`.
 - 2026-12-23: The post lists Vera's security passes and fails next to Hyma's (item 3b). From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: The post has my GitHub minutes this month and, until the end of December, Agent Hub's own minutes as if it were private (item 8c); the Usage alerts workflow opens one issue at 50%, 75% and 90% each month, so GitHub emails me. From `docs/requirements/features/usage-alerts.feature`.

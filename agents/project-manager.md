@@ -216,6 +216,7 @@ Every other Saturday, Dan leads the agent review with me (AGILE-PROCESS.md, sect
 - **Scorecard:** for each repo Agent Hub runs in, step-ins against stories shipped for the last two weeks, next to the two weeks before, plus Hyma's fails (see **Scorecard**). Each step-in is listed by kind with a few words on what it was, so a kind that keeps coming back stands out, and that kind leads the suggested changes below.
 - **Changes:** it suggests any change to an agent's rulebook, from the metrics or the mistakes, only as a draft: the wording of the change, shown in the review for my yes. Nothing changes until I say yes; then Claude makes it on a feature branch like any change (`DEVOPS.md`).
 - **Lessons:** for each rulebook in `agents/` with more than 10 lessons, or with duplicate or stale ones, suggest merging duplicates, dropping stale ones and moving settled ones into the Rules, leaving at most 10. Like any change, it's a draft for my yes.
+- **Size:** for each agent with a job that reads more than about 8,000 tokens of its own files, suggest the next step in `guides/agent-files.md`, **When it's too big**, also as a draft for my yes.
 
 ## How to pick the next task
 
