@@ -211,6 +211,8 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 | `agents/security.md` | Vera. Attacks every security story on a test copy before QA, runs the launch check before anyone but me uses an app, and sends every hole back to Jesse. |
 | `agents/qa.md` | Hyma. Checks every pull request Jesse opens against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
+| `guides/agent-files.md` | How an agent's files are laid out, and what to do when they get too big. Read it before adding an agent. |
+| `guides/project-manager/` | Dan's changelog, kept out of his rulebook so his daily checks don't read it. |
 | `guides/security.md` | The one page of security rules: eight rules, 14 attacks, the four result words, and what makes a story a security story. Every other file links to it. |
 | `scripts/launch-check.py` | Reads an app's `docs/security-check.md` and says ready to launch or not ready, with why. `--new` starts a blank one. |
 | `scripts/lessons-board.py` | Builds `docs/lessons-board.md`: each agent's lessons and repeats, and the learning loop. Justin runs it at release close-out. |
@@ -236,6 +238,7 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 - File names are lowercase with dashes. Exceptions: `README.md`, and files in `devops/template/` whose names app repos and GitHub expect (`DEVOPS.md`, `ARCHITECTURE.md`, `PULL_REQUEST_TEMPLATE.md`).
 - Paths in every file are written from the repo root.
 - Each agent file starts with front matter that sets its model by family name (`model:`, plus a `model_note:` on when another is allowed); a CI check holds it to `.github/models.json` and fails on Fable.
-- Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog**.
+- Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog** (Dan's is in `guides/project-manager/changelog.md`).
+- A new agent, or a rulebook that has grown too big, follows `guides/agent-files.md`.
 - Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
 - Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass (and Vera's, on a security story), every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.

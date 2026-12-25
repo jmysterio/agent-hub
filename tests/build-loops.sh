@@ -11,6 +11,7 @@ hyma="agents/qa.md"
 okufre="agents/solution-architect.md"
 justin="agents/release-manager.md"
 dan="agents/project-manager.md"
+dan_changelog="guides/project-manager/changelog.md"
 devops="DEVOPS.md"
 template="devops/template/DEVOPS.md"
 hotfix="devops/claude-global/commands/hotfix.md"
@@ -148,7 +149,7 @@ story_status_follows_the_work() {
     says "$jesse" "## How he builds" "Finish (step 6)" "open the pull request" || bad=1
   check "Justin writes nothing to mark Done" \
     says "$justin" "## Jobs" "Nothing is written to mark a story **Done**" "release branch" || bad=1
-  check "Dan's Changelog names the story" changelog_names_story "$dan" || bad=1
+  check "Dan's Changelog names the story" changelog_names_story "$dan_changelog" || bad=1
   echo "    MANUAL: walk a test story through first push, pull request and merge -> In progress, Review ready, Done in that order."
   return "$bad"
 }

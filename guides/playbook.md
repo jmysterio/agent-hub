@@ -65,6 +65,12 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10). A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
+### 2026-12-24: Dan: his rulebook got so big that every job read far more than it needed (Agent Hub)
+- **What happened:** Dan's rulebook had grown to about 12,300 tokens. A fifth of it was changelog, and the noon check read all of it to do one small job. An old rule hid in there too: it still said two retries after the cap became three.
+- **Root cause:** every change added words to one file, and nothing said when to stop or where history goes.
+- **Fix:** his changelog moved out, which cut the file by a fifth, and the retry cap was corrected. A full split by job was drafted and measured, but it saved the morning check little more, so it waits.
+- **Takeaway:** new agents and growing rulebooks follow `guides/agent-files.md`. Move history out first, and split by job only when the numbers say it helps.
+
 ### 2026-12-17: Jesse: a test printed PASS for a scenario it only marked MANUAL (Agent Hub)
 - **What happened:** Hyma failed the agent-hub-first build (PR #108). Two of its four scenarios only printed a MANUAL line, and the script still printed PASS for one of them, so a scenario looked checked when nothing ran.
 - **Root cause:** the story's test plan called both scenarios manual, and I copied that into the script instead of finding a check a run could make.

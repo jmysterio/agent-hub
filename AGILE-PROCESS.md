@@ -20,6 +20,8 @@ One person (me) and seven AI agents. Each agent has a rulebook file named after 
 | **Justin** | Release manager | Cuts release branches, opens the release pull request into `main` after the first feature merges, writes release notes, tells me when a release is ready, suggests rollbacks with a summary. Merges each checked feature pull request into the release branch with a merge commit (section 5). Gets merge conflicts on open pull requests fixed by Claude (section 7). Never merges into `main`. In Agent Hub, GitHub Actions do all of this but the rollback summary. | Haiku; Sonnet only to write a rollback summary |
 | **Dan** | Project manager | Writes my morning brief: the order from `priorities.md`, story status, backlog, issues. Never sets the order, makes branches or decides for me. | Sonnet or higher |
 
+A new agent's files, and any rulebook that gets too big, follow [`guides/agent-files.md`](guides/agent-files.md).
+
 No agent ever uses the Fable model (cost). Each agent's model is set by family name, with no version number, in the front matter at the top of its rulebook, and a CI check that runs with the Rulebook check (`.github/scripts/model-check.py`, expected models in `.github/models.json`) fails on a wrong or missing model or on Fable.
 
 **Me (product owner):** I say what I want and why, approve stories by merging them, own the order in `priorities.md` (my word overrides it), review every release into `main`, and make the decisions agents flag for me.
