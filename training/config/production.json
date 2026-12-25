@@ -1,0 +1,33 @@
+{
+  "approver": "jmysterio",
+  "paths": {
+    "library": "~/Documents/agent hub videos",
+    "workspace": "~/Documents/agent hub video workspace",
+    "temp": "temp",
+    "cache": "cache",
+    "logs": "logs"
+  },
+  "sources": {
+    "agent-hub": { "path": ".", "github": "jmysterio/agent-hub" },
+    "agent-hub-dashboard": { "path": "../agent-hub-dashboard", "github": "jmysterio/agent-hub-dashboard" }
+  },
+  "video": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "crf": 18,
+    "preset": "medium",
+    "audio_rate": 48000,
+    "audio_kbps": 192,
+    "lufs": -16,
+    "true_peak": -1.5
+  },
+  "limits": {
+    "narrated_seconds": [300, 420],
+    "text_led_seconds": [300, 540],
+    "words_per_minute": 150,
+    "caption_max_cps": 20,
+    "text_led_cps": 15,
+    "min_font_px": 28
+  }
+}
