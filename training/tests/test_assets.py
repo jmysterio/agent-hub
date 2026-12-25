@@ -127,3 +127,19 @@ def test_a_small_file_that_unpacks_huge_is_refused():
         picture_size(png(40000, 40000, rows=b"\0"), "x")
     with pytest.raises(UserError, match="isn't a whole PNG"):
         picture_size(png(rows=bytes(50_000_000)), "x")
+
+
+@pytest.mark.parametrize("link", ["file", "folder"])
+def test_a_link_cannot_lead_out_of_the_imported_folder(video, world, from_git, tmp_path, link):
+    del from_git["repo"], from_git["commit"]
+    folder = world.workspace / "projects/Tiny/visuals/imported"
+    folder.mkdir(parents=True)
+    (tmp_path / "private").mkdir()
+    (tmp_path / "private/dash.png").write_bytes(PNG)
+    if link == "file":
+        (folder / "dash.png").symlink_to(tmp_path / "private/dash.png")
+    else:
+        (folder / "in").symlink_to(tmp_path / "private")
+        from_git["path"] = "in/dash.png"
+    assert read_asset(from_git, video, world) is None
+    assert errors(check_assets(video, world)) == ["assets/dash"]

@@ -59,7 +59,7 @@ def _filters(timeline: SceneTimeline, moving: list[bool], theme: dict, fps: int)
             steps.append(f"[s{number}]split[there{number}][back{number}]")
             steps.append(f"[there{number}]tpad=start_mode=clone:start_duration={before:.6f}:stop_mode=clone:stop_duration={stay:.6f}[in{number}]")
             steps.append(f"[back{number}]reverse,tpad=stop_mode=clone:stop_duration={length:.6f}[out{number}]")
-            steps.append(f"[in{number}][out{number}]concat=n=2:v=1,trim=duration={length:.6f}[p{number}]")
+            steps.append(f"[in{number}][out{number}]concat=n=2:v=1,trim=duration={length:.6f},settb=1/{fps}[p{number}]")
         else:
             steps.append(f"[s{number}]trim=end_frame=1,tpad=stop_mode=clone:stop_duration={length:.6f},trim=duration={length:.6f}[p{number}]")
     shown = "p0"

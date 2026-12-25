@@ -131,3 +131,26 @@ def test_a_clone_that_follows_another_branch_still_sees_the_newest_main(world, t
     with pytest.raises(ApprovalError) as caught:
         verify(world)
     assert caught.value.code == "changed-since-approval"
+
+
+SAID = "training/config/pronunciation.json"
+
+
+def test_a_respelling_nobody_merged_is_not_approved(world):
+    """It changes what the voice says, so it's part of the words."""
+    world.video["scenes"][0]["pronunciation"] = {"Agent Hub": "Something else entirely"}
+    write_json(world.repo.path / SCRIPT, world.video)
+    with pytest.raises(ApprovalError) as caught:
+        verify(world)
+    assert caught.value.code == "changed-since-approval"
+
+
+def test_the_shared_respellings_must_be_the_merged_ones(world):
+    write_json(world.repo.path / SAID, {"CI": "C I"})
+    with pytest.raises(ApprovalError) as caught:
+        verify(world)
+    assert caught.value.code == "pronunciation-not-merged"
+    world.repo.git("add", "-A")
+    world.repo.git("commit", "-q", "-m", "how to say it")
+    world.repo.git("push", "-q", "origin", "main")
+    assert verify(world).pr_number == 12

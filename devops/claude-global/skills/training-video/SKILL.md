@@ -32,7 +32,7 @@ Run commands from Agent Hub's root. Set up once: `python -m venv training/.venv`
 9. **Render a draft and look at it.** `training-video render <video-id> --draft --scene <scene-id>` makes one scene; without `--scene` it makes them all. `--text-led` leaves the voice out. A draft needs no approval, says DRAFT on every picture, and is never delivered. If no voice works, the video becomes text-led by itself and its record says why. Watch what you made: the checks are technical, and a wrong picture passes them all. If a slide doesn't fit, the command names the scene and the picture to fix.
 10. **Finished video and delivery.** Not built yet.
 
-Changing a word, a picture or a heading after approval voids it. Timing and pronunciation may change.
+Changing a word, a picture, a heading or how a name is said after approval voids it. Timing may change.
 
 ## What you decide alone
 

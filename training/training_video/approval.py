@@ -12,6 +12,9 @@ from .contract import content_hash, load_script
 from .evidence import default_branch, fetch_main, git
 
 
+PRONUNCIATION = "training/config/pronunciation.json"  # it changes what the voice says in every video
+
+
 @dataclass(frozen=True)
 class Approval:
     pr_number: int
@@ -41,8 +44,12 @@ def _hash_at(repo: Path, commit: str, script_path: str) -> str | None:
     text = git(repo, "show", f"{commit}:{script_path}")
     try:
         return content_hash(json.loads(text)) if text is not None else None
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return None
+
+
+def _respellings(text: str | None) -> object:
+    return json.loads(text) if text is not None else None
 
 
 def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[str], object], github: str) -> Approval:
@@ -56,6 +63,14 @@ def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[s
     if _hash_at(repo, main, script_path) != local:
         raise ApprovalError("changed-since-approval", "Its words or pictures differ from the ones on main. "
                             "Go back to the approved script, or get the new one merged into main.")
+
+    shared = repo / PRONUNCIATION
+    try:
+        same = _respellings(shared.read_text(encoding="utf-8") if shared.is_file() else None) == _respellings(git(repo, "show", f"{main}:{PRONUNCIATION}"))
+    except (ValueError, RecursionError):
+        same = False
+    if not same:
+        raise ApprovalError("pronunciation-not-merged", f"{PRONUNCIATION} differs from the one on main, and it changes what the voice says. Get it merged into main first.")
 
     merge = (git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", script_path) or "").strip()
     try:

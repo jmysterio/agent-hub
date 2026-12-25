@@ -213,7 +213,7 @@ def test_a_slide_without_a_diagram_keeps_still(drawn):
 
 
 def test_a_long_diagram_runs_down_the_slide(drawn, video):
-    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "bd"))
+    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "cd")).replace("-->", "-->|then|")
     deck = (drawn(scene=1, highlight=["a"])[0].parent / "deck.html").read_text(encoding="utf-8")
     wide, high = re.search(r'id="tvdiagram1"[^>]*viewBox="\S+ \S+ (\S+) (\S+)"', deck).groups()
     assert float(high) > 400 and float(wide) < 600

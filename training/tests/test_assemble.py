@@ -185,3 +185,17 @@ def test_a_picture_too_short_to_move_keeps_still(studio, video, cfg, tmp_path):
     write_ass(line.cues, theme, tmp_path / "a.ass")
     path = render_scene(line, [[studio.png("red"), studio.png("blue")]], tmp_path / "a.ass", studio.fonts, theme, cfg, studio.store)
     assert line.duration < 5 and all(color_at(path, when)[0] > 200 for when in (1, 2, 3))
+
+
+def test_still_and_moving_pictures_follow_each_other(studio, video, cfg, tmp_path):
+    for segment in video["scenes"][0]["segments"]:
+        segment["text"] = "Agent Hub holds one process that every repo of mine follows. " * 3
+    video["scenes"][0]["states"].append({"at_segment": "s2", "heading": "x", "body": []})
+    line, theme = scene_timeline(video["scenes"][0], Narration("text-led"), cfg, load_theme(cfg.repo)), load_theme(cfg.repo)
+    write_ass(line.cues, theme, tmp_path / "a.ass")
+    moving = [studio.png("red"), *[studio.png("green")] * 29, studio.png("blue")]
+    for shots in ([[studio.png("yellow")], moving], [moving, [studio.png("yellow")]]):
+        path = render_scene(line, shots, tmp_path / "a.ass", studio.fonts, theme, cfg, studio.store)
+        first, second = (color_at(path, state.start + 1) for state in line.states)
+        assert (first[1] > 200, second[1] > 200) == ((True, False) if len(shots[0]) == 1 else (False, True))
+        assert seconds(path, "video") == pytest.approx(line.duration, abs=FRAME)

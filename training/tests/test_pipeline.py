@@ -1,3 +1,4 @@
+import hashlib
 import json
 import shutil
 from collections import Counter
@@ -6,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from conftest import TRAINING, write_json
+from test_assets import chunk, png
 from test_speech import Voice as AnyVoice
 from test_speech import write_wav
 
@@ -248,3 +250,19 @@ def test_qa_notices_a_swapped_file(hub):
     made.vtt.write_text(made.vtt.read_text(encoding="utf-8") + "\n", encoding="utf-8")
     [(_, again)] = pipeline.check_again("tiny-overview", hub)
     assert [c.name for c in again.checks if not c.ok] == ["same files as recorded"]
+
+
+def test_what_a_picture_file_says_about_itself_stays_out_of_the_video(hub, video):
+    """A photo can hold the place it was taken."""
+    place = b"GPSLatitude 41.40338 N"
+    data = png(1200, 600)
+    data = data[:33] + chunk(b"tEXt", b"Comment\0" + place) + chunk(b"eXIf", b"II*\0" + place) + data[33:]
+    folder = hub.workspace / "projects/Tiny/visuals/imported"
+    folder.mkdir(parents=True)
+    (folder / "photo.png").write_bytes(data)
+    video["assets"] = [{"id": "photo", "path": "photo.png", "source": "x", "licence": "own work", "sha256": hashlib.sha256(data).hexdigest()}]
+    video["scenes"][0]["states"][0].update(screenshot="photo", demo_data=True)
+    write_json(hub.repo / "training/videos/tiny-overview/script.json", video)
+    render(hub, [], text_led=True)
+    made = [p for p in (hub.workspace / "projects/Tiny/renders").iterdir() if p.is_file()]
+    assert made and all(place not in p.read_bytes() for p in made)

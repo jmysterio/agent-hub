@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import quote
 
 from .config import Config, check_schema, read_json
 
@@ -14,7 +15,7 @@ MAX_SEGMENT_WORDS = 40
 INTRO_OUTRO_SECONDS = 10
 MIN_SEGMENT_SECONDS = 1.5
 DEFAULT_PAD = 0.3
-MAY_CHANGE_AFTER_APPROVAL = ("timing", "pronunciation")  # on a scene; `production` too, on the script
+MAY_CHANGE_AFTER_APPROVAL = ("timing",)  # on a scene; `production` too, on the script
 
 
 @dataclass(frozen=True)
@@ -35,7 +36,7 @@ def load_script(path: Path) -> dict:
 
 
 def content_hash(script: dict) -> str:
-    """The fingerprint the owner's approval covers: every word and picture, but not pacing or pronunciation."""
+    """The fingerprint the owner's approval covers: every word, how names are said, and every picture. Not the pacing."""
     content = {key: value for key, value in script.items() if key != "production"}
     content["scenes"] = [{k: v for k, v in scene.items() if k not in MAY_CHANGE_AFTER_APPROVAL} for scene in script["scenes"]]
     text = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -155,7 +156,13 @@ def check_script(script: dict, cfg: Config) -> list[Finding]:
 
 
 def _md(text: str) -> str:
-    return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", text)
+    """Text on one line that shows as it is, so nothing in a script can hide or restyle what comes after it."""
+    return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", " ".join(text.split()))
+
+
+def _fence(text: str, shortest: int) -> str:
+    """Enough backticks that the text can't close them."""
+    return "`" * max(shortest, *(len(run) + 1 for run in re.findall("`+", text)), 0)
 
 
 def clock(seconds: float) -> str:
@@ -184,7 +191,7 @@ def _state_line(state: dict) -> str:
 
 
 def source_url(claim: dict, cfg: Config) -> str:
-    return f"https://github.com/{cfg.github.get(claim['repo'], claim['repo'])}/blob/{claim['commit']}/{claim['path']}"
+    return f"https://github.com/{quote(cfg.github.get(claim['repo'], claim['repo']))}/blob/{claim['commit']}/{quote(claim['path'])}"
 
 
 def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
@@ -215,11 +222,13 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
     if script["diagrams"]:
         out += ["", "## Diagrams"]
         for id, source in script["diagrams"].items():
-            out += ["", f"**{id}**", "", "```mermaid", source, "```"]
+            out += ["", f"**{id}**", "", f"{_fence(source, 3)}mermaid", source, _fence(source, 3)]
     if script["assets"]:
         out += ["", "## Pictures", ""]
-        out += [f"- {a['id']}: `{a['path']}`, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
+        paths = {a["id"]: " ".join(a["path"].split()) for a in script["assets"]}
+        ticks = {id: _fence(path, 1) for id, path in paths.items()}
+        out += [f"- {a['id']}: {ticks[a['id']]}{paths[a['id']]}{ticks[a['id']]}, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
     out += ["", "## Evidence", ""]
     for id, claim in claims.items():
-        out.append(f"- **{id}**: {_md(claim['claim'])} [{claim['repo']}, {_md(claim['path'])}, {_md(claim['anchor']['value'])}]({source_url(claim, cfg)})")
+        out.append(f"- **{id}**: {_md(claim['claim'])} [{_md(claim['repo'])}, {_md(claim['path'])}, {_md(claim['anchor']['value'])}]({source_url(claim, cfg)})")
     return "\n".join(out) + "\n"
