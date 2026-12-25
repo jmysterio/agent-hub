@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none for the rulebook text. A drill pull request may touch .github/ on purpose, but it is never merged.
 # Branch: feature/fire-drill off the open release branch (DEVOPS.md)
 # Files: agents/release-manager.md, agents/project-manager.md, AGILE-PROCESS.md, guides/fire-drills.md (new), tests/fire-drill.sh
+# Merge after: slim-agent-files
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 7, a monthly fire drill with a planted failure). The voice assistant noted on the call that today's test pull requests are basically your first fire drill.
 # Why: the checks only prove themselves when something breaks; a planned break each month shows they still catch it.
 # Definition of done: see "Definition of done" in agents/solution-architect.md

@@ -5,6 +5,7 @@
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)
 # Branch: feature/missed-lessons off the open release branch (DEVOPS.md)
 # Files: agents/project-manager.md, guides/playbook.md, AGILE-PROCESS.md, tests/missed-lessons.sh
+# Merge after: slim-agent-files
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 5, Dan finds the lessons nobody logged). The voice assistant suggested this one go next, since you catch things in reviews that the agents never write down.
 # Why: the lessons rule only works if every miss gets logged; your rejections and review comments are the misses most likely to be skipped.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
