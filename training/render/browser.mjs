@@ -21,11 +21,13 @@ function isOurs(address, folders) {
 }
 
 /** A browser whose pages can load only these folders and the drawing packages. Everything a page asks for is checked.
- *  Sockets, pop-ups and early connections are never asked about, so all network traffic also goes to a proxy that isn't there. */
+ *  Sockets, pop-ups and early connections are never asked about, so web traffic also goes to a proxy that isn't there,
+ *  and direct calls between browsers (WebRTC) may only use that proxy too. */
 export async function launch(executablePath, folders) {
   // Chrome's sandbox can't start as root on Linux, which is how cloud machines run. Everywhere else it stays on.
   const root = process.platform === "linux" && process.getuid() === 0;
-  const nowhere = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>"];
+  const nowhere = ["--proxy-server=http://127.0.0.1:9", "--proxy-bypass-list=<-loopback>",
+    "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--webrtc-ip-handling-policy=disable_non_proxied_udp"];
   const browser = await puppeteer.launch({ executablePath, args: root ? ["--no-sandbox", ...nowhere] : nowhere });
   const open = browser.newPage.bind(browser);
   const close = browser.close.bind(browser);

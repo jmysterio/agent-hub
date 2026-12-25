@@ -180,9 +180,10 @@ def test_a_download_stops_at_its_size_limit(cfg, monkeypatch):
     assert Endless.given <= 4 << 20 and list((cfg.cache / "models").iterdir()) == []
 
 
-def test_a_download_that_says_it_is_too_big_is_not_started(cfg, monkeypatch):
+@pytest.mark.parametrize("size", [str(600 << 20), "9" * 5000], ids=["600 MB", "a number with 5000 digits"])
+def test_a_download_that_says_it_is_too_big_is_not_started(cfg, monkeypatch, size):
     class Big(io.RawIOBase):
-        headers = {"Content-Length": str(600 << 20)}
+        headers = {"Content-Length": size}
 
         def read(self, size=-1):
             pytest.fail("it was fetched")

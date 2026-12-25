@@ -56,4 +56,5 @@ Feature: The complete Agent Hub overview video
 
 # Test script
 # 1-6. Automated tests of those names in training/tests/, run by tests/training-video.sh.
-# 7. The overview is ready to watch: automated checks on the finished file. Manual: watch it -> expect every scene to be clear and right.
+# 7. The overview is ready to watch: test_a_whole_approved_video_is_complete makes a finished video from a small approved script -> 1080p, every check passes, and the contact sheet and the report sit beside it. The 5 to 7 minute limit is checked in test_contract.py and test_qa.py.
+#    Manual, for the owner, after the release is on main: the real overview renders only from the script merged there. Watch it -> expect every scene to be clear and right.

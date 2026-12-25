@@ -16,6 +16,7 @@ from .evidence import git, git_bytes, is_outside, need_commit
 
 MAX_BYTES = 20 << 20
 MAX_PIXELS = 40_000_000
+MAX_SIDE = 16_384  # longer than this, browsers stop drawing
 # For each PNG color type: numbers per pixel, and the sizes in bits each may have
 KINDS = {0: (1, (1, 2, 4, 8, 16)), 2: (3, (8, 16)), 3: (1, (1, 2, 4, 8)), 4: (2, (8, 16)), 6: (4, (8, 16))}
 PALETTE = 3
@@ -63,8 +64,10 @@ def picture_size(data: bytes, name: str) -> tuple[int, int]:
         data_at = [at for at, (kind, _) in enumerate(chunks) if kind == b"IDAT"]
         if data_at and data_at[-1] - data_at[0] != len(data_at) - 1:
             raise ValueError("its pixels are in pieces")
-        if wide * high > MAX_PIXELS:
-            raise BadPicture(f"{name} is {wide} by {high}. The most is {MAX_PIXELS // 10**6} million pixels.")
+        if wide * high > MAX_PIXELS or max(wide, high) > MAX_SIDE:
+            raise BadPicture(f"{name} is {wide} by {high}. The most is {MAX_PIXELS // 10**6} million pixels, and {MAX_SIDE} on a side.")
+        if any(kind == b"acTL" for kind, _ in chunks):
+            raise BadPicture(f"{name} is animated. A slide needs a still picture.")
         sizes = [(math.ceil((wide - x) / dx), math.ceil((high - y) / dy)) for x, y, dx, dy in (INTERLACED if interlaced else WHOLE)]
         rows = [(h, 1 + math.ceil(w * bits * samples / 8)) for w, h in sizes if w > 0 and h > 0]
         needed = sum(h * length for h, length in rows)

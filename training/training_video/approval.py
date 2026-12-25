@@ -13,6 +13,7 @@ from .evidence import default_branch, fetch_main, git
 
 
 PRONUNCIATION = "training/config/pronunciation.json"  # it changes what the voice says in every video
+WAY_OUT = "To approve it after all, take the file off main and merge all of it again, in two pull requests."
 
 
 @dataclass(frozen=True)
@@ -56,9 +57,8 @@ def _respellings(text: str | None) -> object:
         return float("nan")
 
 
-def _owners_merge(repo: Path, main: str, path: str, approver: str, gh: Callable[[str], object], github: str) -> tuple[str, dict]:
-    """The commit that last changed a file on main, and the pull request it came from, which only the owner may have merged."""
-    merge = (git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", path) or "").strip()
+def _owners_merge(repo: Path, main: str, merge: str, path: str, approver: str, gh: Callable[[str], object], github: str) -> dict:
+    """The pull request that put a commit on main. Only the owner may have merged it."""
     try:
         listed = [pull for pull in gh(f"repos/{github}/commits/{merge}/pulls")
                   if pull["base"]["ref"] == main.removeprefix("origin/") and pull["merge_commit_sha"] == merge and pull["merged_at"]]
@@ -67,10 +67,50 @@ def _owners_merge(repo: Path, main: str, path: str, approver: str, gh: Callable[
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as problem:
         raise ApprovalError("cannot-verify", f"GitHub didn't say who merged {path}: {problem}") from None
     if pull is None:
-        raise ApprovalError("no-merged-pr", f"Commit {merge[:7]} changed {path} on main without a merged pull request.")
+        raise ApprovalError("no-merged-pr", f"Commit {merge[:7]} changed {path} on main without a merged pull request. {WAY_OUT}")
     if merged_by != approver:
-        raise ApprovalError("wrong-approver", f"{merged_by} merged pull request {pull['number']}, which changed {path}. Only {approver}'s merge counts.")
-    return merge, pull
+        raise ApprovalError("wrong-approver", f"{merged_by} merged pull request {pull['number']}, which changed {path}. Only {approver}'s merge counts. {WAY_OUT}")
+    return pull
+
+
+def _shown(repo: Path, before: str | None, head: str, merge: str, path: str) -> bool:
+    """Did the pull request show what reached main? Its own copy may lack a line that another one brought in meanwhile."""
+    now = git(repo, "show", f"{merge}:{path}")
+    if git(repo, "show", f"{head}:{path}") == now:
+        return True
+    joined = git(repo, "merge-tree", "--write-tree", before, head) if before else None
+    return joined is not None and git(repo, "show", f"{joined.strip()}:{path}") == now
+
+
+def _old_name(repo: Path, before: str, merge: str, path: str) -> str | None:
+    """What a file was called before a commit moved it. GitHub shows a move as only the lines that changed."""
+    moved = (git(repo, "diff", "--name-status", "--find-renames", "-l0", "--diff-filter=R", "-z", before, merge) or "").split("\0")
+    return next((old for old, new in zip(moved[1::3], moved[2::3]) if new == path), None)
+
+
+def _owners_changes(repo: Path, main: str, path: str, approver: str, gh: Callable[[str], object], github: str) -> tuple[str, dict] | None:
+    """Every change to a file on main, newest first, back to the pull request that showed all of it. Each has to be the owner's merge:
+    a pull request shows only its own lines, so the last one says nothing about the others. The newest is the answer; None if the file never was there."""
+    newest, at = None, main
+    while True:
+        merge = git(repo, "log", "--first-parent", "-1", "--format=%H", at, "--", f":(top,literal){path}")
+        if merge is None:
+            raise ApprovalError("cannot-verify", f"The history of {path} can't be read.")
+        if not (merge := merge.strip()):
+            return newest
+        pull = _owners_merge(repo, main, merge, path, approver, gh, github)
+        before = (git(repo, "rev-parse", "--verify", "-q", f"{merge}^1") or "").strip() or None
+        there = git(repo, "cat-file", "-e", f"{merge}:{path}") is not None
+        if there and not _shown(repo, before, pull["head"]["sha"], merge, path):
+            raise ApprovalError("head-mismatch", f"Pull request {pull['number']} showed another {path} than the one it put on main. {WAY_OUT}")
+        newest = newest or (merge, pull)
+        if before is None or not there:
+            return newest
+        if git(repo, "cat-file", "-e", f"{before}:{path}") is None:
+            if (old := _old_name(repo, before, merge, path)) is None:
+                return newest  # the whole file was new, so the owner saw all of it
+            path = old
+        at = before
 
 
 def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[str], object], github: str) -> Approval:
@@ -90,13 +130,8 @@ def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[s
     if _respellings(shared.read_text(encoding="utf-8") if shared.is_file() else None) != said:
         raise ApprovalError("pronunciation-not-merged", f"{PRONUNCIATION} differs from the one on main, and it changes what the voice says. Get it merged into main first.")
 
-    if git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", PRONUNCIATION):  # it was there once, so its last change counts
-        _, pull = _owners_merge(repo, main, PRONUNCIATION, approver, gh, github)
-        if _respellings(git(repo, "show", f"{pull['head']['sha']}:{PRONUNCIATION}")) != said:
-            raise ApprovalError("head-mismatch", f"Pull request {pull['number']} showed another {PRONUNCIATION} than the one now on main.")
-
-    merge, pull = _owners_merge(repo, main, script_path, approver, gh, github)
-    head = pull["head"]["sha"]
-    if _hash_at(repo, head, script_path) != local:
-        raise ApprovalError("head-mismatch", f"Pull request {pull['number']} showed other words than the ones now on main.")
-    return Approval(pull["number"], pull["html_url"], head, merge, local, approver)
+    if (git(repo, "rev-parse", "--is-shallow-repository") or "").strip() != "false":
+        raise ApprovalError("cannot-verify", f'This clone has only part of its history. Run: git -C "{repo}" fetch --unshallow origin')
+    _owners_changes(repo, main, PRONUNCIATION, approver, gh, github)
+    merge, pull = _owners_changes(repo, main, script_path, approver, gh, github)
+    return Approval(pull["number"], pull["html_url"], pull["head"]["sha"], merge, local, approver)
