@@ -80,3 +80,8 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Update pull requests carry what changed | none | docs/requirements/features/updates-carry-more.feature | Ready to build | 2026-12-24 |
 | Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Ready to build | 2026-12-24 |
 | The merge conflict fixer really starts | none | docs/requirements/features/conflict-fixer-starts.feature | Ready to build | 2026-12-24 |
+| A checked script for the overview video | none | docs/requirements/features/training-video-script.feature | Ready to build | 2026-12-24 |
+| One finished scene, with a voice and without | none | docs/requirements/features/training-video-scene.feature | Ready to build | 2026-12-24 |
+| The complete Agent Hub overview video | none | docs/requirements/features/training-video-overview.feature | Ready to build | 2026-12-24 |
+| Delivery to my video folder | none | docs/requirements/features/training-video-delivery.feature | Ready to build | 2026-12-24 |
+| Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
