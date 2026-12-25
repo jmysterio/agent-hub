@@ -1,0 +1,76 @@
+"""Is this exact script approved? Yes only if the owner merged these words into main through a pull request."""
+from __future__ import annotations
+
+import json
+import subprocess
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Callable
+
+from .config import UserError
+from .contract import content_hash, load_script
+from .evidence import default_branch, fetch_main, git
+
+
+@dataclass(frozen=True)
+class Approval:
+    pr_number: int
+    pr_url: str
+    head_sha: str
+    merge_sha: str
+    content_hash: str
+    merged_by: str
+
+
+class ApprovalError(UserError):
+    def __init__(self, code: str, message: str):
+        super().__init__(f"Not approved ({code}). {message}")
+        self.code = code
+
+
+def ask_github(path: str) -> object:
+    done = subprocess.run(["gh", "api", path], capture_output=True, text=True, encoding="utf-8", timeout=60,
+                          stdin=subprocess.DEVNULL)
+    if done.returncode != 0:
+        raise OSError(done.stderr.strip() or "gh failed")
+    return json.loads(done.stdout)
+
+
+def _hash_at(repo: Path, commit: str, script_path: str) -> str | None:
+    """The script's fingerprint in one commit, or None if it isn't there or can't be read."""
+    text = git(repo, "show", f"{commit}:{script_path}")
+    try:
+        return content_hash(json.loads(text)) if text is not None else None
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[str], object], github: str) -> Approval:
+    """`github` is the repo's name there, like owner/name. Anything that can't be checked counts as not approved."""
+    local = content_hash(load_script(repo / script_path))
+    if not fetch_main(repo):
+        raise ApprovalError("cannot-verify", "GitHub can't be reached to fetch main. Try again when you're online.")
+    main = default_branch(repo)
+    if git(repo, "cat-file", "-e", f"{main}:{script_path}") is None:
+        raise ApprovalError("not-on-main", f"{script_path} isn't on main. Merge its pull request, then the release, into main.")
+    if _hash_at(repo, main, script_path) != local:
+        raise ApprovalError("changed-since-approval", "Its words or pictures differ from the ones on main. "
+                            "Go back to the approved script, or get the new one merged into main.")
+
+    merge = (git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", script_path) or "").strip()
+    try:
+        listed = [pull for pull in gh(f"repos/{github}/commits/{merge}/pulls")
+                  if pull["base"]["ref"] == main.removeprefix("origin/") and pull["merge_commit_sha"] == merge and pull["merged_at"]]
+        pull = gh(f"repos/{github}/pulls/{listed[0]['number']}") if listed else None
+        merged_by = pull["merged_by"]["login"] if pull else ""
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as problem:
+        raise ApprovalError("cannot-verify", f"GitHub didn't say who merged it: {problem}") from None
+
+    if pull is None:
+        raise ApprovalError("no-merged-pr", f"Commit {merge[:7]} put the script on main without a merged pull request.")
+    if merged_by != approver:
+        raise ApprovalError("wrong-approver", f"{merged_by} merged pull request {pull['number']}. Only {approver}'s merge counts.")
+    head = pull["head"]["sha"]
+    if _hash_at(repo, head, script_path) != local:
+        raise ApprovalError("head-mismatch", f"Pull request {pull['number']} showed other words than the ones now on main.")
+    return Approval(pull["number"], pull["html_url"], head, merge, local, merged_by)

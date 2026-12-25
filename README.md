@@ -220,6 +220,7 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 | `devops/claude-global/` | Slash commands, skills, the git-guard hook and the sections for my global CLAUDE.md, plus `update-my-pc.ps1`, which copies them onto my PC. |
 | `devops/template/` | Files `/adopt-devops` copies into each app repo, including `DEVOPS.md`. |
 | `devops/shim/` | The Agent Hub shim. `adopt.sh` adds it to a repo (`/adopt-agent-hub`); `uninstall.sh` takes it back out (`/uninstall-agent-hub`), as pull requests I merge. |
+| `training/` | The training video tools: settings, checks, and one folder per video with its script and evidence. The skill that uses them is `devops/claude-global/skills/training-video/SKILL.md`. |
 | `.github/` | The daily project check: a workflow and its script. |
 | `docs/requirements/` | Agent Hub's own user stories and their list. Every other project keeps its stories in the same folder in its own repo. |
 

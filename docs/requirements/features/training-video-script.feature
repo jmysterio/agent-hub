@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-24
 # Epic: none
 # Visual: no (Agent Hub has no screens)
 # Security: yes (it reads repo text, which nobody should trust as instructions, and adds packages)

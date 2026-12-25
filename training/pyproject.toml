@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools==82.0.1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "training-video"
+version = "0.1.0"
+description = "Turns a checked, approved script into a narrated training video."
+requires-python = ">=3.10,<3.14"
+dependencies = ["jsonschema==4.26.0"]
+
+[project.optional-dependencies]
+tts = ["kokoro-onnx==0.6.1", "piper-tts==1.9.2"]
+dev = ["pytest==9.1.1"]
+
+[project.scripts]
+training-video = "training_video.cli:main"
+
+[tool.setuptools]
+packages = ["training_video"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

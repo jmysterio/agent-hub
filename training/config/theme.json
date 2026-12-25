@@ -1,0 +1,36 @@
+{
+  "name": "training-video",
+  "source": { "repo": "agent-hub-dashboard", "path": "src/ui/tokens.css" },
+  "canvas": { "width": 1920, "height": 1080 },
+  "colors": {
+    "bg": "#050809",
+    "teal": "#00DFA5",
+    "cyan": "#00CFE8",
+    "amber": "#FF9F43",
+    "violet": "#A78BFA",
+    "text": "#F4F7F8",
+    "muted": "#8FA3A8",
+    "surface": "rgba(9, 16, 18, 0.82)",
+    "line": "rgba(0, 207, 232, 0.24)",
+    "line_strong": "rgba(0, 207, 232, 0.5)"
+  },
+  "meaning": {
+    "teal": "healthy, passing, active",
+    "cyan": "data and links",
+    "amber": "needs you",
+    "violet": "agents"
+  },
+  "type": {
+    "mono": "IBM Plex Mono",
+    "sans": "IBM Plex Sans",
+    "sizes": { "title": 84, "heading": 56, "body": 36, "label": 28, "caption": 44 }
+  },
+  "background": { "grid_px": 32, "grid_color": "rgba(0, 207, 232, .045)" },
+  "panel": { "border_px": 1, "tick_px": 10 },
+  "spacing": { "margin_px": 96, "gap_px": 32, "panel_padding_px": 40 },
+  "diagram": { "font_px": 30, "unlit_opacity": 0.35, "node_spacing": 60, "rank_spacing": 90 },
+  "captions": { "band_px": 160, "max_lines": 2, "max_chars": 42, "outline_px": 3 },
+  "transitions": { "state_seconds": 0.25, "scene_seconds": 0.4 },
+  "intro": { "seconds": 4 },
+  "outro": { "seconds": 6 }
+}

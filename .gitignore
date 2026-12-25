@@ -1,3 +1,10 @@
 
 # Python leaves these behind when a script imports another.
 __pycache__/
+
+# The training video tools (training/README.md): installed packages, and settings for one computer.
+training/.venv/
+training/node_modules/
+training/config/production.local.json
+*.egg-info/
+.pytest_cache/
