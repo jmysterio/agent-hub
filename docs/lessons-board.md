@@ -19,7 +19,7 @@ A lesson whose title ends with "(repeat)" counts under Repeats, and its row is m
 |---|---|---|---|---|
 | Dan | Project Manager | 3 | 0 | 2026-12-24 |
 | Okufre | Solution Architect | 3 | 0 | 2026-12-19 |
-| Jesse | Developer | 9 | 0 | 2026-12-23 |
+| **Jesse** | Developer | 10 | **1** ⟲ | 2026-12-24 |
 | Hyma | QA | 0 | 0 | none yet |
 | Marie | Design | 1 | 0 | 2026-12-17 |
 | Vera | Security | 0 | 0 | none yet |
