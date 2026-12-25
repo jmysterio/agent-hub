@@ -159,7 +159,7 @@ def _line(text: str) -> str:
     return _seen(" ".join(text.split()))
 
 
-def _md(text: str) -> str:
+def as_markdown(text: str) -> str:
     """Text that shows as it is, so nothing in a script can hide or restyle what comes after it."""
     text = re.sub(r"([\\`*_\[\]<>|#~&$])", r"\\\1", _line(text))
     # GitHub turns a bare web address into a link, and reads the marks after it as part of the link. So it mustn't see one.
@@ -184,9 +184,9 @@ def _clock(seconds: float) -> str:
 
 
 def _state_line(state: dict) -> str:
-    parts = [f"**{_md(state['heading'])}**"] + [_md(line) for line in state["body"]]
+    parts = [f"**{as_markdown(state['heading'])}**"] + [as_markdown(line) for line in state["body"]]
     if "diagram" in state:
-        lit = f", lit up: {', '.join(map(_md, state['highlight']))}" if state.get("highlight") else ""
+        lit = f", lit up: {', '.join(map(as_markdown, state['highlight']))}" if state.get("highlight") else ""
         parts.append(f"diagram {state['diagram']}{lit}")
     if "screenshot" in state:
         parts.append(f"screenshot {state['screenshot']}{', labelled Demo data' if state.get('demo_data') else ''}")
@@ -197,7 +197,7 @@ def _state_line(state: dict) -> str:
     if "code" in state:
         lines = state["code"].get("lines", [])
         lit = f", lit up: line {', '.join(map(str, lines))}" if lines else ""
-        parts.append(f"{_md(state['code']['language'])} code{lit}")
+        parts.append(f"{as_markdown(state['code']['language'])} code{lit}")
         parts[-1] += "\n\n" + "\n".join(f"      {_seen(line)}" for line in state["code"]["text"].splitlines()) + "\n"
     return f"- From {state['at_segment']}: " + "; ".join(parts)
 
@@ -207,35 +207,35 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
     words = sum(len(s["text"].split()) for scene in script["scenes"] for s in scene["segments"])
     length = {mode: _clock(estimate_seconds(script, mode, cfg) + INTRO_OUTRO_SECONDS) for mode in ("narrated", "text-led")}
     out = [
-        f"# {_md(script['title'])}", "",
+        f"# {as_markdown(script['title'])}", "",
         "Made from `script.json` by `training-video draft`. Change that file, not this one.", "",
-        _md(script["description"]), "",
+        as_markdown(script["description"]), "",
         f"- Version: {script['version']}",
-        f"- For: {_md(script['audience'])}",
+        f"- For: {as_markdown(script['audience'])}",
         f"- Length: about {length['narrated']} with a voice, {length['text-led']} without ({words} words)",
         f"- Fingerprint: `{content_hash(script)[:12]}`", "",
         "## After this video you can", "",
-        *[f"- {_md(goal)}" for goal in script["learning_objectives"]], "",
+        *[f"- {as_markdown(goal)}" for goal in script["learning_objectives"]], "",
         "## Scenes",
     ]
     for number, scene in enumerate(script["scenes"], 1):
-        out += ["", f"### {number}. {_md(scene['title'])}", "", f"{scene['mode']}, about {scene_seconds(scene, 'narrated', cfg):.0f} s", ""]
+        out += ["", f"### {number}. {as_markdown(scene['title'])}", "", f"{scene['mode']}, about {scene_seconds(scene, 'narrated', cfg):.0f} s", ""]
         for segment in scene["segments"]:
             proof = f" ({', '.join(segment['claims'])})" if segment["claims"] else " (no evidence)"
-            out += [f"> {_md(segment['text'])}{proof}", ">"]
+            out += [f"> {as_markdown(segment['text'])}{proof}", ">"]
         out[-1] = ""
         out += ["On screen:", "", *[_state_line(state) for state in scene["states"]]]
         if scene["pronunciation"]:
-            out += ["", "Said as: " + "; ".join(f"{_md(word)} = {_md(said)}" for word, said in scene["pronunciation"].items())]
+            out += ["", "Said as: " + "; ".join(f"{as_markdown(word)} = {as_markdown(said)}" for word, said in scene["pronunciation"].items())]
     if script["diagrams"]:
         out += ["", "## Diagrams"]
         for id, source in script["diagrams"].items():
             out += ["", f"**{id}**", "", f"{_fence(source, 3)}mermaid", *map(_seen, source.splitlines()), _fence(source, 3)]
     if script["assets"]:
         out += ["", "## Pictures", ""]
-        out += [f"- {a['id']}: {_code(a['path'])}, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
+        out += [f"- {a['id']}: {_code(a['path'])}, from {as_markdown(a['source'])}. {as_markdown(a.get('licence', 'No licence'))}." for a in script["assets"]]
     out += ["", "## Evidence", ""]
     for id, claim in claims.items():
         url = f"https://github.com/{quote(cfg.github.get(claim['repo'], claim['repo']))}/blob/{claim['commit']}/{quote(claim['path'])}"
-        out.append(f"- **{id}**: {_md(claim['claim'])} [{_md(claim['repo'])}, {_md(claim['path'])}, {_md(claim['anchor']['value'])}]({url})")
+        out.append(f"- **{id}**: {as_markdown(claim['claim'])} [{as_markdown(claim['repo'])}, {as_markdown(claim['path'])}, {as_markdown(claim['anchor']['value'])}]({url})")
     return "\n".join(out) + "\n"

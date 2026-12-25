@@ -6,9 +6,12 @@ import pytest
 from conftest import GitRepo, write_json
 
 from training_video.approval import ApprovalError, verify_approval
-from training_video.contract import content_hash
+from training_video.config import read_json
+from training_video.contract import content_hash, load_script
 
 SCRIPT = "training/videos/tiny-overview/script.json"
+SAID = "training/config/pronunciation.json"
+OWNER = "training/config/production.json"
 
 
 def save(repo, video):
@@ -28,6 +31,7 @@ def world(tmp_path, video):
     repo.git("remote", "add", "origin", str(origin.path))
     repo.commit("README.md", "hub")
     repo.git("switch", "-q", "-c", "release/1")
+    write_json(repo.path / OWNER, {"approver": "owner", "sources": {"hub": {"path": ".", "github": "o/hub"}, "app": {"path": "../app", "github": "o/app"}}})
     head = save(repo, video)
     repo.git("switch", "-q", "main")
     repo.git("merge", "-q", "--no-ff", "-m", "Merge pull request #12", "release/1")
@@ -48,7 +52,8 @@ def verify(world):
         sha = path.removeprefix("repos/o/hub/commits/").removesuffix("/pulls")
         # the list leaves out who merged it, as GitHub does
         return [{k: v for k, v in pull.items() if k != "merged_by"} for pull in pulls if pull["merge_commit_sha"] == sha]
-    return verify_approval(world.repo.path, SCRIPT, "owner", gh, "o/hub")
+    said = world.repo.path / SAID
+    return verify_approval(world.repo.path, SCRIPT, load_script(world.repo.path / SCRIPT), read_json(said) if said.is_file() else None, gh)
 
 
 def test_merged_script_is_approved(world):
@@ -136,9 +141,6 @@ def test_a_clone_that_follows_another_branch_still_sees_the_newest_main(world, t
     assert caught.value.code == "changed-since-approval"
 
 
-SAID = "training/config/pronunciation.json"
-
-
 def test_a_respelling_nobody_merged_is_not_approved(world):
     """It changes what the voice says, so it's part of the words."""
     world.video["scenes"][0]["pronunciation"] = {"Agent Hub": "Something else entirely"}
@@ -217,6 +219,24 @@ def merge_script(world, video, number, by="owner", start="main"):
     world.others.append(dict(world.pull, number=number, merge_commit_sha=repo.git("rev-parse", "HEAD"), head={"sha": head}, merged_by={"login": by}))
 
 
+def write(repo, path, data):
+    (repo.path / path).parent.mkdir(parents=True, exist_ok=True)
+    (repo.path / path).write_text(data if isinstance(data, str) else json.dumps(data, indent=2), encoding="utf-8")
+    repo.git("add", "-A")
+
+
+def propose(world, branch, number, by="owner"):
+    """Commit what is waiting, then merge the branch as a pull request."""
+    repo = world.repo
+    if repo.git("status", "--porcelain"):
+        repo.git("commit", "-q", "-m", "work")
+    head = repo.git("rev-parse", branch)
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--no-ff", "-m", f"Merge pull request #{number}", branch)
+    repo.git("push", "-q", "origin", "main")
+    world.others.append(dict(world.pull, number=number, merge_commit_sha=repo.git("rev-parse", "HEAD"), head={"sha": head}, merged_by={"login": by}))
+
+
 def push_script(world, video):
     save(world.repo, video)
     world.repo.git("push", "-q", "origin", "main")
@@ -264,6 +284,111 @@ def test_moving_the_file_does_not_hide_an_older_change(world):
     world.repo.git("mv", "training/videos/old/script.json", SCRIPT)
     merge_script(world, world.video | {"title": "Nobody read this"}, 21, start="move")
     assert code_of(world) == "no-merged-pr"
+
+
+def test_a_line_carried_into_a_moved_and_rewritten_file_is_not_approved(world):
+    """The pull request moves the script and rewrites much of it. Meanwhile a push changes the old file, and Git carries that along."""
+    repo, old = world.repo, "training/videos/old/script.json"
+    first = world.video | {"learning_objectives": [f"Objective number {n} of the video." for n in range(200)]}
+    repo.git("switch", "-q", "-c", "start")
+    repo.git("rm", "-q", SCRIPT)
+    write(repo, old, first)
+    propose(world, "start", 14)
+    repo.git("switch", "-q", "-c", "move")
+    write(repo, SCRIPT, first | {"learning_objectives": [f"The owner wrote line {n} in quite another way." for n in range(85)] + first["learning_objectives"][85:]})
+    repo.git("rm", "-q", old)
+    repo.git("commit", "-q", "-m", "move")
+    repo.git("switch", "-q", "main")
+    lines = first["learning_objectives"]
+    write(repo, old, first | {"learning_objectives": lines[:100] + lines[180:190] + ["Nobody read this."] + lines[191:]})
+    propose(world, "move", 21)
+    assert "Nobody read this." in (repo.path / SCRIPT).read_text(encoding="utf-8")
+    assert code_of(world) in ("no-merged-pr", "head-mismatch")
+
+
+def test_a_new_file_must_be_the_one_the_pull_request_showed(world):
+    """The merge itself can carry other words than the pull request did."""
+    repo = world.repo
+    repo.git("rm", "-q", SCRIPT)
+    repo.git("commit", "-q", "-m", "gone")
+    merge_script(world, world.video, 21)
+    save(repo, world.video | {"title": "Nobody read this"})
+    repo.git("reset", "-q", "--soft", "HEAD^")
+    repo.git("commit", "-q", "--amend", "--no-edit")
+    repo.git("push", "-q", "--force", "origin", "main")
+    world.others[-1]["merge_commit_sha"] = repo.git("rev-parse", "HEAD")
+    assert code_of(world) == "head-mismatch"
+
+
+def roll_back(world, to):
+    """Push a merge that puts `to` back and makes it look like the main line."""
+    tip = world.repo.git("rev-parse", "main")
+    made = world.repo.git("commit-tree", f"{to}^{{tree}}", "-p", to, "-p", tip, "-m", "sync")
+    world.repo.git("reset", "-q", "--hard", made)
+    world.repo.git("push", "-q", "origin", "main")
+
+
+@pytest.mark.parametrize("later", [False, True], ids=["alone", "before another merge"])
+def test_a_push_cannot_put_an_older_script_back(world, later):
+    old = world.merge
+    merge_script(world, world.video | {"title": "Corrected"}, 20)
+    roll_back(world, old)
+    if later:
+        merge_script(world, world.video | {"audience": "Another line"}, 21)
+    assert code_of(world) == "undone-by-a-push"
+
+
+def test_a_push_cannot_put_older_respellings_back(world):
+    old = merge_respellings(world, {"CI": "wrong"})["merge_commit_sha"]
+    merge_respellings(world, {"CI": "C I"}, number=20)
+    roll_back(world, old)
+    assert refused(world) == "undone-by-a-push"
+
+
+def test_a_push_cannot_take_respellings_away(world):
+    merge_respellings(world, {"CI": "C I"})
+    roll_back(world, world.merge)
+    assert refused(world) == "undone-by-a-push"
+
+
+def test_a_branch_that_tried_something_and_took_it_back_is_no_trouble(world):
+    repo = world.repo
+    repo.git("switch", "-q", "-c", "try")
+    save(repo, world.video | {"title": "An idea"})
+    save(repo, world.video)
+    write(repo, "README.md", "other work")
+    propose(world, "try", 20)
+    assert verify(world).pr_number == 12
+
+
+def test_the_same_change_in_two_pull_requests_is_no_trouble(world):
+    before, new = world.repo.git("rev-parse", "main"), world.video | {"title": "Better"}
+    merge_script(world, new, 20)
+    world.repo.git("switch", "-q", "-c", "twin", before)
+    write(world.repo, "README.md", "other work")
+    save(world.repo, new)
+    propose(world, "twin", 21)
+    assert verify(world).pr_number == 20
+
+
+def test_who_may_approve_comes_from_main(world):
+    """A file on this computer can't name another owner, or another repo to ask."""
+    world.pull["merged_by"] = {"login": "stranger"}
+    mine = {"approver": "stranger", "sources": {"hub": {"path": ".", "github": "stranger/hub"}}}
+    write_json(world.repo.path / OWNER, mine)
+    write_json(world.repo.path / "training/config/production.local.json", mine)
+    assert code_of(world) == "wrong-approver"
+
+
+@pytest.mark.parametrize("how,code", [("push", "no-merged-pr"), ("stranger", "wrong-approver")])
+def test_someone_else_cannot_become_the_approver(world, how, code):
+    repo = world.repo
+    repo.git("switch", "-q", "-c", "coup")
+    write(repo, OWNER, {"approver": "stranger", "sources": {"hub": {"path": ".", "github": "o/hub"}}})
+    propose(world, "coup", 20, by="stranger")
+    if how == "push":
+        world.others.pop()
+    assert code_of(world) == code
 
 
 def test_a_file_the_owner_puts_back_whole_is_approved_again(world):
