@@ -1,10 +1,30 @@
 import json
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 TRAINING = Path(__file__).resolve().parents[1]
+
+
+class GitRepo:
+    def __init__(self, path):
+        self.path = path
+        path.mkdir()
+        self.git("init", "-q", "-b", "main")
+
+    def git(self, *args):
+        done = subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false",
+                               "-C", str(self.path), *args], check=True, capture_output=True, text=True)
+        return done.stdout.strip()
+
+    def commit(self, name, text):
+        (self.path / name).write_text(text, encoding="utf-8")
+        self.git("add", name)
+        self.git("commit", "-q", "-m", name)
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        return self.git("rev-parse", "HEAD")
 
 
 def write_json(path, data):
