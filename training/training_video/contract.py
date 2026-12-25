@@ -1,0 +1,202 @@
+"""The script contract: what a script must hold, its fingerprint for approval, and a copy people can read."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+
+from .config import Config, check_schema, read_json
+
+MAX_SEGMENT_WORDS = 40
+INTRO_OUTRO_SECONDS = 10
+MIN_SEGMENT_SECONDS = 1.5
+DEFAULT_PAD = 0.3
+MAY_CHANGE_AFTER_APPROVAL = ("timing", "pronunciation")  # on a scene; `production` too, on the script
+
+
+@dataclass(frozen=True)
+class Finding:
+    level: str  # "error" or "warning"
+    where: str
+    message: str
+
+
+def error(where: str, message: str) -> Finding:
+    return Finding("error", where, message)
+
+
+def load_script(path: Path) -> dict:
+    script = read_json(path)
+    check_schema(script, "script", str(path))
+    return script
+
+
+def content_hash(script: dict) -> str:
+    """The fingerprint the owner's approval covers: every word and picture, but not pacing or pronunciation."""
+    content = {key: value for key, value in script.items() if key != "production"}
+    content["scenes"] = [{k: v for k, v in scene.items() if k not in MAY_CHANGE_AFTER_APPROVAL} for scene in script["scenes"]]
+    text = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def scene_seconds(scene: dict, mode: str, cfg: Config) -> float:
+    timing = scene["timing"]
+    pads = timing.get("pad_before", DEFAULT_PAD) + timing.get("pad_after", DEFAULT_PAD)
+    texts = [segment["text"] for segment in scene["segments"]]
+    if mode == "narrated":
+        return pads + sum(len(t.split()) for t in texts) * 60 / cfg.limits["words_per_minute"]
+    return pads + sum(max(MIN_SEGMENT_SECONDS, len(t) / cfg.limits["text_led_cps"]) for t in texts)
+
+
+def estimate_seconds(script: dict, mode: str, cfg: Config) -> float:
+    """Length of the scenes, without the intro and outro."""
+    return sum(scene_seconds(scene, mode, cfg) for scene in script["scenes"])
+
+
+def _duplicates(ids: list[str]) -> list[str]:
+    return [id for id, count in Counter(ids).items() if count > 1]
+
+
+def _node_ids(diagram: str) -> set[str]:
+    """Words in a Mermaid source that aren't inside a label."""
+    bare = re.sub(r'"[^"]*"|\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|\|[^|]*\|', " ", diagram)
+    return set(re.findall(r"\w+", bare))
+
+
+def _check_state(state: dict, where: str, script: dict, asset_ids: set[str]) -> list[Finding]:
+    found = []
+    if "screenshot" in state and "demo_data" not in state:
+        found.append(error(where, "Say whether the screenshot shows made-up data: demo_data true or false."))
+    for field in ("screenshot", "asset"):
+        if field in state and state[field] not in asset_ids:
+            found.append(error(where, f"{field} {state[field]} isn't in assets."))
+    if "diagram" in state and state["diagram"] not in script["diagrams"]:
+        found.append(error(where, f"diagram {state['diagram']} isn't in diagrams."))
+    elif state.get("highlight"):
+        nodes = _node_ids(script["diagrams"][state["diagram"]]) if "diagram" in state else set()
+        found += [error(where, f"highlight {node} is no part of the diagram.") for node in state["highlight"] if node not in nodes]
+    return found
+
+
+def _check_scene(scene: dict, script: dict, asset_ids: set[str]) -> list[Finding]:
+    top = f"scenes/{scene['id']}"
+    ids = [segment["id"] for segment in scene["segments"]]
+    found = [error(f"{top}/segments/{id}", "Two segments have this id.") for id in _duplicates(ids)]
+    for segment in scene["segments"]:
+        where, words = f"{top}/segments/{segment['id']}", len(segment["text"].split())
+        if segment["kind"] == "claim" and not segment["claims"]:
+            found.append(error(where, f"No evidence behind: {segment['text']}"))
+        if words > MAX_SEGMENT_WORDS:
+            found.append(error(where, f"{words} words. The most is {MAX_SEGMENT_WORDS}: split it."))
+
+    last = -1
+    for number, state in enumerate(scene["states"], 1):
+        where = f"{top}/states/{number}"
+        found += _check_state(state, where, script, asset_ids)
+        if state["at_segment"] not in ids:
+            found.append(error(where, f"It starts at segment {state['at_segment']}, which isn't in this scene."))
+            continue
+        start = ids.index(state["at_segment"])
+        if number == 1 and start != 0:
+            found.append(error(where, f"The first picture must start at the first segment, {ids[0]}."))
+        elif start <= last:
+            found.append(error(where, "Pictures must follow the order of the segments, one per segment at most."))
+        last = max(last, start)
+    return found
+
+
+def check_script(script: dict, cfg: Config) -> list[Finding]:
+    """What the schema can't see. Evidence is checked in evidence.py."""
+    found = [error(f"scenes/{id}", "Two scenes have this id.") for id in _duplicates([s["id"] for s in script["scenes"]])]
+    found += [error(f"assets/{id}", "Two assets have this id.") for id in _duplicates([a["id"] for a in script["assets"]])]
+    found += [error(f"assets/{a['id']}", "It has no licence, so it can't be used.") for a in script["assets"] if "licence" not in a]
+    asset_ids = {asset["id"] for asset in script["assets"]}
+    for scene in script["scenes"]:
+        found += _check_scene(scene, script, asset_ids)
+
+    covered = {number for scene in script["scenes"] for number in scene["covers"]}
+    found += [error(f"required_subjects/{s['number']}", f"No scene covers: {s['text']}")
+              for s in script["required_subjects"] if s["number"] not in covered]
+
+    for mode, limit in (("narrated", "narrated_seconds"), ("text-led", "text_led_seconds")):
+        seconds = estimate_seconds(script, mode, cfg) + INTRO_OUTRO_SECONDS
+        low, high = cfg.limits[limit]
+        if not low <= round(seconds) <= high:
+            found.append(error(f"length/{mode}", f"About {seconds:.0f} s with the intro and outro. It must be {low} to {high} s."))
+    return found
+
+
+def check_files(script: dict, video_dir: Path) -> list[Finding]:
+    """The pictures themselves: there, inside the video's folder, and the same ones the script names."""
+    found = []
+    for asset in script["assets"]:
+        where, path = f"assets/{asset['id']}", (video_dir / asset["path"]).resolve()
+        if not path.is_relative_to(video_dir.resolve()):
+            found.append(error(where, f"{asset['path']} is outside the video's folder."))
+        elif not path.is_file():
+            found.append(error(where, f"{asset['path']} is missing."))
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != asset["sha256"]:
+            found.append(error(where, f"{asset['path']} isn't the picture the script was written for."))
+    return found
+
+
+def _md(text: str) -> str:
+    return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", text)
+
+
+def _clock(seconds: float) -> str:
+    return f"{int(round(seconds)) // 60}:{int(round(seconds)) % 60:02d}"
+
+
+def _state_line(state: dict) -> str:
+    parts = [f"**{_md(state['heading'])}**"] + [_md(line) for line in state["body"]]
+    if "diagram" in state:
+        lit = f", lit up: {', '.join(state['highlight'])}" if state.get("highlight") else ""
+        parts.append(f"diagram {state['diagram']}{lit}")
+    if "screenshot" in state:
+        parts.append(f"screenshot {state['screenshot']}{', labelled Demo data' if state.get('demo_data') else ''}")
+    if "asset" in state:
+        parts.append(f"picture {state['asset']}")
+    if "code" in state:
+        parts.append(f"{_md(state['code']['language'])} code")
+    return f"- From {state['at_segment']}: " + "; ".join(parts)
+
+
+def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
+    claims = {claim["id"]: claim for claim in evidence["claims"]}
+    words = sum(len(s["text"].split()) for scene in script["scenes"] for s in scene["segments"])
+    length = {mode: _clock(estimate_seconds(script, mode, cfg) + INTRO_OUTRO_SECONDS) for mode in ("narrated", "text-led")}
+    out = [
+        f"# {_md(script['title'])}", "",
+        "Made from `script.json` by `training-video draft`. Change that file, not this one.", "",
+        _md(script["description"]), "",
+        f"- Version: {script['version']}",
+        f"- For: {_md(script['audience'])}",
+        f"- Length: about {length['narrated']} with a voice, {length['text-led']} without ({words} words)",
+        f"- Fingerprint: `{content_hash(script)[:12]}`", "",
+        "## After this video you can", "",
+        *[f"- {_md(goal)}" for goal in script["learning_objectives"]], "",
+        "## Scenes",
+    ]
+    for number, scene in enumerate(script["scenes"], 1):
+        out += ["", f"### {number}. {_md(scene['title'])}", "", f"{scene['mode']}, about {scene_seconds(scene, 'narrated', cfg):.0f} s", ""]
+        for segment in scene["segments"]:
+            proof = f" ({', '.join(segment['claims'])})" if segment["claims"] else ""
+            out += [f"> {_md(segment['text'])}{proof}", ">"]
+        out[-1] = ""
+        out += ["On screen:", "", *[_state_line(state) for state in scene["states"]]]
+    if script["diagrams"]:
+        out += ["", "## Diagrams"]
+        for id, source in script["diagrams"].items():
+            out += ["", f"**{id}**", "", "```mermaid", source, "```"]
+    if script["assets"]:
+        out += ["", "## Pictures", ""]
+        out += [f"- {a['id']}: `{a['path']}`, from {_md(a['source'])}, {_md(a.get('licence', 'no licence'))}" for a in script["assets"]]
+    out += ["", "## Evidence", ""]
+    for id, claim in claims.items():
+        url = f"https://github.com/{cfg.github.get(claim['repo'], claim['repo'])}/blob/{claim['commit']}/{claim['path']}"
+        out.append(f"- **{id}**: {_md(claim['claim'])} [{claim['repo']}, {_md(claim['path'])}, {_md(claim['anchor']['value'])}]({url})")
+    return "\n".join(out) + "\n"

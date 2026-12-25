@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Script of one training video",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["video_id", "version", "title", "description", "audience", "learning_objectives", "library", "protected_terms", "diagrams", "scenes", "assets", "required_subjects", "production"],
+  "properties": {
+    "video_id": { "$ref": "#/$defs/id" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+$" },
+    "title": { "$ref": "#/$defs/text" },
+    "description": { "$ref": "#/$defs/text" },
+    "audience": { "$ref": "#/$defs/text" },
+    "learning_objectives": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
+    "library": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project", "slug"],
+      "properties": {
+        "project": { "$ref": "#/$defs/folder" },
+        "slug": { "$ref": "#/$defs/folder" }
+      }
+    },
+    "protected_terms": { "type": "array", "items": { "$ref": "#/$defs/text" }, "uniqueItems": true },
+    "diagrams": {
+      "description": "Mermaid source by id. States name the id, so several states can light up one diagram.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/text" }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "mode", "covers", "segments", "states", "timing", "pronunciation"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "$ref": "#/$defs/text" },
+          "mode": { "enum": ["presentation", "animated-explainer", "technical-deep-dive"] },
+          "covers": { "type": "array", "items": { "type": "integer" }, "uniqueItems": true },
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "text", "kind", "claims"],
+              "properties": {
+                "id": { "$ref": "#/$defs/id" },
+                "text": { "$ref": "#/$defs/text" },
+                "kind": { "enum": ["claim", "transition"] },
+                "claims": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true }
+              }
+            }
+          },
+          "states": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["at_segment", "heading", "body"],
+              "properties": {
+                "at_segment": { "$ref": "#/$defs/id" },
+                "heading": { "$ref": "#/$defs/text" },
+                "body": { "type": "array", "maxItems": 6, "items": { "$ref": "#/$defs/text" } },
+                "diagram": { "$ref": "#/$defs/id" },
+                "highlight": { "type": "array", "items": { "type": "string", "pattern": "^\\w+$" } },
+                "screenshot": { "$ref": "#/$defs/id" },
+                "crop": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["x", "y", "w", "h"],
+                  "properties": {
+                    "x": { "type": "integer", "minimum": 0 },
+                    "y": { "type": "integer", "minimum": 0 },
+                    "w": { "type": "integer", "minimum": 1 },
+                    "h": { "type": "integer", "minimum": 1 }
+                  }
+                },
+                "code": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["language", "text"],
+                  "properties": {
+                    "language": { "$ref": "#/$defs/text" },
+                    "text": { "$ref": "#/$defs/text" },
+                    "lines": { "description": "Line numbers to light up, from 1.", "type": "array", "items": { "type": "integer", "minimum": 1 } }
+                  }
+                },
+                "asset": { "$ref": "#/$defs/id" },
+                "demo_data": { "description": "Does the screenshot show made-up data?", "type": "boolean" }
+              }
+            }
+          },
+          "timing": {
+            "description": "Seconds of quiet around the scene's words.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "pad_before": { "type": "number", "minimum": 0, "maximum": 10 },
+              "pad_after": { "type": "number", "minimum": 0, "maximum": 10 }
+            }
+          },
+          "pronunciation": { "type": "object", "additionalProperties": { "$ref": "#/$defs/text" } }
+        }
+      }
+    },
+    "assets": {
+      "description": "Every picture used, with where it came from and the right to use it.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "path", "source", "sha256"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "path": { "$ref": "#/$defs/text" },
+          "source": { "$ref": "#/$defs/text" },
+          "licence": { "$ref": "#/$defs/text" },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "required_subjects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["number", "text"],
+        "properties": { "number": { "type": "integer" }, "text": { "$ref": "#/$defs/text" } }
+      }
+    },
+    "production": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["created_by", "tools", "notes"],
+      "properties": {
+        "created_by": { "type": "string" },
+        "tools": { "type": "object", "additionalProperties": { "type": "string" } },
+        "notes": { "type": "string" }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "text": { "type": "string", "minLength": 1 },
+    "folder": { "description": "Safe as a folder or file name on Windows too.", "type": "string", "pattern": "^[A-Za-z0-9]+([-_.][A-Za-z0-9]+)*$" }
+  }
+}
