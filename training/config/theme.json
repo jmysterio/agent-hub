@@ -23,12 +23,12 @@
   "type": {
     "mono": "IBM Plex Mono",
     "sans": "IBM Plex Sans",
-    "sizes": { "title": 84, "heading": 56, "body": 36, "label": 28, "caption": 44 }
+    "sizes": { "title": 84, "heading": 56, "lead": 52, "body": 36, "label": 28, "caption": 44 }
   },
   "background": { "grid_px": 32, "grid_color": "rgba(0, 207, 232, .045)" },
   "panel": { "border_px": 1, "tick_px": 10 },
   "spacing": { "margin_px": 96, "gap_px": 32, "panel_padding_px": 40 },
-  "diagram": { "font_px": 30, "unlit_opacity": 0.35, "node_spacing": 60, "rank_spacing": 90 },
+  "diagram": { "font_px": 30, "unlit_opacity": 0.45, "node_spacing": 60, "rank_spacing": 50 },
   "captions": { "band_px": 160, "max_lines": 2, "max_chars": 42, "outline_px": 3 },
   "transitions": { "state_seconds": 0.25, "scene_seconds": 0.4 },
   "intro": { "seconds": 4 },

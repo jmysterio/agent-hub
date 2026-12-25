@@ -66,6 +66,25 @@ h2 {{ margin: 0; font: 600 {size["heading"]}px/1.2 {mono}; }}
 
 .chip {{ display: inline-block; padding: 8px 14px; border: {border}px solid {color["line_strong"]}; font: 400 {size["label"]}px/1 {mono}; color: {color["cyan"]}; background: {color["bg"]}; }}
 .chip.amber {{ color: {color["amber"]}; border-color: {color["amber"]}; }}
+.top {{ display: flex; justify-content: space-between; align-items: center; min-height: 46px; }}
+.chips {{ display: flex; gap: 16px; }}
+
+.diagram {{ flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }}
+.diagram svg {{ width: 100%; height: 100%; }}
+.diagram p {{ margin: 0; }}
+.shot {{ flex: 1; min-height: 0; width: 100%; }}
+
+.body {{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px; }}
+.body li {{ display: flex; gap: {space["gap_px"]}px; padding-left: 28px; border-left: 4px solid {color["teal"]}; }}
+.body code {{ min-width: 520px; font: 500 {size["body"]}px/1.4 {mono}; color: {color["cyan"]}; background: none; padding: 0; }}
+.diagram + .body {{ gap: 12px; }}
+.lead {{ flex: 1; justify-content: center; gap: 40px; font-size: {size["lead"]}px; }}
+.lead li {{ padding-left: 40px; border-left-width: 6px; }}
+.lead code {{ min-width: 720px; font-size: {size["lead"]}px; }}
+
+.code div {{ font: 400 {size["body"]}px/1.45 {mono}; white-space: pre; }}
+.code .on {{ color: {color["text"]}; }}
+.code .off {{ color: {color["muted"]}; }}
 """
 
 
@@ -73,6 +92,7 @@ def mermaid_config(theme: dict) -> dict:
     color, diagram = theme["colors"], theme["diagram"]
     return {
         "theme": "base",
+        "look": "classic",
         "securityLevel": "strict",
         "themeVariables": {
             "darkMode": True,
@@ -89,8 +109,12 @@ def mermaid_config(theme: dict) -> dict:
             "edgeLabelBackground": color["bg"],
             "clusterBkg": color["bg"],
             "clusterBorder": color["muted"],
+            "useGradient": False,
+            "nodeShadow": False,
+            "dropShadow": "none",
         },
-        "flowchart": {"curve": "linear", "nodeSpacing": diagram["node_spacing"], "rankSpacing": diagram["rank_spacing"]},
+        "flowchart": {"curve": "linear", "nodeSpacing": diagram["node_spacing"], "rankSpacing": diagram["rank_spacing"],
+                      "wrappingWidth": 900, "padding": 10},
     }
 
 

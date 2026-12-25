@@ -1,0 +1,207 @@
+"""Every picture in a video: one HTML slide for each state of a scene, drawn by Marp in the browser."""
+from __future__ import annotations
+
+import html
+import json
+import re
+import shutil
+import struct
+from pathlib import Path
+
+from .assets import read_asset
+from .config import Config, UserError
+from .contract import Finding, error
+from .doctor import find_browser
+from .run import run_tool
+from .store import Store, file_hash
+from .theme import FONT_WEIGHTS, font_file, marp_css, mermaid_config
+
+SHOWN = 3
+
+
+def _tools(cfg: Config) -> dict:
+    """The Node packages in use. Their lock file names every version."""
+    return {"node packages": file_hash(cfg.repo / "training/package-lock.json")}
+
+
+def _node(cfg: Config, script: str, job: dict, folder: Path) -> str:
+    browser = find_browser()
+    if browser is None:
+        raise UserError("There's no Chrome or Edge to draw the slides with. Run: training-video doctor")
+    path = folder / "job.json"
+    path.write_text(json.dumps(job | {"browser": str(browser)}), encoding="utf-8")
+    try:
+        return run_tool("node", str(cfg.repo / "training/render" / script), str(path)).stdout
+    finally:
+        path.unlink()
+
+
+def prepare_fonts(cfg: Config, store: Store, theme: dict) -> Path:
+    """A folder with the theme's fonts for the browser, and in ttf/ the caption font for FFmpeg."""
+    def source(kind: str, weight: int, ending: str) -> Path:
+        family = theme["type"][kind]
+        name = Path(font_file(family, weight)).with_suffix(ending).name
+        path = cfg.repo / "training/node_modules/@fontsource" / family.lower().replace(" ", "-") / "files" / name
+        if not path.is_file():
+            raise UserError(f"The font {family} {weight} isn't installed. In the training folder, run: npm ci")
+        return path
+
+    def build(folder: Path) -> dict:
+        from fontTools.ttLib import TTFont
+        rules = []
+        for kind, weights in FONT_WEIGHTS.items():
+            for weight in weights:
+                shutil.copy(source(kind, weight, ".woff2"), folder)
+                rules.append(f'@font-face {{ font-family: "{theme["type"][kind]}"; font-weight: {weight}; '
+                             f'src: url("./{font_file(theme["type"][kind], weight)}") format("woff2"); }}')
+        (folder / "fonts.css").write_text("\n".join(rules), encoding="utf-8")
+        (folder / "ttf").mkdir()
+        font = TTFont(source("sans", 400, ".woff"))
+        font.flavor = None
+        font.save(folder / "ttf/caption.ttf")
+        return {}
+
+    families = {kind: theme["type"][kind] for kind in FONT_WEIGHTS}
+    return store.stage("fonts", families | {"weights": FONT_WEIGHTS}, _tools(cfg), build).folder
+
+
+def _draw_diagram(source: str, theme: dict, fonts: Path, cfg: Config, store: Store) -> str:
+    def build(folder: Path) -> dict:
+        _node(cfg, "diagram.mjs", {"fonts": str(fonts / "fonts.css"), "config": mermaid_config(theme),
+                                   "diagrams": {str(folder / "diagram.svg"): source}}, folder)
+        return {}
+    drawn = store.stage("diagram", {"source": source, "config": mermaid_config(theme)}, _tools(cfg), build)
+    return drawn.outputs["diagram.svg"].read_text(encoding="utf-8")
+
+
+def light_up(svg: str, nodes: list[str], number: int, dim: float) -> str:
+    """Fade every node that isn't named, and every arrow that doesn't join two named ones."""
+    name = f"diagram{number}"  # several slides hold the same diagram, and ids must differ within a page
+    svg = re.sub(r"(?<=[\"#(])diagram(?=[\"\s_.)-])", name, svg)
+    if not nodes:
+        return svg
+    known = set(re.findall(rf'id="{name}-flowchart-(\w+)-\d+"', svg))
+    if unknown := [node for node in nodes if node not in known]:
+        raise UserError(f"The diagram has no {', '.join(unknown)} to light up. It has: {', '.join(sorted(known))}.")
+    edges = re.findall(r'data-id="(L_(\w+)_\d+)"', svg)
+    lit = {f"{a}_{b}" for a in nodes for b in nodes}
+    faded = [f'#{name} [id^="{name}-flowchart-{node}-"]' for node in sorted(known - set(nodes))]
+    faded += [f'#{name} [data-id="{id}"]' for id, ends in dict(edges).items() if ends not in lit]
+    rule = f"<style>{', '.join(faded)} {{ opacity: {dim}; }}</style>" if faded else ""
+    return svg.replace("</svg>", f"{rule}</svg>") if rule else svg
+
+
+def _text(value: str) -> str:
+    """Script text as HTML that shows exactly the same characters. Entities also hide it from Markdown."""
+    return re.sub(r"[^\w .,;]", lambda match: f"&#{ord(match[0])};", value)
+
+
+def _row(line: str) -> str:
+    """A line of body text. Two spaces make two columns, like a name and what it's for."""
+    name, gap, rest = line.partition("  ")
+    return f"<li><code>{_text(name)}</code> <span>{_text(rest)}</span></li>" if gap else f"<li><span>{_text(line)}</span></li>"
+
+
+def _code(code: dict) -> str:
+    lit = code.get("lines")
+    rows = [f'<div class="{"on" if lit is None or number in lit else "off"}">{_text(line) or "&nbsp;"}</div>'
+            for number, line in enumerate(code["text"].splitlines(), 1)]
+    return f'<div class="panel code">{"".join(rows)}</div>'
+
+
+def _size(data: bytes, name: str) -> tuple[int, int]:
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise UserError(f"{name} isn't a PNG.")
+    return struct.unpack(">II", data[16:24])
+
+
+def _picture(name: str, file: str, data: bytes, crop: dict | None) -> str:
+    width, height = _size(data, name)
+    crop = crop or {"x": 0, "y": 0, "w": width, "h": height}
+    if crop["x"] + crop["w"] > width or crop["y"] + crop["h"] > height:
+        raise UserError(f"The part of {name} to show is outside the picture, which is {width} by {height}.")
+    return (f'<svg class="shot" viewBox="{crop["x"]} {crop["y"]} {crop["w"]} {crop["h"]}">'
+            # The inner svg cuts the picture off at the crop. Without it, the empty space beside the crop shows the rest.
+            f'<svg x="{crop["x"]}" y="{crop["y"]}" width="{crop["w"]}" height="{crop["h"]}" viewBox="{crop["x"]} {crop["y"]} {crop["w"]} {crop["h"]}">'
+            f'<image href="{file}" width="{width}" height="{height}"/></svg></svg>')
+
+
+def _slide(scene: dict, state: dict, diagram: str | None, pictures: dict[str, bytes], draft: bool) -> str:
+    chips = ['<span class="chip amber">Demo data</span>'] if state.get("demo_data") else []
+    chips += ['<span class="chip amber">DRAFT</span>'] if draft else []
+    parts = [f'<div class="top"><span class="label">{_text(scene["title"])}</span><span class="chips">{"".join(chips)}</span></div>',
+             f"<h2>{_text(state['heading'])}</h2>"]
+    if diagram:
+        parts.append(f'<div class="diagram">{diagram}</div>')
+    for field in ("screenshot", "asset"):
+        if field in state:
+            parts.append(_picture(state[field], f"{state[field]}.png", pictures[state[field]], state.get("crop")))
+    if "code" in state:
+        parts.append(_code(state["code"]))
+    if state["body"]:
+        alone = not {"diagram", "screenshot", "asset", "code"} & state.keys()
+        parts.append(f'<ul class="body{" lead" if alone else ""}">{"".join(map(_row, state["body"]))}</ul>')
+    return re.sub(r"\s*\n\s*", " ", "".join(f"<div>{p}</div>" if p.startswith("<h2") else p for p in parts))
+
+
+def _measure(page: Path, theme: dict, cfg: Config, folder: Path) -> dict:
+    return json.loads(_node(cfg, "measure.mjs", {
+        "html": str(page), "band": theme["captions"]["band_px"], "minFont": cfg.limits["min_font_px"],
+        "families": [theme["type"]["mono"], theme["type"]["sans"]]}, folder))
+
+
+def problems(scene_id: str, slides: list[dict]) -> list[Finding]:
+    """The first few things wrong on each slide. One bad diagram makes a message for each of its labels."""
+    found = []
+    for number, slide in enumerate(slides, 1):
+        where, wrong = f"scenes/{scene_id}/states/{number}", slide["problems"]
+        found += [error(where, problem) for problem in wrong[:SHOWN]]
+        if len(wrong) > SHOWN:
+            found.append(error(where, f"and {len(wrong) - SHOWN} more like these"))
+    return found
+
+
+def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: Store, draft: bool) -> list[Path]:
+    """One 1920x1080 PNG for each state. Stops if anything on a slide doesn't fit or can't be read."""
+    fonts = prepare_fonts(cfg, store, theme)
+    assets = {asset["id"]: asset for asset in script["assets"]}
+    pictures: dict[str, bytes] = {}
+    for state in scene["states"]:
+        for name in filter(None, (state.get("screenshot"), state.get("asset"))):
+            data = read_asset(assets[name], script, cfg) if name in assets else None
+            if data is None:
+                raise UserError(f"Scene {scene['id']} needs {assets[name]['path'] if name in assets else name}, which isn't there.")
+            pictures[name] = data
+
+    slides = []
+    for number, state in enumerate(scene["states"], 1):
+        svg = None
+        if "diagram" in state:
+            svg = _draw_diagram(script["diagrams"][state["diagram"]], theme, fonts, cfg, store)
+            svg = light_up(svg, state.get("highlight", []), number, theme["diagram"]["unlit_opacity"])
+        slides.append(_slide(scene, state, svg, pictures, draft))
+    css = marp_css(theme, fonts)
+    deck = f"---\nmarp: true\ntheme: {theme['name']}\n---\n\n" + "\n\n---\n\n".join(slides) + "\n"
+
+    def build(folder: Path) -> dict:
+        (folder / "deck.md").write_text(deck, encoding="utf-8", newline="\n")
+        (folder / "theme.css").write_text(css, encoding="utf-8", newline="\n")
+        for name, data in pictures.items():
+            (folder / f"{name}.png").write_bytes(data)
+        browser = find_browser()
+        marp = [str(cfg.repo / "training/node_modules/@marp-team/marp-cli/marp-cli.js"), "--no-stdin", "--html", "--allow-local-files",
+                "--theme-set", "theme.css", "--template", "bare", *(["--browser-path", str(browser)] if browser else [])]
+        run_tool("node", *marp, "deck.md", "-o", "deck.html", cwd=folder)
+        seen = _measure(folder / "deck.html", theme, cfg, folder)
+        if found := problems(scene["id"], seen["slides"]):
+            raise UserError("Slides that need fixing:\n" + "\n".join(f"  {f.where}: {f.message}" for f in found))
+        run_tool("node", *marp, "deck.md", "--images", "png", "-o", "slide.png", cwd=folder)
+        made = sorted(folder.glob("slide.*.png"))
+        if len(made) != len(scene["states"]):
+            raise UserError(f"Marp drew {len(made)} slides for the {len(scene['states'])} pictures of scene {scene['id']}.")
+        for number, path in enumerate(made, 1):
+            path.rename(folder / f"state-{number:02d}.png")
+        return {"browser": seen["browser"], "text": [slide["text"] for slide in seen["slides"]]}
+
+    done = store.stage("slides", {"deck": deck, "css": css, "pictures": {n: assets[n]["sha256"] for n in pictures}}, _tools(cfg), build)
+    return [done.outputs[name] for name in sorted(done.outputs) if name.startswith("state-")]

@@ -1,0 +1,121 @@
+"""These draw real slides, so they need Node, the packages in training/node_modules, and Chrome or Edge."""
+import json
+import shutil
+import struct
+
+import pytest
+from conftest import TRAINING
+from test_captions import AWKWARD
+
+from training_video.config import UserError
+from training_video.doctor import find_browser
+from training_video.store import Store
+from training_video.theme import load_theme
+from training_video.visuals import light_up, prepare_fonts, render_states
+
+pytestmark = pytest.mark.skipif(
+    not (shutil.which("node") and find_browser() and (TRAINING / "node_modules/@marp-team").is_dir()),
+    reason="slides need Node, npm ci in training/, and Chrome or Edge")
+
+
+@pytest.fixture
+def drawn(cfg, video):
+    for name in ("node_modules", "render", "package-lock.json"):
+        (cfg.repo / "training" / name).symlink_to(TRAINING / name)
+    theme = load_theme(cfg.repo)
+    with Store(cfg, "Tiny", "tiny-overview") as store:
+        def draw(scene=0, draft=False, **state):
+            video["scenes"][scene]["states"][0].update(state)
+            return render_states(video["scenes"][scene], video, theme, cfg, store, draft)
+        draw.store, draw.theme = store, theme
+        yield draw
+
+
+def shown(png):
+    return json.loads((png.parent / "manifest.json").read_text(encoding="utf-8"))["info"]["text"][0]
+
+
+def test_each_state_is_one_1080p_png(drawn, video):
+    video["scenes"][0]["states"].append({"at_segment": "s2", "heading": "Second", "body": []})
+    pngs = drawn()
+    assert [p.name for p in pngs] == ["state-01.png", "state-02.png"]
+    assert all(struct.unpack(">II", p.read_bytes()[16:24]) == (1920, 1080) for p in pngs)
+    assert drawn()[0].stat().st_mtime_ns == pngs[0].stat().st_mtime_ns  # nothing changed, so nothing was drawn again
+
+
+def test_awkward_text_shows_literally(drawn):
+    text = shown(drawn(heading="*not bold* # `x`", body=AWKWARD, code={"language": "html", "text": "<b>\n\n---\n  {{x}}"})[0])
+    for words in [*AWKWARD, "*not bold* # `x`", "<b>", "---", "  {{x}}"]:
+        assert words in text
+
+
+def test_overflowing_text_is_an_error(drawn):
+    with pytest.raises(UserError, match="scenes/intro/states/1: .*below the slide"):
+        drawn(body=["One more line of words"] * 60)
+
+
+def test_a_line_that_runs_off_the_side_is_an_error(drawn):
+    with pytest.raises(UserError, match="scenes/intro/states/1"):
+        drawn(heading="x" * 80)
+
+
+def test_content_in_the_caption_band_is_an_error(drawn):
+    with pytest.raises(UserError, match="kept for captions"):
+        drawn(body=["A line"] * 7)
+
+
+def test_text_that_shrinks_too_far_is_an_error(drawn, video):
+    names = "abcdefghij"
+    video["diagrams"]["flow"] = "flowchart LR\n" + "\n".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]' for a, b in zip(names, names[1:]))
+    with pytest.raises(UserError, match="smallest allowed is 28"):
+        drawn(scene=1, highlight=["a"])
+
+
+def test_missing_screenshot_stops(drawn, video):
+    video["assets"] = [{"id": "nope", "path": "nope.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    with pytest.raises(UserError, match="nope.png"):
+        drawn(screenshot="nope", demo_data=True)
+
+
+def test_draft_and_demo_data_are_labelled(drawn):
+    assert "DRAFT" in shown(drawn(draft=True)[0]) and "DRAFT" not in shown(drawn()[0])
+    assert "Demo data" in shown(drawn(demo_data=True)[0])
+
+
+def test_a_picture_can_be_cropped_but_not_past_its_edge(drawn, video, cfg):
+    png = drawn()[0].read_bytes()
+    folder = cfg.workspace / "projects/Tiny/visuals/imported"
+    folder.mkdir(parents=True)
+    (folder / "own.png").write_bytes(png)
+    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    slide = drawn(screenshot="own", demo_data=False, crop={"x": 100, "y": 50, "w": 800, "h": 300})[0]
+    assert (slide.parent / "deck.html").read_text(encoding="utf-8").count('viewBox="100 50 800 300"') == 2  # shown, and cut off there
+    with pytest.raises(UserError, match="outside the picture"):
+        drawn(crop={"x": 1800, "y": 0, "w": 300, "h": 300})
+
+
+def test_highlight_naming_no_node_is_an_error(drawn):
+    assert "Agent Hub" in shown(drawn(scene=1)[0])
+    with pytest.raises(UserError, match="nope"):
+        drawn(scene=1, highlight=["nope"])
+
+
+def test_a_broken_diagram_says_so(drawn, video):
+    video["diagrams"]["flow"] = "flowchart LR\n  a[ --> "
+    with pytest.raises(UserError, match="Parse error"):
+        drawn(scene=1)
+
+
+def test_only_unlit_parts_fade():
+    svg = ('<svg id="diagram"><path data-id="L_a_b_0"/><path data-id="L_b_c_0"/>'
+           '<g id="diagram-flowchart-a-0"/><g id="diagram-flowchart-b-1"/><g id="diagram-flowchart-c-2"/></svg>')
+    rule = light_up(svg, ["a", "b"], 2, 0.35).split("<style>")[1]
+    assert "flowchart-c-" in rule and "L_b_c_0" in rule and "0.35" in rule
+    assert "flowchart-a-" not in rule and "flowchart-b-" not in rule and "L_a_b_0" not in rule
+    assert "<style>" not in light_up(svg, [], 1, 0.35)
+
+
+def test_caption_font_keeps_its_name(drawn, cfg):
+    from fontTools.ttLib import TTFont
+    font = TTFont(prepare_fonts(cfg, drawn.store, drawn.theme) / "ttf/caption.ttf")
+    assert font["name"].getBestFamilyName() == "IBM Plex Sans"
