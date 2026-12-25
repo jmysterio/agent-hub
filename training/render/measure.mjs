@@ -1,11 +1,12 @@
 // Looks at rendered slides the way a viewer would: what spills over, what is under the captions, what is too small.
-// Usage: node measure.mjs job.json, with { browser, html, band, minFont, families }. Prints one entry per slide.
+// Usage: node measure.mjs job.json, with { browser, html, fonts (folders), band, minFont, families }. Prints one entry per slide.
 import { readFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch } from "./browser.mjs";
 
 const job = JSON.parse(await readFile(process.argv[2], "utf8"));
-const browser = await launch(job.browser);
+const browser = await launch(job.browser, [dirname(job.html), ...job.fonts]);
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1920, height: 1080 });

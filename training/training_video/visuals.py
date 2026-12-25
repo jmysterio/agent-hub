@@ -5,11 +5,10 @@ import html
 import json
 import re
 import shutil
-import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from .assets import read_asset
+from .assets import picture_size, read_asset
 from .config import Config, UserError
 from .contract import Finding, error
 from .doctor import find_browser
@@ -138,14 +137,8 @@ def _code(code: dict) -> str:
     return f'<div class="panel code">{"".join(rows)}</div>'
 
 
-def _size(data: bytes, name: str) -> tuple[int, int]:
-    if data[:8] != b"\x89PNG\r\n\x1a\n":
-        raise UserError(f"{name} isn't a PNG.")
-    return struct.unpack(">II", data[16:24])
-
-
 def _picture(name: str, file: str, data: bytes, crop: dict | None) -> str:
-    width, height = _size(data, name)
+    width, height = picture_size(data, name)
     crop = crop or {"x": 0, "y": 0, "w": width, "h": height}
     if crop["x"] + crop["w"] > width or crop["y"] + crop["h"] > height:
         raise UserError(f"The part of {name} to show is outside the picture, which is {width} by {height}.")
@@ -226,10 +219,10 @@ def _photograph(where: str, slides: list[str], closer: list[dict | None], pictur
         run_tool("node", str(cfg.repo / "training/node_modules/@marp-team/marp-cli/marp-cli.js"), "--no-stdin", "--html", "--allow-local-files",
                  "--theme-set", "theme.css", "--template", "bare", *(["--browser-path", str(browser)] if browser else []),
                  "deck.md", "-o", "deck.html", cwd=folder)
-        seen = json.loads(_node(cfg, "measure.mjs", {"html": str(folder / "deck.html")} | _limits(theme, cfg), folder))
+        seen = json.loads(_node(cfg, "measure.mjs", {"html": str(folder / "deck.html"), "fonts": [str(fonts)]} | _limits(theme, cfg), folder))
         if found := problems(where, seen["slides"]) + _check_characters(where, seen["slides"], fonts):
             raise UserError("Slides that need fixing:\n" + "\n".join(f"  {f.where}: {f.message}" for f in found))
-        _node(cfg, "camera.mjs", {"html": str(folder / "deck.html"), "folder": str(folder)} | camera, folder)
+        _node(cfg, "camera.mjs", {"html": str(folder / "deck.html"), "folder": str(folder), "fonts": [str(fonts)]} | camera, folder)
         return {"browser": seen["browser"], "text": [slide["text"] for slide in seen["slides"]]}
 
     inputs = {"deck": deck, "css": css, "limits": _limits(theme, cfg), "camera": camera, "pictures": {name: digest for name, (digest, _) in pictures.items()}}

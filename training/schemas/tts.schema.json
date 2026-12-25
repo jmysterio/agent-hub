@@ -22,9 +22,10 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["file", "url", "sha256"],
+              "required": ["file", "url", "sha256", "max_mb"],
               "properties": {
                 "file": { "type": "string", "pattern": "^[\\w.-]+$" },
+                "max_mb": { "description": "A download stops here.", "type": "integer", "minimum": 1 },
                 "url": { "type": "string", "pattern": "^https://" },
                 "sha256": { "description": "null until someone has downloaded it once and checked it. A file without one is never used.", "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
               }

@@ -4,6 +4,8 @@ import re
 import shutil
 import struct
 import subprocess
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from conftest import TRAINING
@@ -13,8 +15,9 @@ from training_video.config import UserError
 from training_video.doctor import find_browser
 from training_video.store import Store
 from training_video.theme import load_theme
-from training_video.visuals import light_up, prepare_fonts, render_card, render_states
+from training_video.visuals import _node, light_up, prepare_fonts, render_card, render_states
 
+CAMERA = {"closer": [None], "sharpest": 2, "scale": 1, "most": 1, "text": 1, "font": 1, "frames": 1}
 pytestmark = pytest.mark.skipif(
     not (shutil.which("node") and find_browser() and (TRAINING / "node_modules/@marp-team").is_dir()),
     reason="slides need Node, npm ci in training/, and Chrome or Edge")
@@ -214,3 +217,47 @@ def test_a_long_diagram_runs_down_the_slide(drawn, video):
     deck = (drawn(scene=1, highlight=["a"])[0].parent / "deck.html").read_text(encoding="utf-8")
     wide, high = re.search(r'id="tvdiagram1"[^>]*viewBox="\S+ \S+ (\S+) (\S+)"', deck).groups()
     assert float(high) > 400 and float(wide) < 600
+
+
+@pytest.fixture
+def listener():
+    """A web server on this computer that writes down what was asked of it."""
+    asked = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(404)
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_port}", asked
+    server.shutdown()
+
+
+def test_drawing_never_opens_a_web_address(drawn, video, listener):
+    """The script check refuses this too. Here the browser is on its own."""
+    url, asked = listener
+    video["diagrams"]["flow"] = f'flowchart LR\n  app@{{ img: "{url}/x.png", label: "x", w: 60, h: 60 }} --> hub'
+    with pytest.raises(UserError, match="asked for http"):
+        drawn(scene=1, highlight=[])
+    assert asked == []
+
+
+def test_drawing_never_opens_other_files(drawn, video, cfg, tmp_path):
+    (tmp_path / "private.svg").write_text("<svg/>", encoding="utf-8")
+    video["diagrams"]["flow"] = f'flowchart LR\n  app@{{ img: "{(tmp_path / "private.svg").as_uri()}", label: "x", w: 60, h: 60 }} --> hub'
+    with pytest.raises(UserError, match="asked for file"):
+        drawn(scene=1, highlight=[])
+
+
+def test_slides_never_open_a_web_address(drawn, cfg, tmp_path, listener):
+    url, asked = listener
+    (tmp_path / "deck.html").write_text(f'<section>x<img src="{url}/slide.png"></section>', encoding="utf-8")
+    for script in ("measure.mjs", "camera.mjs"):
+        with pytest.raises(UserError, match="asked for http"):
+            _node(cfg, script, {"html": str(tmp_path / "deck.html"), "folder": str(tmp_path), "band": 200, "minFont": 1, "families": [], "fonts": [], **CAMERA}, tmp_path)
+    assert asked == []

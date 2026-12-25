@@ -183,3 +183,10 @@ def test_a_diagram_label_mermaid_would_change_is_refused(video, cfg, label):
 def test_a_diagram_cannot_bring_its_own_look(video, cfg, source):
     video["diagrams"]["flow"] = source
     assert errors(check_script(video, cfg)) == ["diagrams/flow"]
+
+
+@pytest.mark.parametrize("line", ['app@{ img: "http://127.0.0.1/x.png", label: "x" }', 'app @{ icon: "fa:x" }', 'app["`![x](http://127.0.0.1/x.png)`"]',
+                                  "style app fill:url(http://127.0.0.1/x)", "classDef a fill:red", 'click app "https://example.com"', "linkStyle 0 stroke:red"])
+def test_a_diagram_cannot_bring_pictures_links_or_styles(video, cfg, line):
+    video["diagrams"]["flow"] += f"\n  {line}"
+    assert errors(check_script(video, cfg)) == ["diagrams/flow"]
