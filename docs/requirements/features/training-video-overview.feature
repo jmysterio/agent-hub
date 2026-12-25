@@ -1,8 +1,8 @@
-# Status: draft
+# Status: approved 2026-12-24
 # Epic: none
 # Visual: no (Agent Hub has no screens)
 # Security: no (it renders files already approved, and sends nothing anywhere)
-# Out of scope: publishing; other videos; the Atmosphere look; zooming camera moves
+# Out of scope: publishing; other videos; the Atmosphere look
 # Sensitive (DEVOPS.md list): none
 # Branch: feature/training-video-overview off the open release branch (DEVOPS.md)
 # Files: training/
@@ -10,6 +10,7 @@
 # From: the owner's training video spec (docs/superpowers/specs/2026-12-25-training-video-design.md), plan approved 2026-12-24
 # Why: this is the video itself.
 # Owner's call, 2026-12-24: four pull requests, one per story, so each can be reviewed on its own. That's why these four aren't one epic on one branch.
+# Owner's call, 2026-12-25: a slight zoom in on the part being talked about, as long as each graphic is seen whole for plenty of its time. Dashboard pictures may be cropped.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: The complete Agent Hub overview video
@@ -37,6 +38,11 @@ Feature: The complete Agent Hub overview video
     When they are rendered
     Then each has its own layout in the app's colors and type
 
+  Scenario: The whole picture first
+    Given a graphic with one part being talked about
+    When the camera moves closer to that part
+    Then the whole graphic is on screen for at least half of its time, before and after
+
   Scenario: Made-up data is labelled
     Given a screenshot showing the app's demo data
     When it appears in the video
@@ -49,5 +55,5 @@ Feature: The complete Agent Hub overview video
     And a contact sheet and a scene by scene report sit beside it
 
 # Test script
-# 1-5. Automated tests of those names in training/tests/, run by tests/training-video.sh.
-# 6. The overview is ready to watch: automated checks on the finished file. Manual: watch it -> expect every scene to be clear and right.
+# 1-6. Automated tests of those names in training/tests/, run by tests/training-video.sh.
+# 7. The overview is ready to watch: automated checks on the finished file. Manual: watch it -> expect every scene to be clear and right.

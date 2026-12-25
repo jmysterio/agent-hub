@@ -49,7 +49,28 @@ def _hash_at(repo: Path, commit: str, script_path: str) -> str | None:
 
 
 def _respellings(text: str | None) -> object:
-    return json.loads(text) if text is not None else None
+    """The shared list, or None if there isn't one. A broken one equals nothing, not even itself."""
+    try:
+        return json.loads(text) if text is not None else None
+    except (ValueError, RecursionError):
+        return float("nan")
+
+
+def _owners_merge(repo: Path, main: str, path: str, approver: str, gh: Callable[[str], object], github: str) -> tuple[str, dict]:
+    """The commit that last changed a file on main, and the pull request it came from, which only the owner may have merged."""
+    merge = (git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", path) or "").strip()
+    try:
+        listed = [pull for pull in gh(f"repos/{github}/commits/{merge}/pulls")
+                  if pull["base"]["ref"] == main.removeprefix("origin/") and pull["merge_commit_sha"] == merge and pull["merged_at"]]
+        pull = gh(f"repos/{github}/pulls/{listed[0]['number']}") if listed else None
+        merged_by = pull["merged_by"]["login"] if pull else ""
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as problem:
+        raise ApprovalError("cannot-verify", f"GitHub didn't say who merged {path}: {problem}") from None
+    if pull is None:
+        raise ApprovalError("no-merged-pr", f"Commit {merge[:7]} changed {path} on main without a merged pull request.")
+    if merged_by != approver:
+        raise ApprovalError("wrong-approver", f"{merged_by} merged pull request {pull['number']}, which changed {path}. Only {approver}'s merge counts.")
+    return merge, pull
 
 
 def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[str], object], github: str) -> Approval:
@@ -65,27 +86,17 @@ def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[s
                             "Go back to the approved script, or get the new one merged into main.")
 
     shared = repo / PRONUNCIATION
-    try:
-        same = _respellings(shared.read_text(encoding="utf-8") if shared.is_file() else None) == _respellings(git(repo, "show", f"{main}:{PRONUNCIATION}"))
-    except (ValueError, RecursionError):
-        same = False
-    if not same:
+    said = _respellings(git(repo, "show", f"{main}:{PRONUNCIATION}"))
+    if _respellings(shared.read_text(encoding="utf-8") if shared.is_file() else None) != said:
         raise ApprovalError("pronunciation-not-merged", f"{PRONUNCIATION} differs from the one on main, and it changes what the voice says. Get it merged into main first.")
 
-    merge = (git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", script_path) or "").strip()
-    try:
-        listed = [pull for pull in gh(f"repos/{github}/commits/{merge}/pulls")
-                  if pull["base"]["ref"] == main.removeprefix("origin/") and pull["merge_commit_sha"] == merge and pull["merged_at"]]
-        pull = gh(f"repos/{github}/pulls/{listed[0]['number']}") if listed else None
-        merged_by = pull["merged_by"]["login"] if pull else ""
-    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as problem:
-        raise ApprovalError("cannot-verify", f"GitHub didn't say who merged it: {problem}") from None
+    if git(repo, "log", "--first-parent", "-1", "--format=%H", main, "--", PRONUNCIATION):  # it was there once, so its last change counts
+        _, pull = _owners_merge(repo, main, PRONUNCIATION, approver, gh, github)
+        if _respellings(git(repo, "show", f"{pull['head']['sha']}:{PRONUNCIATION}")) != said:
+            raise ApprovalError("head-mismatch", f"Pull request {pull['number']} showed another {PRONUNCIATION} than the one now on main.")
 
-    if pull is None:
-        raise ApprovalError("no-merged-pr", f"Commit {merge[:7]} put the script on main without a merged pull request.")
-    if merged_by != approver:
-        raise ApprovalError("wrong-approver", f"{merged_by} merged pull request {pull['number']}. Only {approver}'s merge counts.")
+    merge, pull = _owners_merge(repo, main, script_path, approver, gh, github)
     head = pull["head"]["sha"]
     if _hash_at(repo, head, script_path) != local:
         raise ApprovalError("head-mismatch", f"Pull request {pull['number']} showed other words than the ones now on main.")
-    return Approval(pull["number"], pull["html_url"], head, merge, local, merged_by)
+    return Approval(pull["number"], pull["html_url"], head, merge, local, approver)

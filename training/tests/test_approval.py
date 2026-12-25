@@ -33,18 +33,19 @@ def world(tmp_path, video):
     repo.git("push", "-q", "origin", "main")
     pull = {"number": 12, "html_url": "https://github.com/o/hub/pull/12", "merge_commit_sha": merge, "merged_at": "2026-12-26T00:00:00Z",
             "base": {"ref": "main"}, "head": {"sha": head}, "merged_by": {"login": "owner"}}
-    return SimpleNamespace(repo=repo, video=copy.deepcopy(video), merge=merge, pull=pull, online=True)
+    return SimpleNamespace(repo=repo, video=copy.deepcopy(video), merge=merge, pull=pull, others=[], online=True)
 
 
 def verify(world):
     def gh(path):
         if not world.online:
             raise OSError("no network")
-        if path == "repos/o/hub/pulls/12":
-            return world.pull
+        pulls = [world.pull, *world.others]
+        if path.startswith("repos/o/hub/pulls/"):
+            return next(pull for pull in pulls if path.endswith(f"/{pull['number']}"))
         sha = path.removeprefix("repos/o/hub/commits/").removesuffix("/pulls")
-        listed = {k: v for k, v in world.pull.items() if k != "merged_by"}  # the list leaves it out, as GitHub does
-        return [listed] if sha == world.merge else []
+        # the list leaves out who merged it, as GitHub does
+        return [{k: v for k, v in pull.items() if k != "merged_by"} for pull in pulls if pull["merge_commit_sha"] == sha]
     return verify_approval(world.repo.path, SCRIPT, "owner", gh, "o/hub")
 
 
@@ -145,12 +146,61 @@ def test_a_respelling_nobody_merged_is_not_approved(world):
     assert caught.value.code == "changed-since-approval"
 
 
-def test_the_shared_respellings_must_be_the_merged_ones(world):
-    write_json(world.repo.path / SAID, {"CI": "C I"})
+def merge_respellings(world, said, number=13, by="owner"):
+    """The shared list reaches main through a pull request of its own."""
+    repo = world.repo
+    repo.git("switch", "-q", "-c", f"say/{number}")
+    write_json(repo.path / SAID, said)
+    repo.git("add", "-A")
+    repo.git("commit", "-q", "-m", "how to say it")
+    head = repo.git("rev-parse", "HEAD")
+    repo.git("switch", "-q", "main")
+    repo.git("merge", "-q", "--no-ff", "-m", f"Merge pull request #{number}", f"say/{number}")
+    repo.git("push", "-q", "origin", "main")
+    world.others.append(dict(world.pull, number=number, merge_commit_sha=repo.git("rev-parse", "HEAD"), head={"sha": head}, merged_by={"login": by}))
+    return world.others[-1]
+
+
+def refused(world):
     with pytest.raises(ApprovalError) as caught:
         verify(world)
-    assert caught.value.code == "pronunciation-not-merged"
+    assert SAID in str(caught.value)
+    return caught.value.code
+
+
+def test_the_shared_respellings_must_be_the_merged_ones(world):
+    write_json(world.repo.path / SAID, {"CI": "C I"})
+    assert refused(world) == "pronunciation-not-merged"
+    (world.repo.path / SAID).unlink()
+    merge_respellings(world, {"CI": "C I"})
+    approval = verify(world)
+    assert (approval.pr_number, approval.merge_sha) == (12, world.merge)
+
+
+def test_only_the_owners_merge_changes_how_a_name_is_said(world):
+    merge_respellings(world, {"CI": "C I"}, by="stranger")
+    assert refused(world) == "wrong-approver"
+    merge_respellings(world, {"CI": "see eye"}, number=14)
+    assert verify(world).pr_number == 12
+
+
+def test_respellings_pushed_straight_to_main_are_not_approved(world):
+    write_json(world.repo.path / SAID, {"CI": "C I"})
     world.repo.git("add", "-A")
     world.repo.git("commit", "-q", "-m", "how to say it")
     world.repo.git("push", "-q", "origin", "main")
-    assert verify(world).pr_number == 12
+    assert refused(world) == "no-merged-pr"
+
+
+def test_respellings_taken_off_main_by_a_push_are_not_approved(world):
+    merge_respellings(world, {"CI": "C I"})
+    world.repo.git("rm", "-q", SAID)
+    world.repo.git("commit", "-q", "-m", "gone")
+    world.repo.git("push", "-q", "origin", "main")
+    assert refused(world) == "no-merged-pr"
+
+
+def test_the_pull_request_showed_the_same_respellings(world):
+    pull = merge_respellings(world, {"CI": "C I"})
+    pull["head"] = world.pull["head"]
+    assert refused(world) == "head-mismatch"

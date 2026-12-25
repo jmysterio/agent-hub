@@ -154,7 +154,8 @@ def download_models(models: list[dict], folder: Path) -> dict[str, str]:
                 too_big = UserError(f"{model['file']} is more than {model['max_mb']} MB, the limit in training/config/tts.json. It was thrown away.")
                 with urllib.request.urlopen(model["url"], timeout=60) as source, open(partial, "wb") as target:
                     promised = source.headers.get("Content-Length")
-                    if promised and int(promised) > most:
+                    promised = int(promised) if (promised or "").isdecimal() else None
+                    if promised and promised > most:
                         raise too_big
                     while block := source.read(1 << 20):
                         size += len(block)
@@ -162,7 +163,7 @@ def download_models(models: list[dict], folder: Path) -> dict[str, str]:
                             raise too_big
                         digest.update(block)
                         target.write(block)
-                if promised and size != int(promised):
+                if promised and size != promised:
                     raise UserError(f"{model['file']} stopped halfway: {size} of {promised} bytes. Run this again.")
                 if model["sha256"] not in (None, digest.hexdigest()):
                     raise UserError(f"{model['url']} isn't the file named in training/config/tts.json. It was thrown away.")

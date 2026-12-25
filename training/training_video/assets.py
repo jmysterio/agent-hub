@@ -16,7 +16,9 @@ from .evidence import git, git_bytes, is_outside, need_commit
 
 MAX_BYTES = 20 << 20
 MAX_PIXELS = 40_000_000
-SAMPLES = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}  # numbers per pixel, for each PNG color type
+# For each PNG color type: numbers per pixel, and the sizes in bits each may have
+KINDS = {0: (1, (1, 2, 4, 8, 16)), 2: (3, (8, 16)), 3: (1, (1, 2, 4, 8)), 4: (2, (8, 16)), 6: (4, (8, 16))}
+PALETTE = 3
 WHOLE, INTERLACED = [(0, 0, 1, 1)], [(0, 0, 8, 8), (4, 0, 8, 8), (0, 4, 4, 8), (2, 0, 4, 4), (0, 2, 2, 4), (1, 0, 2, 2), (0, 1, 1, 2)]
 
 
@@ -40,20 +42,41 @@ def _chunks(data: bytes) -> list[tuple[bytes, bytes]]:
 
 
 def picture_size(data: bytes, name: str) -> tuple[int, int]:
-    """Width and height, once every pixel is known to be there. A browser shows a broken picture as a small icon and says nothing."""
+    """Width and height, once everything a browser needs to draw it is known to be there. A browser shows a broken picture
+    as a small icon and says nothing. So this checks all that can stop a PNG from being drawn: its settings, the order of
+    its parts, its palette, and the start of each row of pixels."""
     try:
         chunks = _chunks(data)
         if chunks[0][0] != b"IHDR":
             raise ValueError("it doesn't say its size first")
-        wide, high, bits, color, _, _, interlaced = struct.unpack(">IIBBBBB", chunks[0][1])
+        wide, high, bits, color, packing, sieve, interlaced = struct.unpack(">IIBBBBB", chunks[0][1])
+        samples, depths = KINDS.get(color, (0, ()))
+        if bits not in depths or packing or sieve or interlaced > 1:
+            raise ValueError("its settings don't exist in a PNG")
+        kinds = [kind for kind, _ in chunks if kind[0] & 32 == 0]  # a capital means it can't be skipped
+        rest = kinds[1:-1]
+        palettes = [len(body) for kind, body in chunks if kind == b"PLTE"]
+        if set(rest) - {b"PLTE", b"IDAT"} or rest != sorted(rest, reverse=True) or len(palettes) > 1:
+            raise ValueError("its parts are out of order")
+        if color == PALETTE and not palettes or any(size % 3 or not 3 <= size <= 768 for size in palettes):
+            raise ValueError("its colors are missing")
+        data_at = [at for at, (kind, _) in enumerate(chunks) if kind == b"IDAT"]
+        if data_at and data_at[-1] - data_at[0] != len(data_at) - 1:
+            raise ValueError("its pixels are in pieces")
         if wide * high > MAX_PIXELS:
             raise BadPicture(f"{name} is {wide} by {high}. The most is {MAX_PIXELS // 10**6} million pixels.")
         sizes = [(math.ceil((wide - x) / dx), math.ceil((high - y) / dy)) for x, y, dx, dy in (INTERLACED if interlaced else WHOLE)]
-        needed = sum(h * (1 + math.ceil(w * bits * SAMPLES[color] / 8)) for w, h in sizes if w > 0 and h > 0)
+        rows = [(h, 1 + math.ceil(w * bits * samples / 8)) for w, h in sizes if w > 0 and h > 0]
+        needed = sum(h * length for h, length in rows)
         unpacker = zlib.decompressobj()
         pixels = unpacker.decompress(b"".join(body for kind, body in chunks if kind == b"IDAT"), needed + 1)
-        if not needed or len(pixels) != needed:
+        if not needed or len(pixels) != needed or not unpacker.eof:
             raise ValueError("it has more or fewer pixels than it says")
+        start = 0
+        for h, length in rows:
+            if max(pixels[start:start + h * length:length]) > 4:  # each row starts with one of five ways it was packed
+                raise ValueError("a row of its pixels can't be read")
+            start += h * length
     except (ValueError, KeyError, struct.error, zlib.error) as problem:
         raise BadPicture(f"{name} isn't a whole PNG: {problem}.") from None
     return wide, high

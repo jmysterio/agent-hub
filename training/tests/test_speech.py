@@ -159,6 +159,14 @@ def test_half_a_download_is_not_kept(cfg, monkeypatch):
     assert list((cfg.cache / "models").iterdir()) == []
 
 
+def test_a_length_that_is_not_a_number_is_left_out(cfg, monkeypatch):
+    class Odd(io.BytesIO):
+        headers = {"Content-Length": "lots"}
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Odd(b"x" * 300))
+    download_models([model(cfg, None)], cfg.cache / "models")
+    assert (cfg.cache / "models/m.onnx").stat().st_size == 300
+
+
 def test_a_download_stops_at_its_size_limit(cfg, monkeypatch):
     class Endless(io.RawIOBase):
         headers, given = {}, 0
