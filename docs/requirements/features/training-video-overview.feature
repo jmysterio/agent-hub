@@ -1,0 +1,53 @@
+# Status: draft
+# Epic: none
+# Visual: no (Agent Hub has no screens)
+# Security: no (it renders files already approved, and sends nothing anywhere)
+# Out of scope: publishing; other videos; the Atmosphere look; zooming camera moves
+# Sensitive (DEVOPS.md list): none
+# Branch: feature/training-video-overview off the open release branch (DEVOPS.md)
+# Files: training/
+# Merge after: training-video-scene
+# From: the owner's training video spec (docs/superpowers/specs/2026-12-25-training-video-design.md), plan approved 2026-12-24
+# Why: this is the video itself.
+# Owner's call, 2026-12-24: four pull requests, one per story, so each can be reviewed on its own. That's why these four aren't one epic on one branch.
+# Definition of done: see "Definition of done" in agents/solution-architect.md
+
+Feature: The complete Agent Hub overview video
+  As the owner of Agent Hub
+  I want the full overview video made from the script I approved
+  So that anyone can learn how Agent Hub and its dashboard fit together
+
+  Scenario: An unapproved script doesn't render
+    Given a script I haven't merged into main
+    When I run training-video render
+    Then nothing is made and it says why
+
+  Scenario: A draft always says draft
+    Given an unapproved script
+    When I run training-video render with --draft
+    Then the file name, its record and every slide say DRAFT
+
+  Scenario: Only what changed is made again
+    Given a finished render
+    When one scene's words change in a draft
+    Then only that scene, the sound track and the final join are made again
+
+  Scenario: Three visual styles
+    Given scenes marked presentation, animated explainer and technical deep dive
+    When they are rendered
+    Then each has its own layout in the app's colors and type
+
+  Scenario: Made-up data is labelled
+    Given a screenshot showing the app's demo data
+    When it appears in the video
+    Then the words Demo data are on screen
+
+  Scenario: The overview is ready to watch
+    Given my approved script
+    When the full render finishes
+    Then the video is 1080p, 5 to 7 minutes with a voice, and passes every check
+    And a contact sheet and a scene by scene report sit beside it
+
+# Test script
+# 1-5. Automated tests of those names in training/tests/, run by tests/training-video.sh.
+# 6. The overview is ready to watch: automated checks on the finished file. Manual: watch it -> expect every scene to be clear and right.
