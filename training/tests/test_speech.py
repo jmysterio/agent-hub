@@ -103,7 +103,7 @@ def test_only_the_changed_sentence_is_said_again(video, cfg, store):
 
 
 def model(cfg, sha256):
-    return {"file": "m.onnx", "url": (cfg.workspace.parent / "source.onnx").as_uri(), "sha256": sha256}
+    return {"file": "m.onnx", "url": (cfg.workspace.parent / "source.onnx").as_uri(), "sha256": sha256, "max_mb": 400}
 
 
 def test_wrong_model_hash_is_refused(cfg):
@@ -157,3 +157,27 @@ def test_half_a_download_is_not_kept(cfg, monkeypatch):
     with pytest.raises(UserError, match="300 of 1000"):
         download_models([model(cfg, None)], cfg.cache / "models")
     assert list((cfg.cache / "models").iterdir()) == []
+
+
+def test_a_download_stops_at_its_size_limit(cfg, monkeypatch):
+    class Endless(io.RawIOBase):
+        headers, given = {}, 0
+
+        def read(self, size=-1):
+            Endless.given += size
+            return b"x" * size
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Endless())
+    with pytest.raises(UserError, match="more than 2 MB"):
+        download_models([model(cfg, None) | {"max_mb": 2}], cfg.cache / "models")
+    assert Endless.given <= 4 << 20 and list((cfg.cache / "models").iterdir()) == []
+
+
+def test_a_download_that_says_it_is_too_big_is_not_started(cfg, monkeypatch):
+    class Big(io.RawIOBase):
+        headers = {"Content-Length": str(600 << 20)}
+
+        def read(self, size=-1):
+            pytest.fail("it was fetched")
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Big())
+    with pytest.raises(UserError, match="more than 2 MB"):
+        download_models([model(cfg, None) | {"max_mb": 2}], cfg.cache / "models")

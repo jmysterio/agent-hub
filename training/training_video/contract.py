@@ -73,6 +73,8 @@ def _check_diagram(id: str, source: str) -> list[Finding]:
         found.append(error(f"diagrams/{id}", f"Mermaid wouldn't show {odd[0]} as written. Say it another way. Only <br/> is allowed."))
     if re.match(r"\s*---", source) or "%%{" in source:
         found.append(error(f"diagrams/{id}", "A diagram can't have settings of its own. The look comes from theme.json."))
+    if odd := re.search(r"@\s*\{|!\[|\burl\s*\(|^\s*(?:click|style|classDef|linkStyle)\s", source, re.MULTILINE):
+        found.append(error(f"diagrams/{id}", f"A diagram can't use {odd[0].strip()}. Pictures belong in assets, and the look comes from theme.json."))
     return found
 
 

@@ -150,11 +150,16 @@ def download_models(models: list[dict], folder: Path) -> dict[str, str]:
         path, partial = folder / model["file"], folder / f"{model['file']}.part"
         if not path.is_file() or model["sha256"] not in (None, file_hash(path)):
             try:
-                digest, size = hashlib.sha256(), 0
+                digest, size, most = hashlib.sha256(), 0, model["max_mb"] << 20
+                too_big = UserError(f"{model['file']} is more than {model['max_mb']} MB, the limit in training/config/tts.json. It was thrown away.")
                 with urllib.request.urlopen(model["url"], timeout=60) as source, open(partial, "wb") as target:
                     promised = source.headers.get("Content-Length")
+                    if promised and int(promised) > most:
+                        raise too_big
                     while block := source.read(1 << 20):
                         size += len(block)
+                        if size > most:
+                            raise too_big
                         digest.update(block)
                         target.write(block)
                 if promised and size != int(promised):

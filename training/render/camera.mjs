@@ -1,14 +1,14 @@
 // Photographs rendered slides, and moves the camera closer to the part of a diagram a slide is about.
-// Usage: node camera.mjs job.json, with { browser, html, folder, scale, most, text, font, frames, shots: [{ from: [nodes], to: [nodes] }] }.
+// Usage: node camera.mjs job.json, with { browser, html, fonts (folders), folder, scale, most, text, font, frames, shots: [{ from: [nodes], to: [nodes] }] }.
 // Writes state-01.png for each slide, and move-01-001.png onwards for each frame of a slide whose camera isn't at rest.
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch } from "./browser.mjs";
 
 const job = JSON.parse(await readFile(process.argv[2], "utf8"));
 const two = (number) => String(number).padStart(2, "0");
-const browser = await launch(job.browser);
+const browser = await launch(job.browser, [dirname(job.html), ...job.fonts]);
 try {
   const page = await browser.newPage();
   await page.setViewport({ width: 1920, height: 1080 });
