@@ -336,16 +336,26 @@ run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- Security review:' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
-t="Vera's report from GitHub (claude[bot]) counts like one from the owner's account"
+t="Vera's report from GitHub (github-actions[bot]) counts like one from the owner's account"
 security_case vera-bot "# Security: yes" "# Security: yes"
-vera_comments "$(vera_report 3 'claude[bot]' 'Security result: pass' abc123)"
+# The gate's own comment comes from the same bot, and what it says about her is never her result.
+vera_comments "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)" \
+  '{"id": 5, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged. Checked commit abc123.\n\n- Security review: no report. Her report (`Security result: pass`) goes here."}'
 run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- Security review:' "$GH_LOG"; then
-  vera_comments "$(vera_report 3 'claude[bot]' 'Security result: pass' abc123)" "$(vera_report 4 'claude[bot]' 'Security result: fail' abc123)"
+  vera_comments "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)" "$(vera_report 4 'github-actions[bot]' 'Security result: fail' abc123)"
   : >"$GH_LOG"
   run_gate
   if grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass." "$GH_LOG"; then pass "$t"
-  else fail "$t" "her fail from claude[bot] didn't count: $(tr '\n' ' ' <"$GH_LOG")"; fi
+  else fail "$t" "her fail from that bot didn't count: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The Claude app can't pass for Vera, nor GitHub's bot for Hyma"
+security_case wrong-bot "# Security: yes" "# Security: yes"
+comments_fixture '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' \
+  '{"id": 2, "user": {"login": "github-actions[bot]"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' "$(vera_report 3 'claude[bot]' 'Security result: pass' abc123)"
+run_gate
+if grep -q '^- Security review: no report from Vera' "$GH_LOG" && grep -q '^- QA: no report from Hyma' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="No Vera pass on the latest commit"

@@ -37,14 +37,16 @@ Feature: Vera starts by herself on a security story
     When I read how it starts Claude
     Then it names the Sonnet model and a turn limit
     And the pull request's code runs only in a container that never gets a secret or a GitHub token
-    And she can't push, commit, edit files, or run a command outside the container, except posting one comment
+    And her session has no shell outside the container, and nothing it can use to write to GitHub
+    And a separate job posts the one report she hands over
 
   Scenario: Her report starts Hyma and counts at the gate
-    Given her report is posted by the Claude GitHub app
+    Given her report is posted by that job
     When it's a pass on the newest commit
     Then Hyma's check starts
     And the release gate reads it like one from my account
     And a fail, or a report on an older commit, does neither
+    And no session can post a report that counts as another agent's
 
   Scenario: When she can't run, the pull request says so
     Given there's no CLAUDE_CODE_OAUTH_TOKEN secret, or no report came back, or the story is tagged "# Security: launch"

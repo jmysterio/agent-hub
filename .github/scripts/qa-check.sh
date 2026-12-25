@@ -11,6 +11,7 @@
 #                                                 also runs its new tests without the fix
 #   qa-check.sh inputs <pr> <sha> <out dir>       writes the story, the diff and the check results
 #                                                 (for Vera also her last report and what changed since)
+#   qa-check.sh post <pr> <sha> <report file>     posts Vera's report, and starts Hyma after a pass
 #   qa-check.sh posted <pr> <sha> [since]         did her report arrive? If not, says so on the pull request
 #
 # decide's env: EVENT, HEAD_BRANCH and HEAD_SHA (when a workflow finished) or PR_NUMBER, SECRET_SET.
@@ -26,8 +27,8 @@ CONFIG="${GATE_CONFIG:-.github/release-gate.json}"
 OWNER="${REPO%%/*}"
 PR=""
 case "${AGENT:-hyma}" in
-  hyma) AGENT=hyma NAME='Hyma (QA)' LABEL='QA result' RULES=agents/qa.md JOB='check this pull request' ;;
-  vera) NAME='Vera (Security)' LABEL='Security result' RULES=agents/security.md JOB='run her on this pull request' ;;
+  hyma) AGENT=hyma NAME='Hyma (QA)' LABEL='QA result' BOT='claude[bot]' RULES=agents/qa.md JOB='check this pull request' ;;
+  vera) NAME='Vera (Security)' LABEL='Security result' BOT='github-actions[bot]' RULES=agents/security.md JOB='run her on this pull request' ;;
   *) echo "Unknown AGENT: $AGENT"; exit 2 ;;
 esac
 FIRST="${NAME%% *}"
@@ -55,9 +56,9 @@ note() {
 # has_report <sha> [since, ISO time]: her report on that commit is there, posted since then, with its
 # first three lines in the right shape.
 has_report() {
-  comments | jq -e --arg owner "$OWNER" --arg sha "$1" --arg since "${2:-}" --arg name "$NAME" --arg label "$LABEL" 'any(.[];
+  comments | jq -e --arg owner "$OWNER" --arg sha "$1" --arg since "${2:-}" --arg name "$NAME" --arg label "$LABEL" --arg bot "$BOT" 'any(.[];
     (.created_at // "") >= $since and
-    (.user.login == $owner or .user.login == "claude[bot]")
+    (.user.login == $owner or .user.login == $bot)
     and ((.body | split("\n") | map(sub("\\s+$"; "")))
       | .[0] == "**\($name)**" and (.[1] // "" | test("^\($label): (pass|fail)$")) and .[2] == "Commit checked: " + $sha))' >/dev/null
 }
@@ -246,14 +247,14 @@ inputs() {
   if [ "$AGENT" = vera ]; then last_report "$sha" "$dir"; fi
 }
 
-# last_report <sha> <dir>: her newest report on an older commit of this pull request, and the diff since that
-# commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
+# last_report <sha> <dir>: her newest report on this pull request, on this commit or an older one, and the diff
+# since that commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
 last_report() {
   local old
-  comments | jq -r --arg owner "$OWNER" --arg sha "$1" --arg name "$NAME" --arg label "$LABEL" '
-    [.[] | select(.user.login == $owner or .user.login == "claude[bot]") | .body | gsub("\r"; "")
+  comments | jq -r --arg owner "$OWNER" --arg bot "$BOT" --arg name "$NAME" --arg label "$LABEL" '
+    [.[] | select(.user.login == $owner or .user.login == $bot) | .body | gsub("\r"; "")
       | select(split("\n") | .[0] == "**\($name)**" and (.[1] // "" | test("^\($label): (pass|fail)$"))
-          and (.[2] // "" | test("^Commit checked: [0-9a-f]{40}$")) and .[2] != "Commit checked: " + $sha)]
+          and (.[2] // "" | test("^Commit checked: [0-9a-f]{40}$")))]
     | last // empty' >"$2/last-report.md"
   old="$(sed -n '3s/^Commit checked: //p' "$2/last-report.md")"
   # After a rebase the old commit can be gone. Then she starts over.
@@ -264,15 +265,40 @@ last_report() {
   fi
 }
 
-posted() {
-  PR="$1"
-  if has_report "$2" "${3:-}"; then echo "Her report on $2 is posted."; return 0; fi
-  note "$NAME couldn't finish in GitHub: no report in her format came back for commit $2 ([run](${RUN_URL:-})). Run it again from the Actions tab, or a Claude session has to $JOB (\`$RULES\`). This is not a pass."
-  echo "No report from her on $2."
+# no_report <sha>: says on the pull request that no report came back, and ends red.
+no_report() {
+  note "$NAME couldn't finish in GitHub: no report in her format came back for commit $1 ([run](${RUN_URL:-})). Run it again from the Actions tab, or a Claude session has to $JOB (\`$RULES\`). This is not a pass."
+  echo "No report from her on $1."
   return 1
 }
 
+posted() {
+  PR="$1"
+  if has_report "$2" "${3:-}"; then echo "Her report on $2 is posted."; return 0; fi
+  no_report "$2"
+}
+
+# post <pr> <sha> <report file>: Vera's session can't post anything itself, so this puts the one report it handed
+# over on the pull request, if its first three lines are right, and starts Hyma after a pass (GitHub starts nothing
+# by itself for a comment from its own bot). Otherwise the pull request says no report came back.
+post() {
+  local top
+  PR="$1"
+  top="$(head -n 3 "$3" 2>/dev/null || true)"
+  if [ "$top" != "**$NAME**"$'\n'"$LABEL: pass"$'\n'"Commit checked: $2" ] && [ "$top" != "**$NAME**"$'\n'"$LABEL: fail"$'\n'"Commit checked: $2" ]; then
+    no_report "$2"; return 1
+  fi
+  # Hidden markers are how the gate and note() find their own comments, so a report can't hold one.
+  sed -i 's/<!--/<! --/g' "$3"
+  gh api -X POST "repos/$REPO/issues/$PR/comments" -F body="@$3" >/dev/null
+  echo "Her report on $2 is posted."
+  if [[ "$top" == *"$LABEL: pass"* ]]; then
+    gh api -X POST "repos/$REPO/actions/workflows/qa-check.yml/dispatches" -f ref=main -f "inputs[pr]=$PR"
+    echo "Hyma is started."
+  fi
+}
+
 case "${1:-}" in
-  decide | tests | inputs | posted) "$@" ;;
-  *) echo "usage: qa-check.sh decide | tests | inputs | posted"; exit 2 ;;
+  decide | tests | inputs | posted | post) "$@" ;;
+  *) echo "usage: qa-check.sh decide | tests | inputs | posted | post"; exit 2 ;;
 esac

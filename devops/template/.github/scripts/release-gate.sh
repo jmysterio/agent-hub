@@ -226,8 +226,10 @@ check_reviews() {
 
 # newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
 # newest report on the PR's latest commit, among comments by the repo owner's account.
-# Hyma's and Vera's can also come from the Claude GitHub app, which posts them when they run in GitHub
-# (Agent Hub's qa-check.yml and security-check.yml).
+# Hyma's can also come from the Claude GitHub app, which posts them when she runs in GitHub (qa-check.yml).
+# Vera's can come from GitHub's own bot, which posts them when she runs there (security-check.yml): only a comment
+# that starts with her name line, because the gate's own comments come from that bot too and talk about her result.
+# So neither agent's session can write a report that counts as the other's.
 # A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
 # "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: a
 # comment with "<label>:" and anything else in its first three lines, a line that starts with a fail
@@ -242,7 +244,8 @@ newest_report() {
       . as $all | ($name | squash) as $me | ($label | squash) as $result
       | ["Dan (Project Manager)", "Okufre (Solution Architect)", "Jesse (Developer)", "Hyma (QA)", "Marie (Design)",
           "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
-      | [$all[] | select(.user.login == $owner or (($name == "Hyma (QA)" or $name == "Vera (Security)") and .user.login == "claude[bot]"))
+      | [$all[] | select(.user.login == $owner or ($name == "Hyma (QA)" and .user.login == "claude[bot]")
+          or ($name == "Vera (Security)" and .user.login == "github-actions[bot]" and (.body | startswith("**Vera (Security)**"))))
           | [.body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $lines
           | $lines[0:3] as $top | ($top | map(squash)) as $flat
           | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then "pass"

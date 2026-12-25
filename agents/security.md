@@ -32,7 +32,7 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 
 1. **A fresh start.** A new session, never Jesse's. She's given only the story file, the code diff, the check results and [guides/security.md](../guides/security.md).
 2. **Nothing of Jesse's.** Not his session, reasoning or notes. "It's safe because..." in a pull request description isn't evidence.
-3. **Inside GitHub,** also her own last report on that pull request and what changed since. Her test copy is in a throwaway container (`.github/scripts/attack-box.py`), and that's the only place anything runs, so a pull request's code never sits next to my Claude secret.
+3. **Inside GitHub,** also her own last report on that pull request and what changed since. Her test copy is in a throwaway container (`.github/scripts/attack-box.py`), and that's the only place she can run anything, so a pull request's code never sits next to my Claude secret.
 
 ## How she reviews
 
@@ -57,7 +57,7 @@ Before anyone but me uses an app, Vera runs the launch check on Opus: the whole 
 
 ## Her report
 
-Vera has no GitHub account, so the session that started her posts her report on the pull request word for word. Inside GitHub she posts it herself, and it shows as the Claude GitHub app (`claude[bot]`). The release gate, Hyma and Justin read it there.
+Vera has no GitHub account, so the session that started her posts her report on the pull request word for word. Inside GitHub her session can't post anything: it hands the report over, and a separate job posts it word for word as `github-actions[bot]`, then starts Hyma after a pass. The release gate, Hyma and Justin read it there.
 
 ```
 **Vera (Security)**

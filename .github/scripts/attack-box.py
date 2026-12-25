@@ -2,11 +2,12 @@
 """Vera's attack box: a throwaway container where she runs a pull request's code.
 
 The job that starts Claude holds my Claude secret, so nothing from a pull request may run there.
-This is the only way out she has: one tool, "run", whose command runs inside the container. The
-container gets no secret, no GitHub token, no folder from the runner and no Docker socket.
+She gets two tools and no shell: "run", whose command runs inside the container, and "report", which hands
+over her report for a later job to post. The container gets no secret, no GitHub token, no folder from the
+runner and no Docker socket.
 
     attack-box.py start <repo url> <commit>   start the container, with the code at /work/repo
-    attack-box.py serve                       the tool, for claude --mcp-config (MCP over stdin and stdout)
+    attack-box.py serve <commit> <file>       the tools, for claude --mcp-config (MCP over stdin and stdout)
 
 Used by .github/workflows/security-check.yml. Rules: agents/security.md.
 Story: docs/requirements/features/vera-in-github.feature. Tests: test-security-check.sh.
@@ -25,6 +26,7 @@ GITLEAKS = "8.30.1"  # the same version and checksum as .github/workflows/securi
 GITLEAKS_SHA256 = "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
 MAX_OUTPUT = 30_000
 MAX_SECONDS = 600
+MAX_REPORT = 30_000  # GitHub takes 65,536 characters in a comment
 
 SETUP = """set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
@@ -40,7 +42,7 @@ git checkout -q --detach {commit}
 git remote remove origin
 """
 
-TOOL = {
+RUN = {
     "name": "run",
     "description": "Run one bash command inside your attack box and get its output and exit code. The pull request's "
                    "code is at /work/repo. Your own files go in /work/scratch. Files stay between calls, a folder "
@@ -53,6 +55,12 @@ TOOL = {
         },
         "required": ["command"],
     },
+}
+REPORT = {
+    "name": "report",
+    "description": "Hand over your whole report, in Markdown. It's posted on the pull request once you finish. "
+                   "Calling it again replaces the earlier one.",
+    "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
 }
 
 
@@ -92,32 +100,49 @@ def run(command, seconds=120):
     return f"{(first + middle + last).decode('utf-8', 'replace')}\nexit code {code}{note}"
 
 
-def answer(method, params):
+def report(text, commit, file):
+    lines = text.splitlines()
+    if lines[:1] != ["**Vera (Security)**"] or lines[1:2] not in (["Security result: pass"], ["Security result: fail"]) \
+            or lines[2:3] != [f"Commit checked: {commit}"]:
+        raise ValueError(f"the first three lines must be exactly '**Vera (Security)**', 'Security result: pass' "
+                         f"(or fail) and 'Commit checked: {commit}'")
+    if len(text) > MAX_REPORT:
+        raise ValueError(f"it's {len(text)} characters, and {MAX_REPORT} is the most")
+    with open(file, "w", encoding="utf-8", newline="\n") as out:
+        out.write("\n".join(lines) + "\n")
+    return "Your report is handed over."
+
+
+def answer(method, params, commit, file):
     if method == "initialize":
         return {"protocolVersion": params.get("protocolVersion", "2025-06-18"), "capabilities": {"tools": {}},
                 "serverInfo": {"name": "attack-box", "version": "1"}}
     if method == "ping":
         return {}
     if method == "tools/list":
-        return {"tools": [TOOL]}
-    if method == "tools/call" and params.get("name") == "run":
+        return {"tools": [RUN, REPORT]}
+    if method == "tools/call" and params.get("name") in ("run", "report"):
         try:
             args = params["arguments"]
-            text, bad = run(str(args["command"]), args.get("seconds") or 120), False
+            if params["name"] == "run":
+                text = run(str(args["command"]), args.get("seconds") or 120)
+            else:
+                text = report(str(args["text"]), commit, file)
+            bad = False
         except (KeyError, TypeError, ValueError, OSError) as err:
-            text, bad = f"That didn't run: {err!r}", True
+            text, bad = f"That didn't work: {err!r}", True
         return {"content": [{"type": "text", "text": text}], "isError": bad}
     return None
 
 
-def serve():
+def serve(commit, file):
     for line in sys.stdin:
         if not line.strip():
             continue
         message = json.loads(line)
         if "id" not in message:  # a notification wants no answer
             continue
-        result = answer(message.get("method"), message.get("params") or {})
+        result = answer(message.get("method"), message.get("params") or {}, commit, file)
         reply = {"jsonrpc": "2.0", "id": message["id"]}
         if result is None:
             reply["error"] = {"code": -32601, "message": "No such method"}
@@ -129,7 +154,7 @@ def serve():
 if __name__ == "__main__":
     if sys.argv[1:2] == ["start"] and len(sys.argv) == 4:
         start(*sys.argv[2:])
-    elif sys.argv[1:] == ["serve"]:
-        serve()
+    elif sys.argv[1:2] == ["serve"] and len(sys.argv) == 4:
+        serve(*sys.argv[2:])
     else:
         sys.exit(__doc__)

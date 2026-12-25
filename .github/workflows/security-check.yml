@@ -1,7 +1,7 @@
 # Vera (Security) reviews security stories here, on Sonnet, with a fresh start each time.
 # Once a ready pull request's other checks have finished, and a story on it is tagged "# Security: yes",
-# she attacks its newest commit in a throwaway container and posts one report. A pass starts Hyma
-# (qa-check.yml). Rules: agents/security.md. Story: docs/requirements/features/vera-in-github.feature.
+# she attacks its newest commit in a throwaway container and hands over one report. Another job posts it,
+# and a pass starts Hyma (qa-check.yml). Rules: agents/security.md. Story: docs/requirements/features/vera-in-github.feature.
 # Scripts: .github/scripts/qa-check.sh with AGENT=vera, and attack-box.py (tests: test-security-check.sh).
 # GitHub runs this file only from main's copy, so a pull request can't change its own reviewer.
 # It uses the owner's Claude plan (CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`), not a paid key.
@@ -72,9 +72,8 @@ jobs:
     permissions:
       contents: read
       checks: read
-      pull-requests: write # the comment when no report came back; Vera posts as the Claude GitHub app
-      id-token: write # lets the Claude action sign in as the Claude GitHub app
-    # A newer commit cancels a review of an older one.
+      pull-requests: read
+    # Nothing here can write to GitHub: her report goes to the next job as a file. A newer commit cancels a review of an older one.
     concurrency:
       group: security-check-${{ needs.decide.outputs.pr }}
       cancel-in-progress: true
@@ -98,9 +97,7 @@ jobs:
       - name: Gather the story, the diff, the check results and her last report
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          echo "STARTED=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >>"$GITHUB_ENV"
-          bash .github/scripts/qa-check.sh inputs "$PR" "$SHA" qa-input
+        run: bash .github/scripts/qa-check.sh inputs "$PR" "$SHA" qa-input
 
       # No secret and no token here. The container clones this public repo by itself.
       - name: Start her attack box
@@ -112,6 +109,8 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # This job's own read-only token, so no Claude app token that could write is ever made.
+          github_token: ${{ github.token }}
           # Pull requests pushed by the Claude app start this too.
           allowed_bots: "claude,claude[bot]"
           prompt: |
@@ -124,8 +123,8 @@ jobs:
             1. qa-input/stories/: the story files.
             2. qa-input/diff.patch: the code diff.
             3. qa-input/checks.txt: the GitHub check results on this commit.
-            4. If they're there, qa-input/last-report.md (your report on an older commit) and
-               qa-input/since-last-report.patch (what changed since). Then follow "A new commit" in
+            4. If they're there, qa-input/last-report.md (your last report, on an older commit or this
+               one) and qa-input/since-last-report.patch (what changed since). Then follow "A new commit" in
                your rulebook: try every earlier fail again, and everything the change touches.
 
             Your test copy is in your attack box, a container you reach only with the run tool of
@@ -141,31 +140,56 @@ jobs:
             A pass for an attack comes only from something you ran in the box in this review, or a line you
             carry over as your rulebook says. Say plainly what you couldn't run. Find holes, never fix
             them, and list a hole outside this story in your report, because you can't open issues here.
-            You have about 45 minutes, so post your report before then. This repo and your report are public: for a
-            hole that's already on main, name only its kind and say a Claude session has to show the
-            owner the details.
+            You have about 45 minutes, so hand over your report before then. This repo and your report are
+            public: for a hole that's already on main, name only its kind and say a Claude session has to
+            show the owner the details.
 
-            Then post one comment, your whole report, with this one command and nothing else in it:
-            gh pr comment ${{ needs.decide.outputs.pr }} --body '<your report>'
-            Use single quotes around it, and no single quotes or apostrophes inside it. Keep it under 8000
-            characters, start no line with #, and write no path under /proc, or the command is refused.
-            If it's refused anyway, reword the report and try again. Its first three lines are exactly
-            these, with pass or fail:
+            Then hand over your whole report with the report tool of attack-box. It's posted for you
+            once you finish. Its first three lines are exactly these, with pass or fail:
             **Vera (Security)**
             Security result: pass
             Commit checked: ${{ needs.decide.outputs.sha }}
-
-            Post it once. Don't post anything before it or after it.
           claude_args: |
             --model sonnet
             --max-turns 120
-            --mcp-config '{"mcpServers": {"attack-box": {"command": "python3", "args": [".github/scripts/attack-box.py", "serve"]}}}'
-            --allowedTools "Read(./**),mcp__attack-box__run,Bash(gh pr comment ${{ needs.decide.outputs.pr }} --body:*)"
-            --disallowedTools "Read(//proc/**),Edit,Write,NotebookEdit,WebFetch,WebSearch,Bash(git push:*),Bash(git commit:*),Bash(docker:*)"
+            --tools "Read"
+            --strict-mcp-config
+            --mcp-config '{"mcpServers": {"attack-box": {"command": "python3", "args": [".github/scripts/attack-box.py", "serve", "${{ needs.decide.outputs.sha }}", "vera-report.md"]}}}'
+            --allowedTools "Read(./**),mcp__attack-box__run,mcp__attack-box__report"
+            --disallowedTools "Read(//proc/**),Bash,Edit,Write,NotebookEdit,WebFetch,WebSearch,Agent"
 
-      - name: Did her report arrive?
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
+        with:
+          name: vera-report
+          path: vera-report.md
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # Its own job, so nothing that read the pull request's code can write to GitHub.
+  post:
+    name: Post her report
+    needs: [decide, vera]
+    # Also when her job broke, so the pull request says she couldn't finish. Not when a newer review took over.
+    if: ${{ !cancelled() && needs.decide.outputs.go == 'true' && needs.vera.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # her report, or the comment that none came back
+      actions: write # starts Hyma after a pass
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Post it, and start Hyma after a pass
         env:
+          AGENT: vera
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.decide.outputs.pr }}
+          SHA: ${{ needs.decide.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash .github/scripts/qa-check.sh posted "$PR" "$SHA" "$STARTED"
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name vera-report --dir report || echo "No report was handed over."
+          bash .github/scripts/qa-check.sh post "$PR" "$SHA" report/vera-report.md
