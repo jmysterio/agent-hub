@@ -336,6 +336,18 @@ run_gate
 if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- Security review:' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="Vera's report from GitHub (claude[bot]) counts like one from the owner's account"
+security_case vera-bot "# Security: yes" "# Security: yes"
+vera_comments "$(vera_report 3 'claude[bot]' 'Security result: pass' abc123)"
+run_gate
+if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- Security review:' "$GH_LOG"; then
+  vera_comments "$(vera_report 3 'claude[bot]' 'Security result: pass' abc123)" "$(vera_report 4 'claude[bot]' 'Security result: fail' abc123)"
+  : >"$GH_LOG"
+  run_gate
+  if grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass." "$GH_LOG"; then pass "$t"
+  else fail "$t" "her fail from claude[bot] didn't count: $(tr '\n' ' ' <"$GH_LOG")"; fi
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="No Vera pass on the latest commit"
 ok=1
 # Each way to write the tag, with no report at all.

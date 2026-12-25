@@ -2,12 +2,15 @@
 # Hyma's pull request check inside GitHub: everything around the Claude step in
 # .github/workflows/qa-check.yml. Rules: agents/qa.md.
 # Story: docs/requirements/features/hyma-in-github.feature. Tests: test-qa-status.sh.
+# With AGENT=vera it does the same for Vera's review in .github/workflows/security-check.yml (agents/security.md).
+# Story: docs/requirements/features/vera-in-github.feature. Tests: test-security-check.sh.
 #
 # Usage:
 #   qa-check.sh decide                            is it time to check, and which commit? (go, pr, sha, base, fix)
 #   qa-check.sh tests <checkout> <base> <out dir> [fix]  runs every test in that checkout; fix=true
 #                                                 also runs its new tests without the fix
 #   qa-check.sh inputs <pr> <sha> <out dir>       writes the story, the diff and the check results
+#                                                 (for Vera also her last report and what changed since)
 #   qa-check.sh posted <pr> <sha> [since]         did her report arrive? If not, says so on the pull request
 #
 # decide's env: EVENT, HEAD_BRANCH and HEAD_SHA (when a workflow finished) or PR_NUMBER, SECRET_SET.
@@ -22,19 +25,25 @@ REPO="${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}"
 CONFIG="${GATE_CONFIG:-.github/release-gate.json}"
 OWNER="${REPO%%/*}"
 PR=""
-NOTE_MARKER='<!-- hyma-in-github -->'
+case "${AGENT:-hyma}" in
+  hyma) AGENT=hyma NAME='Hyma (QA)' LABEL='QA result' RULES=agents/qa.md JOB='check this pull request' ;;
+  vera) NAME='Vera (Security)' LABEL='Security result' RULES=agents/security.md JOB='run her on this pull request' ;;
+  *) echo "Unknown AGENT: $AGENT"; exit 2 ;;
+esac
+FIRST="${NAME%% *}"
+NOTE_MARKER="<!-- $AGENT-in-github -->"
 
 out() { printf '%s\n' "$1" >>"${GITHUB_OUTPUT:-/dev/stdout}"; }
-stop() { echo "Hyma doesn't start: $1"; out "go=false"; exit 0; }
+stop() { echo "$FIRST doesn't start: $1"; out "go=false"; exit 0; }
 # stuck <sha> <why>: stop, and say so on the pull request, because nothing will start her again by itself.
 stuck() {
-  note "Hyma (QA) couldn't start in GitHub on commit $1: $2 Run **Hyma (QA) in GitHub** again from the Actions tab once that's sorted, or a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
+  note "$NAME couldn't start in GitHub on commit $1: $2 Run **$NAME in GitHub** again from the Actions tab once that's sorted, or a Claude session has to $JOB (\`$RULES\`). This is not a pass."
   stop "$2"
 }
 comments() { get_all "repos/$REPO/issues/$PR/comments?per_page=100"; }
 
 # note <text>: the one comment this workflow keeps on a pull request, edited if it's already there.
-# It never starts with Hyma's name line, so nothing can read it as her report.
+# It never starts with the agent's bold name line, so nothing can read it as a report.
 note() {
   local id body="$1"$'\n\n'"$NOTE_MARKER"
   id="$(comments | jq -r --arg m "$NOTE_MARKER" \
@@ -46,11 +55,11 @@ note() {
 # has_report <sha> [since, ISO time]: her report on that commit is there, posted since then, with its
 # first three lines in the right shape.
 has_report() {
-  comments | jq -e --arg owner "$OWNER" --arg sha "$1" --arg since "${2:-}" 'any(.[];
+  comments | jq -e --arg owner "$OWNER" --arg sha "$1" --arg since "${2:-}" --arg name "$NAME" --arg label "$LABEL" 'any(.[];
     (.created_at // "") >= $since and
     (.user.login == $owner or .user.login == "claude[bot]")
     and ((.body | split("\n") | map(sub("\\s+$"; "")))
-      | .[0] == "**Hyma (QA)**" and (.[1] // "" | test("^QA result: (pass|fail)$")) and .[2] == "Commit checked: " + $sha))' >/dev/null
+      | .[0] == "**\($name)**" and (.[1] // "" | test("^\($label): (pass|fail)$")) and .[2] == "Commit checked: " + $sha))' >/dev/null
 }
 
 # unfinished <sha>: the checks she still has to wait for, one per line. A required check that was
@@ -66,8 +75,24 @@ unfinished() {
     | unique | .[]'
 }
 
+# security_kind <sha>: "launch", "yes", or nothing when no linked story is a security story. Read on main
+# too, like the gate does, so a branch can't switch it off.
+security_kind() {
+  local path ref text kind=""
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    for ref in main "$1"; do
+      text="$(story_at "$path" "$ref")"
+      is_security_story "$text" || continue
+      kind="${kind:-yes}"
+      if grep -qiE '^[[:space:]*_]*#[[:space:]#*_]*security[^[:alnum:]]+launch' <<<"$text"; then kind=launch; fi
+    done
+  done < <(linked_stories)
+  printf '%s' "$kind"
+}
+
 decide() {
-  local sha base head waiting deadline p path fix=false
+  local sha base head waiting deadline p path kind fix=false
   if [ "$EVENT" = workflow_run ]; then
     PR="$(gh api "repos/$REPO/pulls?state=open&head=$OWNER:$HEAD_BRANCH&per_page=100" |
       jq -r --arg sha "$HEAD_SHA" '[.[] | select(.head.sha == $sha)] | first | .number // empty')"
@@ -100,7 +125,13 @@ decide() {
     stop "Marie hasn't reviewed $sha yet. Her review starts this again."
   fi
   problems=()
-  check_security
+  if [ "$AGENT" = vera ]; then
+    kind="$(security_kind "$sha")"
+    [ -n "$kind" ] || stop "#$PR has no security story."
+    [ "$kind" != launch ] || stuck "$sha" "its story is tagged \`# Security: launch\`, and the launch check runs in a Claude session on Opus, never here."
+  else
+    check_security
+  fi
   if (( ${#problems[@]} )); then
     for p in "${problems[@]}"; do
       # Anything but Vera's missing or failed report means the gate couldn't read a story.
@@ -110,14 +141,14 @@ decide() {
   fi
 
   if [ "${SECRET_SET:-true}" != true ]; then
-    note "Hyma (QA) couldn't run in GitHub: this repo has no \`CLAUDE_CODE_OAUTH_TOKEN\` secret. So a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
+    note "$NAME couldn't run in GitHub: this repo has no \`CLAUDE_CODE_OAUTH_TOKEN\` secret. So a Claude session has to $JOB (\`$RULES\`). This is not a pass."
     stop "there's no CLAUDE_CODE_OAUTH_TOKEN secret."
   fi
   while IFS= read -r path; do
     if [ -n "$path" ] && story_at "$path" "$sha" | grep '^# From issue:' >/dev/null; then fix=true; fi
   done < <(linked_stories)
   out "pr=$PR"; out "sha=$sha"; out "base=$base"; out "fix=$fix"; out "go=true"
-  echo "Hyma checks #$PR at $sha."
+  echo "$FIRST checks #$PR at $sha."
 }
 
 # test_files: this repo's test scripts (agents/qa.md, item 7), from the folder it's run in.
@@ -195,17 +226,36 @@ inputs() {
     git show "$sha:$path" >"$dir/stories/$(basename "$path")" || echo "$path isn't on $sha." >"$dir/stories/$(basename "$path")"
   done < <(linked_stories)
   if [ -z "$(ls "$dir/stories")" ]; then
-    echo "The pull request links no story file, so there are no scenarios to check. That's a QA result: fail." >"$dir/stories/no-story.txt"
+    echo "The pull request links no story file, so there are no scenarios to check. That's a $LABEL: fail." >"$dir/stories/no-story.txt"
   fi
   git diff "origin/$(pr_field .base.ref)...$sha" >"$dir/diff.patch"
   check_runs_for "$sha" | jq -r '.check_runs | group_by(.name) | map(max_by(.id)) | .[]
     | select(.name != "Release gate") | "\(.name): \(.conclusion // .status) (\(.html_url))"' >"$dir/checks.txt"
+  if [ "$AGENT" = vera ]; then last_report "$sha" "$dir"; fi
+}
+
+# last_report <sha> <dir>: her newest report on an older commit of this pull request, and the diff since that
+# commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
+last_report() {
+  local old
+  comments | jq -r --arg owner "$OWNER" --arg sha "$1" --arg name "$NAME" --arg label "$LABEL" '
+    [.[] | select(.user.login == $owner or .user.login == "claude[bot]") | .body | gsub("\r"; "")
+      | select(split("\n") | .[0] == "**\($name)**" and (.[1] // "" | test("^\($label): (pass|fail)$"))
+          and (.[2] // "" | test("^Commit checked: [0-9a-f]{40}$")) and .[2] != "Commit checked: " + $sha)]
+    | last // empty' >"$2/last-report.md"
+  old="$(sed -n '3s/^Commit checked: //p' "$2/last-report.md")"
+  # After a rebase the old commit can be gone. Then she starts over.
+  if [ -n "$old" ] && git merge-base --is-ancestor "$old" "$1" 2>/dev/null; then
+    git diff "$old..$1" >"$2/since-last-report.patch"
+  else
+    rm -f "$2/last-report.md"
+  fi
 }
 
 posted() {
   PR="$1"
   if has_report "$2" "${3:-}"; then echo "Her report on $2 is posted."; return 0; fi
-  note "Hyma (QA) couldn't finish in GitHub: no report in her format came back for commit $2 ([run](${RUN_URL:-})). Run it again from the Actions tab, or a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
+  note "$NAME couldn't finish in GitHub: no report in her format came back for commit $2 ([run](${RUN_URL:-})). Run it again from the Actions tab, or a Claude session has to $JOB (\`$RULES\`). This is not a pass."
   echo "No report from her on $2."
   return 1
 }

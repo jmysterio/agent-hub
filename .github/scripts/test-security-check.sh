@@ -1,0 +1,267 @@
+#!/usr/bin/env bash
+# Tests for the story docs/requirements/features/vera-in-github.feature (Vera starts by herself):
+# .github/workflows/security-check.yml, .github/scripts/qa-check.sh with AGENT=vera, and
+# .github/scripts/attack-box.py. GitHub is a stand-in gh, because nothing here may reach it. The attack
+# box runs for real where Docker is running and BOX_TEST=1 is set (it downloads about 1 GB); elsewhere a
+# stand-in docker shows what would be run. Run from the repo root: bash .github/scripts/test-security-check.sh
+set -u
+root="$(pwd)"
+vw="$root/.github/workflows/security-check.yml"
+qw="$root/.github/workflows/qa-check.yml"
+cs="$root/.github/scripts/qa-check.sh"
+box="$root/.github/scripts/attack-box.py"
+story=docs/requirements/features/x.feature
+old=1111111111111111111111111111111111111111
+new=2222222222222222222222222222222222222222
+failed=0 ran=0
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+
+check() {
+  local what="$1"; shift
+  if "$@" >"$work/out" 2>&1; then return 0; fi
+  echo "    not ok: $what"; sed 's/^/      /' "$work/out"; scenario_ok=0
+}
+report() { ran=$((ran + 1)); if [ "$scenario_ok" = 1 ]; then echo "PASS: $1"; else echo "FAIL: $1"; failed=$((failed + 1)); fi; }
+
+# is <workflow file> <python expression> <expected>: about that workflow (w, on, jobs) and its Claude step (args, prompt).
+is() {
+  local got
+  got="$(python3 - "$1" "$2" <<'PY'
+import sys, yaml
+w = yaml.safe_load(open(sys.argv[1]))
+claude = [s for j in w["jobs"].values() for s in j.get("steps", []) if "claude-code-action" in s.get("uses", "")]
+print(eval(sys.argv[2], {"w": w, "on": w.get(True, w.get("on")), "jobs": w["jobs"], "claude": claude,
+                        "args": claude[0]["with"]["claude_args"], "prompt": claude[0]["with"]["prompt"]}))
+PY
+)"
+  [ "$got" = "$3" ] || { echo "$2 is \"$got\", not \"$3\""; return 1; }
+}
+
+# A made-up GitHub for one ready pull request, 7, with every check green and a security story.
+new_github() {
+  gh_dir="$(mktemp -d "$work/gh.XXXX")"
+  jq -n --arg sha "$new" --arg body "Story: $story" '{state: "open", draft: false, body: $body, labels: [],
+    head: {ref: "feature/x", sha: $sha, repo: {full_name: "owner/repo"}}, base: {ref: "release/2026-12-17c"}}' >"$gh_dir/pr.json"
+  jq -n '{check_runs: [["Scripts, hooks and JSON", "Secret scan (blocking)", "Rulebook check"] | to_entries[]
+    | {id: .key, name: .value, status: "completed", conclusion: "success", html_url: "https://x"}]}' >"$gh_dir/runs.json"
+  echo '[]' >"$gh_dir/comments.json"
+  printf '# Security: yes (a key)\n' >"$gh_dir/story"
+  cat >"$gh_dir/gh" <<'STUB'
+#!/usr/bin/env bash
+d="$(dirname "$0")"
+printf 'gh %s\n' "$*" >>"$d/log"
+case "$*" in
+  *"-X "*) ;;
+  *"/check-runs"*) cat "$d/runs.json" ;;
+  *"issues/7/comments"*) cat "$d/comments.json" ;;
+  *"/contents/"*"ref=main") f="$d/story"; [ ! -f "$d/story-on-main" ] || f="$d/story-on-main"
+    jq -n --arg c "$(base64 -w0 "$f")" '{content: $c}' ;;
+  *"/contents/"*) jq -n --arg c "$(base64 -w0 "$d/story")" '{content: $c}' ;;
+  *"pulls?state=open"*) jq '[. + {number: 7}]' "$d/pr.json" ;;
+  *"pulls/7") cat "$d/pr.json" ;;
+  *) echo "stand-in gh: no answer for: $*" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "$gh_dir/gh"; : >"$gh_dir/log"; : >"$gh_dir/out"
+}
+change() { local t; t="$(jq "$2" "$gh_dir/$1.json")" && printf '%s\n' "$t" >"$gh_dir/$1.json"; }
+comment_by() { change comments ". + [$(jq -n --arg u "$1" --arg b "$2" '{id: 9, user: {login: $u}, body: $b, created_at: "2026-01-01T10:00:00Z"}')]"; }
+vera_report() { printf '**Vera (Security)**\nSecurity result: %s\nCommit checked: %s\n\n- Attack 14: x' "$1" "$2"; }
+qa_check() { # qa_check <subcommand> [args]: the real script, for $AGENT (default vera)
+  AGENT="${AGENT:-vera}" PATH="$gh_dir:$PATH" GITHUB_REPOSITORY=owner/repo GITHUB_OUTPUT="$gh_dir/out" RUN_URL=https://run \
+    QA_MAX_WAIT=0 QA_POLL=0 bash "$cs" "$@" >"$gh_dir/said" 2>&1
+}
+decides() { # decides <true|false> [text it must say]
+  : >"$gh_dir/out"
+  EVENT="${EVENT:-workflow_run}" HEAD_BRANCH=feature/x HEAD_SHA="$new" PR_NUMBER=7 qa_check decide ||
+    { echo "decide stopped with an error:"; cat "$gh_dir/said"; return 1; }
+  grep -qx "go=$1" "$gh_dir/out" || { echo "expected go=$1; it said:"; cat "$gh_dir/out" "$gh_dir/said"; return 1; }
+  [ -z "${2:-}" ] || grep -qF -- "$2" "$gh_dir/said" || { echo "it didn't say \"$2\" but:"; cat "$gh_dir/said"; return 1; }
+}
+by_hand() { local EVENT=workflow_dispatch; "$@"; }
+hyma() { local AGENT=hyma EVENT=issue_comment; "$@"; }
+posts() { grep -cE '^gh api -X (POST|PATCH) .*comments' "$gh_dir/log"; }
+said_once() { # said_once <text>: exactly one comment, with that text, and no result line in it
+  [ "$(posts)" = 1 ] || { echo "$(posts) comments, not 1"; return 1; }
+  grep -qF -- "$1" "$gh_dir/log" || { echo "no \"$1\" in:"; cat "$gh_dir/log"; return 1; }
+  ! grep -qE 'body=(\*\*|.*Security result)' "$gh_dir/log" || { echo "it could be read as a report"; return 1; }
+}
+
+# Scenario: Vera starts when a security story is ready and its checks are done
+vera_starts() {
+  scenario_ok=1
+  check "it runs when CI or Security finishes" is "$vw" "sorted(on['workflow_run']['workflows']) + on['workflow_run']['types']" "['CI', 'Security', 'completed']"
+  new_github
+  check "a ready security story with its checks done: she starts" decides true
+  check "on its newest commit" grep -qx "sha=$new" "$gh_dir/out"
+  check "with no comment" test "$(posts)" = 0
+  printf '# Security: no (words only)\n' >"$gh_dir/story"
+  check "a story tagged no: she doesn't" decides false "no security story"
+  check "and nobody is told" test "$(posts)" = 0
+  printf '# Security: yes\n' >"$gh_dir/story-on-main"
+  check "the tag can't be switched off on the branch" decides true
+  new_github; change pr '.draft = true'
+  check "a draft gets none" decides false "draft"
+  new_github; change runs '.check_runs[1].status = "in_progress" | .check_runs[1].conclusion = null'
+  check "a check still running: not yet" decides false "Secret scan (blocking)"
+  new_github; change pr '.head.repo.full_name = "stranger/repo"'
+  check "a stranger's fork gets none" decides false "from this repo"
+  new_github; change pr '.labels = [{name: "visual-change"}]'
+  check "a visual one waits for Marie" decides false "Marie"
+  comment_by owner "$(printf '**Marie (Design)**\nReviewed %s\n' "$new")"
+  check "and starts after her review" decides true
+  check "Marie's report wakes the workflow, from the owner's account only" is "$vw" \
+    "all(t in jobs['decide']['if'] for t in ['github.event.comment.user.login == github.repository_owner', '**Marie (Design)**']) and 'claude[bot]' not in jobs['decide']['if']" True
+  report "Vera starts when a security story is ready and its checks are done"
+}
+
+# Scenario: Each new commit gets one new review
+each_new_commit() {
+  scenario_ok=1
+  new_github; comment_by 'claude[bot]' "$(vera_report pass "$new")"
+  check "a commit she already reported on isn't reviewed twice" decides false "already"
+  check "unless someone starts it by hand" by_hand decides true
+  new_github; comment_by 'claude[bot]' "$(vera_report fail "$old")"
+  check "a report on an older commit doesn't stop a new review" decides true
+  check "a newer review cancels the older one" is "$vw" "[jobs['vera']['concurrency']['cancel-in-progress'], 'needs.decide.outputs.pr' in jobs['vera']['concurrency']['group']]" "[True, True]"
+
+  local repo="$work/repo" first second
+  mkdir -p "$repo/docs/requirements/features" "$repo/.github"; cp .github/release-gate.json "$repo/.github/"
+  ( cd "$repo" && git init -q -b main . && git config user.email t@t && git config user.name t
+    git commit -q --allow-empty -m base && git update-ref refs/remotes/origin/release/2026-12-17c HEAD
+    printf '# Security: yes\nFeature: X\n' >"$story"; echo one >app; git add . && git commit -q -m "a note from Jesse"
+    echo two >app; git commit -qam second ) || scenario_ok=0
+  first="$(git -C "$repo" rev-parse HEAD~1)"; second="$(git -C "$repo" rev-parse HEAD)"
+  new_github; change pr ".head.sha = \"$second\" | .body += \" Jesse says it is safe\""
+  comment_by owner "$(vera_report pass "$old")"; comment_by stranger "$(vera_report pass "$first")"; comment_by 'claude[bot]' "$(vera_report fail "$first")"
+  gather() { ( cd "$repo" && qa_check inputs 7 "$second" "$1" ) || { cat "$gh_dir/said"; return 1; }; }
+  check "her inputs are gathered" gather "$work/in"
+  check "the story, the diff and the checks are there" grep -lq . "$work/in/stories/x.feature" "$work/in/diff.patch" "$work/in/checks.txt"
+  check "so is her own newest report" grep -qx "Security result: fail" "$work/in/last-report.md"
+  check "and only what changed since" bash -c "grep -qx '+two' '$work/in/since-last-report.patch' && ! grep -q 'Feature: X' '$work/in/since-last-report.patch'"
+  check "nothing of Jesse's" bash -c "! grep -rE 'Jesse says|note from Jesse' '$work/in'"
+  echo '[]' >"$gh_dir/comments.json"; comment_by owner "$(vera_report pass "$old")"
+  check "a first review, or one whose old commit is gone" gather "$work/in2"
+  check "starts from nothing" bash -c "! ls '$work/in2' | grep last-report"
+  report "Each new commit gets one new review"
+}
+
+# Scenario: She attacks in a box that holds no secret
+in_a_box() {
+  scenario_ok=1
+  check "one step starts Claude, on Sonnet, with a turn limit, on my plan" is "$vw" \
+    "[len(claude), '--model sonnet' in args, '--max-turns ' in args, 'claude_code_oauth_token' in claude[0]['with'], 'anthropic_api_key' in claude[0]['with']]" "[1, True, True, True, False]"
+  check "all she may use: reading, the box, and one comment on this pull request" is "$vw" \
+    "[l.strip() for l in args.splitlines() if 'allowedTools' in l][0]" \
+    '--allowedTools "Read(./**),mcp__attack-box__run,Bash(gh pr comment ${{ needs.decide.outputs.pr }} --body:*)"'
+  check "refused by name too" is "$vw" \
+    "[t for t in ['Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)', 'Bash(git commit:*)', 'Bash(docker:*)', 'Read(//proc/**)'] if t not in [l for l in args.splitlines() if 'disallowedTools' in l][0]]" "[]"
+  check "nothing is granted by default" is "$vw" "w['permissions']" "{}"
+  check "her job can't write code" is "$vw" "jobs['vera']['permissions']['contents']" "read"
+  check "the pull request's code is never checked out beside the secret" is "$vw" \
+    "[s for j in jobs.values() for s in j['steps'] if 'actions/checkout' in s.get('uses', '') and 'ref' in s.get('with', {})]" "[]"
+  check "the step that starts the box is given no secret or token" is "$vw" \
+    "[('env' in s, 'secrets.' in str(s), 'token' in str(s).lower()) for s in jobs['vera']['steps'] if 'attack-box.py start' in s.get('run', '')]" "[(False, False, False)]"
+  check "only the Claude step names my secret" is "$vw" \
+    "[s.get('name') for s in jobs['vera']['steps'] if 'secrets.' in str(s)]" "['Vera attacks it']"
+
+  # The box itself, with a stand-in docker that writes down what it's asked.
+  mkdir -p "$work/bin"
+  printf '#!/usr/bin/env bash\nprintf "[%%s]" "$@" >>"%s"; echo >>"%s"\necho "it said hi"; exit 3\n' "$work/docker.log" "$work/docker.log" >"$work/bin/docker"
+  chmod +x "$work/bin/docker"
+  talk() { printf '%s\n' "$@" | PATH="$work/bin:$PATH" MY_SECRET=hunter2 python3 "$box" serve; }
+  talk '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+    '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run","arguments":{"command":"echo hi; $(id) `id` && docker ps","seconds":9999}}}' \
+    '{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"run","arguments":{}}}' \
+    '{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"other","arguments":{}}}' >"$work/talk"
+  check "it answers each request once, and no notification" test "$(jq -s 'map(.id)' -c "$work/talk")" = "[1,2,3,4,5]"
+  check "it has one tool, run" test "$(jq -r 'select(.id==2).result.tools[].name' "$work/talk")" = run
+  check "she sees the output and the exit code" test "$(jq -r 'select(.id==3).result.content[0].text' "$work/talk" | tr '\n' ' ')" = "it said hi  exit code 3 "
+  check "her command goes into the box whole, never through a shell outside it, for 10 minutes at most" \
+    grep -qxF '[exec][-w][/work/repo][vera-box][timeout][-k][5][600][bash][-c][echo hi; $(id) `id` && docker ps]' "$work/docker.log"
+  check "a call with no command is an error, and nothing runs" test "$(jq 'select(.id==4).result.isError' "$work/talk") $(wc -l <"$work/docker.log")" = "true 1"
+  check "an unknown tool too" jq -e 'select(.id==5).error' "$work/talk"
+  check "the box gets no folder, socket, setting or extra power from the runner" \
+    bash -c "! sed -n '/^def start/,/^def run/p' '$box' | grep -nE -- '--(env|volume|mount|privileged|cap-add|network|pid|uts|ipc)[\"= ]|\"-(v|e)\"|docker\.sock'"
+  check "a branch name isn't a commit" bash -c "! PATH='$work/bin:$PATH' python3 '$box' start https://x main"
+
+  if [ "${BOX_TEST:-}" = 1 ]; then
+    docker rm -f vera-box >/dev/null 2>&1
+    check "a real box starts" python3 "$box" start "${BOX_REPO:-https://github.com/jmysterio/agent-hub}" "${BOX_SHA:-$(git rev-parse origin/main)}"
+    MY_SECRET=hunter2 python3 "$box" serve >"$work/real" <<'ASK'
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run","arguments":{"command":"env; ls -a /var/run/docker.sock; git rev-parse HEAD; git remote; gitleaks version; for x in python3 node ffmpeg jq shellcheck; do command -v $x >/dev/null || echo missing $x; done; ls /ms-playwright"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run","arguments":{"command":"sleep 30","seconds":1}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"run","arguments":{"command":"yes | head -c 200000"}}}
+ASK
+    check "with no secret or Docker in it" bash -c "! grep -qE 'hunter2|missing ' '$work/real' && grep -q 'No such file or directory' '$work/real'"
+    check "her tools are there" grep -q 'chromium' "$work/real"
+    check "a command that runs too long is stopped" grep -q 'stopped after 1 seconds' "$work/real"
+    check "long output is cut" grep -q 'characters left out' "$work/real"
+    docker rm -f vera-box >/dev/null 2>&1
+  else
+    echo "    NOT RUN: the real container (BOX_TEST=1 runs it, about 1 GB)."
+  fi
+  report "She attacks in a box that holds no secret"
+}
+
+# Scenario: Her report starts Hyma and counts at the gate (the gate's part: test-release-gate.sh)
+her_report() {
+  scenario_ok=1
+  check "her prompt asks for exactly the three lines the gate reads" is "$vw" \
+    "'**Vera (Security)**\nSecurity result: pass\nCommit checked: \${{ needs.decide.outputs.sha }}\n' in prompt" True
+  check "Hyma's workflow wakes for her report from the Claude app or me" is "$qw" \
+    "\"\"\"((github.event.comment.user.login == github.repository_owner || github.event.comment.user.login == 'claude[bot]') && startsWith(github.event.comment.body, '**Vera (Security)**'))\"\"\" in jobs['decide']['if']" True
+  new_github; comment_by 'claude[bot]' "$(vera_report pass "$new")"
+  check "her pass from the Claude app starts Hyma" hyma decides true
+  new_github; comment_by 'claude[bot]' "$(vera_report fail "$new")"
+  check "her fail doesn't" hyma decides false "Vera hasn't passed"
+  new_github; comment_by 'claude[bot]' "$(vera_report pass "$old")"
+  check "nor a pass on an older commit" hyma decides false "Vera hasn't passed"
+  new_github; comment_by stranger "$(vera_report pass "$new")"
+  check "nor one from a stranger" hyma decides false "Vera hasn't passed"
+  new_github; comment_by 'claude[bot]' "$(vera_report fail "$new")"
+  check "a posted report, pass or fail, ends the run well" qa_check posted 7 "$new"
+  check "with no extra comment" test "$(posts)" = 0
+  report "Her report starts Hyma and counts at the gate"
+}
+
+# Scenario: When she can't run, the pull request says so
+she_cant_run() {
+  scenario_ok=1
+  no_secret() { SECRET_SET=false decides false "no CLAUDE_CODE_OAUTH_TOKEN secret"; }
+  new_github
+  check "no secret: she doesn't start" no_secret
+  check "and one comment says a session has to" said_once "Vera (Security) couldn't run in GitHub"
+  check "by name" said_once "a Claude session has to run her on this pull request (\`agents/security.md\`)"
+  new_github; printf '# Security: launch\n' >"$gh_dir/story"
+  check "a launch check never runs here" decides false "launch check"
+  check "and one comment says so" said_once "launch check runs in a Claude session on Opus"
+  new_github; comment_by 'claude[bot]' "$(printf '**Vera (Security)**\nLooks fine\n')"
+  check "no report in her format ends the run red" bash -c "! AGENT=vera PATH='$gh_dir:$PATH' GITHUB_REPOSITORY=owner/repo bash '$cs' posted 7 $new"
+  check "and one comment says so" said_once "Vera (Security) couldn't finish in GitHub"
+  check "the workflow checks for it even when Claude's step broke" is "$vw" \
+    "[s['if'] for s in jobs['vera']['steps'] if ' posted ' in s.get('run', '')]" "['\${{ !cancelled() }}']"
+  report "When she can't run, the pull request says so"
+}
+
+# Scenario: The rules say who starts her
+the_rules_say_who() {
+  scenario_ok=1
+  local f
+  for f in agents/security.md AGILE-PROCESS.md devops/claude-global/commands/start-feature.md; do
+    check "$f: the workflow does in Agent Hub" grep -qE 'In Agent Hub, `\.github/workflows/security-check\.yml` (does|starts Vera)' "$f"
+    check "$f: the build session does otherwise" grep -qF 'the session that built the pull request starts her for a launch check, and in repos without the workflow' "$f"
+  done
+  report "The rules say who starts her"
+}
+
+vera_starts
+each_new_commit
+in_a_box
+her_report
+she_cant_run
+the_rules_say_who
+if [ "$failed" -gt 0 ]; then echo "$failed of $ran scenario(s) failed."; exit 1; fi
+echo "All $ran scenarios passed."

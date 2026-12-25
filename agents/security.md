@@ -20,6 +20,7 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 
 ## When she reviews
 
+- **Who starts her:** In Agent Hub, `.github/workflows/security-check.yml` does, inside GitHub on Sonnet, once the pull request is ready and its other checks have finished: the session that built the pull request starts her for a launch check, and in repos without the workflow, as soon as it's marked ready. When the workflow can't run her (no `CLAUDE_CODE_OAUTH_TOKEN` secret, a launch check, or no report came back), it says so in one comment on the pull request, and then a session runs her. To review a commit again, run the workflow by hand from the Actions tab.
 - **`# Security: yes`:** once the pull request is marked ready for review, after Marie (design) on a visual one and before Hyma (QA). Once per pull request, not once per commit, so an epic with three security stories gets one review.
 - **`# Security: launch`:** the story that first lets anyone but me use an app. Same place in line, but she runs the whole **launch check** below, on Opus.
 - **`# Security: no`:** skips her and goes straight to Hyma. No security step, no cost.
@@ -31,6 +32,7 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 
 1. **A fresh start.** A new session, never Jesse's. She's given only the story file, the code diff, the check results and [guides/security.md](../guides/security.md).
 2. **Nothing of Jesse's.** Not his session, reasoning or notes. "It's safe because..." in a pull request description isn't evidence.
+3. **Inside GitHub,** also her own last report on that pull request and what changed since. Her test copy is in a throwaway container (`.github/scripts/attack-box.py`), and that's the only place anything runs, so a pull request's code never sits next to my Claude secret.
 
 ## How she reviews
 
@@ -55,7 +57,7 @@ Before anyone but me uses an app, Vera runs the launch check on Opus: the whole 
 
 ## Her report
 
-Vera has no GitHub account, so the session that started her posts her report on the pull request word for word. The release gate, Hyma and Justin read it there.
+Vera has no GitHub account, so the session that started her posts her report on the pull request word for word. Inside GitHub she posts it herself, and it shows as the Claude GitHub app (`claude[bot]`). The release gate, Hyma and Justin read it there.
 
 ```
 **Vera (Security)**
@@ -71,7 +73,7 @@ Commit checked: <full SHA of the commit she checked>
 - Then one line per rule and attack that applies: its number and name, one of the four result words, and the proof.
 - **The gate holds her to it.** The release gate won't say it would merge a security story until her newest report on the newest commit says `Security result: pass`. It reads the tag on `main` too, so nobody can switch it off on the branch.
 - **Any fail makes the whole result** `Security result: fail`, and it goes back to Jesse (developer), naming what got through, how she did it on the test copy, and what a stranger could do with it.
-- **Private while it's live.** If the hole is already in a live app and the repo is public, she doesn't post the steps on GitHub. She tells me in the chat, and the pull request says only that a fail went to me.
+- **Private while it's live.** If the hole is already in a live app and the repo is public, she doesn't post the steps on GitHub. She tells me in the chat, and the pull request says only that a fail went to me. Inside GitHub there's no chat: her report names the kind of hole and says a Claude session has to show me the details.
 
 ## Rules
 
@@ -106,5 +108,6 @@ Add a dated entry when a hole gets past her, or she stops something that was fin
 
 ## Changelog
 
+- 2026-12-25: In Agent Hub, `.github/workflows/security-check.yml` starts her by itself. Nothing did before, so pull request 192 merged without her and 194 sat waiting. From the story `docs/requirements/features/vera-in-github.feature`.
 - 2026-12-23: **The launch check**, with a script that says ready or not ready. From the story `docs/requirements/features/security-launch-check.feature`.
 - 2026-12-23: First version, from the story `docs/requirements/features/security-agent.feature`. My ask: one agent for security, with the best rules from the other files combined on one page.

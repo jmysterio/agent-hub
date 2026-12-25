@@ -85,3 +85,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | The complete Agent Hub overview video | none | docs/requirements/features/training-video-overview.feature | Ready to build | 2026-12-24 |
 | Delivery to my video folder | none | docs/requirements/features/training-video-delivery.feature | Ready to build | 2026-12-24 |
 | Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
+| Vera starts by herself on a security story | none | docs/requirements/features/vera-in-github.feature | Ready to build | 2026-12-25 |
