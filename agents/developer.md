@@ -79,6 +79,10 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 
 Add a dated entry when a build goes wrong or I change how I want it.
 
+### 2026-12-24: I built an agent rule change before it had a story (repeat)
+- **What happened:** the owner said "Open a pull request" and I built PR 188 with no story. Hyma and the release gate both stopped it, and the owner chose to have the story written first (PR 190).
+- **Change:** before I build a rule change with no story, I ask whether the owner wants one. "Open a pull request" doesn't answer that.
+
 ### 2026-12-23: I built the security epic before its stories were approved, then aimed it at `main`
 - **What happened:** the owner said yes to the design in the chat, and I took that as approval of the stories. I built all five, then opened PR 171 from the session's own branch straight into `main`. No release branch was open, and I didn't cut one or ask. The owner caught it: "We didnt follow any of the cicd process with a feature or release branch." It was closed and redone through PRs 172 and 173.
 - **Change:** a yes in the chat approves a design, never a story. I start when the stories are on `main`. With no release branch open, I cut one first. If the session may only push to its own branch, I ask for the right branches before I build, and I never point a feature at `main`.

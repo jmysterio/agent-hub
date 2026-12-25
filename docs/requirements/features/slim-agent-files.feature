@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-24
 # Epic: none
 # Visual: no (Agent Hub has no screens)
 # Security: no (words, layout and one test; nothing on the list in guides/security.md)
