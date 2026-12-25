@@ -27,6 +27,22 @@ def test_schema_error_names_the_place(video, tmp_path):
         load_script(tmp_path / "script.json")
 
 
+@pytest.mark.parametrize(("mode", "state", "ok"), [
+    ("presentation", {}, True),
+    ("animated-explainer", {}, False),
+    ("animated-explainer", {"diagram": "flow"}, False),
+    ("animated-explainer", {"diagram": "flow", "highlight": ["app"]}, True),
+    ("technical-deep-dive", {}, False),
+    ("technical-deep-dive", {"diagram": "flow"}, False),
+    ("technical-deep-dive", {"diagram": "flow", "highlight": ["app"]}, True),
+    ("technical-deep-dive", {"code": {"language": "json", "text": "{}"}}, True),
+])
+def test_a_scene_looks_like_the_style_it_is_marked_as(video, cfg, mode, state, ok):
+    video["scenes"][0]["mode"] = mode
+    video["scenes"][0]["states"][0].update(state)
+    assert errors(check_script(video, cfg)) == ([] if ok else ["scenes/intro/mode"])
+
+
 def test_unknown_field_is_refused(video, tmp_path):
     video["scenes"][0]["sparkle"] = True
     write_json(tmp_path / "script.json", video)

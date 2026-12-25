@@ -117,6 +117,9 @@ def test_the_finished_video(approved):
     made, record = whole(approved, draft=False)
     assert made.qa.passed, [c for c in made.qa.checks if not c.ok]
     assert made.video.name == "Tiny-Overview-v1.0.mp4"
+    assert [c.detail for c in made.qa.checks if c.name == "picture size"] == ["1920x1080"]
+    beside = {f.name for f in made.video.parent.iterdir()}
+    assert {"Tiny-Overview-v1.0-contact-sheet.png", "Tiny-Overview-v1.0-review.html"} <= beside
     assert record["draft"] is False and record["approval"]["pr_number"] == 12 and record["approval"]["merged_by"] == "owner"
     assert {"video_id", "version", "mode", "content_hash", "evidence_hash", "config_hashes", "tools", "models", "fallback", "stages",
             "outputs", "qa", "git_commit", "created"} <= record.keys()

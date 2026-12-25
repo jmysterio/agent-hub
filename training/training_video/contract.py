@@ -117,6 +117,12 @@ def _check_scene(scene: dict, script: dict, asset_ids: set[str]) -> list[Finding
     found += [error(f"{top}/pronunciation", f"{word} is an ordinary word. Only protected terms and capitals like CI may be respelled.")
               for word in scene["pronunciation"] if word not in script["protected_terms"] and not re.fullmatch(r"[A-Z0-9]{2,}", word)]
 
+    lit = any("diagram" in state and state.get("highlight") for state in scene["states"])
+    if scene["mode"] == "animated-explainer" and not lit:
+        found.append(error(f"{top}/mode", "An animated explainer needs a diagram with a part lit up."))
+    elif scene["mode"] == "technical-deep-dive" and not lit and not any({"code", "zoom", "crop"} & state.keys() for state in scene["states"]):
+        found.append(error(f"{top}/mode", "A technical deep dive needs code, a close-up, or a diagram with a part lit up."))
+
     last = -1
     for number, state in enumerate(scene["states"], 1):
         where = f"{top}/states/{number}"

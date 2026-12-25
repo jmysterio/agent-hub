@@ -1,4 +1,5 @@
 """These draw real slides, so they need Node, the packages in training/node_modules, and Chrome or Edge."""
+import copy
 import hashlib
 import json
 import re
@@ -16,6 +17,7 @@ from test_captions import AWKWARD
 
 from training_video import visuals
 from training_video.config import UserError
+from training_video.contract import check_script
 from training_video.doctor import find_browser
 from training_video.store import Store
 from training_video.theme import load_theme
@@ -60,6 +62,26 @@ def test_each_state_is_one_1080p_png(drawn, video):
     first, second = (corner(p, 80, 100, 900, 90) for p in pngs)
     assert max(first) > 200 < max(second) and first != second  # both headings are really there
     assert drawn()[0].stat().st_mtime_ns == pngs[0].stat().st_mtime_ns  # nothing changed, so nothing was drawn again
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="reads the pictures with FFmpeg")
+def test_three_visual_styles(drawn, video, cfg):
+    video["scenes"].append(copy.deepcopy(video["scenes"][0]) | {"id": "deep", "mode": "technical-deep-dive"})
+    video["scenes"][2]["states"][0].update(body=[], code={"language": "json", "text": '{\n  "a": 1\n}', "lines": [2]})
+    assert [s["mode"] for s in video["scenes"]] == ["presentation", "animated-explainer", "technical-deep-dive"]
+    assert not [f for f in check_script(video, cfg) if f.where.endswith("/mode")]
+    pictures = [drawn(scene=n)[0] for n in range(3)]
+    slides = [re.search(r"<section.*?</section>", (p.parent / "deck.html").read_text(encoding="utf-8"), re.S)[0] for p in pictures]
+    #        big words                       a diagram, one part lit          numbered lines, one lit
+    marks = ['<ul class="body lead"', '<div class="diagram"', '<div class="on"']
+    assert [[mark in slide for mark in marks] for slide in slides] == [[n == m for m in range(3)] for n in range(3)]
+    colors, ours = drawn.theme["colors"], {drawn.theme["type"][kind] for kind in ("mono", "sans")}
+    for picture in pictures:
+        seen = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        dots = {seen[i:i + 3] for i in range(0, len(seen), 3)}
+        assert {bytes.fromhex(colors[name][1:]) for name in ("bg", "text")} <= dots
+        css = (picture.parent / "theme.css").read_text(encoding="utf-8")
+        assert set(re.findall(r'font-family: "([^"]+)"', css)) == ours  # and a slide in any other font is refused
 
 
 def test_awkward_text_shows_literally(drawn):

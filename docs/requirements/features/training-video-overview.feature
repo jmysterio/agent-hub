@@ -55,6 +55,12 @@ Feature: The complete Agent Hub overview video
     And a contact sheet and a scene by scene report sit beside it
 
 # Test script
-# 1-6. Automated tests of those names in training/tests/, run by tests/training-video.sh.
-# 7. The overview is ready to watch: test_a_whole_approved_video_is_complete makes a finished video from a small approved script -> 1080p, every check passes, and the contact sheet and the report sit beside it. The 5 to 7 minute limit is checked in test_contract.py and test_qa.py.
+# All run by tests/training-video.sh, from training/tests/.
+# 1. An unapproved script doesn't render: test_unapproved_script_does_not_render.
+# 2. A draft always says draft: test_draft_renders_and_says_so_everywhere.
+# 3. Only what changed is made again: test_editing_one_scene_redoes_only_that_scene_and_the_join.
+# 4. Three visual styles: test_three_visual_styles draws one scene of each -> big words, a diagram with one part lit, and numbered code, all in the app's colors and type. test_a_scene_looks_like_the_style_it_is_marked_as -> a scene that doesn't match its mark is refused.
+# 5. The whole picture first: test_a_picture_is_seen_whole_for_at_least_half_its_time.
+# 6. Made-up data is labelled: test_draft_and_demo_data_are_labelled.
+# 7. The overview is ready to watch: test_the_finished_video makes a finished video from a small approved script -> 1080p, every check passes, and the contact sheet and the report sit beside it. The 5 to 7 minute limit: test_a_whole_video_has_a_length_to_keep_to.
 #    Manual, for the owner, after the release is on main: the real overview renders only from the script merged there. Watch it -> expect every scene to be clear and right.
