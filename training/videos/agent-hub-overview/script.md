@@ -7,7 +7,7 @@ What Agent Hub is, how its repositories are organized, and how their work shows 
 - Version: 1.0
 - For: Someone new to Agent Hub who knows roughly what GitHub is
 - Length: about 6:39 with a voice, 6:09 without (953 words)
-- Fingerprint: `5e875bd47af2`
+- Fingerprint: `97b0bbc9db0d`
 
 ## After this video you can
 
@@ -276,11 +276,11 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  plan["Planning<br/>Okufre writes it"] --> ready["Ready to build<br/>you merged it"]
-  ready --> build["In progress<br/>Jesse builds it"]
-  build --> review["Review ready<br/>Hyma checks it"]
-  review --> done["Done<br/>in a release branch"]
-  done --> main["main<br/>you merge the release"]
+  plan["Planning<br/>Okufre"] --> ready["Ready to build<br/>you merge"]
+  ready --> build["In progress<br/>Jesse"]
+  build --> review["Review ready<br/>Hyma"]
+  review --> done["Done<br/>release branch"]
+  done --> main["main<br/>you merge"]
 ```
 
 ## Pictures

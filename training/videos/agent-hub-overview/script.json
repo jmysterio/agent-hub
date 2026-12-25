@@ -43,7 +43,7 @@
     "big-picture": "flowchart LR\n  hub[\"Agent Hub<br/>the process\"] --> repos[\"Your repositories<br/>stories and code\"]\n  repos --> github[\"GitHub<br/>branches, pull requests, checks\"]\n  github --> app[\"NEON//OPS<br/>what needs you\"]",
     "joining": "flowchart LR\n  file[\"AGENT-HUB.md<br/>and a CLAUDE.md section\"] --> hublist[\"Agent Hub's list<br/>added by hand after the merge\"]\n  hublist --> update[\"Version pull request<br/>you merge it\"]\n  you[\"You add<br/>owner/name\"] --> applist[\"NEON//OPS list<br/>repositories it watches\"]",
     "data-path": "flowchart LR\n  github[\"GitHub\"] --> rust[\"Rust<br/>holds the token\"]\n  rust --> core[\"TypeScript core<br/>works out the facts\"]\n  core --> sqlite[\"SQLite<br/>saves them\"]\n  sqlite --> react[\"React<br/>draws the screen\"]",
-    "one-story": "flowchart LR\n  plan[\"Planning<br/>Okufre writes it\"] --> ready[\"Ready to build<br/>you merged it\"]\n  ready --> build[\"In progress<br/>Jesse builds it\"]\n  build --> review[\"Review ready<br/>Hyma checks it\"]\n  review --> done[\"Done<br/>in a release branch\"]\n  done --> main[\"main<br/>you merge the release\"]"
+    "one-story": "flowchart LR\n  plan[\"Planning<br/>Okufre\"] --> ready[\"Ready to build<br/>you merge\"]\n  ready --> build[\"In progress<br/>Jesse\"]\n  build --> review[\"Review ready<br/>Hyma\"]\n  review --> done[\"Done<br/>release branch\"]\n  done --> main[\"main<br/>you merge\"]"
   },
   "scenes": [
     {
