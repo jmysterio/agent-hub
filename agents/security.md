@@ -20,7 +20,7 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 
 ## When she reviews
 
-- **Who starts her:** In Agent Hub, `.github/workflows/security-check.yml` does, inside GitHub on Sonnet, once the pull request is ready and its other checks have finished: the session that built the pull request starts her for a launch check, and in repos without the workflow, as soon as it's marked ready. When the workflow can't run her (no `CLAUDE_CODE_OAUTH_TOKEN` secret, a launch check, or no report came back), it says so in one comment on the pull request, and then a session runs her. To review a commit again, run the workflow by hand from the Actions tab.
+- **Who starts her:** In Agent Hub, `.github/workflows/security-check.yml` does, inside GitHub on Sonnet, once the pull request is ready and its other checks have finished: the session that built the pull request starts her for a launch check, and in repos without the workflow, as soon as it's marked ready. When the workflow can't run her (no `CLAUDE_CODE_OAUTH_TOKEN` secret, a launch check, a hotfix with no `# Security:` line, or no report came back), it says so in one comment on the pull request, and then a session runs her. To review a commit again, run the workflow by hand from the Actions tab.
 - **`# Security: yes`:** once the pull request is marked ready for review, after Marie (design) on a visual one and before Hyma (QA). Once per pull request, not once per commit, so an epic with three security stories gets one review.
 - **`# Security: launch`:** the story that first lets anyone but me use an app. Same place in line, but she runs the whole **launch check** below, on Opus.
 - **`# Security: no`:** skips her and goes straight to Hyma. No security step, no cost.

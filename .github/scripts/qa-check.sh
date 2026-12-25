@@ -75,19 +75,29 @@ unfinished() {
     | unique | .[]'
 }
 
-# security_kind <sha>: "launch", "yes", or nothing when no linked story is a security story. Read on main
-# too, like the gate does, so a branch can't switch it off.
+# security_kind <sha>: "launch", "yes", "unread" when GitHub didn't give a story, "untagged" for a hotfix with
+# no "# Security:" line anywhere, or nothing when no linked story is a security story. Read on main too, like
+# the gate does, so a branch can't switch it off.
 security_kind() {
-  local path ref text kind=""
+  local path ref text why kind="" tagged=0
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     for ref in main "$1"; do
       text="$(story_at "$path" "$ref")"
+      if [ -z "$text" ]; then
+        # A story that isn't on main yet is normal. Anything else unread must never look like "not a security story".
+        why="$(gh api "repos/$REPO/contents/$path?ref=main" 2>&1 >/dev/null || true)"
+        if [ "$ref" != main ] || [[ "$why" != *"HTTP 404"* ]]; then kind="${kind:-unread}"; fi
+        continue
+      fi
+      if grep -qiE '^#[[:space:]]*security:' <<<"$text"; then tagged=1; fi
       is_security_story "$text" || continue
+      if [ "$kind" = unread ]; then kind=""; fi
       kind="${kind:-yes}"
       if grep -qiE '^[[:space:]*_]*#[[:space:]#*_]*security[^[:alnum:]]+launch' <<<"$text"; then kind=launch; fi
     done
   done < <(linked_stories)
+  if [ -z "$kind" ] && (( ! tagged )) && [[ "$(pr_field .head.ref)" == hotfix/* ]]; then kind=untagged; fi
   printf '%s' "$kind"
 }
 
@@ -128,6 +138,8 @@ decide() {
   if [ "$AGENT" = vera ]; then
     kind="$(security_kind "$sha")"
     [ -n "$kind" ] || stop "#$PR has no security story."
+    [ "$kind" != unread ] || stuck "$sha" "GitHub didn't give a story it links, so it can't tell whether it's a security story."
+    [ "$kind" != untagged ] || stuck "$sha" "this hotfix links no story with a \`# Security:\` line. If it touches the list in \`guides/security.md\`, she has to review it."
     [ "$kind" != launch ] || stuck "$sha" "its story is tagged \`# Security: launch\`, and the launch check runs in a Claude session on Opus, never here."
   else
     check_security

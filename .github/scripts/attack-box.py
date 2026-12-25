@@ -16,6 +16,7 @@ import re
 import shlex
 import subprocess
 import sys
+import threading
 
 BOX = "vera-box"
 # Playwright 1.66.1 on Ubuntu 24.04 (Node and the browsers), pinned by its digest.
@@ -68,18 +69,27 @@ def start(url, commit):
 
 def run(command, seconds=120):
     seconds = max(1, min(int(seconds), MAX_SECONDS))
-    # "timeout" stops it inside the box. The outer limit is for a docker that hangs.
+    # "timeout" stops it inside the box. The timer is for a docker that hangs.
+    box = subprocess.Popen(["docker", "exec", "-w", "/work/repo", BOX, "timeout", "-k", "5", str(seconds), "bash", "-c", command],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    timer = threading.Timer(seconds + 30, box.kill)
+    timer.start()
+    # Only the start and the end are kept, so a command that prints without stopping can't fill the runner's memory.
+    half = MAX_OUTPUT // 2
+    first, last, size = b"", b"", 0
     try:
-        done = subprocess.run(["docker", "exec", "-w", "/work/repo", BOX, "timeout", "-k", "5", str(seconds), "bash", "-c", command],
-                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=seconds + 30)
-    except subprocess.TimeoutExpired:
-        return f"Stopped after {seconds} seconds: it didn't let go of its output."
-    out = done.stdout.decode("utf-8", "replace")
-    if len(out) > MAX_OUTPUT:
-        half = MAX_OUTPUT // 2
-        out = f"{out[:half]}\n... {len(out) - MAX_OUTPUT} characters left out ...\n{out[-half:]}"
-    note = f" (stopped after {seconds} seconds)" if done.returncode in (124, 137) else ""
-    return f"{out}\nexit code {done.returncode}{note}"
+        while chunk := box.stdout.read1(65536):
+            size += len(chunk)
+            room = half - len(first)
+            first += chunk[:room]
+            last = (last + chunk[room:])[-half:]
+        code = box.wait()
+    finally:
+        timer.cancel()
+    left_out = size - len(first) - len(last)
+    middle = f"\n... {left_out} bytes left out ...\n".encode() if left_out else b""
+    note = f" (stopped after {seconds} seconds)" if code in (124, 137, -9) else ""
+    return f"{(first + middle + last).decode('utf-8', 'replace')}\nexit code {code}{note}"
 
 
 def answer(method, params):

@@ -55,9 +55,11 @@ case "$*" in
   *"-X "*) ;;
   *"/check-runs"*) cat "$d/runs.json" ;;
   *"issues/7/comments"*) cat "$d/comments.json" ;;
-  *"/contents/"*"ref=main") f="$d/story"; [ ! -f "$d/story-on-main" ] || f="$d/story-on-main"
+  *"/contents/"*"ref=main") if [ -f "$d/not-on-main" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
+    f="$d/story"; [ ! -f "$d/story-on-main" ] || f="$d/story-on-main"
     jq -n --arg c "$(base64 -w0 "$f")" '{content: $c}' ;;
-  *"/contents/"*) jq -n --arg c "$(base64 -w0 "$d/story")" '{content: $c}' ;;
+  *"/contents/"*) if [ -f "$d/broken" ]; then echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; fi
+    jq -n --arg c "$(base64 -w0 "$d/story")" '{content: $c}' ;;
   *"pulls?state=open"*) jq '[. + {number: 7}]' "$d/pr.json" ;;
   *"pulls/7") cat "$d/pr.json" ;;
   *) echo "stand-in gh: no answer for: $*" >&2; exit 1 ;;
@@ -101,6 +103,12 @@ vera_starts() {
   check "and nobody is told" test "$(posts)" = 0
   printf '# Security: yes\n' >"$gh_dir/story-on-main"
   check "the tag can't be switched off on the branch" decides true
+  new_github; touch "$gh_dir/not-on-main"
+  check "a story that isn't on main yet still counts" decides true
+  printf '# Security: no\n' >"$gh_dir/story"
+  check "and so does its no" decides false "no security story"
+  new_github; change pr '.base.ref = "main" | .head.ref = "hotfix/x"'
+  check "a hotfix with a security story gets one" decides true
   new_github; change pr '.draft = true'
   check "a draft gets none" decides false "draft"
   new_github; change runs '.check_runs[1].status = "in_progress" | .check_runs[1].conclusion = null'
@@ -137,7 +145,7 @@ each_new_commit() {
   comment_by owner "$(vera_report pass "$old")"; comment_by stranger "$(vera_report pass "$first")"; comment_by 'claude[bot]' "$(vera_report fail "$first")"
   gather() { ( cd "$repo" && qa_check inputs 7 "$second" "$1" ) || { cat "$gh_dir/said"; return 1; }; }
   check "her inputs are gathered" gather "$work/in"
-  check "the story, the diff and the checks are there" grep -lq . "$work/in/stories/x.feature" "$work/in/diff.patch" "$work/in/checks.txt"
+  for f in stories/x.feature diff.patch checks.txt; do check "$f is there" test -s "$work/in/$f"; done
   check "so is her own newest report" grep -qx "Security result: fail" "$work/in/last-report.md"
   check "and only what changed since" bash -c "grep -qx '+two' '$work/in/since-last-report.patch' && ! grep -q 'Feature: X' '$work/in/since-last-report.patch'"
   check "nothing of Jesse's" bash -c "! grep -rE 'Jesse says|note from Jesse' '$work/in'"
@@ -181,10 +189,14 @@ in_a_box() {
   check "she sees the output and the exit code" test "$(jq -r 'select(.id==3).result.content[0].text' "$work/talk" | tr '\n' ' ')" = "it said hi  exit code 3 "
   check "her command goes into the box whole, never through a shell outside it, for 10 minutes at most" \
     grep -qxF '[exec][-w][/work/repo][vera-box][timeout][-k][5][600][bash][-c][echo hi; $(id) `id` && docker ps]' "$work/docker.log"
+  printf '#!/usr/bin/env bash\nyes | head -c 300000000; echo the end\n' >"$work/bin/docker"
+  loud() { ( ulimit -v 400000; talk '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run","arguments":{"command":"x"}}}' ) >"$work/loud"; }
+  check "300 MB of output doesn't fill the runner's memory" loud
+  check "and she still sees how it ended" bash -c "grep -q 'bytes left out' '$work/loud' && grep -q 'the end' '$work/loud' && [ \$(wc -c <'$work/loud') -lt 60000 ]"
   check "a call with no command is an error, and nothing runs" test "$(jq 'select(.id==4).result.isError' "$work/talk") $(wc -l <"$work/docker.log")" = "true 1"
   check "an unknown tool too" jq -e 'select(.id==5).error' "$work/talk"
   check "the box gets no folder, socket, setting or extra power from the runner" \
-    bash -c "! sed -n '/^def start/,/^def run/p' '$box' | grep -nE -- '--(env|volume|mount|privileged|cap-add|network|pid|uts|ipc)[\"= ]|\"-(v|e)\"|docker\.sock'"
+    bash -c "! sed -n '/^def start/,/^def run/p' '$box' | grep -nE -- '--(env|volume|mount|privileged|cap-add|network|pid|uts|ipc|env-file|device|publish)[\"= ]|\"-(v|e|p)\"|docker\.sock'"
   check "a branch name isn't a commit" bash -c "! PATH='$work/bin:$PATH' python3 '$box' start https://x main"
 
   if [ "${BOX_TEST:-}" = 1 ]; then
@@ -198,7 +210,7 @@ ASK
     check "with no secret or Docker in it" bash -c "! grep -qE 'hunter2|missing ' '$work/real' && grep -q 'No such file or directory' '$work/real'"
     check "her tools are there" grep -q 'chromium' "$work/real"
     check "a command that runs too long is stopped" grep -q 'stopped after 1 seconds' "$work/real"
-    check "long output is cut" grep -q 'characters left out' "$work/real"
+    check "long output is cut" grep -q 'bytes left out' "$work/real"
     docker rm -f vera-box >/dev/null 2>&1
   else
     echo "    NOT RUN: the real container (BOX_TEST=1 runs it, about 1 GB)."
@@ -238,9 +250,17 @@ she_cant_run() {
   new_github; printf '# Security: launch\n' >"$gh_dir/story"
   check "a launch check never runs here" decides false "launch check"
   check "and one comment says so" said_once "launch check runs in a Claude session on Opus"
+  new_github; touch "$gh_dir/broken"; printf '# Security: no\n' >"$gh_dir/story"
+  check "a story GitHub won't give is never read as no security story" decides false "can't tell"
+  check "and one comment says so" said_once "can't tell whether it's a security story"
+  new_github; change pr '.base.ref = "main" | .head.ref = "hotfix/x"'; printf 'Feature: X\n' >"$gh_dir/story"
+  check "a hotfix nobody tagged doesn't slip past" decides false "this hotfix links no story"
+  check "and one comment says so" said_once "this hotfix links no story"
   new_github; comment_by 'claude[bot]' "$(printf '**Vera (Security)**\nLooks fine\n')"
   check "no report in her format ends the run red" bash -c "! AGENT=vera PATH='$gh_dir:$PATH' GITHUB_REPOSITORY=owner/repo bash '$cs' posted 7 $new"
   check "and one comment says so" said_once "Vera (Security) couldn't finish in GitHub"
+  check "each step stops before the job does, so running out of time ends with the comment too" is "$vw" \
+    "sum(s.get('timeout-minutes', 0) for s in jobs['vera']['steps']) + 10 <= jobs['vera']['timeout-minutes'] and all('timeout-minutes' in s for s in jobs['vera']['steps'] if 'claude' in str(s.get('uses')) or 'attack-box' in s.get('run', ''))" True
   check "the workflow checks for it even when Claude's step broke" is "$vw" \
     "[s['if'] for s in jobs['vera']['steps'] if ' posted ' in s.get('run', '')]" "['\${{ !cancelled() }}']"
   report "When she can't run, the pull request says so"
