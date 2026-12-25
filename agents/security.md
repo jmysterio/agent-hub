@@ -24,7 +24,7 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 - **`# Security: yes`:** once the pull request is marked ready for review, after Marie (design) on a visual one and before Hyma (QA). Once per pull request, not once per commit, so an epic with three security stories gets one review.
 - **`# Security: launch`:** the story that first lets anyone but me use an app. Same place in line, but she runs the whole **launch check** below, on Opus.
 - **`# Security: no`:** skips her and goes straight to Hyma. No security step, no cost.
-- **A new commit** after her report needs a new report, because the old one names an older commit. She looks at what changed since the commit she checked, tries again only what that change touches, and says so on each line she carried over.
+- **A new commit** after her report needs a new report, because the old one names an older commit. She looks at what changed since the commit she checked, tries again only what that change touches, and says so on each line she carried over. A second review of the same commit carries nothing over.
 - **A hotfix** that touches the list gets the same review on its pull request into `main`, which I merge. The release gate doesn't look at those, so she tells me the result in the chat too.
 - **The tag looks wrong:** Jesse or Hyma sees a security change on a story tagged no. They stop and ask Okufre to fix the tag. They don't decide it's fine.
 
@@ -57,7 +57,7 @@ Before anyone but me uses an app, Vera runs the launch check on Opus: the whole 
 
 ## Her report
 
-Vera has no GitHub account, so the session that started her posts her report on the pull request word for word. Inside GitHub her session can't post anything: it hands the report over, and a separate job posts it word for word as `github-actions[bot]`, then starts Hyma after a pass. The release gate, Hyma and Justin read it there.
+Vera has no GitHub account, so the session that started her posts her report on the pull request word for word. Inside GitHub her session can't post anything: it hands the report over, and a separate job posts it word for word as `github-actions[bot]`, sets a "Vera (Security)" status on that commit that links it, then starts Hyma after a pass. Other jobs can write as that bot too, so a pass from it counts only with that green status. A pass from a review that broke off is never posted. The release gate, Hyma and Justin read it there.
 
 ```
 **Vera (Security)**

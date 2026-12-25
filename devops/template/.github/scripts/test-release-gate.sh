@@ -320,7 +320,14 @@ vera_comments() {
     '{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}' "$@"
 }
 # vera_report <id> <login> <result line> <commit>: one report from Vera, as comment JSON.
-vera_report() { printf '{"id": %s, "user": {"login": "%s"}, "body": "**Vera (Security)**\\n%s\\nCommit checked: %s\\n\\n- Attack 1: x"}' "$@"; }
+vera_report() { printf '{"id": %s, "html_url": "https://c/%s", "user": {"login": "%s"}, "body": "**Vera (Security)**\\n%s\\nCommit checked: %s\\n\\n- Attack 1: x"}' "$1" "$@"; }
+# vera_status <state> <comment id> [who set it] [context]: the newest status on the commit, above an older red one of hers.
+vera_status() {
+  jq -n --arg s "$1" --arg u "https://c/$2" --arg by "${3:-github-actions[bot]}" --arg c "${4:-Vera (Security)}" \
+    '[{state: $s, context: $c, target_url: $u, creator: {login: $by}},
+      {state: "failure", context: "Vera (Security)", target_url: "https://c/1", creator: {login: "github-actions[bot]"}}]' \
+    >"$FIXTURES/repos_me_app_commits_abc123_statuses_per_page_100.json"
+}
 # security_case <name> <# Security: line on main> <the same on the branch>: a new case with that story.
 security_case() {
   new_case "$1"
@@ -338,6 +345,7 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="Vera's report from GitHub (github-actions[bot]) counts like one from the owner's account"
 security_case vera-bot "# Security: yes" "# Security: yes"
+vera_status success 3
 # The gate's own comment comes from the same bot, and what it says about her is never her result.
 vera_comments "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)" \
   '{"id": 5, "user": {"login": "github-actions[bot]"}, "body": "Release gate: not merged. Checked commit abc123.\n\n- Security review: no report. Her report (`Security result: pass`) goes here."}'
@@ -349,6 +357,23 @@ if grep -q '^body=Release gate: would merge' "$GH_LOG" && ! grep -q '^- Security
   if grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass." "$GH_LOG"; then pass "$t"
   else fail "$t" "her fail from that bot didn't count: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A pass from GitHub's bot counts only with Vera's own green status that links it"
+ok=1
+# Any job that may comment can write her three lines as that bot. Only the job that posts her report sets the status.
+for how in "none" "failure 3" "success 9" "success 3 me" "success 3 claude[bot]" "success 3 github-actions[bot] Hyma"; do
+  security_case vera-forged "# Security: yes" "# Security: yes"
+  # shellcheck disable=SC2086 # split into its words on purpose
+  if [ "$how" != none ]; then vera_status $how; fi
+  vera_comments "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)"
+  run_gate
+  grep -q '^- Security review: no report from Vera' "$GH_LOG" || { ok=0; break; }
+  # And it never hides her real fail before it.
+  vera_comments "$(vera_report 2 'github-actions[bot]' 'Security result: fail' abc123)" "$(vera_report 3 'github-actions[bot]' 'Security result: pass' abc123)"
+  : >"$GH_LOG"; run_gate
+  grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass." "$GH_LOG" || { ok=0; break; }
+done
+if (( ok )); then pass "$t"; else fail "$t" "status '$how': $(tr '\n' ' ' <"$GH_LOG")"; fi
 
 t="The Claude app can't pass for Vera, nor GitHub's bot for Hyma"
 security_case wrong-bot "# Security: yes" "# Security: yes"

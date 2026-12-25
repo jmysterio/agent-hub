@@ -120,7 +120,11 @@ decide() {
      ! { [[ "$base" == release/* ]] || [[ "$base" == main && "$head" == hotfix/* ]]; }; then
     stop "#$PR isn't an open pull request from this repo into a release branch (or a hotfix into main)."
   fi
-  if [ "$EVENT" != workflow_dispatch ] && has_report "$sha"; then stop "she already reported on $sha."; fi
+  if [ "$EVENT" != workflow_dispatch ]; then
+    # Vera's is read the way the gate reads it, so a comment the gate won't count never keeps her from starting.
+    if [ "$AGENT" = vera ]; then [ "$(newest_report "$NAME" "$LABEL")" = none ] || stop "she already reported on $sha."
+    elif has_report "$sha"; then stop "she already reported on $sha."; fi
+  fi
 
   deadline=$(( $(date +%s) + ${QA_MAX_WAIT:-900} ))
   while :; do
@@ -249,20 +253,32 @@ inputs() {
 
 # last_report <sha> <dir>: her newest report on this pull request, on this commit or an older one, and the diff
 # since that commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
+# Her name or result line counts however it's typed, as at the gate, so she's never handed an older pass instead
+# of a newer fail. One from GitHub's own bot counts only when her status links it (vera_signed).
 last_report() {
-  local old
-  comments | jq -r --arg owner "$OWNER" --arg bot "$BOT" --arg name "$NAME" --arg label "$LABEL" '
-    [.[] | select(.user.login == $owner or .user.login == $bot) | .body | gsub("\r"; "")
-      | select(split("\n") | .[0] == "**\($name)**" and (.[1] // "" | test("^\($label): (pass|fail)$"))
-          and (.[2] // "" | test("^Commit checked: [0-9a-f]{40}$")))]
-    | last // empty' >"$2/last-report.md"
-  old="$(sed -n '3s/^Commit checked: //p' "$2/last-report.md")"
-  # After a rebase the old commit can be gone. Then she starts over.
-  if [ -n "$old" ] && git merge-base --is-ancestor "$old" "$1" 2>/dev/null; then
-    git diff "$old..$1" >"$2/since-last-report.patch"
-  else
-    rm -f "$2/last-report.md"
-  fi
+  local row old signed
+  : >"$2/last-report.md"; old=""
+  while IFS= read -r row; do
+    old="$(jq -r '.commit' <<<"$row")"
+    if [ "$(jq -r '.user' <<<"$row")" = "$BOT" ]; then
+      signed="$(vera_signed "$old")"
+      if [ "${signed#* }" != "$(jq -r '.url' <<<"$row")" ]; then old=""; continue; fi
+    fi
+    jq -r '.body' <<<"$row" >"$2/last-report.md"
+    break
+  done < <(comments | jq -c --arg owner "$OWNER" --arg bot "$BOT" --arg name "$NAME" --arg label "$LABEL" '
+    def squash: ascii_downcase | gsub("[^a-z0-9:]"; "");
+    ($name | squash) as $me | ($label | squash) as $result
+    | [.[] | (.body | gsub("\r"; "")) as $body
+      | ([$body | splits("\n") | select(test("\\S")) | squash][0:3]) as $top
+      | select(.user.login == $owner or (.user.login == $bot and ($body | startswith("**\($name)**"))))
+      | select(($top[0] // "" | contains($me)) or any($top[0:2][]; startswith($result + ":")))
+      | {user: .user.login, url: .html_url, body: $body,
+         commit: ([$body | scan("(?i)commit checked:[^0-9a-f\n]*([0-9a-f]{40})\\b")[0]] | first // "")}]
+    | reverse | .[]')
+  # No full commit named, or it's gone after a rebase: she starts over.
+  if [ -z "$old" ] || ! git merge-base --is-ancestor "$old" "$1" 2>/dev/null; then rm -f "$2/last-report.md"
+  elif [ "$old" != "$1" ]; then git diff "$old..$1" >"$2/since-last-report.patch"; fi
 }
 
 # no_report <sha>: says on the pull request that no report came back, and ends red.
@@ -279,23 +295,34 @@ posted() {
 }
 
 # post <pr> <sha> <report file>: Vera's session can't post anything itself, so this puts the one report it handed
-# over on the pull request, if its first three lines are right, and starts Hyma after a pass (GitHub starts nothing
-# by itself for a comment from its own bot). Otherwise the pull request says no report came back.
+# over on the pull request, if its first three lines are right, sets her status on the commit with a link to it (the
+# proof the gate wants), and starts Hyma after a pass (GitHub starts nothing by itself for a comment from its own
+# bot). A pass also needs REVIEW=success: her session got to its end. Otherwise the pull request says no report came back.
 post() {
-  local top
+  local top state url
   PR="$1"
   top="$(head -n 3 "$3" 2>/dev/null || true)"
-  if [ "$top" != "**$NAME**"$'\n'"$LABEL: pass"$'\n'"Commit checked: $2" ] && [ "$top" != "**$NAME**"$'\n'"$LABEL: fail"$'\n'"Commit checked: $2" ]; then
-    no_report "$2"; return 1
-  fi
+  case "$top" in
+    "**$NAME**"$'\n'"$LABEL: pass"$'\n'"Commit checked: $2") state=success ;;
+    "**$NAME**"$'\n'"$LABEL: fail"$'\n'"Commit checked: $2") state=failure ;;
+    *) no_report "$2"; return 1 ;;
+  esac
+  if [ "$state" = success ] && [ "${REVIEW:-}" != success ]; then no_report "$2"; return 1; fi
   # Hidden markers are how the gate and note() find their own comments, so a report can't hold one.
   sed -i 's/<!--/<! --/g' "$3"
-  gh api -X POST "repos/$REPO/issues/$PR/comments" -F body="@$3" >/dev/null
+  url="$(gh api -X POST "repos/$REPO/issues/$PR/comments" -F body="@$3" --jq .html_url)" || { no_report "$2"; return 1; }
   echo "Her report on $2 is posted."
-  if [[ "$top" == *"$LABEL: pass"* ]]; then
-    gh api -X POST "repos/$REPO/actions/workflows/qa-check.yml/dispatches" -f ref=main -f "inputs[pr]=$PR"
-    echo "Hyma is started."
+  gh api -X POST "repos/$REPO/statuses/$2" -f state="$state" -f context="$NAME" -f target_url="$url" \
+    -f description="$LABEL: $([ "$state" = success ] && echo pass || echo fail)" >/dev/null || {
+    note "$NAME's report on commit $2 is posted, but its status couldn't be set, so the release gate won't count a pass in it. Run **$NAME in GitHub** again from the Actions tab."
+    return 1
+  }
+  [ "$state" = success ] || return 0
+  if ! gh api -X POST "repos/$REPO/actions/workflows/qa-check.yml/dispatches" -f ref=main -f "inputs[pr]=$PR"; then
+    note "$FIRST passed commit $2, but Hyma (QA) couldn't be started. Run **Hyma (QA) in GitHub** from the Actions tab for this pull request."
+    return 1
   fi
+  echo "Hyma is started."
 }
 
 case "${1:-}" in

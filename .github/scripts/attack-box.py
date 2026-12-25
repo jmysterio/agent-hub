@@ -13,6 +13,7 @@ Used by .github/workflows/security-check.yml. Rules: agents/security.md.
 Story: docs/requirements/features/vera-in-github.feature. Tests: test-security-check.sh.
 """
 import json
+import pathlib
 import re
 import shlex
 import subprocess
@@ -58,8 +59,8 @@ RUN = {
 }
 REPORT = {
     "name": "report",
-    "description": "Hand over your whole report, in Markdown. It's posted on the pull request once you finish. "
-                   "Calling it again replaces the earlier one.",
+    "description": "Hand over your whole report, in Markdown, once your review is done. It's posted on the pull "
+                   "request when you finish. Calling it again drops the earlier one, even when the new one is refused.",
     "inputSchema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
 }
 
@@ -101,6 +102,8 @@ def run(command, seconds=120):
 
 
 def report(text, commit, file):
+    # An earlier report never outlives a newer one that was refused.
+    pathlib.Path(file).unlink(missing_ok=True)
     lines = text.splitlines()
     if lines[:1] != ["**Vera (Security)**"] or lines[1:2] not in (["Security result: pass"], ["Security result: fail"]) \
             or lines[2:3] != [f"Commit checked: {commit}"]:

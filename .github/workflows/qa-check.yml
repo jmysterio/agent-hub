@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: read
       checks: read
+      statuses: read # the proof behind Vera's report from GitHub
       pull-requests: write # the one comment when she can't run
     # CI and Security finish seconds apart: the later one takes over the wait.
     concurrency:

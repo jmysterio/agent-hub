@@ -224,11 +224,21 @@ check_reviews() {
   fi
 }
 
+# vera_signed <sha>: "<state> <comment link>" from the newest "Vera (Security)" status GitHub's own bot set on that
+# commit, or nothing. Only the job that posts her report from GitHub sets it (security-check.yml). Other jobs can
+# comment as that bot too, but none that runs a branch's code may set a status, so a comment alone proves nothing.
+vera_signed() {
+  { gh api "repos/$REPO/commits/$1/statuses?per_page=100" 2>/dev/null || echo '[]'; } |
+    jq -r '[.[] | select(.context == "Vera (Security)" and .creator.login == "github-actions[bot]")]
+      | first // empty | "\(.state) \(.target_url // "")"'
+}
+
 # newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
 # newest report on the PR's latest commit, among comments by the repo owner's account.
 # Hyma's can also come from the Claude GitHub app, which posts them when she runs in GitHub (qa-check.yml).
 # Vera's can come from GitHub's own bot, which posts them when she runs there (security-check.yml): only a comment
 # that starts with her name line, because the gate's own comments come from that bot too and talk about her result.
+# A pass from that bot counts only when her status on this commit is green and links that very comment (vera_signed).
 # So neither agent's session can write a report that counts as the other's.
 # A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
 # "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: a
@@ -237,8 +247,10 @@ check_reviews() {
 # at the start of any line. Not counted: a comment another agent signed, one whose third line is another
 # commit's full SHA, and a pass whose three lines are only typed another way.
 newest_report() {
+  local signed=""
+  if [ "$1" = 'Vera (Security)' ]; then signed="$(vera_signed "$(pr_field .head.sha)")"; fi
   get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" '
+    jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" --arg signed "$signed" '
       # Letters, digits and colons, in lower case: "**QA  Result:**" and "qa-result:" read the same.
       def squash: ascii_downcase | gsub("[^a-z0-9:]"; "");
       . as $all | ($name | squash) as $me | ($label | squash) as $result
@@ -246,9 +258,10 @@ newest_report() {
           "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
       | [$all[] | select(.user.login == $owner or ($name == "Hyma (QA)" and .user.login == "claude[bot]")
           or ($name == "Vera (Security)" and .user.login == "github-actions[bot]" and (.body | startswith("**Vera (Security)**"))))
+          | (.user.login != "github-actions[bot]" or $signed == "success \(.html_url)") as $proven
           | [.body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $lines
           | $lines[0:3] as $top | ($top | map(squash)) as $flat
-          | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then "pass"
+          | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then (if $proven then "pass" else empty end)
             elif any($others[]; . as $o | $flat[0] // "" | startswith($o)) then empty
             elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
             elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
