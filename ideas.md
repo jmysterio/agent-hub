@@ -263,3 +263,111 @@ Feature: Move my list to a new phone
 ```
 
 **Not written as a story yet:** how he receives and installs it. That waits on open question 1.
+
+---
+
+## 8. A better way to change my priorities
+**Status: Backlog. Needs my decision. Discuss first (my call, 2026-12-25).**
+
+**The problem:** agents read the order from `priorities.md` on `main`. Changing it goes through a release, so a new order can wait for days.
+
+**Already ruled out:** the draft plan's `hotfix/priorities` branch. My words: "I dont like using the hotfix release method for something that is not an emergency."
+
+| Option | How a reorder works | Good | Bad |
+|---|---|---|---|
+| **A. I edit the file on GitHub** | I open `priorities.md` on GitHub, change the order and the `Updated:` date, and save to `main` | Live at once. No Claude, no release, no version tag. Every script keeps reading the same file | Needs a written exception to "only releases and hotfixes go into `main`". A typo goes straight in |
+| **B. One pinned GitHub issue** | I edit the issue's text | Live at once, and nothing touches `main` | The board sync, the daily check, `devops/shim/move.sh`, several rulebooks and their tests all read the file today, so they all change |
+| **C. Keep the release, use my word until then** | I tell Claude the new order; the file follows in the next release | Nothing to build: "my word overrides it" is already the rule | The order lives in a chat until the release, so another session can miss it |
+
+**Claude's recommendation (not my decision):** A. It's the smallest change, and the only person who can use it is the one who owns the order. Agents still never push to `main`.
+
+**Questions for me:**
+1. Am I happy to make the edit myself, or do I want to say it and have Claude do it? If Claude must do it, A is out.
+2. May this one file skip the release?
+
+**Test before choosing A:** make one small edit from my phone and see that it saves to `main`, the checks stay green and no version tag appears.
+
+---
+
+## 9. Make Vera and Hyma faster and cheaper
+**Status: Backlog. Needs my decision.**
+
+**The problem:** both are slow and use a lot of Claude. What the pull requests show (counted 2026-12-25, reports posted on #192, #194, #195 and #196):
+
+- **Vera:** 16 reports, all fails. Seven of them are on #195 alone. Every new commit needs a new report, so each fix buys another full round.
+- **Hyma:** 7 reports on #194, #195 and #196: 4 fails, then a pass on each. She checks a story twice by design: once where it's built, and again on the pull request.
+
+**Timing matters:** #195 makes Vera start by herself on each new commit of a ready security pull request. Once it's on `main`, this cost runs without anyone asking.
+
+| Option | What changes | Good | Bad |
+|---|---|---|---|
+| **A. Shift left** (mine) | Vera becomes a planning skill: Okufre runs her rules over a story before it's built | Cheapest. Holes get designed out | A plan can't be attacked. Nobody tests the real code |
+| **B. Release branches only** (mine) | One real Vera run on the finished release, none per feature | Real attacks, once per release | A hole shows up late, when everything else is waiting on it |
+| **C. Both, with a cap** | A short checklist at story time, then one real run per release and one recheck of the fixes | Catches the design mistakes early and still attacks real code | Two things to set up instead of one |
+
+**Claude's recommendation (not my decision):** C. Rare findings after the recheck go to the backlog, which I already decided on 2026-12-25. The launch check stays as it is.
+
+**Hyma's part:** drop one of her two checks. Claude would keep the one on the pull request, because the release gate relies on it. Her job itself stays: she runs the tests for real.
+
+**Measure first, from the last 10 pull requests:** runs per pull request, minutes per run, Claude usage per run, and how many findings were real holes a stranger could use.
+
+**Questions for me:**
+1. Is it all right for a security hole to be found at release time instead of on the feature?
+2. How many Vera runs may one release cost: one, two or no limit?
+3. Should Vera's automatic start stay on until this is decided?
+
+**Would touch:** `agents/security.md`, `agents/qa.md`, `agents/solution-architect.md`, `AGILE-PROCESS.md`, the release gate and both check workflows. All of the workflow parts need my okay.
+
+---
+
+## 10. Second brain in Obsidian
+**Status: Backlog. Needs a plan I've approved. Do not build (my call, 2026-12-25).**
+
+**The idea:** see and search what the agents know as a map, plus a private place for my own notes.
+
+**Where it stands:** two drafts exist, neither is approved, and they disagree:
+
+| | Draft 1: build spec | Draft 2: combined plan |
+|---|---|---|
+| **Where it lives** | Its own `agent-hub-vault` repo, public, as a portfolio piece | A read-only copy of Agent Hub, plus a separate private vault |
+| **What's in it** | Folders: inbox, projects, decisions, patterns, postmortems | Pages a script builds from the rulebooks and stories |
+| **Lessons** | Good ones get copied into the vault | They stay in the rulebooks; the vault only shows them |
+| **Who writes** | Me and the agents | Scripts, and me in the private one |
+
+**Questions for me, in this order:**
+1. What do I want to do with it in week one that I can't do today? If there's no answer, it waits.
+2. Which draft is the base, or which parts of each?
+3. Is any of it public? A portfolio and a private notebook can't be the same vault.
+4. May agents write in it, or only read?
+5. Where do quick ideas go: GitHub issues, or an inbox note?
+6. How is the private part backed up?
+
+**Claude's recommendation (not my decision):** start with draft 2's read-only copy and try it for two weeks. It's the least to build and to undo.
+
+**Already agreed in both drafts:** plain Markdown, no add-ons at first, and nothing private in a public repo.
+
+---
+
+## 11. Lessons loop (part of the second brain, #10)
+**Status: Backlog. Needs my decision, together with #10.**
+
+**The idea:** agents read their lessons before each job, and a lesson that keeps coming back turns into a story.
+
+**Don't write new stories for it yet.** Four are already in Backlog and cover most of it:
+- `lesson-root-cause-link`: every lesson says why it happened and links the proof
+- `lesson-helped-count`: each lesson counts how often it helped
+- `repeat-lessons-become-checks`: a repeat becomes an automatic check
+- `missed-lessons`: Dan finds the lessons nobody logged
+
+**What the draft plan adds:** a `Seen:` count in place of "(repeat)" in the title, a link from a lesson to its story, a "read your lessons first" line, and a `Lessons applied:` line on every pull request.
+
+**One clash to settle:** `repeat-lessons-become-checks` acts when a lesson shows up twice. The draft waits for three.
+
+**Worth knowing:** the lessons board shows one repeat in total, and none for Hyma or Vera, who have no lessons yet. That's thin evidence that a bigger system is needed.
+
+**Questions for me:**
+1. Do the four stories fold into one epic, or do I keep them and add only what's missing?
+2. Two times or three?
+3. Do I want a small trial first: the lesson format and "read your lessons first", then a look after four weeks?
+
+**Claude's recommendation (not my decision):** the small trial. Build the rest only if it cuts repeats.
