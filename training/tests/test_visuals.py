@@ -1,7 +1,9 @@
 """These draw real slides, so they need Node, the packages in training/node_modules, and Chrome or Edge."""
 import json
+import re
 import shutil
 import struct
+import subprocess
 
 import pytest
 from conftest import TRAINING
@@ -26,7 +28,8 @@ def drawn(cfg, video):
     with Store(cfg, "Tiny", "tiny-overview") as store:
         def draw(scene=0, draft=False, **state):
             video["scenes"][scene]["states"][0].update(state)
-            return render_states(video["scenes"][scene], video, theme, cfg, store, draft)
+            draw.shots = render_states(video["scenes"][scene], video, theme, cfg, store, draft)
+            return [shot.still for shot in draw.shots]
         draw.store, draw.theme = store, theme
         yield draw
 
@@ -35,16 +38,27 @@ def shown(png):
     return json.loads((png.parent / "manifest.json").read_text(encoding="utf-8"))["info"]["text"][0]
 
 
+def corner(png, x, y, wide, high):
+    """The brightness of every pixel in a part of a picture."""
+    return subprocess.run(["ffmpeg", "-v", "error", "-i", str(png), "-vf", f"crop={wide}:{high}:{x}:{y}", "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                          capture_output=True, check=True).stdout
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="reads the pictures with FFmpeg")
 def test_each_state_is_one_1080p_png(drawn, video):
     video["scenes"][0]["states"].append({"at_segment": "s2", "heading": "Second", "body": []})
     pngs = drawn()
     assert [p.name for p in pngs] == ["state-01.png", "state-02.png"]
     assert all(struct.unpack(">II", p.read_bytes()[16:24]) == (1920, 1080) for p in pngs)
+    first, second = (corner(p, 80, 100, 900, 90) for p in pngs)
+    assert max(first) > 200 < max(second) and first != second  # both headings are really there
     assert drawn()[0].stat().st_mtime_ns == pngs[0].stat().st_mtime_ns  # nothing changed, so nothing was drawn again
 
 
 def test_awkward_text_shows_literally(drawn):
-    text = shown(drawn(heading="*not bold* # `x`", body=AWKWARD, code={"language": "html", "text": "<b>\n\n---\n  {{x}}"})[0])
+    half = len(AWKWARD) // 2
+    text = "".join(shown(drawn(heading="*not bold* # `x`", body=body)[0]) for body in (AWKWARD[:half], AWKWARD[half:]))
+    text += shown(drawn(body=[], code={"language": "html", "text": "<b>\n\n---\n  {{x}}"})[0])
     for words in [*AWKWARD, "*not bold* # `x`", "<b>", "---", "  {{x}}"]:
         assert words in text
 
@@ -118,7 +132,7 @@ def test_only_unlit_parts_fade():
 def test_caption_font_keeps_its_name(drawn, cfg):
     from fontTools.ttLib import TTFont
     font = TTFont(prepare_fonts(cfg, drawn.store, drawn.theme) / "ttf/caption.ttf")
-    assert font["name"].getBestFamilyName() == "IBM Plex Sans"
+    assert font["name"].getDebugName(1) == "IBM Plex Sans SemiBold"
 
 
 def test_words_in_a_diagram_are_never_rewritten(drawn, video):
@@ -146,3 +160,25 @@ def test_a_picture_cannot_pass_for_a_slide(drawn, video, cfg):
     (folder / "own.png").write_bytes(png)
     video["assets"] = [{"id": "state-00", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
     assert [p.name for p in drawn(screenshot="state-00", demo_data=False)] == ["state-01.png"]
+
+
+def test_the_camera_moves_closer_and_the_next_picture_starts_there(drawn, video):
+    video["scenes"][1]["states"] = [{"at_segment": "s1", "heading": "One", "body": [], "diagram": "flow", "highlight": lit} for lit in (["hub"], ["app"], ["hub", "app"])]
+    drawn(scene=1)
+    first, second, third = drawn.shots
+    assert len(first.frames) == len(second.frames) == 25 and len({p.read_bytes() for p in first.frames}) == 25
+    assert first.frames[0].read_bytes() == first.still.read_bytes() != first.frames[-1].read_bytes()
+    assert second.frames[0].read_bytes() != second.still.read_bytes()
+    assert third.frames[0].read_bytes() != third.frames[-1].read_bytes() != second.frames[-1].read_bytes()  # both are lit, so it steps back
+
+
+def test_a_slide_without_a_diagram_keeps_still(drawn):
+    drawn()
+    assert drawn.shots[0].frames == [drawn.shots[0].still]
+
+
+def test_a_long_diagram_runs_down_the_slide(drawn, video):
+    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "cd"))
+    deck = (drawn(scene=1, highlight=["a"])[0].parent / "deck.html").read_text(encoding="utf-8")
+    wide, high = re.search(r'id="tvdiagram1"[^>]*viewBox="\S+ \S+ (\S+) (\S+)"', deck).groups()
+    assert float(high) > 400 and float(wide) < 600

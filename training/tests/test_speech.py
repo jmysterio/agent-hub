@@ -62,7 +62,7 @@ def test_names_are_said_right(video, cfg, store):
 
 def test_retry_then_success_stays_on_first_provider(video, cfg, store):
     n = narrate(video, cfg, store, [Voice("kokoro", fail=2), Voice("piper")])
-    assert (n.mode, n.provider, n.voice, n.failures) == ("narrated", "kokoro", "af_heart", [])
+    assert (n.mode, n.provider, n.voice, n.failures) == ("narrated", "kokoro", load_tts(cfg.repo)["providers"]["kokoro"]["voice"], [])
     assert set(n.segments) == {"intro/s1", "intro/s2", "flow/s1"}
 
 

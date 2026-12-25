@@ -47,7 +47,7 @@ def _captions(cues: list[Cue], theme: dict, store: Store) -> Path:
         return {}
     said = [[cue.start, cue.end, cue.lines] for cue in cues]
     look = {key: theme[key] for key in ("captions", "canvas", "colors", "type")}
-    return store.stage("captions", {"cues": said, "look": look}, {"format": 1}, build).outputs["captions.ass"]
+    return store.stage("captions", {"cues": said, "look": look}, {"format": 3}, build).outputs["captions.ass"]
 
 
 def _publish(files: dict[Path, Path | str], last: list[Path]) -> None:
@@ -88,8 +88,8 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
         lines, films, cues, begins = [], [], [], 0.0
         for part in script["scenes"]:
             line = scene_timeline(part, told, cfg, theme, script["protected_terms"])
-            pictures = render_states(part, script, theme, cfg, store, draft)
-            films.append(render_scene(line, pictures, _captions(line.cues, theme, store), fonts, theme, cfg, store))
+            shots = render_states(part, script, theme, cfg, store, draft)
+            films.append(render_scene(line, [shot.frames for shot in shots], _captions(line.cues, theme, store), fonts, theme, cfg, store))
             cues += shift(line.cues, begins)
             lines.append(line)
             begins += line.duration

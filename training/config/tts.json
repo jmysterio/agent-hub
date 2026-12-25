@@ -3,7 +3,7 @@
   "retries": 2,
   "providers": {
     "kokoro": {
-      "voice": "af_heart",
+      "voice": "am_onyx",
       "speed": 1.0,
       "lang": "en-us",
       "models": [

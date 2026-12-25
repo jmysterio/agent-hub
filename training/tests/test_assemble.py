@@ -29,7 +29,7 @@ def caption_font(tmp_path_factory):
     font.setupGlyf({name: TTGlyphPen(None).glyph() if name == "space" else box for name in names})
     font.setupHorizontalMetrics({name: (500, 50) for name in names})
     font.setupHorizontalHeader(ascent=900, descent=-200)
-    font.setupNameTable({"familyName": "IBM Plex Sans", "styleName": "Regular", "fullName": "IBM Plex Sans", "psName": "IBMPlexSans"})
+    font.setupNameTable({"familyName": "IBM Plex Sans SemiBold", "styleName": "Regular", "fullName": "IBM Plex Sans SemiBold", "psName": "IBMPlexSans-SemiBold"})
     font.setupOS2(sTypoAscender=900, usWinAscent=900, usWinDescent=200)
     font.setupPost()
     folder = tmp_path_factory.mktemp("fonts")
@@ -63,7 +63,7 @@ def studio(cfg, video, tmp_path, caption_font):
             line = scene_timeline(video["scenes"][number], told, cfg, theme)
             ass = tmp_path / f"{number}.ass"
             write_ass(line.cues, theme, ass)
-            return line, render_scene(line, [self.png(c) for c in colors], ass, self.fonts, theme, cfg, store)
+            return line, render_scene(line, [[self.png(c)] for c in colors], ass, self.fonts, theme, cfg, store)
 
     with Store(cfg, "Tiny", "tiny-overview") as store:
         made = Studio()
@@ -110,7 +110,7 @@ def test_folder_with_spaces_and_apostrophe(studio, cfg, tmp_path):
         line = scene_timeline({"id": "a", "segments": [{"id": "s1", "text": "Hi.", "claims": []}], "states": [{"at_segment": "s1"}], "timing": {}},
                               Narration("text-led"), cfg, load_theme(cfg.repo))
         write_ass(line.cues, load_theme(cfg.repo), home / "it's.ass")
-        assert render_scene(line, [studio.png("teal")], home / "it's.ass", studio.fonts, load_theme(cfg.repo), cfg, store).is_file()
+        assert render_scene(line, [[studio.png("teal")]], home / "it's.ass", studio.fonts, load_theme(cfg.repo), cfg, store).is_file()
 
 
 def test_wrong_caption_font_stops(studio, tmp_path):
@@ -153,3 +153,11 @@ def test_a_failed_program_says_why(studio, cfg, tmp_path):
     studio.png = lambda color: tmp_path / "bad.png"
     with pytest.raises(UserError, match="ffmpeg failed"):
         studio.scene(0, Narration("text-led"))
+
+
+def test_the_camera_waits_moves_and_stays(studio, video, cfg, tmp_path):
+    line = scene_timeline(video["scenes"][0], Narration("text-led"), cfg, load_theme(cfg.repo))
+    write_ass(line.cues, load_theme(cfg.repo), tmp_path / "a.ass")
+    path = render_scene(line, [[studio.png("red"), *[studio.png("green")] * 5, studio.png("blue")]], tmp_path / "a.ass", studio.fonts, load_theme(cfg.repo), cfg, studio.store)
+    assert color_at(path, 1.0)[0] > 200 and color_at(path, 1.3)[1] > 100 and color_at(path, 2.0)[2] > 200
+    assert seconds(path, "video") == pytest.approx(line.duration, abs=FRAME)

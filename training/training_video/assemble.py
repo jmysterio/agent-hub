@@ -42,7 +42,9 @@ def _filters(timeline: SceneTimeline, theme: dict, fps: int) -> str:
     steps, last = [], len(timeline.states) - 1
     for number, state in enumerate(timeline.states):
         length = state.end - state.start + (cross if number < last else 0)
-        steps.append(f"[{number}:v]loop=loop=-1:size=1:start=0,setpts=N/{fps}/TB,fps={fps},trim=duration={length:.6f},"
+        # The camera waits until the new picture has faded in, moves, and then stays where it is.
+        wait = theme["zoom"]["opening_seconds"] if number == 0 else cross
+        steps.append(f"[{number}:v]tpad=start_mode=clone:start_duration={wait}:stop_mode=clone:stop_duration={length:.6f},trim=duration={length:.6f},"
                      f"scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[p{number}]")
     shown = "p0"
     for number in range(1, len(timeline.states)):
@@ -53,17 +55,18 @@ def _filters(timeline: SceneTimeline, theme: dict, fps: int) -> str:
     return ";".join(steps)
 
 
-def render_scene(timeline: SceneTimeline, pngs: list[Path], ass: Path, fonts: Path, theme: dict, cfg: Config, store: Store) -> Path:
-    """One scene, without sound."""
+def render_scene(timeline: SceneTimeline, shots: list[list[Path]], ass: Path, fonts: Path, theme: dict, cfg: Config, store: Store) -> Path:
+    """One scene, without sound. Each state has one or more pictures, played one per frame."""
     video, frames = cfg.video, round(timeline.duration * cfg.video["fps"])
     filters = _filters(timeline, theme, video["fps"])
 
     def build(folder: Path) -> dict:
-        for number, png in enumerate(pngs):
-            shutil.copy(png, folder / f"{number}.png")
+        for number, pictures in enumerate(shots):
+            for frame, png in enumerate(pictures):
+                shutil.copy(png, folder / f"{number}-{frame:03d}.png")
         shutil.copy(ass, folder / "captions.ass")
         shutil.copytree(fonts, folder / "fonts")
-        inputs = [part for number in range(len(pngs)) for part in ("-i", f"{number}.png")]
+        inputs = [part for number in range(len(shots)) for part in ("-framerate", str(video["fps"]), "-i", f"{number}-%03d.png")]
         done = run_tool("ffmpeg", "-hide_banner", "-nostats", "-v", "verbose", *inputs, "-filter_complex", filters, "-map", "[out]",
                         "-frames:v", str(frames), "-c:v", "libx264", "-preset", video["preset"], "-crf", str(video["crf"]),
                         "-r", str(video["fps"]), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
@@ -74,7 +77,7 @@ def render_scene(timeline: SceneTimeline, pngs: list[Path], ass: Path, fonts: Pa
                 shutil.rmtree(left) if left.is_dir() else left.unlink()
         return {"seconds": timeline.duration}
 
-    inputs = {"filters": filters, "frames": frames, "pictures": [file_hash(p) for p in pngs], "captions": file_hash(ass),
+    inputs = {"filters": filters, "frames": frames, "pictures": [[file_hash(p) for p in pictures] for pictures in shots], "captions": file_hash(ass),
               "fonts": [file_hash(p) for p in sorted(fonts.iterdir())], "video": video}
     return store.stage("scene", inputs, _tools(), build).outputs["scene.mp4"]
 

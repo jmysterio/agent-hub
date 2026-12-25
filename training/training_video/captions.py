@@ -161,7 +161,7 @@ def _ass_color(value: str) -> str:
 def write_ass(cues: list[Cue], theme: dict, path: Path) -> None:
     look, canvas, color = theme["captions"], theme["canvas"], theme["colors"]
     size = theme["type"]["sizes"]["caption"]
-    margin = max(0, (look["band_px"] - round(size * 1.3) * look["max_lines"]) // 2)
+    margin = max(0, (look["band_px"] - size * look["max_lines"]) // 2)  # to FFmpeg a font size is the height of a whole line
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {canvas["width"]}
@@ -171,7 +171,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV
-Style: Caption,{theme["type"]["sans"]},{size},{_ass_color(color["text"])},{_ass_color(color["bg"])},{_ass_color(color["bg"])},0,1,{look["outline_px"]},0,2,40,40,{margin}
+Style: Caption,{theme["type"]["sans"]} SemiBold,{size},{_ass_color(color["text"])},{_ass_color(color["bg"])},{_ass_color(color["bg"])},0,1,{look["outline_px"]},0,2,40,40,{margin}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text

@@ -2,6 +2,8 @@
 
 Kokoro is first and Piper is the backup. This is provisional: Piper hasn't been measured yet, and nobody has listened to the two side by side.
 
+The owner heard Kokoro's `af_heart` on 2026-12-25: "The voice is ok. But if there are options, I think a deeper male voice would be preferred." So the voice is now `am_onyx`, the lowest of Kokoro's thirteen male voices that we tried, at a median pitch of about 86 Hz. The next lowest is `bm_lewis` (British, 98 Hz). To change it, edit `voice` in `training/config/tts.json`. A changed voice doesn't need a new script approval.
+
 `training-video benchmark-voices` has each voice read the same 100 words three times. It writes the recordings to `voice-benchmark` in the workspace and prints this table. The words include the hard ones: Okufre, Hyma, NEON//OPS, CI, QA and SQLite.
 
 ## Measured on a cloud Linux machine, without a graphics card, 2026-12-25

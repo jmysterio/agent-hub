@@ -64,6 +64,11 @@ def test_css_names_the_marp_theme_and_the_font_files(theme, tmp_path):
     assert "width: 1920px" in css and "height: 1080px" in css
 
 
+def test_no_style_catches_a_diagrams_own_names(theme, tmp_path):
+    css = marp_css(theme, tmp_path)
+    assert not re.search(r"^\.(label|node|edge|cluster|root|flowchart|marker)\b", css, re.M)
+
+
 def test_theme_change_reaches_the_css(theme, tmp_path):
     theme["colors"]["teal"] = "#123456"
     assert "#123456" in marp_css(theme, tmp_path)

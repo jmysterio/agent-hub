@@ -6,6 +6,7 @@ import json
 import re
 import shutil
 import struct
+from dataclasses import dataclass
 from pathlib import Path
 
 from .assets import read_asset
@@ -17,6 +18,13 @@ from .store import Store, file_hash
 from .theme import FONT_WEIGHTS, font_file, marp_css, mermaid_config
 
 SHOWN = 3
+FFMPEG_FONTS = (("sans", 600, "caption"), ("mono", 400, "mono"))  # the captions, and a second font to check characters against
+
+
+@dataclass(frozen=True)
+class Shot:
+    still: Path  # the whole slide, before the camera moves
+    frames: list[Path]  # what the video plays, one picture per frame. The last one stays.
 
 
 DRAWN_AS = "tvdiagram"  # the drawing's id. It's renamed for each slide, so it must be a word no label would hold
@@ -65,23 +73,33 @@ def prepare_fonts(cfg: Config, store: Store, theme: dict) -> Path:
                              f'src: url("./{font_file(theme["type"][kind], weight)}") format("woff2"); }}')
         (folder / "fonts.css").write_text("\n".join(rules), encoding="utf-8")
         (folder / "ttf").mkdir()
-        for kind, name in (("sans", "caption"), ("mono", "mono")):
-            font = TTFont(source(kind, 400, ".woff"))
+        for kind, weight, name in FFMPEG_FONTS:
+            font = TTFont(source(kind, weight, ".woff"))
             font.flavor = None
             font.save(folder / f"ttf/{name}.ttf")
         return {}
 
     families = {kind: theme["type"][kind] for kind in FONT_WEIGHTS}
-    return store.stage("fonts", families | {"weights": FONT_WEIGHTS}, _tools(cfg), build).folder
+    return store.stage("fonts", families | {"weights": FONT_WEIGHTS, "ttf": FFMPEG_FONTS}, _tools(cfg), build).folder
 
 
 def _draw_diagram(source: str, theme: dict, fonts: Path, cfg: Config, store: Store) -> str:
+    """The diagram, running across or down the slide, whichever makes its words bigger."""
+    ways = {f"{way}.svg": re.sub(r"^(\s*(?:flowchart|graph)\s+)(?:LR|TB|TD)\b", rf"\g<1>{way}", source) for way in ("LR", "TB")}
+
     def build(folder: Path) -> dict:
         _node(cfg, "diagram.mjs", {"fonts": str(fonts / "fonts.css"), "config": mermaid_config(theme), "id": DRAWN_AS,
-                                   "diagrams": {str(folder / "diagram.svg"): source}}, folder)
+                                   "diagrams": {str(folder / name): text for name, text in ways.items()}}, folder)
         return {}
-    drawn = store.stage("diagram", {"source": source, "config": mermaid_config(theme)}, _tools(cfg), build)
-    return drawn.outputs["diagram.svg"].read_text(encoding="utf-8")
+    drawn = store.stage("diagram", {"sources": ways, "config": mermaid_config(theme)}, _tools(cfg), build)
+    size, edge = theme["type"]["sizes"], theme["diagram"]["edge_px"]
+    room = (theme["canvas"]["width"] - 2 * theme["spacing"]["margin_px"],
+            theme["canvas"]["height"] - theme["captions"]["band_px"] - 2 * (size["label"] + size["heading"] + edge))
+
+    def scale(svg: str) -> float:
+        wide, high = map(float, re.search(r'viewBox="\S+ \S+ (\S+) (\S+)"', svg).groups())
+        return min(room[0] / wide, room[1] / high)
+    return max((drawn.outputs[name].read_text(encoding="utf-8") for name in ways), key=scale)
 
 
 def light_up(svg: str, nodes: list[str], number: int, dim: float) -> str:
@@ -169,6 +187,10 @@ def _check_characters(scene_id: str, slides: list[dict], fonts: Path) -> list[Fi
     return found
 
 
+def _same_diagram(states: list[dict], number: int) -> bool:
+    return number > 0 and "diagram" in states[number] and states[number - 1].get("diagram") == states[number]["diagram"]
+
+
 def problems(scene_id: str, slides: list[dict]) -> list[Finding]:
     """The first few things wrong on each slide. One bad diagram makes a message for each of its labels."""
     found = []
@@ -180,8 +202,8 @@ def problems(scene_id: str, slides: list[dict]) -> list[Finding]:
     return found
 
 
-def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: Store, draft: bool) -> list[Path]:
-    """One 1920x1080 PNG for each state. Stops if anything on a slide doesn't fit or can't be read."""
+def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: Store, draft: bool) -> list[Shot]:
+    """The 1920x1080 pictures of each state. Stops if anything on a slide doesn't fit or can't be read."""
     fonts = prepare_fonts(cfg, store, theme)
     assets = {asset["id"]: asset for asset in script["assets"]}
     pictures: dict[str, bytes] = {}
@@ -202,6 +224,12 @@ def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: St
     css = marp_css(theme, fonts)
     deck = f"---\nmarp: true\ntheme: {theme['name']}\n---\n\n" + "\n\n---\n\n".join(slides) + "\n"
 
+    states = scene["states"]
+    camera = {"scale": theme["zoom"]["scale"], "most": theme["zoom"]["max_scale"], "text": theme["zoom"]["text_px"], "font": theme["diagram"]["font_px"],
+              "frames": round(theme["zoom"]["seconds"] * cfg.video["fps"]),
+              "shots": [{"from": states[n - 1].get("highlight", []) if _same_diagram(states, n) else [], "to": state.get("highlight", [])}
+                        for n, state in enumerate(states)]}
+
     def build(folder: Path) -> dict:
         (folder / "deck.md").write_text(deck, encoding="utf-8", newline="\n")
         (folder / "theme.css").write_text(css, encoding="utf-8", newline="\n")
@@ -214,13 +242,12 @@ def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: St
         seen = json.loads(_node(cfg, "measure.mjs", {"html": str(folder / "deck.html")} | _limits(theme, cfg), folder))
         if found := problems(scene["id"], seen["slides"]) + _check_characters(scene["id"], seen["slides"], fonts):
             raise UserError("Slides that need fixing:\n" + "\n".join(f"  {f.where}: {f.message}" for f in found))
-        run_tool("node", *marp, "deck.md", "--images", "png", "-o", "slide.png", cwd=folder)
-        made = sorted(folder.glob("slide.*.png"))
-        if len(made) != len(scene["states"]):
-            raise UserError(f"Marp drew {len(made)} slides for the {len(scene['states'])} pictures of scene {scene['id']}.")
-        for number, path in enumerate(made, 1):
-            path.rename(folder / f"state-{number:02d}.png")
+        _node(cfg, "camera.mjs", {"html": str(folder / "deck.html"), "folder": str(folder)} | camera, folder)
         return {"browser": seen["browser"], "text": [slide["text"] for slide in seen["slides"]]}
 
-    done = store.stage("slides", {"deck": deck, "css": css, "limits": _limits(theme, cfg), "pictures": {n: assets[n]["sha256"] for n in pictures}}, _tools(cfg), build)
-    return [done.outputs[f"state-{number:02d}.png"] for number in range(1, len(scene["states"]) + 1)]
+    done = store.stage("slides", {"deck": deck, "css": css, "limits": _limits(theme, cfg), "camera": camera, "pictures": {n: assets[n]["sha256"] for n in pictures}}, _tools(cfg), build)
+    shots = []
+    for number in range(1, len(states) + 1):
+        still = done.outputs[f"state-{number:02d}.png"]
+        shots.append(Shot(still, [done.outputs[name] for name in sorted(done.outputs) if name.startswith(f"move-{number:02d}-")] or [still]))
+    return shots
