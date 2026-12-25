@@ -80,7 +80,7 @@ comment_by() { change comments ". + [{id: (length + 1)} + $(jq -n --arg u "$1" -
 from_github() {
   local run="${3:-$((RANDOM + 100))}"
   comment_by 'github-actions[bot]' "$(vera_report "$1" "$2")"$'\n\n'"[The run that posted this](https://github.com/owner/repo/actions/runs/$run)"
-  jq -n --arg name "Vera's report: $1 on $2" '{path: ".github/workflows/security-check.yml", head_sha: "3333", head_branch: "main", event: "workflow_run", created_at: "2026-01-01T09:00:00Z",
+  jq -n --arg name "Vera's report: $1 on $2, #7 into release/2026-12-17c" '{path: ".github/workflows/security-check.yml", head_sha: "3333", head_branch: "main", event: "workflow_run", created_at: "2026-01-01T09:00:00Z",
     jobs: [{name: $name, conclusion: null, started_at: "2026-01-01T10:00:05Z"}]}' >"$gh_dir/run-$run"
 }
 vera_report() { printf '**Vera (Security)**\nSecurity result: %s\nCommit checked: %s\n\n- Attack 14: x' "$1" "$2"; }
@@ -314,7 +314,7 @@ her_report() {
   check "with a link to the run, the start of the proof the gate wants" grep -qF '(https://run)' "$gh_dir/report"
   check "the result goes to the next job" grep -qx "result=pass" "$gh_dir/out"
   check "whose name says it, as the gate looks it up" is "$vw" "jobs['reported']['name']" \
-    "Vera's report: \${{ needs.post.outputs.result }} on \${{ needs.decide.outputs.sha }}"
+    "Vera's report: \${{ needs.post.outputs.result }} on \${{ needs.decide.outputs.sha }}, #\${{ needs.decide.outputs.pr }} into \${{ needs.decide.outputs.base }}"
   check "only after her report is posted" is "$vw" "[jobs['reported']['if'], jobs['reported']['needs'], jobs['post']['outputs']['result']]" \
     "[\"\${{ !cancelled() && needs.post.outputs.result != '' }}\", ['decide', 'post'], '\${{ steps.post.outputs.result }}']"
   check "that job starts Hyma" qa_check start_hyma 7 "$new"

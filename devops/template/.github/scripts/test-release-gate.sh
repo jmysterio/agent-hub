@@ -326,7 +326,7 @@ export GATE_RETRY_SECONDS=0
 vera_run() {
   local at="$FIXTURES/repos_me_app"
   jq -n '{path: ".github/workflows/security-check.yml", head_sha: "m1", head_branch: "main", event: "workflow_run", created_at: "2026-01-01T09:00:00Z"}' | jq "${1:-.}" >"${at}_actions_runs_55.json"
-  jq -n '{name: "Vera'"'"'s report: pass on abc123", conclusion: "success", started_at: "2026-01-01T10:00:05Z"}' | jq "${2:-.} | {jobs: [{name: \"Post her report\", conclusion: \"success\", started_at: \"2026-01-01T09:59:00Z\"}, .]}" \
+  jq -n '{name: "Vera'"'"'s report: pass on abc123, #7 into release/2026-01-01", conclusion: "success", started_at: "2026-01-01T10:00:05Z"}' | jq "${2:-.} | {jobs: [{name: \"Post her report\", conclusion: \"success\", started_at: \"2026-01-01T09:59:00Z\"}, .]}" \
     >"${at}_actions_runs_55_jobs_filter_all_per_page_100.json"
   echo "{\"status\": \"${3:-behind}\"}" >"${at}_compare_refs_heads_main...m1.json"
 }
@@ -383,8 +383,10 @@ done <<'ROWS'
 .event = "pull_request" | .head_branch = "side"~.~identical
 .~.~ahead
 .~.~diverged
-.~.name = "Vera's report: fail on abc123"~behind
-.~.name = "Vera's report: pass on def456"~behind
+.~.name = "Vera's report: fail on abc123, #7 into release/2026-01-01"~behind
+.~.name = "Vera's report: pass on def456, #7 into release/2026-01-01"~behind
+.~.name = "Vera's report: pass on abc123, #8 into release/2026-01-01"~behind
+.~.name = "Vera's report: pass on abc123, #7 into release/2026-01-01b"~behind
 .~.conclusion = "skipped"~behind
 .~.started_at = "2026-01-01T09:30:00Z"~behind
 .created_at = "2026-01-01T10:00:01Z"~.~behind

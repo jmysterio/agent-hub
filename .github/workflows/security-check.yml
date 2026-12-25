@@ -50,6 +50,7 @@ jobs:
       go: ${{ steps.decide.outputs.go }}
       pr: ${{ steps.decide.outputs.pr }}
       sha: ${{ steps.decide.outputs.sha }}
+      base: ${{ steps.decide.outputs.base }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -221,7 +222,7 @@ jobs:
   # This job's name is the proof behind her report: the gate looks it up in GitHub's record of this run (vera_proof in
   # release-gate.sh), because a comment from GitHub's bot can come from any job. Don't rename it on its own.
   reported:
-    name: "Vera's report: ${{ needs.post.outputs.result }} on ${{ needs.decide.outputs.sha }}"
+    name: "Vera's report: ${{ needs.post.outputs.result }} on ${{ needs.decide.outputs.sha }}, #${{ needs.decide.outputs.pr }} into ${{ needs.decide.outputs.base }}"
     needs: [decide, post]
     if: ${{ !cancelled() && needs.post.outputs.result != '' }} # also when she ran out of time after a fail
     runs-on: ubuntu-latest

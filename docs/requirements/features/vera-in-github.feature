@@ -4,9 +4,9 @@
 # Security: yes (it runs a pull request's code next to a job that holds my Claude secret, and the release gate trusts a report from one more account)
 # Labels: needs-approval, sensitive-change
 # Out of scope: the launch check in GitHub (she writes a file for that one, and it runs on Opus in a session); a yellow "waiting for Vera" check like Hyma's; private repos and repos without the workflow; changing what she attacks or her report's format; a paid API key
-# Sensitive (DEVOPS.md list): yes, CI and a secret: a new workflow in .github/workflows/ that uses CLAUDE_CODE_OAUTH_TOKEN, .github/workflows/qa-check.yml, and devops/template/.github/scripts/release-gate.sh. Waits for my okay.
+# Sensitive (DEVOPS.md list): yes, CI and a secret: a small workflow with no secret that tests the container, a new workflow in .github/workflows/ that uses CLAUDE_CODE_OAUTH_TOKEN, .github/workflows/qa-check.yml, and devops/template/.github/scripts/release-gate.sh. Waits for my okay.
 # Branch: feature/vera-in-github off the open release branch (DEVOPS.md)
-# Files: .github/workflows/security-check.yml (new), .github/scripts/attack-box.py (new), .github/scripts/test-security-check.sh (new), .github/scripts/qa-check.sh, .github/workflows/qa-check.yml, devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, agents/security.md, agents/qa.md, AGILE-PROCESS.md, devops/claude-global/commands/start-feature.md, manual-setup-log.md
+# Files: .github/workflows/security-check.yml (new), .github/scripts/attack-box.py (new), .github/scripts/test-security-check.sh (new), .github/workflows/attack-box-test.yml (new), .github/scripts/qa-check.sh, .github/workflows/qa-check.yml, devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, agents/security.md, agents/qa.md, AGILE-PROCESS.md, devops/claude-global/commands/start-feature.md, manual-setup-log.md
 # Merge after: none
 # From: my ask, 2026-12-25, after pull request 194 waited hours for a check nobody had started, and pull request 192 merged without one.
 # Why: the rules say Vera reviews every security story, but nothing starts her. A step someone has to remember gets forgotten.
@@ -48,7 +48,7 @@ Feature: Vera starts by herself on a security story
     And the release gate reads it like one from my account
     And a fail, or a report on an older commit, does neither
     And no session can post a report that counts as another agent's
-    And a pass from GitHub's own bot counts only when GitHub's record of the run on main backs it
+    And a pass from GitHub's own bot counts only when GitHub's record of the run on main backs it, for this pull request, commit and base
 
   Scenario: When she can't run, the pull request says so
     Given there's no CLAUDE_CODE_OAUTH_TOKEN secret, or no report came back, or the story is tagged "# Security: launch"
@@ -63,5 +63,5 @@ Feature: Vera starts by herself on a security story
     And the build session starts her for a launch check, and in repos without the workflow
 
 # Test script
-# All six: automated in .github/scripts/test-security-check.sh (a stand-in gh; the real container where Docker is there). The gate's part of 4: devops/template/.github/scripts/test-release-gate.sh.
-# Manual, once this is on main (GitHub runs these workflows only from main's copy): the next pull request with a "# Security: yes" story. Mark it ready -> expect one Vera run, her report from github-actions[bot], a last job in the run named "Vera's report: pass on <commit>" (or fail), then Hyma's run after a pass.
+# All six: automated in .github/scripts/test-security-check.sh (a stand-in gh; the real container in .github/workflows/attack-box-test.yml, or anywhere with Docker and BOX_TEST=1). The gate's part of 4: devops/template/.github/scripts/test-release-gate.sh.
+# Manual, once this is on main (GitHub runs these workflows only from main's copy): the next pull request with a "# Security: yes" story. Mark it ready -> expect one Vera run, her report from github-actions[bot], a last job in the run named "Vera's report: pass on <commit>, #<number> into <base>" (or fail), then Hyma's run after a pass.

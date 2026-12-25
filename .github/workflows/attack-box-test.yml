@@ -1,0 +1,38 @@
+# Starts Vera's real attack box, with nothing secret near it, when a pull request changes it or its test. CI runs the
+# same test with a stand-in for Docker, because the real one downloads about 1 GB.
+# Story: docs/requirements/features/vera-in-github.feature.
+name: Attack box test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: ["release/**"]
+    paths:
+      - .github/scripts/attack-box.py
+      - .github/scripts/test-security-check.sh
+      - .github/workflows/attack-box-test.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: attack-box-test-${{ github.ref }}-${{ github.event.pull_request.draft }}
+  cancel-in-progress: true
+
+jobs:
+  box:
+    name: Vera's real attack box
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Her test, with the real container
+        env:
+          BOX_TEST: "1"
+          BOX_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash .github/scripts/test-security-check.sh

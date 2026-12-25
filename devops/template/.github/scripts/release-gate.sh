@@ -33,7 +33,7 @@ ask() {
     if [[ "$got" == *"HTTP 404"* ]]; then log "GitHub has no $1"; return 1; fi
     (( try == 3 )) || sleep "${GATE_RETRY_SECONDS:-3}"
   done
-  log "GitHub didn't give $1: $got"
+  log "GitHub didn't give $1: $(head -c 300 <<<"${got//[$'\r\n']/ }")"
   return 2
 }
 
@@ -238,7 +238,7 @@ check_reviews() {
 
 # vera_proof <sha> <pass or fail> <comment JSON>: did main's own security-check.yml post this report? Any job, on any
 # branch, can write a comment or a status as GitHub's own bot, so neither proves a thing. GitHub's record of the run does:
-# the comment links a run of that workflow, on code that is on main, whose own job is named after this result and commit,
+# the comment links a run of that workflow, on code that is on main, whose own job is named after this result, commit, pull request and base,
 # and it was written before that job began. The run was also started by an event that always takes main's copy of the
 # file, or by hand on main: a pull request's run takes the copy from its own branches, whatever commit GitHub records. Ends 0 for yes, 1 for no, and 2 when GitHub didn't answer.
 vera_proof() {
@@ -251,7 +251,7 @@ vera_proof() {
   got="$(ask "repos/$REPO/compare/refs/heads/main...$(jq -r .head_sha <<<"$run")")" || return $?
   jq -e '.status == "identical" or .status == "behind"' <<<"$got" >/dev/null || return 1
   got="$(ask "repos/$REPO/actions/runs/$id/jobs?filter=all&per_page=100")" || return $?
-  jq -e --arg name "Vera's report: $2 on $1" --arg from "$(jq -r .created_at <<<"$run")" --arg at "$(jq -r .created_at <<<"$3")" '
+  jq -e --arg name "Vera's report: $2 on $1, #$PR into $(pr_field .base.ref)" --arg from "$(jq -r .created_at <<<"$run")" --arg at "$(jq -r .created_at <<<"$3")" '
     any(.jobs[]; .name == $name and .conclusion != "skipped" and .conclusion != "cancelled" and $at >= $from and $at <= (.started_at // ""))' <<<"$got" >/dev/null || return 1
 }
 
