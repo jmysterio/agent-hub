@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from conftest import errors, make_segment, write_json
 
@@ -45,7 +47,6 @@ def test_transition_may_have_no_claims(video, cfg):
 def test_hash_changes_with_words_not_with_timing(video):
     before = content_hash(video)
     video["scenes"][0]["timing"]["pad_after"] = 2.0
-    video["scenes"][0]["pronunciation"] = {"CI": "C I"}
     video["production"]["notes"] = "again"
     assert content_hash(video) == before
     video["scenes"][0]["segments"][0]["text"] += " Always."
@@ -183,3 +184,44 @@ def test_a_diagram_cannot_bring_its_own_look(video, cfg, source):
 def test_a_diagram_cannot_bring_pictures_links_or_styles(video, cfg, line):
     video["diagrams"]["flow"] += f"\n  {line}"
     assert errors(check_script(video, cfg)) == ["diagrams/flow"]
+
+
+def test_hash_covers_how_a_name_is_said(video):
+    before = content_hash(video)
+    video["scenes"][0]["pronunciation"] = {"Agent Hub": "Something else entirely"}
+    assert content_hash(video) != before
+
+
+CLOSES = "\n```\n<!--"
+
+
+def in_a_diagram(v, c): v["diagrams"]["flow"] += CLOSES
+def in_a_picture_path(v, c): v["assets"] = [{"id": "dash", "path": f"a`{CLOSES}", "source": "x", "licence": "x", "sha256": "0" * 64}]
+def in_a_description(v, c): v["description"] = "x\n\n<!--"
+def in_an_objective(v, c): v["learning_objectives"] = [f"x{CLOSES}"]
+def in_a_segment(v, c): v["scenes"][0]["segments"][0]["text"] += CLOSES
+def in_code(v, c): v["scenes"][0]["states"][0]["code"] = {"language": f"x{CLOSES}", "text": f"x{CLOSES}\r# y\x0b# z"}
+def in_a_claim(v, c): c.update(claim=f"x{CLOSES}", path=f"a)\n\n{CLOSES}.md", repo=f"x{CLOSES}", anchor={"type": "heading", "value": CLOSES})
+
+
+@pytest.mark.parametrize("hide", [in_a_diagram, in_a_picture_path, in_a_description, in_an_objective, in_a_segment, in_code, in_a_claim], ids=lambda f: f.__name__)
+def test_nothing_in_a_script_can_hide_the_rest_of_the_page(video, cfg, hide):
+    """What the owner reads before a merge has to show everything, the evidence most of all."""
+    claim = {"id": "c1", "claim": "The hub holds one process", "repo": "agent-hub", "path": "README.md",
+             "anchor": {"type": "heading", "value": "Agent Hub"}, "commit": "a" * 40, "excerpt": "one process", "fingerprint": "f" * 64}
+    plain = to_markdown(video, {"claims": [dict(claim)]}, cfg)
+    hide(video, claim)
+    page, fence = to_markdown(video, {"claims": [claim]}, cfg), None
+    shown = []
+    for line in page.splitlines():
+        ticks = re.match(r"`{3,}", line)
+        if fence is None and ticks:
+            fence = ticks[0]
+        elif fence and line.strip() == fence:
+            fence = None
+        elif fence is None and not line.startswith("      "):
+            shown.append(line)
+    assert fence is None and not any(re.search(r"(?<!\\)<!--", re.sub(r"(`+).*?\1", "", line)) for line in shown)
+    headings = [line for line in plain.splitlines() if line.startswith("## ")]
+    assert [line for line in shown if line.startswith("## ") and line != "## Pictures"] == headings
+    assert any(line.startswith("- **c1**") for line in shown)

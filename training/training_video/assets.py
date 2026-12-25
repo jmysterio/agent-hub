@@ -76,8 +76,9 @@ def read_asset(asset: dict, script: dict, cfg: Config) -> bytes | None:
             return None
         _refuse_big(int(size), asset)
         return git_bytes(clone, "show", blob)
-    file = cfg.workspace / "projects" / script["library"]["project"] / "visuals/imported" / asset["path"]
-    if not file.is_file():
+    folder = cfg.workspace / "projects" / script["library"]["project"] / "visuals/imported"
+    file = folder / asset["path"]
+    if not file.is_file() or not file.resolve().is_relative_to(folder.resolve()):  # a link can lead anywhere
         return None
     _refuse_big(file.stat().st_size, asset)
     return file.read_bytes()

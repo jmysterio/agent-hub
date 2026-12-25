@@ -7,7 +7,7 @@ What Agent Hub is, how its repositories are organized, and how their work shows 
 - Version: 1.0
 - For: Someone new to Agent Hub who knows roughly what GitHub is
 - Length: about 6:39 with a voice, 6:09 without (953 words)
-- Fingerprint: `d8055656431e`
+- Fingerprint: `ac76854d84ca`
 
 ## After this video you can
 
@@ -70,10 +70,10 @@ presentation, about 34 s
 
 On screen:
 
-- From s1: **What is where**; agents/  one rulebook per agent
-- From s2: **What is where**; agents/  one rulebook per agent; guides/  how to build any app
-- From s3: **What is where**; agents/  one rulebook per agent; guides/  how to build any app; devops/  the kit other repositories get
-- From s4: **What is where**; agents/  one rulebook per agent; guides/  how to build any app; devops/  the kit other repositories get; docs/requirements/  the stories; priorities.md  the order of work
+- From s1: **What is where**; agents/ one rulebook per agent
+- From s2: **What is where**; agents/ one rulebook per agent; guides/ how to build any app
+- From s3: **What is where**; agents/ one rulebook per agent; guides/ how to build any app; devops/ the kit other repositories get
+- From s4: **What is where**; agents/ one rulebook per agent; guides/ how to build any app; devops/ the kit other repositories get; docs/requirements/ the stories; priorities.md the order of work
 
 ### 4. How a repository joins
 

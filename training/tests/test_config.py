@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from conftest import write_json
 
-from training_video.config import UserError, load_config
+from training_video.config import UserError, load_config, read_json
+from training_video.contract import load_script
 
 LOCAL = "training/config/production.local.json"
 
@@ -54,3 +55,12 @@ def test_broken_json_names_the_file(repo):
     (repo / LOCAL).write_text("{oops", encoding="utf-8")
     with pytest.raises(UserError, match="production.local.json"):
         load_config(repo)
+
+
+def test_a_file_nested_too_deep_is_not_json_we_can_read(tmp_path):
+    (tmp_path / "deep.json").write_text("[" * 200_000, encoding="utf-8")
+    with pytest.raises(UserError, match="deep.json"):
+        read_json(tmp_path / "deep.json")
+    (tmp_path / "deep.json").write_text('{"a":' * 900 + "1" + "}" * 900, encoding="utf-8")
+    with pytest.raises(UserError, match="deep.json"):
+        load_script(tmp_path / "deep.json")
