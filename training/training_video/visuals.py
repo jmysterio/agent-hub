@@ -17,6 +17,8 @@ from .store import Store, file_hash
 from .theme import FONT_WEIGHTS, font_file, marp_css, mermaid_config
 
 SHOWN = 3
+ROW_GAP = 84  # between two rows of a diagram, with an arrow in it
+ARROW = 4  # an arrow stops this far from its box, as Mermaid's do
 SHARPEST = 2  # a screenshot drawn larger than twice its size looks blurry
 FFMPEG_FONTS = (("sans", 600, "caption"), ("mono", 400, "mono"))  # the captions, and a second font to check characters against
 
@@ -83,8 +85,41 @@ def prepare_fonts(cfg: Config, store: Store, theme: dict) -> Path:
     return store.stage("fonts", families | {"weights": FONT_WEIGHTS, "ttf": FFMPEG_FONTS}, _tools(cfg), build).folder
 
 
+def _two_rows(svg: str) -> str | None:
+    """A chain that runs across the slide, with its second half on a row below. None if the diagram isn't a plain chain."""
+    nodes = [(id, *map(float, numbers)) for id, *numbers in re.findall(
+        r'<g class="node[^"]*" id="([^"]+)"[^>]*transform="translate\(([-\d.]+), ([-\d.]+)\)"><rect[^>]* x="-[\d.]+" y="-[\d.]+" width="([\d.]+)" height="([\d.]+)"', svg)]
+    arrows = re.findall(r'<path d="M([-\d.]+),([-\d.]+)L([-\d.]+),([-\d.]+)" id="[^"]+-L_', svg)
+    lines, frame = len(re.findall(r'data-edge="true"', svg)), re.search(r'viewBox="(\S+) (\S+) \S+ (\S+)"', svg)
+    level = len({y for _, _, y, _, _ in nodes} | {float(y) for arrow in arrows for y in arrow[1::2]}) == 1
+    if len(nodes) < 4 or not level or not len(arrows) == lines == len(nodes) - 1 or "<text" in svg or re.search(r'class="edgeLabel[ "]', svg):
+        return None
+    nodes.sort(key=lambda node: node[1])
+    left, right = (lambda n: nodes[n][1] - nodes[n][3] / 2), (lambda n: nodes[n][1] + nodes[n][3] / 2)
+    cut = min(range(1, len(nodes)), key=lambda n: max(right(n - 1) - left(0), right(len(nodes) - 1) - left(n)))
+    (_, end, y, _, high), start = nodes[cut - 1], nodes[cut][1]
+    back, down = left(cut) - left(0), high + ROW_GAP
+    for id, x, *_ in nodes[cut:]:
+        svg = re.sub(rf'(id="{re.escape(id)}"[^>]*translate\()[-\d.]+, [-\d.]+', rf"\g<1>{x - back:g}, {y + down:g}", svg)
+
+    def redraw(match: re.Match) -> str:
+        begins, ends = float(match[1]), float(match[2])
+        if begins > start:
+            points = [(begins - back, y + down), (ends - back, y + down)]
+        elif begins > end:  # the arrow between the rows: down, back to the start, and down again
+            middle = y + high / 2 + ROW_GAP / 2
+            points = [(end, y + high / 2), (end, middle), (start - back, middle), (start - back, y + down - high / 2 - ARROW)]
+        else:
+            return match[0]
+        return f'<path d="M{"L".join(f"{px:g},{py:g}" for px, py in points)}" id="'
+    svg = re.sub(r'<path d="M([-\d.]+),[-\d.]+L([-\d.]+),[-\d.]+" id="(?=[^"]+-L_)', redraw, svg)
+    x, top, tall = map(float, frame.groups())
+    wide = max(right(cut - 1), right(len(nodes) - 1) - back) + left(0) - 2 * x
+    return svg.replace(frame[0], f'viewBox="{x:g} {top:g} {wide:g} {tall + down:g}"')
+
+
 def _draw_diagram(source: str, theme: dict, fonts: Path, cfg: Config, store: Store) -> str:
-    """The diagram, running across or down the slide, whichever makes its words bigger."""
+    """The diagram running across, down, or across in two rows: whichever makes its words biggest."""
     ways = {f"{way}.svg": re.sub(r"^(\s*(?:flowchart|graph)\s+)(?:LR|TB|TD)\b", rf"\g<1>{way}", source) for way in ("LR", "TB")}
 
     def build(folder: Path) -> dict:
@@ -99,7 +134,8 @@ def _draw_diagram(source: str, theme: dict, fonts: Path, cfg: Config, store: Sto
     def scale(svg: str) -> float:
         wide, high = map(float, re.search(r'viewBox="\S+ \S+ (\S+) (\S+)"', svg).groups())
         return min(room[0] / wide, room[1] / high)
-    return max((drawn.outputs[name].read_text(encoding="utf-8") for name in ways), key=scale)
+    across, down = (drawn.outputs[name].read_text(encoding="utf-8") for name in ways)
+    return max(filter(None, (across, down, _two_rows(across))), key=scale)
 
 
 def light_up(svg: str, nodes: list[str], number: int, dim: float) -> str:

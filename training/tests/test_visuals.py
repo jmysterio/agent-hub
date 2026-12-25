@@ -213,7 +213,7 @@ def test_a_slide_without_a_diagram_keeps_still(drawn):
 
 
 def test_a_long_diagram_runs_down_the_slide(drawn, video):
-    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "cd"))
+    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "bd"))
     deck = (drawn(scene=1, highlight=["a"])[0].parent / "deck.html").read_text(encoding="utf-8")
     wide, high = re.search(r'id="tvdiagram1"[^>]*viewBox="\S+ \S+ (\S+) (\S+)"', deck).groups()
     assert float(high) > 400 and float(wide) < 600
@@ -261,3 +261,19 @@ def test_slides_never_open_a_web_address(drawn, cfg, tmp_path, listener):
         with pytest.raises(UserError, match="asked for http"):
             _node(cfg, script, {"html": str(tmp_path / "deck.html"), "folder": str(tmp_path), "band": 200, "minFont": 1, "families": [], "fonts": [], **CAMERA}, tmp_path)
     assert asked == []
+
+
+def test_a_long_chain_turns_onto_a_second_row(drawn, video):
+    names = "abcdef"
+    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Short<br/>name"] --> {b}["Short<br/>name"]\n' for a, b in zip(names, names[1:]))
+    deck = (drawn(scene=1, highlight=["c", "d"])[0].parent / "deck.html").read_text(encoding="utf-8")
+    at = {n: tuple(map(float, xy)) for n, *xy in re.findall(r'id="tvdiagram1-flowchart-(\w)-\d+"[^>]*translate\(([\d.]+), ([\d.]+)\)', deck)}
+    assert at["a"][1] == at["b"][1] == at["c"][1] < at["d"][1] == at["e"][1] == at["f"][1] and at["a"][0] == at["d"][0] < at["b"][0]
+    points = [tuple(map(float, p.split(","))) for p in re.search(r'd="M([^"]+)"[^>]*data-id="L_c_d_0"', deck)[1].split("L")]
+    assert points[0][0] == at["c"][0] and points[-1][0] == at["d"][0] and at["c"][1] < points[0][1] < points[-1][1] < at["d"][1]
+
+
+@pytest.mark.parametrize("source", ["a --> b\n  a --> c\n  c --> d", "a -->|says| b --> c --> d --> e"], ids=["a fork", "a label on an arrow"])
+def test_only_a_plain_chain_is_turned(drawn, video, source):
+    video["diagrams"]["flow"] = f"flowchart LR\n  {source}"
+    assert drawn(scene=1, highlight=["b"])
