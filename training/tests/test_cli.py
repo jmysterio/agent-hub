@@ -130,3 +130,17 @@ def test_audit_reports_a_changed_app_color(hub, tmp_path, capsys):
     app.commit("src/ui/tokens.css", css.replace("#00DFA5", "#00DFA6"))
     assert run(hub, "audit", "tiny-overview") == 1
     assert "theme/teal" in capsys.readouterr().out
+
+
+def test_validate_sees_a_changed_source_whatever_the_clone_follows(hub, tmp_path, capsys):
+    newer = GitRepo.__new__(GitRepo)
+    newer.path = tmp_path / "newer"
+    app = GitRepo.__new__(GitRepo)
+    app.path = hub
+    app.git("clone", "-q", str(hub), str(newer.path))
+    newer.commit("README.md", "# Agent Hub\n\nTwo processes now.\n")
+    app.git("remote", "set-url", "origin", str(newer.path))
+    app.git("config", "remote.origin.fetch", "+refs/heads/other:refs/remotes/origin/other")
+    newer.git("branch", "other")
+    assert run(hub, "validate", "tiny-overview") == 1
+    assert "The source changed" in capsys.readouterr().out

@@ -54,6 +54,17 @@ def default_branch(clone: Path) -> str:
     raise UserError(f'{clone} has no main branch from GitHub. Run: git -C "{clone}" fetch origin')
 
 
+def fetch_main(clone: Path) -> bool:
+    """Get GitHub's newest main, whatever branches the clone follows. False if GitHub can't be reached."""
+    head = git(clone, "ls-remote", "--symref", "origin", "HEAD")
+    named = re.match(r"ref: refs/heads/(\S+)\s+HEAD", head or "")
+    if not named:
+        return False
+    branch = named[1]
+    return (git(clone, "fetch", "--quiet", "origin", f"+refs/heads/{branch}:refs/remotes/origin/{branch}") is not None
+            and git(clone, "symbolic-ref", "refs/remotes/origin/HEAD", f"refs/remotes/origin/{branch}") is not None)
+
+
 def need_commit(repo: str, commit: str, cfg: Config) -> Path:
     """The clone, once it surely holds that commit."""
     clone = clone_of(repo, cfg)

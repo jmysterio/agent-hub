@@ -142,3 +142,25 @@ def test_markdown_is_readable_and_complete(video, cfg):
     assert "Say what the hub does" in text
     assert f"https://github.com/jmysterio/agent-hub/blob/{'a' * 40}/README.md" in text
     assert content_hash(video)[:12] in text
+
+
+def test_a_sentence_without_evidence_is_pointed_out(video, cfg):
+    video["scenes"][0]["segments"][1].update(kind="transition", claims=[])
+    found = check_script(video, cfg)
+    assert [(f.level, f.where) for f in found] == [("warning", "scenes/intro/segments/s2")]
+    assert "Every repo follows it." in found[0].message
+    assert "Every repo follows it. (no evidence)" in to_markdown(video, {"claims": []}, cfg)
+
+
+@pytest.mark.parametrize("word,ok", [("NEON//OPS", True), ("CI", True), ("never", False), ("reads GitHub", False)])
+def test_pronunciation_is_for_names_only(video, cfg, word, ok):
+    video["scenes"][1]["pronunciation"] = {word: "something else"}
+    assert errors(check_script(video, cfg)) == ([] if ok else ["scenes/flow/pronunciation"])
+    assert "something else" in to_markdown(video, {"claims": []}, cfg)
+
+
+def test_markdown_shows_the_code_and_the_crop(video, cfg):
+    shot(video, demo_data=True, crop={"x": 1, "y": 2, "w": 30, "h": 40}, code={"language": "python", "text": "print('hi')", "lines": [1]})
+    text = to_markdown(video, {"claims": []}, cfg)
+    assert "print('hi')" in text and "line 1" in text
+    assert "the part 30 by 40 at 1, 2" in text

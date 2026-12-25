@@ -235,6 +235,32 @@
       "fingerprint": "74c07786a62cfb42030cb4edaf444bca2143eed9d26c9becd4a351e373d317d2"
     },
     {
+      "id": "shim-parts",
+      "claim": "A repository follows Agent Hub through AGENT-HUB.md and a Process section in its CLAUDE.md",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "7. Release and versioning"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "each project repo follows Agent Hub through a two-file shim (`devops/shim/`, added by `/adopt-agent-hub`): `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`.",
+      "fingerprint": "e33ab69bdf27d93d36a90d9d24b465540becc2f9d8dfaedba3a646f5007cc556"
+    },
+    {
+      "id": "hub-list-by-hand",
+      "claim": "A repository is added to the list once the pull request that connects it has merged",
+      "repo": "agent-hub",
+      "path": ".github/agent-hub-repos.json",
+      "anchor": {
+        "type": "key",
+        "value": "repos"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Add a repo here, like \\\"jmysterio/kaizen\\\", once its shim pull request has merged.",
+      "fingerprint": "581ba0ed1455cd063909a8bd2c61dc1e7c0a0b69d7785d43ca00be338fb494bd"
+    },
+    {
       "id": "shim-version",
       "claim": "AGENT-HUB.md names the version a repository follows",
       "repo": "agent-hub",
@@ -730,16 +756,16 @@
     },
     {
       "id": "att-reason",
-      "claim": "Each item says why it needs you in one plain sentence",
+      "claim": "Each item shows why it needs you",
       "repo": "agent-hub-dashboard",
-      "path": "src/core/attention.ts",
+      "path": "src/ui/AttentionPanel.tsx",
       "anchor": {
         "type": "symbol",
-        "value": "AttentionItem"
+        "value": "AttentionRow"
       },
       "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
-      "excerpt": "Why it needs you. One plain sentence.",
-      "fingerprint": "f2b5e48cadbe350c95259c18352fe89b7f28e50e179e7718e46b9a106352b038"
+      "excerpt": "<span>{item.reason}</span>",
+      "fingerprint": "f7f5cc1d644fd01ea8c91b13ee6b5e0a89d74e3db7b042a0e33adbe0544f43be"
     },
     {
       "id": "att-link",
@@ -872,17 +898,17 @@
       "fingerprint": "fbb268e3a70035b3e6140309ac49e1857ffbc8c7c491611242f906aa6a5426a0"
     },
     {
-      "id": "gate",
-      "claim": "The release gate merges a feature pull request once every check passes",
+      "id": "merge-when-checked",
+      "claim": "A feature pull request is merged into the release branch once every check passes",
       "repo": "agent-hub",
-      "path": "DEVOPS.md",
+      "path": "AGILE-PROCESS.md",
       "anchor": {
         "type": "heading",
-        "value": "Same rules as every app"
+        "value": "5. Building (Jesse, Marie, Vera, Hyma)"
       },
       "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
-      "excerpt": "the gate merges a feature pull request itself once every check passes, with a merge commit.",
-      "fingerprint": "f0a15401e85d446c8578aac4ee8c0313db25cea09a0fbaad851033d6adb6b2d4"
+      "excerpt": "Justin merges a feature pull request into the release branch, with a merge commit and never a squash, once all of these name its newest commit:",
+      "fingerprint": "9eee0ca07381c1a9f541c036cfc350175fae839776246a8941fb7db4b359efc8"
     },
     {
       "id": "done",

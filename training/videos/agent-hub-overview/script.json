@@ -21,6 +21,7 @@
     "NEON//OPS",
     "GitHub",
     "AGENT-HUB.md",
+    "CLAUDE.md",
     "TypeScript",
     "SQLite",
     "React",
@@ -35,13 +36,12 @@
     "Review ready",
     "Unclassified",
     "Attention required",
-    "release gate",
     "pull request",
     "Windows"
   ],
   "diagrams": {
     "big-picture": "flowchart LR\n  hub[\"Agent Hub<br/>the process\"] --> repos[\"Your repositories<br/>stories and code\"]\n  repos --> github[\"GitHub<br/>branches, pull requests, checks\"]\n  github --> app[\"NEON//OPS<br/>what needs you\"]",
-    "joining": "flowchart LR\n  file[\"AGENT-HUB.md<br/>in your repository\"] --> hublist[\"Agent Hub's list<br/>repositories that joined\"]\n  hublist --> update[\"Version pull request<br/>you merge it\"]\n  you[\"You add<br/>owner/name\"] --> applist[\"NEON//OPS list<br/>repositories it watches\"]",
+    "joining": "flowchart LR\n  file[\"AGENT-HUB.md<br/>and a CLAUDE.md section\"] --> hublist[\"Agent Hub's list<br/>added by hand after the merge\"]\n  hublist --> update[\"Version pull request<br/>you merge it\"]\n  you[\"You add<br/>owner/name\"] --> applist[\"NEON//OPS list<br/>repositories it watches\"]",
     "data-path": "flowchart LR\n  github[\"GitHub\"] --> rust[\"Rust<br/>holds the token\"]\n  rust --> core[\"TypeScript core<br/>works out the facts\"]\n  core --> sqlite[\"SQLite<br/>saves them\"]\n  sqlite --> react[\"React<br/>draws the screen\"]",
     "one-story": "flowchart LR\n  plan[\"Planning<br/>Okufre writes it\"] --> ready[\"Ready to build<br/>you merged it\"]\n  ready --> build[\"In progress<br/>Jesse builds it\"]\n  build --> review[\"Review ready<br/>Hyma checks it\"]\n  review --> done[\"Done<br/>in a release branch\"]\n  done --> main[\"main<br/>you merge the release\"]"
   },
@@ -148,7 +148,7 @@
         },
         {
           "id": "s4",
-          "text": "The last part is NEON//OPS, the dashboard. It reads those facts to answer one question: what needs me right now? It never changes anything on GitHub.",
+          "text": "The last part is NEON//OPS, the dashboard. It reads those facts to answer one question first: what needs me right now? It never changes anything on GitHub.",
           "kind": "claim",
           "claims": [
             "app-purpose",
@@ -233,7 +233,7 @@
         },
         {
           "id": "s3",
-          "text": "The DevOps folder is a kit for other repositories. It includes the small file that connects a repository to Agent Hub.",
+          "text": "The DevOps folder is a kit for other repositories. It also holds what connects a repository to Agent Hub.",
           "kind": "claim",
           "claims": [
             "map-devops",
@@ -304,18 +304,20 @@
       "segments": [
         {
           "id": "s1",
-          "text": "A repository joins Agent Hub with one small file, called AGENT-HUB.md. It names the version of the process that the repository follows.",
+          "text": "A repository joins Agent Hub with a small file called AGENT-HUB.md, plus a short section in its CLAUDE.md. AGENT-HUB.md names the version of the process it follows.",
           "kind": "claim",
           "claims": [
+            "shim-parts",
             "shim-version"
           ]
         },
         {
           "id": "s2",
-          "text": "Agent Hub keeps a list of the repositories that use it.",
+          "text": "Agent Hub keeps a list of the repositories that use it. Once that change is merged, you add the repository to the list by hand.",
           "kind": "claim",
           "claims": [
-            "hub-list"
+            "hub-list",
+            "hub-list-by-hand"
           ]
         },
         {
@@ -350,7 +352,7 @@
       "states": [
         {
           "at_segment": "s1",
-          "heading": "One small file",
+          "heading": "What connects a repository",
           "body": [],
           "diagram": "joining",
           "highlight": [
@@ -404,7 +406,8 @@
         "pad_after": 0.5
       },
       "pronunciation": {
-        "AGENT-HUB.md": "agent hub dot M D"
+        "AGENT-HUB.md": "agent hub dot M D",
+        "CLAUDE.md": "claude dot M D"
       }
     },
     {
@@ -775,7 +778,7 @@
         },
         {
           "id": "s4",
-          "text": "Each item gives its reason in one plain sentence. If it has a page on GitHub, it links there.",
+          "text": "Each item says why it needs you. If it has a page on GitHub, it links there.",
           "kind": "claim",
           "claims": [
             "att-reason",
@@ -897,11 +900,11 @@
         },
         {
           "id": "s4",
-          "text": "Hyma, the QA agent, checks every scenario in the story. When every check passes, the release gate merges the pull request into the release branch, and the story is Done.",
+          "text": "Hyma, the QA agent, checks every scenario in the story. When every check passes, the pull request is merged into the release branch, and the story is Done.",
           "kind": "claim",
           "claims": [
             "hyma",
-            "gate",
+            "merge-when-checked",
             "done"
           ]
         },

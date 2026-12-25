@@ -22,6 +22,10 @@ def pair(video, before, after):
     ("Six states exist.", "Six states exist, says Gartner.", "Gartner"),
     ("Jesse builds and Hyma checks.", "Jesse builds and checks.", "Hyma"),
     ("There are three kinds.", "There are four kinds.", "number 4"),
+    ("It syncs every thirty minutes.", "It syncs every forty minutes.", "number 40"),
+    ("It keeps five hundred rows.", "It keeps five thousand rows.", "number 1000"),
+    ("It writes nothing.", "It writes everything.", "nothing"),
+    ("It waits unless you merge.", "It waits when you merge.", "unless"),
 ])
 def test_meaning_changes_are_errors(video, before, after, word):
     found = pair(video, before, after)
@@ -66,3 +70,15 @@ def test_only_the_words_may_differ(video):
     refined["scenes"][1]["states"][0]["heading"] = "Reads and writes"
     refined["title"] = "Other"
     assert errors(compare(video, refined)) == ["title", "scenes/flow"]
+
+
+def test_a_sentence_cannot_shed_its_evidence(video):
+    refined = copy.deepcopy(video)
+    refined["scenes"][0]["segments"][1].update(kind="transition", claims=[])
+    assert errors(compare(video, refined)) == ["scenes/intro"]
+
+
+def test_a_sentence_without_evidence_cannot_be_added(video):
+    refined = copy.deepcopy(video)
+    refined["scenes"][0]["segments"].append(dict(make_segment("s3", "It also runs on your phone.", []), kind="transition"))
+    assert errors(compare(video, refined)) == ["scenes/intro"]

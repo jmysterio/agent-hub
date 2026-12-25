@@ -1,3 +1,4 @@
+import re
 from dataclasses import replace
 from pathlib import Path
 
@@ -32,7 +33,7 @@ def test_source_folders_are_beside_the_repo(repo):
 
 def test_missing_parent_folder_is_a_stop(repo, tmp_path):
     cfg = replace(load_config(repo), library=Path("/no/such/place/videos"), workspace=tmp_path / "work")
-    with pytest.raises(UserError, match="/no/such/place"):
+    with pytest.raises(UserError, match=re.escape(str(Path("/no/such/place")))):
         cfg.ensure_dirs()
     assert not (tmp_path / "work").exists()
 

@@ -118,3 +118,16 @@ def test_broken_script_on_main_is_not_approved(world):
     with pytest.raises(ApprovalError) as caught:
         verify(world)
     assert caught.value.code == "changed-since-approval"
+
+
+def test_a_clone_that_follows_another_branch_still_sees_the_newest_main(world, tmp_path):
+    world.repo.git("config", "remote.origin.fetch", "+refs/heads/other:refs/remotes/origin/other")
+    world.repo.git("push", "-q", "origin", "main:other")
+    second = GitRepo.__new__(GitRepo)
+    second.path = tmp_path / "second"
+    world.repo.git("clone", "-q", str(tmp_path / "origin"), str(second.path))
+    save(second, dict(world.video, title="Changed on GitHub"))
+    second.git("push", "-q", "origin", "HEAD:main")
+    with pytest.raises(ApprovalError) as caught:
+        verify(world)
+    assert caught.value.code == "changed-since-approval"

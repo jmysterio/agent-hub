@@ -9,7 +9,9 @@ from .contract import Finding, error
 NUMBER_WORDS = {word: str(n) for n, word in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
     "sixteen seventeen eighteen nineteen twenty".split()) if word != "one"}  # "one" is mostly not a count
-NEGATIONS = {"no", "not", "never", "only", "without", "except", "until"}
+NUMBER_WORDS |= {"thirty": "30", "forty": "40", "fifty": "50", "sixty": "60", "seventy": "70", "eighty": "80", "ninety": "90",
+                 "hundred": "100", "thousand": "1000", "million": "1000000"}
+NEGATIONS = {"no", "not", "never", "only", "without", "except", "until", "unless", "none", "nothing", "nobody"}
 
 
 def _facts(text: str, terms: list[str]) -> Counter:
@@ -58,6 +60,9 @@ def _compare_scene(before: dict, after: dict, terms: list[str]) -> list[str]:
     cited, cites = ({id for s in scene["segments"] for id in s["claims"]} for scene in (before, after))
     problems += [f"It no longer cites {id}." for id in sorted(cited - cites)]
     problems += [f"It cites {id}, which the technical script doesn't." for id in sorted(cites - cited)]
+    bare, now_bare = (sum(not s["claims"] for s in scene["segments"]) for scene in (before, after))
+    if now_bare > bare:
+        problems.append(f"{now_bare} sentences have no evidence. The technical script has {bare}.")
     if _fixed(before) != _fixed(after):
         problems.append("More than the narration changed.")
     return problems

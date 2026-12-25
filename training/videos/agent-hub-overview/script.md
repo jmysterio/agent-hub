@@ -6,8 +6,8 @@ What Agent Hub is, how its repositories are organized, and how their work shows 
 
 - Version: 1.0
 - For: Someone new to Agent Hub who knows roughly what GitHub is
-- Length: about 6:34 with a voice, 6:05 without (939 words)
-- Fingerprint: `f2c9e3996940`
+- Length: about 6:39 with a voice, 6:09 without (953 words)
+- Fingerprint: `5e875bd47af2`
 
 ## After this video you can
 
@@ -30,7 +30,7 @@ presentation, about 32 s
 >
 > The team is one person and seven AI agents. The person says what they want, approves the work and makes the decisions. (team, owner-decides)
 >
-> Here is how the parts fit together.
+> Here is how the parts fit together. (no evidence)
 
 On screen:
 
@@ -47,7 +47,7 @@ animated-explainer, about 40 s
 >
 > GitHub holds the facts: the branches, the pull requests, and how their checks went. A pull request is a proposed change that's waiting to be merged. (app-reads)
 >
-> The last part is NEON//OPS, the dashboard. It reads those facts to answer one question: what needs me right now? It never changes anything on GitHub. (app-purpose, app-only-reads)
+> The last part is NEON//OPS, the dashboard. It reads those facts to answer one question first: what needs me right now? It never changes anything on GitHub. (app-purpose, app-only-reads)
 
 On screen:
 
@@ -58,13 +58,13 @@ On screen:
 
 ### 3. Inside the repository
 
-presentation, about 35 s
+presentation, about 34 s
 
 > Inside the Agent Hub repository, each folder has a job. The agents folder holds the rulebooks, one file for each agent. (map-agents)
 >
 > The guides folder says how to build any app, from design and phone apps to AI features and security. (map-guides, map-security)
 >
-> The DevOps folder is a kit for other repositories. It includes the small file that connects a repository to Agent Hub. (map-devops, map-template, map-shim)
+> The DevOps folder is a kit for other repositories. It also holds what connects a repository to Agent Hub. (map-devops, map-template, map-shim)
 >
 > Stories live under docs, in the requirements folder. The priorities file sets the order of work. It wins over every other file on that. (map-stories, map-priorities)
 
@@ -77,11 +77,11 @@ On screen:
 
 ### 4. How a repository joins
 
-animated-explainer, about 46 s
+animated-explainer, about 53 s
 
-> A repository joins Agent Hub with one small file, called AGENT-HUB.md. It names the version of the process that the repository follows. (shim-version)
+> A repository joins Agent Hub with a small file called AGENT-HUB.md, plus a short section in its CLAUDE.md. AGENT-HUB.md names the version of the process it follows. (shim-parts, shim-version)
 >
-> Agent Hub keeps a list of the repositories that use it. (hub-list)
+> Agent Hub keeps a list of the repositories that use it. Once that change is merged, you add the repository to the list by hand. (hub-list, hub-list-by-hand)
 >
 > When Agent Hub gets a new version, it opens a pull request in each repository on that list. Only the version line changes, and the owner reviews and merges it. (version-pr, hub-list)
 >
@@ -91,11 +91,13 @@ animated-explainer, about 46 s
 
 On screen:
 
-- From s1: **One small file**; diagram joining, lit up: file
+- From s1: **What connects a repository**; diagram joining, lit up: file
 - From s2: **Agent Hub's list**; diagram joining, lit up: file, hublist
 - From s3: **New versions arrive as pull requests**; diagram joining, lit up: file, hublist, update
 - From s4: **The dashboard has its own list**; diagram joining, lit up: you, applist
 - From s5: **Two separate lists**; diagram joining, lit up: hublist, applist
+
+Said as: AGENT-HUB.md = agent hub dot M D; CLAUDE.md = claude dot M D
 
 ### 5. How facts reach the app
 
@@ -133,10 +135,10 @@ presentation, about 31 s
 
 On screen:
 
-- From s1: **Attention required**; screenshot dashboard, labelled Demo data
-- From s2: **Pull requests**; screenshot dashboard, labelled Demo data
-- From s3: **Repositories**; screenshot dashboard, labelled Demo data
-- From s4: **Story lifecycle**; screenshot dashboard, labelled Demo data
+- From s1: **Attention required**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
+- From s2: **Pull requests**; screenshot dashboard, labelled Demo data; the part 906 by 1064 at 1935, 148
+- From s3: **Repositories**; screenshot dashboard, labelled Demo data; the part 694 by 650 at 40, 1122
+- From s4: **Story lifecycle**; screenshot dashboard, labelled Demo data; the part 2078 by 398 at 764, 1402
 
 ### 7. Reading status
 
@@ -155,14 +157,34 @@ technical-deep-dive, about 47 s
 On screen:
 
 - From s1: **Six statuses**; typescript code
-- From s2: **Only Backlog is written by hand**; typescript code
+
+      export const STATUSES = [
+        'Planning',
+        'Backlog',
+        'Ready to build',
+        'In progress',
+        'Review ready',
+        'Done',
+      ] as const;
+
+- From s2: **Only Backlog is written by hand**; typescript code, lit up: line 3
+
+      export const STATUSES = [
+        'Planning',
+        'Backlog',
+        'Ready to build',
+        'In progress',
+        'Review ready',
+        'Done',
+      ] as const;
+
 - From s3: **What the lamps mean**; Solid teal circle: healthy; Amber ring: waiting; Solid amber circle: failed
 - From s4: **What the lamps mean**; Solid teal circle: healthy; Amber ring: waiting; Solid amber circle: failed; Violet diamond: an agent; Empty square: no evidence
 - From s5: **No guessing**; screenshot unclassified, labelled Demo data
 
 ### 8. What needs you
 
-presentation, about 40 s
+presentation, about 39 s
 
 > When you're deciding what to do next, start with the attention panel. (app-purpose, panel-attention)
 >
@@ -170,17 +192,17 @@ presentation, about 40 s
 >
 > Others are problems. Checks are failing, QA failed a pull request, or a build stopped after repeated failures. (att-ci, att-qa, att-retry)
 >
-> Each item gives its reason in one plain sentence. If it has a page on GitHub, it links there. (att-reason, att-link)
+> Each item says why it needs you. If it has a page on GitHub, it links there. (att-reason, att-link)
 >
 > By default, the app syncs every five minutes. If a sync fails, the app tells you, and keeps showing the last good data. (poll, last-good)
 
 On screen:
 
-- From s1: **What needs me right now?**; screenshot dashboard, labelled Demo data
+- From s1: **What needs me right now?**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
 - From s2: **Waiting for your decision**; A release to review; A story to approve; An issue to decide
 - From s3: **Something went wrong**; Checks failed; QA failed; A build hit its retry limit
-- From s4: **Every item says why**; screenshot dashboard, labelled Demo data
-- From s5: **Every five minutes**; A failed sync keeps the last good data; screenshot sync-failed, labelled Demo data
+- From s4: **Every item says why**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
+- From s5: **Every five minutes**; A failed sync keeps the last good data; screenshot sync-failed, labelled Demo data; the part 985 by 38 at 445, 44
 
 ### 9. One story, start to finish
 
@@ -192,7 +214,7 @@ animated-explainer, about 46 s
 >
 > Jesse, the developer agent, builds it on its own branch, so the story is In progress. Once the pull request is open and marked ready, it's Review ready. (jesse, in-progress, review-ready)
 >
-> Hyma, the QA agent, checks every scenario in the story. When every check passes, the release gate merges the pull request into the release branch, and the story is Done. (hyma, gate, done)
+> Hyma, the QA agent, checks every scenario in the story. When every check passes, the pull request is merged into the release branch, and the story is Done. (hyma, merge-when-checked, done)
 >
 > Last, you review the release and merge it into main. That step is always yours. (release-mine)
 
@@ -212,7 +234,7 @@ presentation, about 25 s
 >
 > Two limits to know about. Agent status always reads Unknown, because the agents don't report events yet. And the Windows version has not been tested. (agents-unknown, windows)
 >
-> Later videos can go deeper into the repository system, syncing, and the dashboard.
+> Later videos can go deeper into the repository system, syncing, and the dashboard. (no evidence)
 
 On screen:
 
@@ -235,7 +257,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  file["AGENT-HUB.md<br/>in your repository"] --> hublist["Agent Hub's list<br/>repositories that joined"]
+  file["AGENT-HUB.md<br/>and a CLAUDE.md section"] --> hublist["Agent Hub's list<br/>added by hand after the merge"]
   hublist --> update["Version pull request<br/>you merge it"]
   you["You add<br/>owner/name"] --> applist["NEON//OPS list<br/>repositories it watches"]
 ```
@@ -287,6 +309,8 @@ flowchart LR
 - **map-shim**: The shim connects a repository to Agent Hub [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
 - **map-stories**: Stories live in docs/requirements/ [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
 - **map-priorities**: priorities.md sets the order and wins over every other file on it [agent-hub, README.md, Map](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/README.md)
+- **shim-parts**: A repository follows Agent Hub through AGENT-HUB.md and a Process section in its CLAUDE.md [agent-hub, AGILE-PROCESS.md, 7. Release and versioning](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
+- **hub-list-by-hand**: A repository is added to the list once the pull request that connects it has merged [agent-hub, .github/agent-hub-repos.json, repos](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/.github/agent-hub-repos.json)
 - **shim-version**: AGENT-HUB.md names the version a repository follows [agent-hub, devops/shim/AGENT-HUB.md, Agent Hub](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/devops/shim/AGENT-HUB.md)
 - **hub-list**: Agent Hub keeps a list of the repositories that use it [agent-hub, .github/agent-hub-repos.json, repos](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/.github/agent-hub-repos.json)
 - **version-pr**: A new version opens a pull request that changes only the version line, and the owner merges it [agent-hub, devops/shim/AGENT-HUB.md, Agent Hub](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/devops/shim/AGENT-HUB.md)
@@ -325,7 +349,7 @@ flowchart LR
 - **att-ci**: Failing checks are an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
 - **att-qa**: A failed QA result is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
 - **att-retry**: A build at its retry cap is an item [agent-hub-dashboard, src/core/attention.ts, deriveAttention](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
-- **att-reason**: Each item says why it needs you in one plain sentence [agent-hub-dashboard, src/core/attention.ts, AttentionItem](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/attention.ts)
+- **att-reason**: Each item shows why it needs you [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionRow](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/AttentionPanel.tsx)
 - **att-link**: Items link to GitHub when they have a page there [agent-hub-dashboard, src/ui/AttentionPanel.tsx, AttentionRow](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/ui/AttentionPanel.tsx)
 - **poll**: The default time between syncs is five minutes [agent-hub-dashboard, src/core/dashboard.ts, DEFAULT\_POLL\_MS](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/src/core/dashboard.ts)
 - **last-good**: Stale and failed syncs keep showing the last good data [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)
@@ -336,7 +360,7 @@ flowchart LR
 - **in-progress**: A story being built on its branch is In progress [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **review-ready**: A story whose build pull request is open and ready is Review ready [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **hyma**: Hyma checks every scenario of a story on its pull request [agent-hub, AGILE-PROCESS.md, 1. The team](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
-- **gate**: The release gate merges a feature pull request once every check passes [agent-hub, DEVOPS.md, Same rules as every app](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/DEVOPS.md)
+- **merge-when-checked**: A feature pull request is merged into the release branch once every check passes [agent-hub, AGILE-PROCESS.md, 5. Building (Jesse, Marie, Vera, Hyma)](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **done**: A story is Done when its build merges into a release branch or main [agent-hub, AGILE-PROCESS.md, 3. Story flow and status](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/AGILE-PROCESS.md)
 - **release-mine**: The owner always reviews and merges the release into main [agent-hub, DEVOPS.md, Same rules as every app](https://github.com/jmysterio/agent-hub/blob/78ce02ba0e565c85c2e0624790b74cb476b3cbe1/DEVOPS.md)
 - **agents-unknown**: Agent status always reads Unknown [agent-hub-dashboard, README.md, Status, in plain words](https://github.com/jmysterio/agent-hub-dashboard/blob/20da32e15ab42be543175154bf5872f7903a55b4/README.md)

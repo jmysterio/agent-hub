@@ -11,7 +11,7 @@ from . import doctor
 from .assets import check_assets
 from .config import Config, UserError, load_config
 from .contract import Finding, check_script, error, load_script, to_markdown
-from .evidence import check_evidence, clone_of, default_branch, git, load_evidence
+from .evidence import check_evidence, clone_of, default_branch, fetch_main, git, load_evidence
 from .refine import compare
 from .theme import load_theme, token_drift
 
@@ -48,7 +48,7 @@ def write_json(path: Path, data: dict) -> None:
 def fetch_sources(cfg: Config) -> list[Finding]:
     """Get the newest main of each source, so old evidence is noticed. Offline, the last known one is used."""
     return [Finding("warning", f"repo {name}", "GitHub couldn't be reached, so this used the last version fetched.")
-            for name in cfg.sources if git(clone_of(name, cfg), "fetch", "--quiet", "origin") is None]
+            for name in cfg.sources if not fetch_main(clone_of(name, cfg))]
 
 
 def report(findings: list[Finding]) -> int:
@@ -67,6 +67,7 @@ def run_validate(cfg: Config, args: argparse.Namespace) -> int:
     readable = folder / "script.md"
     if not readable.is_file() or readable.read_text(encoding="utf-8") != to_markdown(script, evidence, cfg):
         findings.append(error("script.md", f"It doesn't match script.json. Run: training-video draft {args.video}"))
+    print("The words on screen can't be checked against the evidence here. Read them in script.md.")
     return report(findings)
 
 

@@ -8,7 +8,7 @@ Checked 2026-12-25 against Agent Hub and the dashboard, each on its newest `main
 |---|---|---|---|
 | 1 | `DEVOPS.md`, "What's different here": no `scripts/` | `scripts/` holds `launch-check.py` and `lessons-board.py` | Doesn't mention `scripts/` |
 | 2 | Agent Hub's README, Map: `.github/` is "The daily project check: a workflow and its script" | 13 workflows, including the release gate, the board sync and QA | Doesn't describe `.github/` |
-| 3 | Agent Hub's README, graphics 1 to 3: Justin merges a checked feature pull request | `DEVOPS.md`: the release gate merges it itself. `AGILE-PROCESS.md` says GitHub Actions do Justin's job in Agent Hub | Says the release gate merges it |
+| 3 | Agent Hub's README, graphics 1 to 3: Justin merges a checked feature pull request | True in the other repos, where the release gate only reports. In Agent Hub itself the gate merges it (`DEVOPS.md`; `AGILE-PROCESS.md`, section 7) | Says the pull request is merged, not by whom |
 | 4 | `priorities.md`: "Build the Agent Hub dashboard" is still to do | The dashboard exists, and its tests pass | Treats it as built |
 | 5 | `AGILE-PROCESS.md`, section 3: "One home for status" on the board is planned | The sync workflow exists. Whether the board is live can't be seen from the repo | Says statuses come from GitHub, and doesn't mention the board |
 | 6 | The dashboard's `docs/live-github.md`: 165 TypeScript tests | 204. I ran them: all pass. The README's 204 is right | Doesn't give a number |
@@ -18,7 +18,7 @@ None of these makes a sentence in the script false. Fixing the docs is a separat
 
 ## Simplified on purpose
 
-- **The release gate** also holds visual and sensitive pull requests until you approve them. Scene 9 leaves that out and follows an ordinary story.
+- **The checks in scene 9** are more than Hyma's. Marie reviews visual changes and Vera reviews sensitive ones, and those pull requests also wait for your approval. Scene 9 leaves that out and follows an ordinary story.
 - **Your merge into `main`** happens through a release, for stories as well as code. Scene 9 says "you merge the story into main" without the step in between.
 - **"Waiting"** is what the amber ring means. In the attention panel it's waiting for you. On a pull request it can also mean that checks are still running, so the script says "something is waiting".
 

@@ -89,8 +89,13 @@ def _check_scene(scene: dict, script: dict, asset_ids: set[str]) -> list[Finding
         where, words = f"{top}/segments/{segment['id']}", len(segment["text"].split())
         if segment["kind"] == "claim" and not segment["claims"]:
             found.append(error(where, f"No evidence behind: {segment['text']}"))
+        elif not segment["claims"]:
+            found.append(Finding("warning", where, f"No evidence, so it may not state a fact: {segment['text']}"))
         if words > MAX_SEGMENT_WORDS:
             found.append(error(where, f"{words} words. The most is {MAX_SEGMENT_WORDS}: split it."))
+
+    found += [error(f"{top}/pronunciation", f"{word} is an ordinary word. Only protected terms and capitals like CI may be respelled.")
+              for word in scene["pronunciation"] if word not in script["protected_terms"] and not re.fullmatch(r"[A-Z0-9]{2,}", word)]
 
     last = -1
     for number, state in enumerate(scene["states"], 1):
@@ -144,10 +149,15 @@ def _state_line(state: dict) -> str:
         parts.append(f"diagram {state['diagram']}{lit}")
     if "screenshot" in state:
         parts.append(f"screenshot {state['screenshot']}{', labelled Demo data' if state.get('demo_data') else ''}")
+    if "crop" in state:
+        parts.append("the part {w} by {h} at {x}, {y}".format(**state["crop"]))
     if "asset" in state:
         parts.append(f"picture {state['asset']}")
     if "code" in state:
-        parts.append(f"{_md(state['code']['language'])} code")
+        lines = state["code"].get("lines", [])
+        lit = f", lit up: line {', '.join(map(str, lines))}" if lines else ""
+        parts.append(f"{_md(state['code']['language'])} code{lit}")
+        parts[-1] += "\n\n" + "\n".join(f"      {line}" for line in state["code"]["text"].splitlines()) + "\n"
     return f"- From {state['at_segment']}: " + "; ".join(parts)
 
 
@@ -170,10 +180,12 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
     for number, scene in enumerate(script["scenes"], 1):
         out += ["", f"### {number}. {_md(scene['title'])}", "", f"{scene['mode']}, about {scene_seconds(scene, 'narrated', cfg):.0f} s", ""]
         for segment in scene["segments"]:
-            proof = f" ({', '.join(segment['claims'])})" if segment["claims"] else ""
+            proof = f" ({', '.join(segment['claims'])})" if segment["claims"] else " (no evidence)"
             out += [f"> {_md(segment['text'])}{proof}", ">"]
         out[-1] = ""
         out += ["On screen:", "", *[_state_line(state) for state in scene["states"]]]
+        if scene["pronunciation"]:
+            out += ["", "Said as: " + "; ".join(f"{_md(word)} = {_md(said)}" for word, said in scene["pronunciation"].items())]
     if script["diagrams"]:
         out += ["", "## Diagrams"]
         for id, source in script["diagrams"].items():

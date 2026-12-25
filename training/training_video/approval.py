@@ -9,7 +9,7 @@ from typing import Callable
 
 from .config import UserError
 from .contract import content_hash, load_script
-from .evidence import default_branch, git
+from .evidence import default_branch, fetch_main, git
 
 
 @dataclass(frozen=True)
@@ -48,7 +48,7 @@ def _hash_at(repo: Path, commit: str, script_path: str) -> str | None:
 def verify_approval(repo: Path, script_path: str, approver: str, gh: Callable[[str], object], github: str) -> Approval:
     """`github` is the repo's name there, like owner/name. Anything that can't be checked counts as not approved."""
     local = content_hash(load_script(repo / script_path))
-    if git(repo, "fetch", "--quiet", "origin") is None:
+    if not fetch_main(repo):
         raise ApprovalError("cannot-verify", "GitHub can't be reached to fetch main. Try again when you're online.")
     main = default_branch(repo)
     if git(repo, "cat-file", "-e", f"{main}:{script_path}") is None:

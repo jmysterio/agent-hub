@@ -23,7 +23,7 @@ def evidence():
 
 
 def test_overview_meets_the_contract(script):
-    assert check_script(script, load_config(HUB)) == []
+    assert [f for f in check_script(script, load_config(HUB)) if f.level == "error"] == []
 
 
 def test_overview_covers_the_ten_subjects_in_5_to_7_minutes(script):
