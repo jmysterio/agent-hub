@@ -39,3 +39,14 @@ def test_user_errors_have_no_traceback(repo, capsys):
     assert cli.main(["--repo", str(repo), "doctor"]) == 2
     err = capsys.readouterr().err
     assert "production.json" in err and "Traceback" not in err
+
+
+def test_voices_need_their_files_and_fingerprints(cfg):
+    def voices():
+        return next(c for c in run_checks(cfg) if c.name == "voice models")
+    assert not voices().ok and "--download-voices" in voices().fix
+    models = cfg.cache / "models"
+    models.mkdir(parents=True)
+    (models / "kokoro-v1.0.onnx").write_bytes(b"not the model")
+    (models / "voices-v1.0.bin").write_bytes(b"not the voices")
+    assert not voices().ok
