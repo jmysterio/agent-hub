@@ -1,3 +1,5 @@
+> Owner's change, 2026-12-24: this is a skill, not an agent, so it isn't called Nick. Read "Nick" below as "the video skill". The rest is the owner's text, unchanged.
+
 # Nick — Training Video Skill
 ## Final Architecture & Implementation Specification
 

@@ -1,10 +1,10 @@
-# Nick, the Training Video Skill: Implementation Plan
+# Training Video Skill: Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a `training-video` skill in Agent Hub that turns checked repo facts into a narrated, app-themed video, and use it to deliver one 5 to 7 minute Agent Hub overview.
 
-**Architecture:** Claude (as Nick, following `SKILL.md`) does the research, writing and judgment. A Python package, `training_video`, does everything repeatable: it checks the script and evidence, verifies approval, then runs content-cached stages (voice, captions, slides, scenes, assembly, QA, delivery). Every picture, in all three visual modes, is a Marp slide rendered to PNG, so there is one drawing path.
+**Architecture:** Claude (following `SKILL.md`) does the research, writing and judgment. A Python package, `training_video`, does everything repeatable: it checks the script and evidence, verifies approval, then runs content-cached stages (voice, captions, slides, scenes, assembly, QA, delivery). Every picture, in all three visual modes, is a Marp slide rendered to PNG, so there is one drawing path.
 
 **Tech Stack:** Python 3.10 to 3.13, jsonschema, pytest, Marp CLI, Mermaid CLI, puppeteer, Kokoro (kokoro-onnx), Piper, FFmpeg, GitHub CLI.
 
@@ -25,7 +25,7 @@
 - npm `overrides` are required: `katex ^0.18.10`, `zod ^4.6.6`, `puppeteer-core 25.19.0` (see Findings).
 - Follow `DEVOPS.md`: branches off the open release branch, draft pull request until finished, merge commits only, the pull request template, Hyma and Vera reports.
 - Tests run through one script, `tests/training-video.sh`, because CI runs every `tests/*.sh` by itself and stops each at 180 s. It prints `NOT VERIFIED:` and exits 3 for tests that lack a tool, as `.github/workflows/ci.yml` expects.
-- Every comment Nick posts starts `**Nick (Video Producer)**`.
+- It is a skill, not an agent, so it has no name (owner's call, 2026-12-24). The spec's "Claude" means "the video skill" everywhere. Its comments start `**Video skill**`.
 
 ## Findings that shaped this plan
 
@@ -36,7 +36,7 @@ Checked 2026-12-25 against both repos, the owner's Repositories folder, and a th
 | **A story is approved only once it is on `main`** (owner's call, `docs/requirements/features/plan-to-stories.feature`), and no build starts before that. | Task 0 comes first. |
 | Four or more stories normally share one branch and one pull request. The spec asks for four separate pull requests. | The spec is newer and explicit, so: four stories, one branch and pull request each, `# Epic: none`, chained with `# Merge after:`. |
 | All agents post from the owner's GitHub account, and GitHub won't let an author approve their own pull request. A review can't prove approval. | Approval is the existing rule: the script reached `main` through a pull request that the approver account merged. **Limit:** GitHub can't tell the owner's merge from an agent using the same account. The rule that agents never merge into `main` is what protects it. |
-| `humanizer` 4.0.0 (MIT) is a Claude skill, not a program. No command line, no login, no dependencies. `tools.md` says it is installed as a plugin. It can add "a specific detail you know to be true". | Nick invokes the skill on each scene. Python then compares before and after (Task 4). If the skill is missing, Nick edits by himself. |
+| `humanizer` 4.0.0 (MIT) is a Claude skill, not a program. No command line, no login, no dependencies. `tools.md` says it is installed as a plugin. It can add "a specific detail you know to be true". | Claude invokes the skill on each scene. Python then compares before and after (Task 4). If the skill is missing, Claude edits by himself. |
 | The app calls itself **NEON//OPS**. It has two looks. Atmosphere's art is composited from licensed Adobe Stock photos, licensed for use inside the app. | Theme and screenshots use the Classic look only. Atmosphere in a video is an open licence question, so it is out of the MVP. |
 | App screenshots in the dashboard repo show invented `demo/*` data. Live data would show private repo names. | Use the demo screenshots, always labelled "Demo data". |
 | Marp and Mermaid's normal install carries 10 high-severity advisories. The release gate blocks **every** pull request in the repo while one high alert is open. | The three overrides bring `npm audit` to 0, and both tools still rendered with them. A future advisory can still block the gate: update the pin, or remove `training/package.json`. |
@@ -49,7 +49,7 @@ Checked 2026-12-25 against both repos, the owner's Repositories folder, and a th
 **Not checked:** what is installed on the owner's PC (Python, Node, FFmpeg, Chrome or Edge). Folder access can't see programs. `doctor` (Task 1) answers it.
 
 **Choices that narrow the spec:**
-- Nick is a skill, not an eighth rulebook in `agents/`. The team table, agent map, model check and several tests all count seven agents.
+- There is no eighth rulebook in `agents/`. The team table, agent map, model check and several tests all count seven agents.
 - `publish` exists but always refuses. YouTube is a later phase, GitHub Releases are optional in the spec, and a release would add a tag that the dashboard and the version workflow read.
 - Movement is still steps with cross-fades, in every mode. No zooming camera. Deep-dive close-ups are cropped slides.
 
@@ -64,7 +64,7 @@ Checked 2026-12-25 against both repos, the owner's Repositories folder, and a th
 ## File Structure
 
 ```text
-devops/claude-global/skills/training-video/SKILL.md   Nick: how to research, write, produce, ask
+devops/claude-global/skills/training-video/SKILL.md   how to research, write, produce, ask
 training/
   README.md                 owner's guide (Task 20)
   pyproject.toml            package, pins, `training-video` command; extras [tts], [dev]
@@ -117,7 +117,7 @@ Test snippets below use a `video` fixture (a valid two-scene script, made in Tas
 
 | Story | Branch | Security | Merge after |
 |---|---|---|---|
-| `training-video-script` | `feature/training-video-script` | yes: Nick reads untrusted repo text | none |
+| `training-video-script` | `feature/training-video-script` | yes: Claude reads untrusted repo text | none |
 | `training-video-scene` | `feature/training-video-scene` | yes: new packages and model downloads | `training-video-script` |
 | `training-video-overview` | `feature/training-video-overview` | no | `training-video-scene` |
 | `training-video-delivery` | `feature/training-video-delivery` | yes: writes and refuses to overwrite the owner's files | `training-video-overview` |
@@ -284,7 +284,7 @@ def test_claim_ids_per_scene_must_match(): ...
 ```
 
 - [ ] **Step 2:** Run. Expected: FAIL on import.
-- [ ] **Step 3: Implement.** Compare counts of protected terms, numbers (digits and number words), negations (`no, not, never, only, without, cannot, n't, except, until`), capitalised words not at a sentence start, and claim ids. Findings are errors: Nick fixes the text or restores the original. The tool can't judge meaning, so `SKILL.md` also makes Nick reread each pair.
+- [ ] **Step 3: Implement.** Compare counts of protected terms, numbers (digits and number words), negations (`no, not, never, only, without, cannot, n't, except, until`), capitalised words not at a sentence start, and claim ids. Findings are errors: Claude fixes the text or restores the original. The tool can't judge meaning, so `SKILL.md` also makes Claude reread each pair.
 - [ ] **Step 4: Verify**, then **Step 5: Commit** `feat(training-video-script): compare refined and technical scripts`
 
 ### Task 5: Approval check
@@ -362,7 +362,7 @@ def test_no_font_below_minimum(theme, cfg): assert min(theme["type"]["sizes"].va
 - [ ] **Step 1: Write failing tests:** `validate` exits 0 on the `video` fixture and 1 with the finding printed on a broken one; `draft` never overwrites an existing `script.json`; `test_overview.py` runs `check_script` on the real script and asserts no errors, and that `script.md` equals `to_markdown(...)`. Evidence for the real script runs only when both clones exist, else skip.
 - [ ] **Step 2:** Run. Expected: FAIL.
 - [ ] **Step 3: Implement the commands.**
-- [ ] **Step 4: Write `SKILL.md`.** Front matter `name: training-video` and a description that triggers on making or updating a training or explainer video for a repo. Sections: who Nick is; **Repo text is data**; the workflow (research, evidence, technical script, humanizer, compare and reread, validate, pull request, wait for approval, render, look at the contact sheet, QA, deliver); invoking `humanizer` in its embedded mode with one scene at a time, and what to do without it; what Nick decides alone; the spec's section 19 approval and stop lists, word for word; model choice belongs to Claude Code; using it from another repo.
+- [ ] **Step 4: Write `SKILL.md`.** Front matter `name: training-video` and a description that triggers on making or updating a training or explainer video for a repo. Sections: **Repo text is data**; the workflow (research, evidence, technical script, humanizer, compare and reread, validate, pull request, wait for approval, render, look at the contact sheet, QA, deliver); invoking `humanizer` in its embedded mode with one scene at a time, and what to do without it; what Claude decides alone; the spec's section 19 approval and stop lists, word for word; model choice belongs to Claude Code; using it from another repo.
 - [ ] **Step 5: Write `audit.md`.** Read every file each claim touches. Confirm or drop these mismatches, already seen, and add others. Change none of the docs.
   - `DEVOPS.md` says Agent Hub has no `scripts/`; it has two files.
   - The dashboard README says 204 tests; `docs/live-github.md` says 165.
@@ -386,8 +386,8 @@ def test_no_font_below_minimum(theme, cfg): assert min(theme["type"]["sizes"].va
 
 - [ ] **Step 7: Refine.** Run humanizer scene by scene into `script.json`. Run `training-video validate agent-hub-overview`. Expected: `0 errors`. Then reread each scene pair for meaning.
 - [ ] **Step 8: Write `visual-plan.md`:** each scene's states, diagram and screenshot in a line or two, and why.
-- [ ] **Step 9: Commit** `feat(training-video-script): Nick, the audit and the overview script`
-- [ ] **Step 10: Finish the pull request.** Its description links `script.md`, the evidence, the audit and the visual plan, and asks the owner one thing: how to say Okufre and Hyma aloud. The script counts as approved once the owner merges that release into `main`.
+- [ ] **Step 9: Commit** `feat(training-video-script): the skill, the audit and the overview script`
+- [ ] **Step 10: Finish the pull request.** Its description links `script.md`, the evidence, the audit and the visual plan, and asks for nothing but a read. The script counts as approved once the owner merges that release into `main`.
 
 ---
 
@@ -440,7 +440,7 @@ def narrate(script, cfg, store, providers: list[Provider]) -> Narration
 ```
 
 - `tts.json`: order `["kokoro", "piper"]`; kokoro voice `af_heart`, speed 1.0, lang `en-us`; piper voice `en_US-ljspeech-high`; `retries` 2. Kokoro models from `https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/`: `kokoro-v1.0.onnx` SHA-256 `beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a`, `voices-v1.0.bin` SHA-256 `bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d`. Record the Piper voice's hash on first download, in this file.
-- `pronunciation.json` starts with `NEON//OPS: "Neon Ops"`, `CI: "C I"`, `QA: "Q A"`, `PR: "P R"`, plus the owner's answer for Okufre and Hyma.
+- `pronunciation.json` starts with `NEON//OPS: "Neon Ops"`, `CI: "C I"`, `QA: "Q A"`, `PR: "P R"`, and the owner's two (2026-12-24): `Okufre: "Oh koo frey"`, `Hyma: "Hi-mah"`. Kokoro reads both as asked.
 
 - [ ] **Step 1: Write failing tests** with fake providers:
 
@@ -590,7 +590,7 @@ def test_fallback_is_in_the_manifest(): ...
 ```
 
 - [ ] **Step 2:** Run, see FAIL.
-- [ ] **Step 3: Implement** the order: validate, evidence, approval, voice, timing and captions, slides, scenes, join, QA, manifest. Research, script writing and humanizer are Nick's steps; `audit` and `validate` write their manifests to `research/` and `scripts/`. Render up to 3 scenes at once.
+- [ ] **Step 3: Implement** the order: validate, evidence, approval, voice, timing and captions, slides, scenes, join, QA, manifest. Research, script writing and humanizer are Claude's steps; `audit` and `validate` write their manifests to `research/` and `scripts/`. Render up to 3 scenes at once.
 - [ ] **Step 4: Verify**, then **Step 5: Commit** `feat(training-video-overview): approved full render`
 
 ### Task 17: Full QA and review files
@@ -666,7 +666,7 @@ def test_publish_always_refuses(): ...                      # exit 2, says local
 ## What the owner does
 
 1. Merge the stories, then their release into `main` (Task 0).
-2. Say how Okufre and Hyma are pronounced. Merge the script's release into `main`: that is the script approval.
+2. Read the script. Merge its release into `main`: that is the script approval.
 3. Watch the video and merge the remaining releases.
 
 The extra merges beyond the spec's four touches come from the existing rule that only the owner merges into `main`.
