@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 
 from .config import Config, UserError, check_schema, read_json
 from .contract import Finding, error
+from .theme import load_theme, token_drift
 
 DEFINES = r"(?:function|const|let|var|class|interface|type|enum|def|fn|struct|trait|mod)"
 
@@ -157,3 +158,18 @@ def add_claim(evidence: dict, *, id: str, claim: str, repo: str, path: str, anch
     if problem := _check_claim(new, cfg):
         raise UserError(f"Claim {id}: {problem}")
     evidence["claims"].append(new)
+
+
+def fetch_sources(cfg: Config) -> list[Finding]:
+    """Get the newest main of each source, so old evidence is noticed. Offline, the last known one is used."""
+    return [Finding("warning", f"repo {name}", "GitHub couldn't be reached, so this used the last version fetched.")
+            for name in cfg.sources if not fetch_main(clone_of(name, cfg))]
+
+
+def app_drift(cfg: Config) -> list[Finding]:
+    """Where our look and the app's newest one no longer agree."""
+    theme = load_theme(cfg.repo)
+    look = theme["source"]
+    clone = clone_of(look["repo"], cfg)
+    tokens = git(clone, "show", f"{default_branch(clone)}:{look['path']}")
+    return token_drift(theme, tokens) if tokens is not None else [error("theme", f"{look['repo']} no longer has {look['path']}.")]

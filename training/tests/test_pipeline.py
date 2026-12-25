@@ -1,5 +1,7 @@
 import json
 import shutil
+from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -8,8 +10,10 @@ from test_speech import Voice as AnyVoice
 from test_speech import write_wav
 
 from training_video import cli, pipeline
+from training_video.approval import Approval, ApprovalError
 from training_video.captions import parse_vtt
 from training_video.config import UserError
+from training_video.contract import content_hash, error, load_script
 from training_video.doctor import find_browser
 
 pytestmark = pytest.mark.skipif(
@@ -48,7 +52,7 @@ def test_no_voice_still_makes_a_video(hub):
     made = render(hub, [Voice("kokoro", fail=99), Voice("piper", fail=99)])
     assert made.qa.passed and "text-led" in made.video.name
     record = json.loads(made.manifest.read_text(encoding="utf-8"))
-    assert record["mode"] == "text-led" and [f["provider"] for f in record["voice"]["failures"]] == ["kokoro", "piper"]
+    assert record["mode"] == "text-led" and [f["provider"] for f in record["fallback"]] == ["kokoro", "piper"]
 
 
 def test_asking_for_text_led_never_starts_a_voice(hub):
@@ -62,9 +66,143 @@ def test_the_second_time_nothing_is_made_again(hub, monkeypatch):
     assert render(hub, [Voice("kokoro")]).video == first.video
 
 
-def test_only_drafts_for_now(hub):
+YES = Approval(12, "https://github.com/o/hub/pull/12", "a" * 40, "b" * 40, "", "owner")
+
+
+@pytest.fixture
+def approved(hub, video, monkeypatch):
+    """The owner merged this script, the evidence holds, and the look is the app's."""
+    write_json(hub.repo / "training/videos/tiny-overview/evidence.json", {"claims": []})
+    monkeypatch.setattr(pipeline, "fetch_sources", lambda cfg: [])
+    monkeypatch.setattr(pipeline, "check_evidence", lambda script, evidence, cfg: [])
+    monkeypatch.setattr(pipeline, "app_drift", lambda cfg: [])
+    monkeypatch.setattr(pipeline, "verify_approval", lambda repo, path, *rest: replace(YES, content_hash=content_hash(load_script(repo / path))))
+    return hub
+
+
+def whole(cfg, voices=None, **options):
+    made = render(cfg, [Voice("kokoro")] if voices is None else voices, **{"scene": None} | options)
+    return made, json.loads(made.manifest.read_text(encoding="utf-8"))
+
+
+def fresh(record):
+    """How many times each step was really done."""
+    return Counter(stage["name"] for stage in record["stages"] if not stage["cached"])
+
+
+def test_unapproved_script_does_not_render(approved, monkeypatch):
+    def no(*_):
+        raise ApprovalError("not-on-main", "It isn't on main.")
+    monkeypatch.setattr(pipeline, "verify_approval", no)
+    with pytest.raises(UserError, match="not-on-main"):
+        whole(approved, draft=False)
+    assert not list(approved.workspace.rglob("*.mp4")) and not list(approved.workspace.rglob("speech.wav"))
+
+
+@pytest.mark.parametrize("check", ["check_evidence", "app_drift"])
+def test_stale_facts_or_looks_stop_the_finished_video(approved, monkeypatch, check):
+    monkeypatch.setattr(pipeline, check, lambda *_: [error("evidence/c1", "It moved.")])
+    with pytest.raises(UserError, match="It moved"):
+        whole(approved, draft=False)
+
+
+def test_one_scene_is_never_a_finished_video(approved):
     with pytest.raises(UserError, match="--draft"):
-        render(hub, [], draft=False)
+        render(approved, [], draft=False)
+
+
+def test_the_finished_video(approved):
+    made, record = whole(approved, draft=False)
+    assert made.qa.passed, [c for c in made.qa.checks if not c.ok]
+    assert made.video.name == "Tiny-Overview-v1.0.mp4"
+    assert record["draft"] is False and record["approval"]["pr_number"] == 12 and record["approval"]["merged_by"] == "owner"
+    assert {"video_id", "version", "mode", "content_hash", "evidence_hash", "config_hashes", "tools", "models", "fallback", "stages",
+            "outputs", "qa", "git_commit", "created"} <= record.keys()
+    assert record["seconds"] == pytest.approx(10 + 4 * 0.3 + 3 * 2 + 0.25, abs=0.1)  # intro, outro, pauses, three sentences
+    assert {"fonts", "slides", "diagram", "captions", "voice", "scene", "audio", "video"} <= {s["name"] for s in record["stages"]}
+    assert set(record["outputs"]) == {made.video.name, made.vtt.name, "Tiny-Overview-v1.0-contact-sheet.png"}
+    assert parse_vtt(made.vtt)[0].start == pytest.approx(4.3, abs=0.05)  # after the title
+    [(_, again)] = pipeline.check_again("tiny-overview", approved)
+    assert again.passed, [c for c in again.checks if not c.ok]
+    assert fresh(whole(approved, draft=False)[1]) == {}
+
+
+def test_draft_renders_and_says_so_everywhere(hub):
+    made, record = whole(hub)
+    assert made.qa.passed and "DRAFT" in made.video.name and record["draft"] and record["approval"] is None
+    slides = [json.loads(p.read_text(encoding="utf-8")) for p in hub.cache.glob("slides/*/manifest.json")]
+    texts = [text for stage in slides for text in stage["info"]["text"]]
+    assert len(texts) == 3 and all("DRAFT" in text for text in texts)  # the card and two scenes
+    assert "DRAFT" in made.report.read_text(encoding="utf-8")
+
+
+def test_theme_change_keeps_voice_and_redoes_slides(hub):
+    whole(hub)
+    path = hub.repo / "training/config/theme.json"
+    path.write_text(path.read_text(encoding="utf-8").replace("#F4F7F8", "#F4F7F9"), encoding="utf-8")
+    redone = fresh(whole(hub)[1])
+    assert redone["slides"] == 3 and redone["scene"] == 4 and "voice" not in redone and "audio" not in redone
+
+
+def test_voice_change_redoes_audio_captions_scenes_not_slides(hub):
+    whole(hub)
+    path = hub.repo / "training/config/tts.json"
+    path.write_text(path.read_text(encoding="utf-8").replace("am_onyx", "am_puck"), encoding="utf-8")
+    redone = fresh(whole(hub, [AnyVoice("kokoro", write=lambda path: write_wav(path, seconds=3))])[1])
+    assert redone["voice"] == 3 and redone["audio"] == 1 and redone["captions"] == 2 and redone["scene"] == 2 and "slides" not in redone
+
+
+def test_editing_one_scene_redoes_only_that_scene_and_the_join(hub, video):
+    whole(hub)
+    video["scenes"][1]["segments"][0]["text"] = "NEON//OPS reads GitHub and it never writes."
+    write_json(hub.repo / "training/videos/tiny-overview/script.json", video)
+    # The test voice says everything the same way, so the sound track is the same too.
+    assert fresh(whole(hub)[1]) == {"voice": 1, "captions": 1, "scene": 1, "video": 1, "vtt": 1, "contact-sheet": 1}
+
+
+def test_failed_scene_resumes_from_there(hub, monkeypatch):
+    real = pipeline.render_scene
+
+    def broken(line, *rest):
+        if len(line.segments) == 1:
+            raise UserError("The disk fell over.")
+        return real(line, *rest)
+    monkeypatch.setattr(pipeline, "render_scene", broken)
+    with pytest.raises(UserError, match="fell over"):
+        whole(hub)
+    monkeypatch.setattr(pipeline, "render_scene", real)
+    made, record = whole(hub)
+    assert made.qa.passed and fresh(record)["voice"] == 0 and fresh(record)["scene"] < 4
+
+
+def test_fallback_is_in_the_manifest(hub):
+    _, record = whole(hub, [Voice("kokoro", fail=99), Voice("piper")])
+    assert [f["provider"] for f in record["fallback"]] == ["kokoro"] and record["voice"]["provider"] == "piper" and record["models"]
+
+
+def test_a_script_edited_since_the_render_fails_the_checks(hub, video):
+    render(hub, [], text_led=True)
+    video["scenes"][0]["states"][0]["heading"] = "Another heading"
+    write_json(hub.repo / "training/videos/tiny-overview/script.json", video)
+    [(_, again)] = pipeline.check_again("tiny-overview", hub)
+    assert [c.name for c in again.checks if not c.ok] == ["same script"]
+
+
+def test_settings_changed_since_the_render_fail_the_checks(hub):
+    render(hub, [], text_led=True)
+    path = hub.repo / "training/config/theme.json"
+    path.write_text(path.read_text(encoding="utf-8").replace("#00DFA5", "#00DFA6"), encoding="utf-8")
+    [(_, again)] = pipeline.check_again("tiny-overview", hub)
+    assert [c.name for c in again.checks if not c.ok] == ["same settings"]
+
+
+def test_a_record_that_lacks_a_version_fails_the_checks(hub):
+    made = render(hub, [], text_led=True)
+    record = json.loads(made.manifest.read_text(encoding="utf-8"))
+    record["tools"].pop("scene")
+    write_json(made.manifest, record)
+    [(_, again)] = pipeline.check_again("tiny-overview", hub)
+    assert [c.name for c in again.checks if not c.ok] == ["complete record"]
 
 
 def test_unknown_scene_lists_the_ones_there_are(hub):

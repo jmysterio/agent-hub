@@ -34,11 +34,11 @@ def good(tmp_path_factory):
 
 @pytest.fixture
 def check(cfg, tmp_path, good):
-    context = QaContext("narrated", SECONDS, "Agent Hub holds one process. Every repo follows it.", cfg, load_theme(cfg.repo))
+    context = QaContext("narrated", SECONDS, "Agent Hub holds one process. Every repo follows it.", cfg, load_theme(cfg.repo), [(0.5, 3.5), (3.5, 7)])
 
-    def run(video=None, cues=CUES, mode="narrated"):
+    def run(video=None, cues=CUES, mode="narrated", **changed):
         write_vtt(cues, tmp_path / "a.vtt")
-        report = run_qa(video or good[mode == "text-led"], tmp_path / "a.vtt", replace(context, mode=mode))
+        report = run_qa(video or good[mode == "text-led"], tmp_path / "a.vtt", replace(context, mode=mode, **changed))
         assert report.passed == (not failed(report))
         return report
     run.context = context
@@ -116,3 +116,27 @@ def test_sound_that_stops_early_fails(check, good, tmp_path):
 def test_a_file_without_a_picture_fails(check, tmp_path):
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "8", "-i", VOICE.format(d=8, out=7.5), str(tmp_path / "s.mp4")], check=True)
     assert failed(check(tmp_path / "s.mp4")) == ["opens and plays"]
+
+
+def test_a_planned_pause_is_not_a_silent_stretch(check, tmp_path):
+    video = make(tmp_path / "title.mp4", sound=VOICE.format(d=8, out=7.5) + ",volume=0:enable='lt(t,4)'")
+    cues = [Cue(4, 5.5, ["Agent Hub holds one process."]), Cue(5.5, 7, ["Every repo follows it."])]
+    assert failed(check(video, cues)) == ["silent stretches", "every sentence is heard"]
+    assert failed(check(video, cues, speech=[(4, 5.5), (5.5, 7)])) == []
+
+
+def test_a_sentence_that_is_not_heard_fails(check, tmp_path):
+    video = make(tmp_path / "gap.mp4", sound=VOICE.format(d=8, out=7.5) + ",volume=0:enable='between(t,3.4,4.6)'")
+    assert failed(check(video, speech=[(0.5, 3.4), (3.5, 4.5), (4.6, 7)])) == ["every sentence is heard"]
+
+
+def test_a_whole_video_has_a_length_to_keep_to(check, cfg):
+    cfg.limits["narrated_seconds"] = [300, 420]
+    assert failed(check()) == []
+    assert failed(check(whole=True)) == ["whole length"]
+
+
+def test_text_led_captions_stay_up_longer(check):
+    quick = [Cue(0.5, 2.2, ["Agent Hub holds one process."]), CUES[1]]  # 16 characters a second
+    assert failed(check(cues=quick)) == []
+    assert failed(check(cues=quick, mode="text-led")) == ["caption reading speed"]

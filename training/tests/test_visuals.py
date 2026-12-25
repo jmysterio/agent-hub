@@ -13,7 +13,7 @@ from training_video.config import UserError
 from training_video.doctor import find_browser
 from training_video.store import Store
 from training_video.theme import load_theme
-from training_video.visuals import light_up, prepare_fonts, render_states
+from training_video.visuals import light_up, prepare_fonts, render_card, render_states
 
 pytestmark = pytest.mark.skipif(
     not (shutil.which("node") and find_browser() and (TRAINING / "node_modules/@marp-team").is_dir()),
@@ -162,14 +162,46 @@ def test_a_picture_cannot_pass_for_a_slide(drawn, video, cfg):
     assert [p.name for p in drawn(screenshot="state-00", demo_data=False)] == ["state-01.png"]
 
 
-def test_the_camera_moves_closer_and_the_next_picture_starts_there(drawn, video):
-    video["scenes"][1]["states"] = [{"at_segment": "s1", "heading": "One", "body": [], "diagram": "flow", "highlight": lit} for lit in (["hub"], ["app"], ["hub", "app"])]
+def test_the_camera_starts_from_the_whole_picture(drawn, video):
+    video["scenes"][1]["states"] = [{"at_segment": "s1", "heading": "One", "body": [], "diagram": "flow", "highlight": lit} for lit in (["hub"], ["app"])]
     drawn(scene=1)
-    first, second, third = drawn.shots
-    assert len(first.frames) == len(second.frames) == 25 and len({p.read_bytes() for p in first.frames}) == 25
-    assert first.frames[0].read_bytes() == first.still.read_bytes() != first.frames[-1].read_bytes()
-    assert second.frames[0].read_bytes() != second.still.read_bytes()
-    assert third.frames[0].read_bytes() != third.frames[-1].read_bytes() != second.frames[-1].read_bytes()  # both are lit, so it steps back
+    for shot in drawn.shots:
+        assert len(shot.frames) == 31 and len({p.read_bytes() for p in shot.frames}) == 31
+        assert shot.frames[0].read_bytes() == shot.still.read_bytes()
+
+
+def own_picture(video, cfg, png):
+    folder = cfg.workspace / "projects/Tiny/visuals/imported"
+    folder.mkdir(parents=True)
+    (folder / "own.png").write_bytes(png.read_bytes())
+    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+
+
+def test_the_camera_moves_closer_to_part_of_a_screenshot(drawn, video, cfg):
+    own_picture(video, cfg, drawn()[0])
+    state = {"screenshot": "own", "demo_data": False, "crop": {"x": 0, "y": 0, "w": 1600, "h": 600}}
+    drawn(**state)
+    assert drawn.shots[0].frames == [drawn.shots[0].still]
+    drawn(**state, zoom={"x": 80, "y": 60, "w": 800, "h": 200})
+    assert drawn.shots[0].frames[0].read_bytes() == drawn.shots[0].still.read_bytes() != drawn.shots[0].frames[-1].read_bytes()
+
+
+def test_a_small_screenshot_is_not_blown_up(drawn, video, cfg):
+    own_picture(video, cfg, drawn()[0])
+    slide = drawn(screenshot="own", demo_data=False, crop={"x": 0, "y": 50, "w": 300, "h": 100})[0]
+    assert max(corner(slide, 0, 300, 600, 400)) < 40 and "max-width: 600px" in (slide.parent / "deck.html").read_text(encoding="utf-8")
+
+
+def test_code_has_line_numbers(drawn):
+    html = (drawn(code={"language": "ts", "text": "one\ntwo", "lines": [2]})[0].parent / "deck.html").read_text(encoding="utf-8")
+    assert '<div class="off">one</div><div class="on">two</div>' in html and "counter(line)" in html
+
+
+def test_the_title_card_says_only_the_title(drawn, video, cfg):
+    video["title"] = "Tiny: how it works"
+    card = render_card(video, drawn.theme, cfg, drawn.store, False)
+    assert "".join(shown(card.still).split()) == "//TinyHowitworks"
+    assert "DRAFT" in shown(render_card(video, drawn.theme, cfg, drawn.store, True).still)
 
 
 def test_a_slide_without_a_diagram_keeps_still(drawn):

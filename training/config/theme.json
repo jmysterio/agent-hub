@@ -30,7 +30,7 @@
   "spacing": { "margin_px": 80, "gap_px": 24, "panel_padding_px": 40 },
   "diagram": { "font_px": 40, "unlit_opacity": 0.45, "node_spacing": 60, "rank_spacing": 44, "edge_px": 40 },
   "captions": { "band_px": 200, "max_lines": 2, "max_chars": 42, "outline_px": 3 },
-  "zoom": { "scale": 1.2, "max_scale": 1.6, "text_px": 52, "seconds": 0.8, "opening_seconds": 1.2 },
+  "zoom": { "scale": 1.2, "max_scale": 1.6, "text_px": 52, "seconds": 1.0, "wide_share": 0.5, "wide_first": 3.0, "wide_before": 2.0, "wide_after": 1.0, "shortest_stay": 1.0 },
   "transitions": { "state_seconds": 0.25, "scene_seconds": 0.4 },
   "intro": { "seconds": 4 },
   "outro": { "seconds": 6 }

@@ -80,6 +80,11 @@ def shot(video, **state):
     video["scenes"][0]["states"][0].update(screenshot="dash", **state)
 
 
+PART = {"x": 100, "y": 50, "w": 800, "h": 300}
+
+
+def zoom_without_a_crop(v): shot(v, demo_data=True, zoom=PART)
+def zoom_outside_the_crop(v): shot(v, demo_data=True, crop=PART, zoom=PART | {"x": 101})
 def duplicate_scene(v): v["scenes"][1]["id"] = "intro"
 def duplicate_segment(v): v["scenes"][0]["segments"][1]["id"] = "s1"
 def state_at_unknown_segment(v): v["scenes"][0]["states"].append({"at_segment": "s9", "heading": "x", "body": []})
@@ -111,6 +116,8 @@ def asset_without_licence(v):
     (long_segment, "scenes/intro/segments/s1"),
     (screenshot_without_demo_answer, "scenes/intro/states/1"),
     (unknown_screenshot, "scenes/intro/states/1"),
+    (zoom_without_a_crop, "scenes/intro/states/1"),
+    (zoom_outside_the_crop, "scenes/intro/states/1"),
     (unknown_diagram, "scenes/flow/states/1"),
     (highlight_naming_no_node, "scenes/flow/states/1"),
     (asset_without_licence, "assets/dash"),
@@ -160,10 +167,10 @@ def test_pronunciation_is_for_names_only(video, cfg, word, ok):
 
 
 def test_markdown_shows_the_code_and_the_crop(video, cfg):
-    shot(video, demo_data=True, crop={"x": 1, "y": 2, "w": 30, "h": 40}, code={"language": "python", "text": "print('hi')", "lines": [1]})
+    shot(video, demo_data=True, crop={"x": 1, "y": 2, "w": 30, "h": 40}, zoom={"x": 3, "y": 4, "w": 5, "h": 6}, code={"language": "python", "text": "print('hi')", "lines": [1]})
     text = to_markdown(video, {"claims": []}, cfg)
     assert "print('hi')" in text and "line 1" in text
-    assert "the part 30 by 40 at 1, 2" in text
+    assert "the part 30 by 40 at 1, 2; then closer on 5 by 6 at 3, 4" in text
 
 
 @pytest.mark.parametrize("label", ["clone <repo> now", "<b>bold</b>", r"C:\new", "a &lt; b", "a #35; b"])

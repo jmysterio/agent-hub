@@ -7,7 +7,7 @@ What Agent Hub is, how its repositories are organized, and how their work shows 
 - Version: 1.0
 - For: Someone new to Agent Hub who knows roughly what GitHub is
 - Length: about 6:39 with a voice, 6:09 without (953 words)
-- Fingerprint: `d8055656431e`
+- Fingerprint: `3358d92a02db`
 
 ## After this video you can
 
@@ -135,10 +135,10 @@ presentation, about 31 s
 
 On screen:
 
-- From s1: **Attention required**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
-- From s2: **Pull requests**; screenshot dashboard, labelled Demo data; the part 906 by 704 at 1935, 148
-- From s3: **Repositories**; screenshot dashboard, labelled Demo data; the part 694 by 650 at 40, 1122
-- From s4: **Story lifecycle**; screenshot dashboard, labelled Demo data; the part 2078 by 398 at 764, 1402
+- From s1: **Attention required**; screenshot dashboard, labelled Demo data; the part 2077 by 1122 at 764, 148; then closer on 1138 by 690 at 764, 148
+- From s2: **Pull requests**; screenshot dashboard, labelled Demo data; the part 2077 by 1122 at 764, 148; then closer on 906 by 704 at 1935, 148
+- From s3: **Repositories**; screenshot dashboard, labelled Demo data; the part 2801 by 678 at 40, 1122; then closer on 694 by 650 at 40, 1122
+- From s4: **Story lifecycle**; screenshot dashboard, labelled Demo data; the part 2801 by 678 at 40, 1122; then closer on 2077 by 398 at 764, 1402
 
 ### 7. Reading status
 
@@ -180,7 +180,7 @@ On screen:
 
 - From s3: **What the lamps mean**; Solid teal circle: healthy; Amber ring: waiting; Solid amber circle: failed
 - From s4: **What the lamps mean**; Solid teal circle: healthy; Amber ring: waiting; Solid amber circle: failed; Violet diamond: an agent; Empty square: no evidence
-- From s5: **No guessing**; screenshot unclassified, labelled Demo data
+- From s5: **No guessing**; screenshot unclassified, labelled Demo data; the part 2076 by 860 at 0, 0; then closer on 1460 by 600 at 0, 250
 
 ### 8. What needs you
 
@@ -198,11 +198,11 @@ presentation, about 39 s
 
 On screen:
 
-- From s1: **What needs me right now?**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
+- From s1: **What needs me right now?**; screenshot dashboard, labelled Demo data; the part 2077 by 1122 at 764, 148; then closer on 1138 by 690 at 764, 148
 - From s2: **Waiting for your decision**; A release to review; A story to approve; An issue to decide
 - From s3: **Something went wrong**; Checks failed; QA failed; A build hit its retry limit
-- From s4: **Every item says why**; screenshot dashboard, labelled Demo data; the part 1138 by 690 at 764, 148
-- From s5: **Every five minutes**; A failed sync keeps the last good data; screenshot sync-failed, labelled Demo data; the part 985 by 38 at 445, 44
+- From s4: **Every item says why**; screenshot dashboard, labelled Demo data; the part 2077 by 1122 at 764, 148; then closer on 1138 by 690 at 764, 148
+- From s5: **Every five minutes**; A failed sync keeps the last good data; screenshot sync-failed, labelled Demo data; the part 1440 by 88 at 0, 0; then closer on 985 by 38 at 445, 44
 
 ### 9. One story, start to finish
 

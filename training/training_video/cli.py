@@ -12,11 +12,10 @@ from .assets import check_assets
 from .benchmark import benchmark, table
 from .config import Config, UserError, load_config
 from .contract import Finding, check_script, error, load_script, to_markdown
-from .evidence import check_evidence, clone_of, default_branch, fetch_main, git, load_evidence
+from .evidence import app_drift, check_evidence, clone_of, default_branch, fetch_sources, git, load_evidence
 from .qa import DISCLAIMER, QaReport
 from .refine import compare
 from .speech import default_providers, download_models, load_tts
-from .theme import load_theme, token_drift
 
 HUB = Path(__file__).resolve().parents[2]
 
@@ -63,12 +62,6 @@ def video_folder(cfg: Config, video_id: str, new: bool = False) -> Path:
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-
-
-def fetch_sources(cfg: Config) -> list[Finding]:
-    """Get the newest main of each source, so old evidence is noticed. Offline, the last known one is used."""
-    return [Finding("warning", f"repo {name}", "GitHub couldn't be reached, so this used the last version fetched.")
-            for name in cfg.sources if not fetch_main(clone_of(name, cfg))]
 
 
 def report(findings: list[Finding]) -> int:
@@ -140,12 +133,7 @@ def run_audit(cfg: Config, args: argparse.Namespace) -> int:
     write_json(inventory, {"repos": repos})
     print(f"Listed every file in {len(repos)} repos: {inventory}")
 
-    findings += check_evidence(script, load_evidence(folder / "evidence.json"), cfg)
-    theme = load_theme(cfg.repo)
-    look = theme["source"]
-    clone = clone_of(look["repo"], cfg)
-    tokens = git(clone, "show", f"{default_branch(clone)}:{look['path']}")
-    findings += token_drift(theme, tokens) if tokens is not None else [error("theme", f"{look['repo']} no longer has {look['path']}.")]
+    findings += check_evidence(script, load_evidence(folder / "evidence.json"), cfg) + app_drift(cfg)
     return report(findings)
 
 
@@ -158,15 +146,16 @@ def print_qa(video: Path, qa: QaReport) -> None:
 
 def run_render(cfg: Config, args: argparse.Namespace) -> int:
     video_folder(cfg, args.video)
-    made = pipeline.render(args.video, draft=args.draft, text_led=args.text_led, scene=args.scene, cfg=cfg)
-    voice = json.loads(made.manifest.read_text(encoding="utf-8"))["voice"]
-    for failure in voice["failures"]:
+    made = pipeline.render(args.video, draft=args.draft, text_led=args.text_led, scene=args.scene, cfg=cfg, say=lambda line: print(line, flush=True))
+    record = json.loads(made.manifest.read_text(encoding="utf-8"))
+    for failure in record["fallback"]:
         print(f"{failure['provider']} didn't work: {failure['why']}")
-    if voice["asked_for"] and not voice["provider"]:
+    if record["voice"]["asked_for"] and not record["voice"]["provider"]:
         print("No voice worked, so this video is text-led.")
-    print("This is a DRAFT. It isn't approved.")
+    if args.draft:
+        print("This is a DRAFT. It isn't approved.")
     print_qa(made.video, made.qa)
-    print(DISCLAIMER)
+    print(f"Every picture on one sheet: {made.sheet}\nScene by scene: {made.report}\n{DISCLAIMER}")
     return 0 if made.qa.passed else 1
 
 
@@ -192,7 +181,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("audit", run_audit, "Compare a video's evidence and look with the newest repos, and list what the repos hold."),
         ("draft", run_draft, "Start a new video's files, or rebuild script.md from script.json. Overwrites no script."),
         ("validate", run_validate, "Check a script: its shape, evidence, pictures, and that the rewording kept the facts."),
-        ("render", run_render, "Make the video, or one scene of it. Only drafts so far. It carries on where a stopped run left off."),
+        ("render", run_render, "Make the video from the approved script, or a draft. It carries on where a stopped run left off."),
         ("qa", run_qa_again, "Check the renders in the workspace again."),
     ):
         add = commands.add_parser(name, help=text, description=text)
@@ -200,7 +189,7 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "render":
             add.add_argument("--draft", action="store_true", help="label every picture DRAFT, and skip the approval check")
             add.add_argument("--text-led", action="store_true", help="no voice: words on screen, timed for reading")
-            add.add_argument("--scene", metavar="ID", help="only this scene, by its id in script.json")
+            add.add_argument("--scene", metavar="ID", help="a draft of only this scene, by its id in script.json")
         add.set_defaults(run=run)
     return parser
 

@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -54,6 +55,10 @@ def file_hash(path: Path) -> str:
     return digest.hexdigest()
 
 
+def text_hash(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -79,7 +84,8 @@ class Store:
         self.folder = cfg.workspace / "projects" / project
         self._lock = None
         self.tools: dict = {}  # every tool and version used, for the video's record
-        self.used: dict[str, list[str]] = {}  # the keys of the steps behind this video
+        self.used: list[dict] = []  # the steps behind this video, and whether each was already there
+        self._making: dict[str, threading.Lock] = {}  # scenes are made side by side, and can need the same step
 
     def __enter__(self) -> "Store":
         self.cfg.ensure_dirs()
@@ -106,11 +112,13 @@ class Store:
         canonical = json.dumps([name, inputs, tools], sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         folder = self.cfg.cache / name / key[:32]
+        with self._making.setdefault(key, threading.Lock()):
+            done = self._saved(folder, key) or self._make(name, key, folder, inputs, tools, build)
         self.tools.setdefault(name, {}).update(tools)
-        self.used.setdefault(name, []).append(key)
-        if saved := self._saved(folder, key):
-            return saved
+        self.used.append({"name": name, "key": key, "cached": done.cached})
+        return done
 
+    def _make(self, name: str, key: str, folder: Path, inputs: dict, tools: dict, build: Callable[[Path], dict]) -> StageResult:
         started = _now()
         work = Path(tempfile.mkdtemp(prefix=f"{name}-", dir=self.cfg.temp))
         try:

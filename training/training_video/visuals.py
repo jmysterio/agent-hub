@@ -18,13 +18,14 @@ from .store import Store, file_hash
 from .theme import FONT_WEIGHTS, font_file, marp_css, mermaid_config
 
 SHOWN = 3
+SHARPEST = 2  # a screenshot drawn larger than twice its size looks blurry
 FFMPEG_FONTS = (("sans", 600, "caption"), ("mono", 400, "mono"))  # the captions, and a second font to check characters against
 
 
 @dataclass(frozen=True)
 class Shot:
     still: Path  # the whole slide, before the camera moves
-    frames: list[Path]  # what the video plays, one picture per frame. The last one stays.
+    frames: list[Path]  # the camera moving closer, one picture per frame. Only the still if it doesn't move.
 
 
 DRAWN_AS = "tvdiagram"  # the drawing's id. It's renamed for each slide, so it must be a word no label would hold
@@ -148,10 +149,19 @@ def _picture(name: str, file: str, data: bytes, crop: dict | None) -> str:
     crop = crop or {"x": 0, "y": 0, "w": width, "h": height}
     if crop["x"] + crop["w"] > width or crop["y"] + crop["h"] > height:
         raise UserError(f"The part of {name} to show is outside the picture, which is {width} by {height}.")
-    return (f'<svg class="shot" viewBox="{crop["x"]} {crop["y"]} {crop["w"]} {crop["h"]}">'
+    return (f'<div class="picture"><svg class="shot" viewBox="{crop["x"]} {crop["y"]} {crop["w"]} {crop["h"]}" '
+            f'style="max-width: {crop["w"] * SHARPEST}px">'
             # The inner svg cuts the picture off at the crop. Without it, the empty space beside the crop shows the rest.
             f'<svg x="{crop["x"]}" y="{crop["y"]}" width="{crop["w"]}" height="{crop["h"]}" viewBox="{crop["x"]} {crop["y"]} {crop["w"]} {crop["h"]}">'
-            f'<image href="{file}" width="{width}" height="{height}"/></svg></svg>')
+            f'<image href="{file}" width="{width}" height="{height}"/></svg></svg></div>')
+
+
+def _card(script: dict, draft: bool) -> str:
+    """The first and last picture of a video. It holds the video's own title and nothing else."""
+    name, _, rest = script["title"].partition(": ")
+    draft_chip = '<div class="top"><span></span><span class="chips"><span class="chip amber">DRAFT</span></span></div>' if draft else ""
+    line = f"<p>{_text(rest[:1].upper() + rest[1:])}</p>" if rest else ""
+    return f'{draft_chip}<div class="card"><div><h1><b>//</b> {_text(name)}</h1></div>{line}</div>'
 
 
 def _slide(scene: dict, state: dict, diagram: str | None, pictures: dict[str, bytes], draft: bool) -> str:
@@ -176,30 +186,59 @@ def _limits(theme: dict, cfg: Config) -> dict:
     return {"band": theme["captions"]["band_px"], "minFont": cfg.limits["min_font_px"], "families": [theme["type"]["mono"], theme["type"]["sans"]]}
 
 
-def _check_characters(scene_id: str, slides: list[dict], fonts: Path) -> list[Finding]:
+def _check_characters(scene: str, slides: list[dict], fonts: Path) -> list[Finding]:
     """The browser quietly borrows another font for a character ours don't have."""
     from fontTools.ttLib import TTFont
     ours = set.intersection(*(set(TTFont(path).getBestCmap()) for path in sorted((fonts / "ttf").glob("*.ttf"))))
     found = []
     for number, slide in enumerate(slides, 1):
         if odd := sorted({c for c in slide["text"] if not c.isspace() and ord(c) not in ours}):
-            found.append(error(f"scenes/{scene_id}/states/{number}", f"The app's fonts don't have {' '.join(odd)}"))
+            found.append(error(f"{scene}/states/{number}", f"The app's fonts don't have {' '.join(odd)}"))
     return found
 
 
-def _same_diagram(states: list[dict], number: int) -> bool:
-    return number > 0 and "diagram" in states[number] and states[number - 1].get("diagram") == states[number]["diagram"]
-
-
-def problems(scene_id: str, slides: list[dict]) -> list[Finding]:
+def problems(scene: str, slides: list[dict]) -> list[Finding]:
     """The first few things wrong on each slide. One bad diagram makes a message for each of its labels."""
     found = []
     for number, slide in enumerate(slides, 1):
-        where, wrong = f"scenes/{scene_id}/states/{number}", slide["problems"]
+        where, wrong = f"{scene}/states/{number}", slide["problems"]
         found += [error(where, problem) for problem in wrong[:SHOWN]]
         if len(wrong) > SHOWN:
             found.append(error(where, f"and {len(wrong) - SHOWN} more like these"))
     return found
+
+
+def _photograph(where: str, slides: list[str], closer: list[dict | None], pictures: dict[str, tuple[str, bytes]],
+                theme: dict, cfg: Config, store: Store) -> list[Shot]:
+    """Draw slides, check them, and take their pictures. `pictures` has each file's hash and bytes."""
+    fonts = prepare_fonts(cfg, store, theme)
+    css, zoom = marp_css(theme, fonts), theme["zoom"]
+    deck = f"---\nmarp: true\ntheme: {theme['name']}\n---\n\n" + "\n\n---\n\n".join(slides) + "\n"
+    camera = {"scale": zoom["scale"], "most": zoom["max_scale"], "text": zoom["text_px"], "font": theme["diagram"]["font_px"], "sharpest": SHARPEST,
+              "frames": round(zoom["seconds"] * cfg.video["fps"]), "closer": closer}
+
+    def build(folder: Path) -> dict:
+        (folder / "deck.md").write_text(deck, encoding="utf-8", newline="\n")
+        (folder / "theme.css").write_text(css, encoding="utf-8", newline="\n")
+        for name, (_, data) in pictures.items():
+            (folder / f"asset-{name}.png").write_bytes(data)
+        browser = find_browser()
+        run_tool("node", str(cfg.repo / "training/node_modules/@marp-team/marp-cli/marp-cli.js"), "--no-stdin", "--html", "--allow-local-files",
+                 "--theme-set", "theme.css", "--template", "bare", *(["--browser-path", str(browser)] if browser else []),
+                 "deck.md", "-o", "deck.html", cwd=folder)
+        seen = json.loads(_node(cfg, "measure.mjs", {"html": str(folder / "deck.html")} | _limits(theme, cfg), folder))
+        if found := problems(where, seen["slides"]) + _check_characters(where, seen["slides"], fonts):
+            raise UserError("Slides that need fixing:\n" + "\n".join(f"  {f.where}: {f.message}" for f in found))
+        _node(cfg, "camera.mjs", {"html": str(folder / "deck.html"), "folder": str(folder)} | camera, folder)
+        return {"browser": seen["browser"], "text": [slide["text"] for slide in seen["slides"]]}
+
+    inputs = {"deck": deck, "css": css, "limits": _limits(theme, cfg), "camera": camera, "pictures": {name: digest for name, (digest, _) in pictures.items()}}
+    done = store.stage("slides", inputs, _tools(cfg), build)
+    shots = []
+    for number in range(1, len(slides) + 1):
+        still = done.outputs[f"state-{number:02d}.png"]
+        shots.append(Shot(still, [done.outputs[name] for name in sorted(done.outputs) if name.startswith(f"move-{number:02d}-")] or [still]))
+    return shots
 
 
 def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: Store, draft: bool) -> list[Shot]:
@@ -214,40 +253,17 @@ def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: St
                 raise UserError(f"Scene {scene['id']} needs {assets[name]['path'] if name in assets else name}, which isn't there.")
             pictures[name] = data
 
-    slides = []
+    slides, closer = [], []
     for number, state in enumerate(scene["states"], 1):
         svg = None
         if "diagram" in state:
             svg = _draw_diagram(script["diagrams"][state["diagram"]], theme, fonts, cfg, store)
             svg = light_up(svg, state.get("highlight", []), number, theme["diagram"]["unlit_opacity"])
         slides.append(_slide(scene, state, svg, pictures, draft))
-    css = marp_css(theme, fonts)
-    deck = f"---\nmarp: true\ntheme: {theme['name']}\n---\n\n" + "\n\n---\n\n".join(slides) + "\n"
+        closer.append({"nodes": state["highlight"]} if state.get("highlight") else {"part": state["zoom"]} if "zoom" in state else None)
+    return _photograph(f"scenes/{scene['id']}", slides, closer, {name: (assets[name]["sha256"], data) for name, data in pictures.items()}, theme, cfg, store)
 
-    states = scene["states"]
-    camera = {"scale": theme["zoom"]["scale"], "most": theme["zoom"]["max_scale"], "text": theme["zoom"]["text_px"], "font": theme["diagram"]["font_px"],
-              "frames": round(theme["zoom"]["seconds"] * cfg.video["fps"]),
-              "shots": [{"from": states[n - 1].get("highlight", []) if _same_diagram(states, n) else [], "to": state.get("highlight", [])}
-                        for n, state in enumerate(states)]}
 
-    def build(folder: Path) -> dict:
-        (folder / "deck.md").write_text(deck, encoding="utf-8", newline="\n")
-        (folder / "theme.css").write_text(css, encoding="utf-8", newline="\n")
-        for name, data in pictures.items():
-            (folder / f"asset-{name}.png").write_bytes(data)
-        browser = find_browser()
-        marp = [str(cfg.repo / "training/node_modules/@marp-team/marp-cli/marp-cli.js"), "--no-stdin", "--html", "--allow-local-files",
-                "--theme-set", "theme.css", "--template", "bare", *(["--browser-path", str(browser)] if browser else [])]
-        run_tool("node", *marp, "deck.md", "-o", "deck.html", cwd=folder)
-        seen = json.loads(_node(cfg, "measure.mjs", {"html": str(folder / "deck.html")} | _limits(theme, cfg), folder))
-        if found := problems(scene["id"], seen["slides"]) + _check_characters(scene["id"], seen["slides"], fonts):
-            raise UserError("Slides that need fixing:\n" + "\n".join(f"  {f.where}: {f.message}" for f in found))
-        _node(cfg, "camera.mjs", {"html": str(folder / "deck.html"), "folder": str(folder)} | camera, folder)
-        return {"browser": seen["browser"], "text": [slide["text"] for slide in seen["slides"]]}
-
-    done = store.stage("slides", {"deck": deck, "css": css, "limits": _limits(theme, cfg), "camera": camera, "pictures": {n: assets[n]["sha256"] for n in pictures}}, _tools(cfg), build)
-    shots = []
-    for number in range(1, len(states) + 1):
-        still = done.outputs[f"state-{number:02d}.png"]
-        shots.append(Shot(still, [done.outputs[name] for name in sorted(done.outputs) if name.startswith(f"move-{number:02d}-")] or [still]))
-    return shots
+def render_card(script: dict, theme: dict, cfg: Config, store: Store, draft: bool) -> Shot:
+    """The title card, for the start and the end."""
+    return _photograph("title card", [_card(script, draft)], [None], {}, theme, cfg, store)[0]
