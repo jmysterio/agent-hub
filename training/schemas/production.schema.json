@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Settings shared by every training video",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["approver", "paths", "sources", "video", "limits"],
+  "properties": {
+    "approver": { "type": "string", "minLength": 1 },
+    "paths": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["library", "workspace", "temp", "cache", "logs"],
+      "properties": {
+        "library": { "type": "string", "minLength": 1 },
+        "workspace": { "type": "string", "minLength": 1 },
+        "temp": { "type": "string", "minLength": 1 },
+        "cache": { "type": "string", "minLength": 1 },
+        "logs": { "type": "string", "minLength": 1 }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "github"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "github": { "type": "string", "pattern": "^[\\w.-]+/[\\w.-]+$" }
+        }
+      }
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height", "fps", "crf", "preset", "audio_rate", "audio_kbps", "lufs", "true_peak"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 640, "multipleOf": 2 },
+        "height": { "type": "integer", "minimum": 360, "multipleOf": 2 },
+        "fps": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "crf": { "type": "integer", "minimum": 0, "maximum": 51 },
+        "preset": { "type": "string", "pattern": "^[a-z]+$" },
+        "audio_rate": { "type": "integer", "minimum": 8000 },
+        "audio_kbps": { "type": "integer", "minimum": 32 },
+        "lufs": { "type": "number", "maximum": 0 },
+        "true_peak": { "type": "number", "maximum": 0 }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["narrated_seconds", "text_led_seconds", "words_per_minute", "caption_max_cps", "text_led_cps", "min_font_px"],
+      "properties": {
+        "narrated_seconds": { "$ref": "#/$defs/range" },
+        "text_led_seconds": { "$ref": "#/$defs/range" },
+        "words_per_minute": { "type": "number", "exclusiveMinimum": 0 },
+        "caption_max_cps": { "type": "number", "exclusiveMinimum": 0 },
+        "text_led_cps": { "type": "number", "exclusiveMinimum": 0 },
+        "min_font_px": { "type": "integer", "minimum": 1 }
+      }
+    }
+  },
+  "$defs": {
+    "range": { "type": "array", "items": { "type": "number", "minimum": 0 }, "minItems": 2, "maxItems": 2 }
+  }
+}

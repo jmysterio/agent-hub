@@ -23,6 +23,7 @@ Status says what's been checked on the laptop. "Not checked" means the name come
 | **phone-check** | Opens an app on my iPhone with a QR code and lists what to check. | Every visual change to an app that runs on my iPhone (`guides/phone-apps.md`). | Global | In `~/.claude/skills` (checked 2026-12-14). Not in any repo on GitHub. |
 | **Claude-BugHunter** | Security testing playbooks. | Checking my own apps: logins, uploads, APIs, secrets and AI input. Vera's attack ideas (`agents/security.md`); my rules are `guides/security.md`. | Global (plugin) | Installed as a plugin and on (checked 2026-12-14) |
 | **last30days** | Researches what people said about a topic in the last 30 days. | Checking current opinion on an idea or tool. | Global (plugin) | Installed as a plugin and on (checked 2026-12-14) |
+| **training-video** | The video skill: turns checked facts from my repos into a narrated training video. Today it writes and checks the script; rendering comes next. | I ask for a training or explainer video about a repo, app or tool. | Global | Kept in `devops/claude-global/skills/training-video`, tools in `training/`. Not linked on my PC yet (2026-12-24). |
 
 ## Only when named
 
