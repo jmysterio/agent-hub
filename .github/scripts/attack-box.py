@@ -102,8 +102,6 @@ def run(command, seconds=120):
 
 
 def report(text, commit, file):
-    # An earlier report never outlives a newer one that was refused.
-    pathlib.Path(file).unlink(missing_ok=True)
     lines = text.splitlines()
     if lines[:1] != ["**Vera (Security)**"] or lines[1:2] not in (["Security result: pass"], ["Security result: fail"]) \
             or lines[2:3] != [f"Commit checked: {commit}"]:
@@ -126,6 +124,9 @@ def answer(method, params, commit, file):
         return {"tools": [RUN, REPORT]}
     if method == "tools/call" and params.get("name") in ("run", "report"):
         try:
+            if params["name"] == "report":
+                # An earlier report never outlives a newer one that was refused.
+                pathlib.Path(file).unlink(missing_ok=True)
             args = params["arguments"]
             if params["name"] == "run":
                 text = run(str(args["command"]), args.get("seconds") or 120)

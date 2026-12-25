@@ -11,7 +11,8 @@
 #                                                 also runs its new tests without the fix
 #   qa-check.sh inputs <pr> <sha> <out dir>       writes the story, the diff and the check results
 #                                                 (for Vera also her last report and what changed since)
-#   qa-check.sh post <pr> <sha> <report file>     posts Vera's report, and starts Hyma after a pass
+#   qa-check.sh post <pr> <sha> <report file>     posts Vera's report (result)
+#   qa-check.sh start_hyma <pr> <sha>             starts Hyma's workflow after Vera's pass
 #   qa-check.sh posted <pr> <sha> [since]         did her report arrive? If not, says so on the pull request
 #
 # decide's env: EVENT, HEAD_BRANCH and HEAD_SHA (when a workflow finished) or PR_NUMBER, SECRET_SET.
@@ -121,9 +122,10 @@ decide() {
     stop "#$PR isn't an open pull request from this repo into a release branch (or a hotfix into main)."
   fi
   if [ "$EVENT" != workflow_dispatch ]; then
-    # Vera's is read the way the gate reads it, so a comment the gate won't count never keeps her from starting.
-    if [ "$AGENT" = vera ]; then [ "$(newest_report "$NAME" "$LABEL")" = none ] || stop "she already reported on $sha."
-    elif has_report "$sha"; then stop "she already reported on $sha."; fi
+    # Vera's has to count at the gate too, so a pass that only looks like hers never keeps her from starting.
+    if has_report "$sha"; then
+      if [ "$AGENT" = hyma ] || [[ "$(newest_report "$NAME" "$LABEL")" = @(pass|fail) ]]; then stop "she already reported on $sha."; fi
+    fi
   fi
 
   deadline=$(( $(date +%s) + ${QA_MAX_WAIT:-900} ))
@@ -253,32 +255,34 @@ inputs() {
 
 # last_report <sha> <dir>: her newest report on this pull request, on this commit or an older one, and the diff
 # since that commit, so she can carry over what the change doesn't touch (agents/security.md, "When she reviews").
-# Her name or result line counts however it's typed, as at the gate, so she's never handed an older pass instead
-# of a newer fail. One from GitHub's own bot counts only when her status links it (vera_signed).
+# Any line that gives her result counts, however it's typed, so she's never handed an older pass instead of a newer
+# fail. Another agent's comment never does. A pass from GitHub's own bot needs its proof (vera_proof). There's no diff,
+# and so nothing to carry over, when the report has no proof, is on this same commit, or its commit can't be found.
 last_report() {
-  local row old signed
-  : >"$2/last-report.md"; old=""
+  local row old result code
   while IFS= read -r row; do
-    old="$(jq -r '.commit' <<<"$row")"
-    if [ "$(jq -r '.user' <<<"$row")" = "$BOT" ]; then
-      signed="$(vera_signed "$old")"
-      if [ "${signed#* }" != "$(jq -r '.url' <<<"$row")" ]; then old=""; continue; fi
+    old="$(jq -r .commit <<<"$row")"; result="$(jq -r .result <<<"$row")"; code=0
+    old="$(git rev-parse -q --verify "${old:-none}^{commit}" 2>/dev/null)" || old=""
+    if [ "$(jq -r .user.login <<<"$row")" = "$BOT" ]; then vera_proof "$old" "$result" "$row" || code=$?; fi
+    if [ "$code" = 1 ] && [ "$result" = pass ]; then continue; fi
+    jq -r '.body | gsub("\r"; "")' <<<"$row" >"$2/last-report.md"
+    if [ "$code" = 0 ] && [ -n "$old" ] && [ "$old" != "$1" ] && git merge-base --is-ancestor "$old" "$1"; then
+      git diff "$old..$1" >"$2/since-last-report.patch"
     fi
-    jq -r '.body' <<<"$row" >"$2/last-report.md"
-    break
+    return 0
   done < <(comments | jq -c --arg owner "$OWNER" --arg bot "$BOT" --arg name "$NAME" --arg label "$LABEL" '
     def squash: ascii_downcase | gsub("[^a-z0-9:]"; "");
     ($name | squash) as $me | ($label | squash) as $result
-    | [.[] | (.body | gsub("\r"; "")) as $body
-      | ([$body | splits("\n") | select(test("\\S")) | squash][0:3]) as $top
-      | select(.user.login == $owner or (.user.login == $bot and ($body | startswith("**\($name)**"))))
-      | select(($top[0] // "" | contains($me)) or any($top[0:2][]; startswith($result + ":")))
-      | {user: .user.login, url: .html_url, body: $body,
-         commit: ([$body | scan("(?i)commit checked:[^0-9a-f\n]*([0-9a-f]{40})\\b")[0]] | first // "")}]
+    | (["Dan (Project Manager)", "Okufre (Solution Architect)", "Jesse (Developer)", "Hyma (QA)", "Marie (Design)",
+        "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash)) as $others
+    | [.[] | select(.user.login == $owner or (.user.login == $bot and (.body | startswith("**\($name)**"))))
+      | [.body | splits("\r?\n") | squash | select(. != "")] as $lines
+      | select(any($others[]; . as $o | $lines[0] // "" | startswith($o)) | not)
+      | select(any($lines[]; test("^" + $result + ":?(pass|fail)"))
+          or (($lines[0] // "" | startswith($me)) and any($lines[]; contains($result + ":fail"))))
+      | .result = (if any($lines[]; contains($result + ":fail") or contains($result + "fail")) then "fail" else "pass" end)
+      | .commit = ([.body | scan("(?i)commit checked:[^0-9a-f\n]*([0-9a-f]{7,40})\\b")[0]] | first // "")]
     | reverse | .[]')
-  # No full commit named, or it's gone after a rebase: she starts over.
-  if [ -z "$old" ] || ! git merge-base --is-ancestor "$old" "$1" 2>/dev/null; then rm -f "$2/last-report.md"
-  elif [ "$old" != "$1" ]; then git diff "$old..$1" >"$2/since-last-report.patch"; fi
 }
 
 # no_report <sha>: says on the pull request that no report came back, and ends red.
@@ -295,29 +299,36 @@ posted() {
 }
 
 # post <pr> <sha> <report file>: Vera's session can't post anything itself, so this puts the one report it handed
-# over on the pull request, if its first three lines are right, sets her status on the commit with a link to it (the
-# proof the gate wants), and starts Hyma after a pass (GitHub starts nothing by itself for a comment from its own
-# bot). A pass also needs REVIEW=success: her session got to its end. Otherwise the pull request says no report came back.
+# over on the pull request, if its first three lines are right, with a link to this run. "result" then names the
+# workflow's next job, which is the proof the gate wants (vera_proof). A pass also needs REVIEW=success: her session
+# got to its end. Otherwise the pull request says no report came back.
 post() {
-  local top state url
+  local top result
   PR="$1"
   top="$(head -n 3 "$3" 2>/dev/null || true)"
   case "$top" in
-    "**$NAME**"$'\n'"$LABEL: pass"$'\n'"Commit checked: $2") state=success ;;
-    "**$NAME**"$'\n'"$LABEL: fail"$'\n'"Commit checked: $2") state=failure ;;
+    "**$NAME**"$'\n'"$LABEL: pass"$'\n'"Commit checked: $2") result=pass ;;
+    "**$NAME**"$'\n'"$LABEL: fail"$'\n'"Commit checked: $2") result=fail ;;
     *) no_report "$2"; return 1 ;;
   esac
-  if [ "$state" = success ] && [ "${REVIEW:-}" != success ]; then no_report "$2"; return 1; fi
+  if [ "$result" = pass ] && [ "${REVIEW:-}" != success ]; then no_report "$2"; return 1; fi
   # Hidden markers are how the gate and note() find their own comments, so a report can't hold one.
   sed -i 's/<!--/<! --/g' "$3"
-  url="$(gh api -X POST "repos/$REPO/issues/$PR/comments" -F body="@$3" --jq .html_url)" || { no_report "$2"; return 1; }
+  printf '\n[The run that posted this](%s)\n' "$RUN_URL" >>"$3"
+  if ! send "$3"; then
+    if [ "$result" = pass ]; then no_report "$2"; return 1; fi
+    # A fail always has to land, or an earlier pass on this commit would still count.
+    printf '%s\n\nGitHub refused her full report. It is a file on [the run that posted this](%s).\n' "$top" "$RUN_URL" >"$3"
+    send "$3" || { no_report "$2"; return 1; }
+  fi
+  out "result=$result"
   echo "Her report on $2 is posted."
-  gh api -X POST "repos/$REPO/statuses/$2" -f state="$state" -f context="$NAME" -f target_url="$url" \
-    -f description="$LABEL: $([ "$state" = success ] && echo pass || echo fail)" >/dev/null || {
-    note "$NAME's report on commit $2 is posted, but its status couldn't be set, so the release gate won't count a pass in it. Run **$NAME in GitHub** again from the Actions tab."
-    return 1
-  }
-  [ "$state" = success ] || return 0
+}
+send() { gh api -X POST "repos/$REPO/issues/$PR/comments" -F body="@$1" >/dev/null; }
+
+# start_hyma <pr> <sha>: after Vera's pass, because GitHub starts nothing by itself for a comment from its own bot.
+start_hyma() {
+  PR="$1"
   if ! gh api -X POST "repos/$REPO/actions/workflows/qa-check.yml/dispatches" -f ref=main -f "inputs[pr]=$PR"; then
     note "$FIRST passed commit $2, but Hyma (QA) couldn't be started. Run **Hyma (QA) in GitHub** from the Actions tab for this pull request."
     return 1
@@ -326,6 +337,6 @@ post() {
 }
 
 case "${1:-}" in
-  decide | tests | inputs | posted | post) "$@" ;;
-  *) echo "usage: qa-check.sh decide | tests | inputs | posted | post"; exit 2 ;;
+  decide | tests | inputs | posted | post | start_hyma) "$@" ;;
+  *) echo "usage: qa-check.sh decide | tests | inputs | posted | post | start_hyma"; exit 2 ;;
 esac

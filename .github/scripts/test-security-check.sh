@@ -45,17 +45,19 @@ new_github() {
     head: {ref: "feature/x", sha: $sha, repo: {full_name: "owner/repo"}}, base: {ref: "release/2026-12-17c"}}' >"$gh_dir/pr.json"
   jq -n '{check_runs: [["Scripts, hooks and JSON", "Secret scan (blocking)", "Rulebook check"] | to_entries[]
     | {id: .key, name: .value, status: "completed", conclusion: "success", html_url: "https://x"}]}' >"$gh_dir/runs.json"
-  echo '[]' >"$gh_dir/comments.json"; echo '[]' >"$gh_dir/statuses.json"
+  echo '[]' >"$gh_dir/comments.json"
   printf '# Security: yes (a key)\n' >"$gh_dir/story"
   cat >"$gh_dir/gh" <<'STUB'
 #!/usr/bin/env bash
 d="$(dirname "$0")"
 printf 'gh %s\n' "$*" >>"$d/log"
 case "$*" in
-  *"-X "*"$(cat "$d/refuses" 2>/dev/null || echo nothing)"*) echo "gh: Server Error (HTTP 500)" >&2; exit 1 ;;
-  *"-X "*"--jq .html_url") echo "https://c/new" ;;
+  *"-X "*"$(cat "$d/refuses" 2>/dev/null || echo nothing)"*) echo "gh: Server Error (HTTP 500)" >&2; [ ! -f "$d/refuses-once" ] || rm "$d/refuses"; exit 1 ;;
   *"-X "*) ;;
-  *"/statuses?"*) all="$*"; sha="${all#*commits/}"; jq --arg sha "${sha%%/*}" '[.[] | select(.sha == $sha)]' "$d/statuses.json" ;;
+  *"/actions/runs/"*) [ ! -f "$d/runs-down" ] || { echo "gh: Bad Gateway (HTTP 502)" >&2; exit 1; }
+    id="${*: -1}"; id="${id#*runs/}"; f="$d/run-${id%%/*}"; [ -f "$f" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
+    case "$*" in *"/jobs?"*) jq '{jobs}' "$f" ;; *) jq 'del(.jobs)' "$f" ;; esac ;;
+  *"/compare/main..."*) echo '{"status": "behind"}' ;;
   *"/check-runs"*) cat "$d/runs.json" ;;
   *"issues/7/comments"*) cat "$d/comments.json" ;;
   *"/contents/"*"ref=main") if [ -f "$d/not-on-main" ]; then echo "gh: Not Found (HTTP 404)" >&2; exit 1; fi
@@ -71,18 +73,18 @@ STUB
   chmod +x "$gh_dir/gh"; : >"$gh_dir/log"; : >"$gh_dir/out"
 }
 change() { local t; t="$(jq "$2" "$gh_dir/$1.json")" && printf '%s\n' "$t" >"$gh_dir/$1.json"; }
-comment_by() { change comments ". + [$(jq -n --arg u "$1" --arg b "$2" '{id: 9, user: {login: $u}, body: $b, created_at: "2026-01-01T10:00:00Z"} | .html_url = "https://c/\($b | @base64)"')]"; }
-# from_github <pass|fail> <commit>: her report as the posting job leaves it, a comment and the status that links it.
+comment_by() { change comments ". + [{id: (length + 1)} + $(jq -n --arg u "$1" --arg b "$2" '{user: {login: $u}, body: $b, created_at: "2026-01-01T10:00:00Z"}')]"; }
+# from_github <pass|fail> <commit> [run]: her report as the posting job leaves it, a comment that links its run, and that run.
 from_github() {
-  comment_by 'github-actions[bot]' "$(vera_report "$1" "$2")"
-  local link state=success; [ "$1" = pass ] || state=failure
-  link="$(jq -r 'last.html_url' "$gh_dir/comments.json")"
-  change statuses "[{sha: \"$2\", state: \"$state\", context: \"Vera (Security)\", target_url: \"$link\", creator: {login: \"github-actions[bot]\"}}] + ."
+  local run="${3:-$((RANDOM + 100))}"
+  comment_by 'github-actions[bot]' "$(vera_report "$1" "$2")"$'\n\n'"[The run that posted this](https://github.com/owner/repo/actions/runs/$run)"
+  jq -n --arg name "Vera's report: $1 on $2" '{path: ".github/workflows/security-check.yml", head_sha: "3333", created_at: "2026-01-01T09:00:00Z",
+    jobs: [{name: $name, conclusion: null, started_at: "2026-01-01T10:00:05Z"}]}' >"$gh_dir/run-$run"
 }
 vera_report() { printf '**Vera (Security)**\nSecurity result: %s\nCommit checked: %s\n\n- Attack 14: x' "$1" "$2"; }
 qa_check() { # qa_check <subcommand> [args]: the real script, for $AGENT (default vera)
   AGENT="${AGENT:-vera}" PATH="$gh_dir:$PATH" GITHUB_REPOSITORY=owner/repo GITHUB_OUTPUT="$gh_dir/out" RUN_URL=https://run \
-    QA_MAX_WAIT=0 QA_POLL=0 bash "$cs" "$@" >"$gh_dir/said" 2>&1
+    QA_MAX_WAIT=0 QA_POLL=0 GATE_RETRY_SECONDS=0 bash "$cs" "$@" >"$gh_dir/said" 2>&1
 }
 decides() { # decides <true|false> [text it must say]
   : >"$gh_dir/out"
@@ -136,12 +138,17 @@ vera_starts() {
 
 # Scenario: Each new commit gets one new review
 each_new_commit() {
+  local typed
   scenario_ok=1
   new_github; from_github pass "$new"
   check "a commit she already reported on isn't reviewed twice" decides false "already"
   check "unless someone starts it by hand" by_hand decides true
   new_github; comment_by 'github-actions[bot]' "$(vera_report pass "$new")"
   check "a pass that only looks like hers doesn't keep her away" decides true
+  for typed in 'Commit checked: 1234567\nSecurity result: fail' 'Waiting for Security result: pass before Hyma.'; do
+    new_github; comment_by owner "$(printf '%b' "$typed")"
+    check "nor does a comment that isn't a report on this commit" decides true
+  done
   new_github; from_github fail "$old"
   check "a report on an older commit doesn't stop a new review" decides true
   check "a newer review cancels the older one" is "$vw" "[jobs['vera']['concurrency']['cancel-in-progress'], 'needs.decide.outputs.pr' in jobs['vera']['concurrency']['group']]" "[True, True]"
@@ -165,19 +172,30 @@ each_new_commit() {
   from_github fail "$second"
   check "a second review of the same commit" gather "$work/in3"
   check "gets the fail on that commit, not the older one" grep -qx "Commit checked: $second" "$work/in3/last-report.md"
-  check "with no diff, and her prompt says to carry nothing over then" test ! -e "$work/in3/since-last-report.patch"
-  check "it does" is "$vw" "'without since-last-report.patch is on this same commit: carry nothing over' in ' '.join(prompt.split())" True
-  local typed n=4
+  check "with no diff" test ! -e "$work/in3/since-last-report.patch"
+  check "and her prompt says to carry nothing over then" is "$vw" "'without since-last-report.patch gives you nothing to carry over' in ' '.join(prompt.split())" True
+  local n=4
   for typed in '**Vera (Security)** \nSecurity result: fail\nCommit checked: SHA' '**Vera (Security)**\nSecurity result: fail  \nCommit checked: SHA' \
-    '**Vera (Security)**\n\nSecurity result: fail\nCommit checked: SHA' '## Vera (Security)\nSecurity result: fail\n\nCommit checked: `SHA`'; do
+    'One more look.\nIt broke.\nSecurity result: fail\nCommit checked: SHA' '**Vera (Security)**\n\nSecurity result: fail\nCommit checked: SHA' '## Vera (Security)\nSecurity result: fail\n\nCommit checked: `SHA`'; do
     echo '[]' >"$gh_dir/comments.json"; from_github pass "$second"; comment_by owner "$(printf '%b' "${typed//SHA/$second}")"
     check "a newer fail typed another way" gather "$work/in$n"
     check "is the one she gets, never the older pass" grep -qE 'Security result: fail' "$work/in$n/last-report.md"
     n=$((n + 1))
   done
-  echo '[]' >"$gh_dir/comments.json"; comment_by owner "$(vera_report pass "$old")"
-  check "a first review, or one whose old commit is gone" gather "$work/in2"
-  check "starts from nothing" bash -c "! ls '$work/in2' | grep last-report"
+  echo '[]' >"$gh_dir/comments.json"; from_github pass "$first"; comment_by 'github-actions[bot]' "$(vera_report fail "$first")"
+  check "a fail GitHub has no proof for" gather "$work/in9"
+  check "is still handed over, but gives her nothing to carry over" bash -c "grep -q 'result: fail' '$work/in9/last-report.md' && [ ! -e '$work/in9/since-last-report.patch' ]"
+  echo '[]' >"$gh_dir/comments.json"; from_github fail "$first"
+  comment_by owner "$(printf '**Jesse (Developer)** Answer to Vera (Security): attack 3 is safe.\nSecurity result: pass\nCommit checked: %s' "$first")"
+  comment_by owner '**Jesse (Developer)** Fixed both holes Vera (Security) found.'
+  check "after Jesse answered her" gather "$work/in10"
+  check "she still gets her own fail" bash -c "grep -q 'result: fail' '$work/in10/last-report.md' && ! grep -q Jesse '$work/in10/last-report.md' && [ -s '$work/in10/since-last-report.patch' ]"
+  echo '[]' >"$gh_dir/comments.json"; comment_by owner "$(vera_report fail "$old")"
+  check "a report whose commit is gone" gather "$work/in2"
+  check "gives her its fails to try again, and nothing to carry over" bash -c "[ -s '$work/in2/last-report.md' ] && [ ! -e '$work/in2/since-last-report.patch' ]"
+  echo '[]' >"$gh_dir/comments.json"
+  check "a first review" gather "$work/in11"
+  check "starts from nothing" bash -c "! ls '$work/in11' | grep last-report"
   report "Each new commit gets one new review"
 }
 
@@ -198,8 +216,10 @@ in_a_box() {
     "[set(jobs['vera']['permissions'].values()), claude[0]['with'].get('github_token')]" "[{'read'}, '\${{ github.token }}']"
   check "the job that posts has no secret, no Claude and none of the pull request's code" is "$vw" \
     "['secrets.' in str(jobs['post']), 'claude-code' in str(jobs['post']), [s['uses'].split('@')[0] for s in jobs['post']['steps'] if 'uses' in s]]" "[False, False, ['actions/checkout']]"
-  check "the pull request's code is never checked out beside the secret" is "$vw" \
-    "[s for j in jobs.values() for s in j['steps'] if 'actions/checkout' in s.get('uses', '') and 'ref' in s.get('with', {})]" "[]"
+  check "every job that runs a file of this repo runs main's" is "$vw" \
+    "[n for n, j in jobs.items() if [s['with'].get('ref') for s in j['steps'] if 'actions/checkout' in s.get('uses', '')] != ['main']]" "[]"
+  check "and started by hand on another branch, nothing runs" is "$vw" "' '.join(jobs['decide']['if'].split()).startswith(\"github.ref == 'refs/heads/main' && (\") and jobs['decide']['if'].strip().endswith('))')" True
+  check "not even one of the later jobs" is "$vw" "[n for n in jobs if n != 'decide' and 'decide' not in jobs[n]['needs']]" "[]"
   check "the step that starts the box is given no secret or token" is "$vw" \
     "[('env' in s, 'secrets.' in str(s), 'token' in str(s).lower()) for s in jobs['vera']['steps'] if 'attack-box.py start' in s.get('run', '')]" "[(False, False, False)]"
   check "only the Claude step names my secret" is "$vw" \
@@ -229,6 +249,11 @@ in_a_box() {
   talk "$(jq -nc --arg t "$(vera_report pass "$new")" '{jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: "report", arguments: {text: $t}}}')" \
     "$(jq -nc --arg t "$(vera_report fail "$new")$(printf '%031000d' 0)" '{jsonrpc: "2.0", id: 2, method: "tools/call", params: {name: "report", arguments: {text: $t}}}')" >"$work/long"
   check "also one refused for its length" test "$(jq -c .result.isError "$work/long" | tr '\n' ' ')$(ls "$work/handed" 2>/dev/null)" = "false true "
+  for f in '{}' '{"body": "x"}'; do
+    talk "$(jq -nc --arg t "$(vera_report pass "$new")" '{jsonrpc: "2.0", id: 1, method: "tools/call", params: {name: "report", arguments: {text: $t}}}')" \
+      '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"report","arguments":'"$f"'}}' >"$work/long"
+    check "and one with no text" bash -c "[ ! -e '$work/handed' ] && tail -n 1 '$work/long' | jq -e .result.isError"
+  done
   check "she sees the output and the exit code" test "$(jq -r 'select(.id==3).result.content[0].text' "$work/talk" | tr '\n' ' ')" = "it said hi  exit code 3 "
   check "her command goes into the box whole, never through a shell outside it, for 10 minutes at most" \
     grep -qxF '[exec][-w][/work/repo][vera-box][timeout][-k][5][600][bash][-c][echo hi; $(id) `id` && docker ps]' "$work/docker.log"
@@ -270,15 +295,22 @@ her_report() {
   export REVIEW=success
   check "her pass is posted" qa_check post 7 "$new" "$gh_dir/report"
   check "once" grep -qF "issues/7/comments -F body=@$gh_dir/report" "$gh_dir/log"
-  check "her status on that commit links that comment, the proof the gate wants" \
-    grep -qF "statuses/$new -f state=success -f context=Vera (Security) -f target_url=https://c/new" "$gh_dir/log"
-  check "only the posting job may set it" is "$vw" "[n for n, j in jobs.items() if j['permissions'].get('statuses') == 'write']" "['post']"
+  check "with a link to the run, the start of the proof the gate wants" grep -qF '(https://run)' "$gh_dir/report"
+  check "the result goes to the next job" grep -qx "result=pass" "$gh_dir/out"
+  check "whose name says it, as the gate looks it up" is "$vw" "jobs['reported']['name']" \
+    "Vera's report: \${{ needs.post.outputs.result }} on \${{ needs.decide.outputs.sha }}"
+  check "only after her report is posted" is "$vw" "[jobs['reported']['if'], jobs['reported']['needs'], jobs['post']['outputs']['result']]" \
+    "[\"needs.post.outputs.result != ''\", ['decide', 'post'], '\${{ steps.post.outputs.result }}']"
+  check "that job starts Hyma" qa_check start_hyma 7 "$new"
   check "and Hyma is started, on this pull request" grep -qF 'actions/workflows/qa-check.yml/dispatches -f ref=main -f inputs[pr]=7' "$gh_dir/log"
   check "with no hidden marker the gate could take for its own comment" bash -c "! grep -q '<!--' '$gh_dir/report'"
   check "Hyma's workflow takes that start" is "$qw" "'github-actions[bot]' in claude[0]['with']['allowed_bots'] and 'pr' in on['workflow_dispatch']['inputs']" True
   new_github; vera_report fail "$new" >"$gh_dir/report"
   check "her fail is posted" qa_check post 7 "$new" "$gh_dir/report"
-  check "with a red status" grep -qF "statuses/$new -f state=failure -f context=Vera (Security)" "$gh_dir/log"
+  check "and says so to the next job" grep -qx "result=fail" "$gh_dir/out"
+  new_github; vera_report fail "$new" >"$gh_dir/report"; echo "body=@$gh_dir/report" >"$gh_dir/refuses"; touch "$gh_dir/refuses-once"
+  check "a fail GitHub refuses to take whole" qa_check post 7 "$new" "$gh_dir/report"
+  check "is posted short, so an older pass never outlives it" bash -c "[ \$(grep -c 'issues/7/comments -F' '$gh_dir/log') = 2 ] && head -n 3 '$gh_dir/report' | grep -qx 'Security result: fail' && grep -q 'refused her full report' '$gh_dir/report'"
   check "and starts nobody" bash -c "grep -q 'issues/7/comments -F' '$gh_dir/log' && ! grep -q dispatches '$gh_dir/log'"
   new_github; from_github pass "$new"
   check "Hyma goes on after her pass" hyma decides true
@@ -286,6 +318,9 @@ her_report() {
   check "not after one another job wrote as the same bot" hyma decides false "Vera hasn't passed"
   new_github; from_github fail "$new"; comment_by 'github-actions[bot]' "$(vera_report pass "$new")"
   check "not even right after her fail" hyma decides false "Vera hasn't passed"
+  new_github; from_github pass "$new"; touch "$gh_dir/runs-down"
+  check "when GitHub won't give the run behind her pass" hyma decides false "didn't give the run"
+  check "the pull request says so, because nothing starts Hyma again" said_once "Hyma (QA) couldn't start in GitHub"
   new_github; from_github fail "$new"
   check "not after her fail" hyma decides false "Vera hasn't passed"
   new_github; from_github pass "$old"
@@ -323,18 +358,16 @@ she_cant_run() {
     new_github; vera_report pass "$new" >"$gh_dir/draft"
     REVIEW="$how" check "a pass from a review that ended '$how' is never posted" no_post "$gh_dir/draft"
     check "and one comment says she couldn't finish" said_once "Vera (Security) couldn't finish in GitHub"
-    check "Hyma isn't started, and no status is set" bash -c "! grep -qE 'dispatches|statuses' '$gh_dir/log'"
+    check "and the next job gets no result, so Hyma isn't started" bash -c "! grep -q 'result=' '$gh_dir/out' && ! grep -q dispatches '$gh_dir/log'"
   done
   new_github; vera_report fail "$new" >"$gh_dir/draft"
   REVIEW=failure check "a fail from one still is" qa_check post 7 "$new" "$gh_dir/draft"
   check "the posting job is told how her review ended, and takes the report by its own number" is "$vw" \
     "[jobs['post']['steps'][1]['env'][k] for k in ('REVIEW', 'REPORT_ID')] + [jobs['vera']['outputs']['report']]" \
     "['\${{ needs.vera.result }}', '\${{ needs.vera.outputs.report }}', '\${{ steps.report.outputs.artifact-id }}']"
-  for how in "/statuses/|its status couldn't be set" "/dispatches|Hyma (QA) couldn't be started"; do
-    new_github; vera_report pass "$new" >"$gh_dir/draft"; echo "${how%|*}" >"$gh_dir/refuses"
-    REVIEW=success check "GitHub refuses ${how%|*}: the run ends red" no_post "$gh_dir/draft"
-    check "and the pull request says so" grep -qF "${how#*|}" "$gh_dir/log"
-  done
+  new_github; echo "/dispatches" >"$gh_dir/refuses"
+  check "Hyma can't be started: the run ends red" bash -c '! "$@"' _ env AGENT=vera PATH="$gh_dir:$PATH" GITHUB_REPOSITORY=owner/repo bash "$cs" start_hyma 7 "$new"
+  check "and the pull request says so" grep -qF "Hyma (QA) couldn't be started" "$gh_dir/log"
   new_github
   check "no report at all ends the run red" no_post "$gh_dir/none"
   check "and one comment says so" said_once "Vera (Security) couldn't finish in GitHub"

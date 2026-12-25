@@ -224,13 +224,32 @@ check_reviews() {
   fi
 }
 
-# vera_signed <sha>: "<state> <comment link>" from the newest "Vera (Security)" status GitHub's own bot set on that
-# commit, or nothing. Only the job that posts her report from GitHub sets it (security-check.yml). Other jobs can
-# comment as that bot too, but none that runs a branch's code may set a status, so a comment alone proves nothing.
-vera_signed() {
-  { gh api "repos/$REPO/commits/$1/statuses?per_page=100" 2>/dev/null || echo '[]'; } |
-    jq -r '[.[] | select(.context == "Vera (Security)" and .creator.login == "github-actions[bot]")]
-      | first // empty | "\(.state) \(.target_url // "")"'
+# ask <path>: GitHub's answer. Ends 1 when GitHub says there's no such thing, and 2 when it gave no answer in three tries.
+ask() {
+  local got try
+  for try in 1 2 3; do
+    if got="$(gh api "$1" 2>&1)"; then printf '%s\n' "$got"; return 0; fi
+    if [[ "$got" == *"HTTP 404"* ]]; then return 1; fi
+    (( try == 3 )) || sleep "${GATE_RETRY_SECONDS:-3}"
+  done
+  return 2
+}
+
+# vera_proof <sha> <pass or fail> <comment JSON>: did main's own security-check.yml post this report? Any job, on any
+# branch, can write a comment or a status as GitHub's own bot, so neither proves a thing. GitHub's record of the run does:
+# the comment links a run of that workflow, on code that is on main, whose own job is named after this result and commit,
+# and it was written before that job began. Ends 0 for yes, 1 for no, and 2 when GitHub didn't answer.
+vera_proof() {
+  local id run got
+  id="$(jq -r --arg link "/$REPO/actions/runs/" '.body | split($link) | if length > 1 then last | capture("^(?<id>[0-9]+)").id else empty end' <<<"$3")"
+  [ -n "$id" ] || return 1
+  run="$(ask "repos/$REPO/actions/runs/$id")" || return $?
+  jq -e '.path // "" | split("@")[0] == ".github/workflows/security-check.yml"' <<<"$run" >/dev/null || return 1
+  got="$(ask "repos/$REPO/compare/main...$(jq -r .head_sha <<<"$run")")" || return $?
+  jq -e '.status == "identical" or .status == "behind"' <<<"$got" >/dev/null || return 1
+  got="$(ask "repos/$REPO/actions/runs/$id/jobs?per_page=100")" || return $?
+  jq -e --arg name "Vera's report: $2 on $1" --arg from "$(jq -r .created_at <<<"$run")" --arg at "$(jq -r .created_at <<<"$3")" '
+    any(.jobs[]; .name == $name and .conclusion != "skipped" and .conclusion != "cancelled" and $at >= $from and $at <= (.started_at // ""))' <<<"$got" >/dev/null || return 1
 }
 
 # newest_report <agent, like "Hyma (QA)"> <label, like "QA result">: "pass", "fail" or "none" for her
@@ -238,7 +257,7 @@ vera_signed() {
 # Hyma's can also come from the Claude GitHub app, which posts them when she runs in GitHub (qa-check.yml).
 # Vera's can come from GitHub's own bot, which posts them when she runs there (security-check.yml): only a comment
 # that starts with her name line, because the gate's own comments come from that bot too and talk about her result.
-# A pass from that bot counts only when her status on this commit is green and links that very comment (vera_signed).
+# A pass from that bot counts only when GitHub's record of the run backs it (vera_proof), and "unread" means it didn't answer.
 # So neither agent's session can write a report that counts as the other's.
 # A pass has to be exactly the three lines the rulebooks give: her name line, "<label>: pass" and
 # "Commit checked: <full SHA>". Everything unclear is a fail, so an older pass never outlives it: a
@@ -247,10 +266,19 @@ vera_signed() {
 # at the start of any line. Not counted: a comment another agent signed, one whose third line is another
 # commit's full SHA, and a pass whose three lines are only typed another way.
 newest_report() {
-  local signed=""
-  if [ "$1" = 'Vera (Security)' ]; then signed="$(vera_signed "$(pr_field .head.sha)")"; fi
-  get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
-    jq -r --arg owner "${REPO%%/*}" --arg sha "$(pr_field .head.sha)" --arg name "$1" --arg label "$2" --arg signed "$signed" '
+  local all sha comment code proven='[]'
+  sha="$(pr_field .head.sha)"
+  all="$(get_all "repos/$REPO/issues/$PR/comments?per_page=100")" || return 1
+  if [ "$1" = 'Vera (Security)' ]; then
+    while IFS= read -r comment; do
+      code=0; vera_proof "$sha" pass "$comment" || code=$?
+      if [ "$code" = 2 ]; then echo unread; return 0; fi
+      if [ "$code" = 0 ]; then proven="$(jq -c --argjson c "$comment" '. + [$c.id]' <<<"$proven")"; fi
+    done < <(jq -c --arg sha "$sha" '.[] | select(.user.login == "github-actions[bot]"
+      and ([.body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")][0:3]
+        == ["**Vera (Security)**", "Security result: pass", "Commit checked: \($sha)"]))' <<<"$all")
+  fi
+  jq -r --arg owner "${REPO%%/*}" --arg sha "$sha" --arg name "$1" --arg label "$2" --argjson proven "$proven" '
       # Letters, digits and colons, in lower case: "**QA  Result:**" and "qa-result:" read the same.
       def squash: ascii_downcase | gsub("[^a-z0-9:]"; "");
       . as $all | ($name | squash) as $me | ($label | squash) as $result
@@ -258,10 +286,10 @@ newest_report() {
           "Vera (Security)", "Justin (Release Manager)"] - [$name] | map(squash) as $others
       | [$all[] | select(.user.login == $owner or ($name == "Hyma (QA)" and .user.login == "claude[bot]")
           or ($name == "Vera (Security)" and .user.login == "github-actions[bot]" and (.body | startswith("**Vera (Security)**"))))
-          | (.user.login != "github-actions[bot]" or $signed == "success \(.html_url)") as $proven
+          | (.user.login != "github-actions[bot]" or (.id | IN($proven[]))) as $counts
           | [.body | splits("\\r?\\n") | gsub("^\\s+|\\s+$"; "") | select(. != "")] as $lines
           | $lines[0:3] as $top | ($top | map(squash)) as $flat
-          | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then (if $proven then "pass" else empty end)
+          | if $top == ["**\($name)**", "\($label): pass", "Commit checked: \($sha)"] then (if $counts then "pass" else empty end)
             elif any($others[]; . as $o | $flat[0] // "" | startswith($o)) then empty
             elif $top[2] // "" | test("^Commit checked:[\\s`]*[0-9a-f]{40}`?$") and (contains($sha) | not) then empty
             elif any($lines[]; squash | test("^" + $result + ":?fail")) then "fail"
@@ -275,7 +303,7 @@ newest_report() {
             elif (($flat[0] // "" | startswith($me)) or any($top[]; (contains("**\($name)**") or (squash | endswith($me))) and (test("next|waiting|needs"; "i") | not)))
               and any($lines[]; squash | test("^commitchecked:.*" + ($sha[0:6]))) then "fail"
             else empty end]
-      | last // "none"'
+      | last // "none"' <<<"$all"
 }
 
 # QA: Hyma's report on the PR's latest commit. The newest one decides.
@@ -334,6 +362,8 @@ check_security() {
   result="$(newest_report 'Vera (Security)' 'Security result')"
   case "$result" in
     pass) ;;
+    # Without her name: Hyma's workflow then says on the pull request that it's stuck, instead of waiting for a report.
+    unread) problems+=("Security review: GitHub didn't give the run behind the security report on commit ${sha:0:7}, so the gate can't tell whether it counts. Re-run the gate.") ;;
     none) problems+=("Security review: no report from Vera names commit ${sha:0:7}. Its story is tagged \`# Security:\`, so she reviews the latest commit, and her report (\`Security result: pass\`, with the full SHA) is posted on the pull request.") ;;
     *) problems+=("Security review: Vera's newest report on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
   esac

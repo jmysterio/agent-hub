@@ -3,7 +3,8 @@
 # she attacks its newest commit in a throwaway container and hands over one report. Another job posts it,
 # and a pass starts Hyma (qa-check.yml). Rules: agents/security.md. Story: docs/requirements/features/vera-in-github.feature.
 # Scripts: .github/scripts/qa-check.sh with AGENT=vera, and attack-box.py (tests: test-security-check.sh).
-# GitHub runs this file only from main's copy, so a pull request can't change its own reviewer.
+# Everything outside the container is main's copy, so a pull request can't change its own reviewer. GitHub picks main's
+# copy by itself, except when someone starts this by hand on another branch: then nothing runs.
 # It uses the owner's Claude plan (CLAUDE_CODE_OAUTH_TOKEN, from `claude setup-token`), not a paid key.
 name: Vera (Security) in GitHub
 
@@ -26,18 +27,19 @@ jobs:
     name: Is it time for Vera?
     # Only this repo's own pull requests, and only Marie's reports from the owner's account.
     if: >-
+      github.ref == 'refs/heads/main' && (
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
       github.event.comment.user.login == github.repository_owner &&
-      startsWith(github.event.comment.body, '**Marie (Design)**'))
+      startsWith(github.event.comment.body, '**Marie (Design)**')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       checks: read
-      statuses: read # the proof behind her report from GitHub
+      actions: read # the run behind her report from GitHub
       pull-requests: write # the one comment when she can't run
     # CI and Security finish seconds apart: the later one takes over the wait.
     concurrency:
@@ -50,6 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       - name: A security story, ready, checks done, and not reviewed yet?
@@ -73,7 +76,7 @@ jobs:
     permissions:
       contents: read
       checks: read
-      statuses: read # the proof behind her last report
+      actions: read # the run behind her last report
       pull-requests: read
     # Nothing here can write to GitHub: her report goes to the next job as a file. A newer commit cancels a review of an older one.
     concurrency:
@@ -89,6 +92,7 @@ jobs:
       # Main's copy, and only her two pages and the scripts: here the pull request is only text to read.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           fetch-depth: 0
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -130,7 +134,7 @@ jobs:
             4. If they're there, qa-input/last-report.md (your last report, on an older commit or this
                one) and qa-input/since-last-report.patch (what changed since). Then follow "A new commit" in
                your rulebook: try every earlier fail again, and everything the change touches. A last report
-               without since-last-report.patch is on this same commit: carry nothing over from it, run it all.
+               without since-last-report.patch gives you nothing to carry over: run it all, its fails first.
 
             Your test copy is in your attack box, a container you reach only with the run tool of
             attack-box. The code is at /work/repo, on this commit. Put your scripts, test data and
@@ -184,14 +188,17 @@ jobs:
     permissions:
       contents: read
       pull-requests: write # her report, or the comment that none came back
-      statuses: write # her status, which proves the comment is hers. No other job that comments has it
-      actions: write # reads her report's file, and starts Hyma after a pass
+      actions: read # her report's file
+    outputs:
+      result: ${{ steps.post.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
-      - name: Post it, and start Hyma after a pass
+      - name: Post it
+        id: post
         env:
           AGENT: vera
           GH_TOKEN: ${{ github.token }}
@@ -209,3 +216,31 @@ jobs:
             echo "No report was handed over."
           fi
           bash .github/scripts/qa-check.sh post "$PR" "$SHA" vera-report.md
+
+  # This job's name is the proof behind her report: the gate looks it up in GitHub's record of this run (vera_proof in
+  # release-gate.sh), because a comment from GitHub's bot can come from any job. Don't rename it on its own.
+  reported:
+    name: "Vera's report: ${{ needs.post.outputs.result }} on ${{ needs.decide.outputs.sha }}"
+    needs: [decide, post]
+    if: needs.post.outputs.result != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # the comment when Hyma can't be started
+      actions: write # starts Hyma after a pass
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Start Hyma after a pass
+        env:
+          AGENT: vera
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.decide.outputs.pr }}
+          SHA: ${{ needs.decide.outputs.sha }}
+          RESULT: ${{ needs.post.outputs.result }}
+        run: |
+          if [ "$RESULT" = pass ]; then bash .github/scripts/qa-check.sh start_hyma "$PR" "$SHA"; else echo "A fail goes back to Jesse."; fi

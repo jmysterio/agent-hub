@@ -26,7 +26,6 @@ permissions:
   # Opens a bug issue for a red check.
   issues: write
   checks: read
-  statuses: read # her status, the proof behind Vera's report from GitHub
   actions: write
 
 concurrency:
