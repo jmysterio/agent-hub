@@ -3,9 +3,16 @@
   "title": "How every training video looks",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "canvas", "colors", "meaning", "type", "background", "panel", "spacing", "diagram", "captions", "transitions", "intro", "outro"],
+  "required": ["name", "source", "canvas", "colors", "meaning", "type", "background", "panel", "spacing", "diagram", "captions", "transitions", "intro", "outro"],
   "properties": {
     "name": { "type": "string", "pattern": "^[a-z-]+$" },
+    "source": {
+      "description": "The app's own colors and fonts. audit compares this theme with them.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "path"],
+      "properties": { "repo": { "type": "string", "minLength": 1 }, "path": { "type": "string", "minLength": 1 } }
+    },
     "canvas": { "$ref": "#/$defs/numbers", "required": ["width", "height"] },
     "colors": {
       "type": "object",

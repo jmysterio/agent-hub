@@ -1,11 +1,8 @@
-import hashlib
-
 import pytest
 from conftest import errors, make_segment, write_json
 
 from training_video.config import UserError
-from training_video.contract import (check_files, check_script, content_hash, estimate_seconds, load_script,
-                                     to_markdown)
+from training_video.contract import check_script, content_hash, estimate_seconds, load_script, to_markdown
 
 
 def set_words(video, words, pads):
@@ -132,25 +129,6 @@ def test_intro_and_outro_count_towards_the_length(video, cfg):
     set_words(video, 50, pads=0)  # 20 s, and 10 s of intro and outro
     cfg.limits["narrated_seconds"] = [30, 31]
     assert "length/narrated" not in errors(check_script(video, cfg))
-
-
-def test_changed_or_missing_picture_is_an_error(video, tmp_path):
-    shot(video, demo_data=True)
-    assert errors(check_files(video, tmp_path)) == ["assets/dash"]
-    picture = tmp_path / "assets/dash.png"
-    picture.parent.mkdir()
-    picture.write_bytes(b"png")
-    assert errors(check_files(video, tmp_path)) == ["assets/dash"]
-    video["assets"][0]["sha256"] = hashlib.sha256(b"png").hexdigest()
-    assert check_files(video, tmp_path) == []
-
-
-def test_picture_outside_the_video_folder_is_refused(video, tmp_path):
-    (tmp_path / "secret.png").write_bytes(b"png")
-    shot(video, demo_data=True)
-    video["assets"][0].update(path="../secret.png", sha256=hashlib.sha256(b"png").hexdigest())
-    (tmp_path / "video").mkdir()
-    assert errors(check_files(video, tmp_path / "video")) == ["assets/dash"]
 
 
 def test_markdown_is_readable_and_complete(video, cfg):

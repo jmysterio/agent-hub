@@ -27,10 +27,15 @@ def fingerprint(excerpt: str) -> str:
     return hashlib.sha256(_squeeze(excerpt).encode("utf-8")).hexdigest()
 
 
-def git(clone: Path, *args: str) -> str | None:
+def git_bytes(clone: Path, *args: str) -> bytes | None:
     """What git printed, or None if it said no."""
     done = subprocess.run(["git", "-C", str(clone), *args], capture_output=True, stdin=subprocess.DEVNULL)
-    return done.stdout.decode("utf-8", errors="replace") if done.returncode == 0 else None
+    return done.stdout if done.returncode == 0 else None
+
+
+def git(clone: Path, *args: str) -> str | None:
+    printed = git_bytes(clone, *args)
+    return None if printed is None else printed.decode("utf-8", errors="replace")
 
 
 def clone_of(repo: str, cfg: Config) -> Path:
@@ -49,7 +54,15 @@ def default_branch(clone: Path) -> str:
     raise UserError(f'{clone} has no main branch from GitHub. Run: git -C "{clone}" fetch origin')
 
 
-def _is_outside(path: str) -> bool:
+def need_commit(repo: str, commit: str, cfg: Config) -> Path:
+    """The clone, once it surely holds that commit."""
+    clone = clone_of(repo, cfg)
+    if git(clone, "cat-file", "-e", f"{commit}^{{commit}}") is None:
+        raise UserError(f"{repo} doesn't have commit {commit[:7]} yet. Run: git -C \"{clone}\" fetch origin")
+    return clone
+
+
+def is_outside(path: str) -> bool:
     return path.startswith("/") or "\\" in path or ":" in path or ".." in PurePosixPath(path).parts
 
 
@@ -95,13 +108,11 @@ def _problem(text: str | None, claim: dict) -> str | None:
 def _check_claim(claim: dict, cfg: Config) -> str | None:
     if claim["repo"] not in cfg.sources:
         return f"{claim['repo']} isn't one of the sources in training/config/production.json."
-    if _is_outside(claim["path"]):
+    if is_outside(claim["path"]):
         return f"{claim['path']} points outside the repo."
     if fingerprint(claim["excerpt"]) != claim["fingerprint"]:
         return "The excerpt doesn't match its fingerprint: someone edited one and not the other."
-    clone = clone_of(claim["repo"], cfg)
-    if git(clone, "cat-file", "-e", f"{claim['commit']}^{{commit}}") is None:
-        raise UserError(f"{claim['repo']} doesn't have commit {claim['commit'][:7]} yet. Run: git -C \"{clone}\" fetch origin")
+    clone = need_commit(claim["repo"], claim["commit"], cfg)
     if problem := _problem(git(clone, "show", f"{claim['commit']}:{claim['path']}"), claim):
         return problem
     branch = default_branch(clone)

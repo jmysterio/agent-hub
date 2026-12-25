@@ -129,20 +129,6 @@ def check_script(script: dict, cfg: Config) -> list[Finding]:
     return found
 
 
-def check_files(script: dict, video_dir: Path) -> list[Finding]:
-    """The pictures themselves: there, inside the video's folder, and the same ones the script names."""
-    found = []
-    for asset in script["assets"]:
-        where, path = f"assets/{asset['id']}", (video_dir / asset["path"]).resolve()
-        if not path.is_relative_to(video_dir.resolve()):
-            found.append(error(where, f"{asset['path']} is outside the video's folder."))
-        elif not path.is_file():
-            found.append(error(where, f"{asset['path']} is missing."))
-        elif hashlib.sha256(path.read_bytes()).hexdigest() != asset["sha256"]:
-            found.append(error(where, f"{asset['path']} isn't the picture the script was written for."))
-    return found
-
-
 def _md(text: str) -> str:
     return re.sub(r"([\\`*_\[\]<>|#])", r"\\\1", text)
 
@@ -194,7 +180,7 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
             out += ["", f"**{id}**", "", "```mermaid", source, "```"]
     if script["assets"]:
         out += ["", "## Pictures", ""]
-        out += [f"- {a['id']}: `{a['path']}`, from {_md(a['source'])}, {_md(a.get('licence', 'no licence'))}" for a in script["assets"]]
+        out += [f"- {a['id']}: `{a['path']}`, from {_md(a['source'])}. {_md(a.get('licence', 'No licence'))}." for a in script["assets"]]
     out += ["", "## Evidence", ""]
     for id, claim in claims.items():
         url = f"https://github.com/{cfg.github.get(claim['repo'], claim['repo'])}/blob/{claim['commit']}/{claim['path']}"

@@ -1,0 +1,1133 @@
+{
+  "video_id": "agent-hub-overview",
+  "version": "1.0",
+  "title": "Agent Hub: how it all fits together",
+  "description": "What Agent Hub is, how its repositories are organized, and how their work shows up in the NEON//OPS dashboard.",
+  "audience": "Someone new to Agent Hub who knows roughly what GitHub is",
+  "learning_objectives": [
+    "Say what Agent Hub does",
+    "Name its four main parts",
+    "Say what the Agent Hub repository is for",
+    "Explain how a repository's facts reach the app",
+    "Read a repository's status in the dashboard",
+    "Follow one story from idea to release"
+  ],
+  "library": {
+    "project": "Agent-Hub",
+    "slug": "Agent-Hub-Overview"
+  },
+  "protected_terms": [
+    "Agent Hub",
+    "NEON//OPS",
+    "GitHub",
+    "AGENT-HUB.md",
+    "TypeScript",
+    "SQLite",
+    "React",
+    "Rust",
+    "Okufre",
+    "Jesse",
+    "Hyma",
+    "Planning",
+    "Backlog",
+    "Ready to build",
+    "In progress",
+    "Review ready",
+    "Unclassified",
+    "Attention required",
+    "release gate",
+    "pull request",
+    "Windows"
+  ],
+  "diagrams": {
+    "big-picture": "flowchart LR\n  hub[\"Agent Hub<br/>the process\"] --> repos[\"Your repositories<br/>stories and code\"]\n  repos --> github[\"GitHub<br/>branches, pull requests, checks\"]\n  github --> app[\"NEON//OPS<br/>what needs you\"]",
+    "joining": "flowchart LR\n  file[\"AGENT-HUB.md<br/>in your repository\"] --> hublist[\"Agent Hub's list<br/>repositories that joined\"]\n  hublist --> update[\"Version pull request<br/>you merge it\"]\n  you[\"You add<br/>owner/name\"] --> applist[\"NEON//OPS list<br/>repositories it watches\"]",
+    "data-path": "flowchart LR\n  github[\"GitHub\"] --> rust[\"Rust<br/>holds the token\"]\n  rust --> core[\"TypeScript core<br/>works out the facts\"]\n  core --> sqlite[\"SQLite<br/>saves them\"]\n  sqlite --> react[\"React<br/>draws the screen\"]",
+    "one-story": "flowchart LR\n  plan[\"Planning<br/>Okufre writes it\"] --> ready[\"Ready to build<br/>you merged it\"]\n  ready --> build[\"In progress<br/>Jesse builds it\"]\n  build --> review[\"Review ready<br/>Hyma checks it\"]\n  review --> done[\"Done<br/>in a release branch\"]\n  done --> main[\"main<br/>you merge the release\"]"
+  },
+  "scenes": [
+    {
+      "id": "what-it-is",
+      "title": "What Agent Hub is",
+      "mode": "presentation",
+      "covers": [
+        1
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "Agent Hub is one home for how software gets built. It holds the process, the order of work, and the rulebooks for the agents that help.",
+          "kind": "claim",
+          "claims": [
+            "hub-purpose",
+            "map-agents"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "It is a repository on GitHub. Other projects share its process, and Claude reads its files while working on them.",
+          "kind": "claim",
+          "claims": [
+            "shared-process",
+            "hub-read-elsewhere"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "The team is one person and seven AI agents. The person says what is wanted, approves the work and makes the decisions.",
+          "kind": "claim",
+          "claims": [
+            "team",
+            "owner-decides"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "This video shows how the parts fit together.",
+          "kind": "transition",
+          "claims": []
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "Agent Hub",
+          "body": [
+            "One home for how software gets built",
+            "The process, the order of work, and the agents"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "One person, seven AI agents",
+          "body": [
+            "The person decides and approves",
+            "The agents help do the work"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "big-picture",
+      "title": "The big picture",
+      "mode": "animated-explainer",
+      "covers": [
+        2
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "The system has four parts. The first is Agent Hub, which holds the process.",
+          "kind": "claim",
+          "claims": [
+            "shared-process"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "The second is your project repositories. They follow that process, and each one keeps its own stories. A story describes one piece of work, with the tests that show it is finished.",
+          "kind": "claim",
+          "claims": [
+            "shared-process",
+            "stories-in-repos",
+            "story-meaning"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "The third is GitHub. It holds the facts: the branches, the pull requests and the results of their checks. A pull request is a proposed change that waits to be merged.",
+          "kind": "claim",
+          "claims": [
+            "app-reads"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "The fourth is NEON//OPS, the dashboard. It reads those facts and answers one question first: what needs me right now? It never changes anything on GitHub.",
+          "kind": "claim",
+          "claims": [
+            "app-purpose",
+            "app-only-reads"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "It starts with Agent Hub",
+          "body": [],
+          "diagram": "big-picture",
+          "highlight": [
+            "hub"
+          ]
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Repositories follow it",
+          "body": [],
+          "diagram": "big-picture",
+          "highlight": [
+            "hub",
+            "repos"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "GitHub holds the facts",
+          "body": [],
+          "diagram": "big-picture",
+          "highlight": [
+            "hub",
+            "repos",
+            "github"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "NEON//OPS shows what needs you",
+          "body": [],
+          "diagram": "big-picture",
+          "highlight": [
+            "hub",
+            "repos",
+            "github",
+            "app"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "inside",
+      "title": "Inside the repository",
+      "mode": "presentation",
+      "covers": [
+        3
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "Inside the Agent Hub repository, each folder has a job. The agents folder holds the rulebooks, with one file for each agent.",
+          "kind": "claim",
+          "claims": [
+            "map-agents"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "The guides folder says how to build any app. It covers design, phone apps, AI features and security.",
+          "kind": "claim",
+          "claims": [
+            "map-guides",
+            "map-security"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "The DevOps folder holds the kit for other repositories. It includes the small file that connects a repository to Agent Hub.",
+          "kind": "claim",
+          "claims": [
+            "map-devops",
+            "map-template",
+            "map-shim"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "Stories live in the requirements folder, under docs. The priorities file sets the order of work, and it wins over every other file on order.",
+          "kind": "claim",
+          "claims": [
+            "map-stories",
+            "map-priorities"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "What is where",
+          "body": [
+            "agents/  one rulebook per agent"
+          ]
+        },
+        {
+          "at_segment": "s2",
+          "heading": "What is where",
+          "body": [
+            "agents/  one rulebook per agent",
+            "guides/  how to build any app"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "What is where",
+          "body": [
+            "agents/  one rulebook per agent",
+            "guides/  how to build any app",
+            "devops/  the kit other repositories get"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "What is where",
+          "body": [
+            "agents/  one rulebook per agent",
+            "guides/  how to build any app",
+            "devops/  the kit other repositories get",
+            "docs/requirements/  the stories",
+            "priorities.md  the order of work"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "joining",
+      "title": "How a repository joins",
+      "mode": "animated-explainer",
+      "covers": [
+        4
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "A repository joins Agent Hub with one small file, called AGENT-HUB.md. The file names the version of the process it follows.",
+          "kind": "claim",
+          "claims": [
+            "shim-version"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "Agent Hub keeps a list of the repositories that use it.",
+          "kind": "claim",
+          "claims": [
+            "hub-list"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "When Agent Hub gets a new version, it opens a pull request in each repository on the list. It changes only the version line, and the owner reviews and merges it.",
+          "kind": "claim",
+          "claims": [
+            "version-pr",
+            "hub-list"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "The dashboard has a separate list. You add each repository to NEON//OPS yourself. Pick it from a list, or type the owner and the name.",
+          "kind": "claim",
+          "claims": [
+            "app-own-list",
+            "app-add-repo"
+          ]
+        },
+        {
+          "id": "s5",
+          "text": "So a repository can be on one and missing from the other. The dashboard shows whether each one has adopted Agent Hub.",
+          "kind": "claim",
+          "claims": [
+            "hub-list",
+            "app-own-list",
+            "app-adoption"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "One small file",
+          "body": [],
+          "diagram": "joining",
+          "highlight": [
+            "file"
+          ]
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Agent Hub's list",
+          "body": [],
+          "diagram": "joining",
+          "highlight": [
+            "file",
+            "hublist"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "New versions arrive as pull requests",
+          "body": [],
+          "diagram": "joining",
+          "highlight": [
+            "file",
+            "hublist",
+            "update"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "The dashboard has its own list",
+          "body": [],
+          "diagram": "joining",
+          "highlight": [
+            "you",
+            "applist"
+          ]
+        },
+        {
+          "at_segment": "s5",
+          "heading": "Two separate lists",
+          "body": [],
+          "diagram": "joining",
+          "highlight": [
+            "hublist",
+            "applist"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {
+        "AGENT-HUB.md": "agent hub dot M D"
+      }
+    },
+    {
+      "id": "data-path",
+      "title": "How facts reach the app",
+      "mode": "technical-deep-dive",
+      "covers": [
+        5
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "For live data, you use the desktop app and give it a GitHub token with read-only access.",
+          "kind": "claim",
+          "claims": [
+            "live-desktop",
+            "live-token"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "The core of the app is written in TypeScript. It turns the answers from GitHub into stories and pull requests, and saves them in a SQLite database on your computer.",
+          "kind": "claim",
+          "claims": [
+            "flow",
+            "core-parts",
+            "local-sqlite"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "React draws the screen from the saved data. It never calls GitHub, and it never decides the status of a story.",
+          "kind": "claim",
+          "claims": [
+            "flow",
+            "react-limits"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "If nothing has changed, GitHub answers: not modified. Those answers do not count against the hourly limit.",
+          "kind": "claim",
+          "claims": [
+            "not-modified"
+          ]
+        },
+        {
+          "id": "s5",
+          "text": "The token stays in a part of the app written in Rust. The page asks for a path, and it never sees the token.",
+          "kind": "claim",
+          "claims": [
+            "token-in-rust"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "Ask GitHub, read-only",
+          "body": [],
+          "diagram": "data-path",
+          "highlight": [
+            "github",
+            "rust"
+          ]
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Work out the facts and save them",
+          "body": [],
+          "diagram": "data-path",
+          "highlight": [
+            "core",
+            "sqlite"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "Draw the screen",
+          "body": [],
+          "diagram": "data-path",
+          "highlight": [
+            "sqlite",
+            "react"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "Unchanged answers are free",
+          "body": [
+            "GitHub answers: not modified",
+            "It doesn't count against the hourly limit"
+          ],
+          "diagram": "data-path",
+          "highlight": [
+            "github",
+            "rust"
+          ]
+        },
+        {
+          "at_segment": "s5",
+          "heading": "The token stays in Rust",
+          "body": [],
+          "diagram": "data-path",
+          "highlight": [
+            "rust"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "dashboard",
+      "title": "The dashboard",
+      "mode": "presentation",
+      "covers": [
+        6
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "This is the dashboard, showing demo data. The attention panel lists everything that is waiting for a human.",
+          "kind": "claim",
+          "claims": [
+            "shots-are-demo",
+            "panel-attention"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "The pull requests panel shows every open one, the branch it will go into, and whether its checks passed.",
+          "kind": "claim",
+          "claims": [
+            "panel-pulls",
+            "panel-pull-checks"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "The repositories panel shows the health of each repository. It counts the open pull requests, the active stories, and the items that need you.",
+          "kind": "claim",
+          "claims": [
+            "panel-repos",
+            "panel-repo-health"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "The story lifecycle board shows the stories in columns, with one column for each status.",
+          "kind": "claim",
+          "claims": [
+            "panel-board",
+            "six-statuses"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "Attention required",
+          "body": [],
+          "screenshot": "dashboard",
+          "crop": {
+            "x": 764,
+            "y": 148,
+            "w": 1138,
+            "h": 690
+          },
+          "demo_data": true
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Pull requests",
+          "body": [],
+          "screenshot": "dashboard",
+          "crop": {
+            "x": 1935,
+            "y": 148,
+            "w": 906,
+            "h": 1064
+          },
+          "demo_data": true
+        },
+        {
+          "at_segment": "s3",
+          "heading": "Repositories",
+          "body": [],
+          "screenshot": "dashboard",
+          "crop": {
+            "x": 40,
+            "y": 1122,
+            "w": 694,
+            "h": 650
+          },
+          "demo_data": true
+        },
+        {
+          "at_segment": "s4",
+          "heading": "Story lifecycle",
+          "body": [],
+          "screenshot": "dashboard",
+          "crop": {
+            "x": 764,
+            "y": 1402,
+            "w": 2078,
+            "h": 398
+          },
+          "demo_data": true
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "status",
+      "title": "Reading status",
+      "mode": "technical-deep-dive",
+      "covers": [
+        7
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "A story has one of six statuses: Planning, Backlog, Ready to build, In progress, Review ready, or Done.",
+          "kind": "claim",
+          "claims": [
+            "six-statuses"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "Backlog is the only status that a person writes by hand. The others come from GitHub: where the story file is, and what its branch and pull request are doing.",
+          "kind": "claim",
+          "claims": [
+            "by-hand",
+            "from-github",
+            "planning-place"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "The lamps use shape as well as color. A solid teal circle means healthy. An amber ring means something is waiting. A solid amber circle means something failed.",
+          "kind": "claim",
+          "claims": [
+            "lamp-shape",
+            "lamp-ok",
+            "lamp-wait",
+            "lamp-fail"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "A violet diamond is about an agent. An empty square means that there is no evidence.",
+          "kind": "claim",
+          "claims": [
+            "lamp-agent",
+            "lamp-unknown"
+          ]
+        },
+        {
+          "id": "s5",
+          "text": "If the app cannot place a story, it does not guess. The story goes to a tray called Unclassified, with a list of the evidence that is missing.",
+          "kind": "claim",
+          "claims": [
+            "unclassified"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "Six statuses",
+          "body": [],
+          "code": {
+            "language": "typescript",
+            "text": "export const STATUSES = [\n  'Planning',\n  'Backlog',\n  'Ready to build',\n  'In progress',\n  'Review ready',\n  'Done',\n] as const;"
+          }
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Only Backlog is written by hand",
+          "body": [],
+          "code": {
+            "language": "typescript",
+            "text": "export const STATUSES = [\n  'Planning',\n  'Backlog',\n  'Ready to build',\n  'In progress',\n  'Review ready',\n  'Done',\n] as const;",
+            "lines": [
+              3
+            ]
+          }
+        },
+        {
+          "at_segment": "s3",
+          "heading": "What the lamps mean",
+          "body": [
+            "Solid teal circle: healthy",
+            "Amber ring: waiting",
+            "Solid amber circle: failed"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "What the lamps mean",
+          "body": [
+            "Solid teal circle: healthy",
+            "Amber ring: waiting",
+            "Solid amber circle: failed",
+            "Violet diamond: an agent",
+            "Empty square: no evidence"
+          ]
+        },
+        {
+          "at_segment": "s5",
+          "heading": "No guessing",
+          "body": [],
+          "screenshot": "unclassified",
+          "demo_data": true
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "needs-you",
+      "title": "What needs you",
+      "mode": "presentation",
+      "covers": [
+        8
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "To decide what to do next, start with the attention panel.",
+          "kind": "claim",
+          "claims": [
+            "app-purpose",
+            "panel-attention"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "Some items wait for your decision. A release needs your review, a story needs your approval, or an issue has a question that only you can answer.",
+          "kind": "claim",
+          "claims": [
+            "att-release",
+            "att-story",
+            "att-decision"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "Other items are problems. Checks are failing, QA failed a pull request, or a build stopped after repeated failures.",
+          "kind": "claim",
+          "claims": [
+            "att-ci",
+            "att-qa",
+            "att-retry"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "Each item gives its reason in one plain sentence. If it has a page on GitHub, there is a link to it.",
+          "kind": "claim",
+          "claims": [
+            "att-reason",
+            "att-link"
+          ]
+        },
+        {
+          "id": "s5",
+          "text": "By default, the app syncs every five minutes. If a sync fails, the app says so and keeps showing the last good data.",
+          "kind": "claim",
+          "claims": [
+            "poll",
+            "last-good"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "What needs me right now?",
+          "body": [],
+          "screenshot": "dashboard",
+          "crop": {
+            "x": 764,
+            "y": 148,
+            "w": 1138,
+            "h": 690
+          },
+          "demo_data": true
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Waiting for your decision",
+          "body": [
+            "A release to review",
+            "A story to approve",
+            "An issue to decide"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "Something went wrong",
+          "body": [
+            "Checks failed",
+            "QA failed",
+            "A build hit its retry limit"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "Every item says why",
+          "body": [],
+          "screenshot": "dashboard",
+          "crop": {
+            "x": 764,
+            "y": 148,
+            "w": 1138,
+            "h": 690
+          },
+          "demo_data": true
+        },
+        {
+          "at_segment": "s5",
+          "heading": "Every five minutes",
+          "body": [
+            "A failed sync keeps the last good data"
+          ],
+          "screenshot": "sync-failed",
+          "crop": {
+            "x": 445,
+            "y": 44,
+            "w": 985,
+            "h": 38
+          },
+          "demo_data": true
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "one-story",
+      "title": "One story, start to finish",
+      "mode": "animated-explainer",
+      "covers": [
+        9
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "Now follow one story. Okufre, the solution architect agent, turns an idea into a written story. Until that story reaches main, its status is Planning.",
+          "kind": "claim",
+          "claims": [
+            "okufre",
+            "planning-place"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "You merge the story into main, and that merge is your approval. The story is now Ready to build.",
+          "kind": "claim",
+          "claims": [
+            "approval",
+            "ready"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "Jesse, the developer agent, builds it on its own branch. The story is In progress. When the pull request is open and marked ready, the story is Review ready.",
+          "kind": "claim",
+          "claims": [
+            "jesse",
+            "in-progress",
+            "review-ready"
+          ]
+        },
+        {
+          "id": "s4",
+          "text": "Hyma, the QA agent, checks every scenario in the story. Once every check passes, the release gate merges the pull request into the release branch, and the story is Done.",
+          "kind": "claim",
+          "claims": [
+            "hyma",
+            "gate",
+            "done"
+          ]
+        },
+        {
+          "id": "s5",
+          "text": "Last, you review the release and merge it into main. That step is always yours.",
+          "kind": "claim",
+          "claims": [
+            "release-mine"
+          ]
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "An idea becomes a story",
+          "body": [],
+          "diagram": "one-story",
+          "highlight": [
+            "plan"
+          ]
+        },
+        {
+          "at_segment": "s2",
+          "heading": "You approve it",
+          "body": [],
+          "diagram": "one-story",
+          "highlight": [
+            "plan",
+            "ready"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "Jesse builds it",
+          "body": [],
+          "diagram": "one-story",
+          "highlight": [
+            "plan",
+            "ready",
+            "build",
+            "review"
+          ]
+        },
+        {
+          "at_segment": "s4",
+          "heading": "Hyma checks it",
+          "body": [],
+          "diagram": "one-story",
+          "highlight": [
+            "plan",
+            "ready",
+            "build",
+            "review",
+            "done"
+          ]
+        },
+        {
+          "at_segment": "s5",
+          "heading": "You release it",
+          "body": [],
+          "diagram": "one-story",
+          "highlight": [
+            "plan",
+            "ready",
+            "build",
+            "review",
+            "done",
+            "main"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    },
+    {
+      "id": "recap",
+      "title": "Recap and what's next",
+      "mode": "presentation",
+      "covers": [
+        10
+      ],
+      "segments": [
+        {
+          "id": "s1",
+          "text": "To recap: Agent Hub holds the process. Your repositories follow it. GitHub keeps the facts, and NEON//OPS shows what needs you.",
+          "kind": "claim",
+          "claims": [
+            "shared-process",
+            "app-reads",
+            "app-purpose"
+          ]
+        },
+        {
+          "id": "s2",
+          "text": "There are two limits to know about. Agent status always reads Unknown, because the agents do not report events yet. The Windows version has not been tested.",
+          "kind": "claim",
+          "claims": [
+            "agents-unknown",
+            "windows"
+          ]
+        },
+        {
+          "id": "s3",
+          "text": "Later videos can go deeper into the repository system, syncing, and the dashboard.",
+          "kind": "transition",
+          "claims": []
+        }
+      ],
+      "states": [
+        {
+          "at_segment": "s1",
+          "heading": "The whole system",
+          "body": [],
+          "diagram": "big-picture",
+          "highlight": [
+            "hub",
+            "repos",
+            "github",
+            "app"
+          ]
+        },
+        {
+          "at_segment": "s2",
+          "heading": "Two limits today",
+          "body": [
+            "Agent status always reads Unknown",
+            "The Windows version hasn't been tested"
+          ]
+        },
+        {
+          "at_segment": "s3",
+          "heading": "Next videos",
+          "body": [
+            "The repository system",
+            "Syncing",
+            "The dashboard, panel by panel"
+          ]
+        }
+      ],
+      "timing": {
+        "pad_before": 0.3,
+        "pad_after": 0.5
+      },
+      "pronunciation": {}
+    }
+  ],
+  "assets": [
+    {
+      "id": "dashboard",
+      "repo": "agent-hub-dashboard",
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "path": "docs/screenshots/dashboard-dusk.png",
+      "source": "agent-hub-dashboard, commit 20da32e",
+      "licence": "The owner's own app, showing made-up data",
+      "sha256": "d92d0c966d27537bcf1b0dfdcfb1db28326ab00e31cebb42061f703d96cfe9d7"
+    },
+    {
+      "id": "unclassified",
+      "repo": "agent-hub-dashboard",
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "path": "docs/screenshots/kanban-evidence.png",
+      "source": "agent-hub-dashboard, commit 20da32e",
+      "licence": "The owner's own app, showing made-up data",
+      "sha256": "3612eb895efbede6d41fa030fd2dddc2507023fb926d203e47780bc34a02f3bf"
+    },
+    {
+      "id": "sync-failed",
+      "repo": "agent-hub-dashboard",
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "path": "docs/screenshots/stale-and-failed-sync.png",
+      "source": "agent-hub-dashboard, commit 20da32e",
+      "licence": "The owner's own app, showing made-up data",
+      "sha256": "f8d7b6fc01bef161bfd9774f775554732d97512ba0ba14328b356ee8daca1f1a"
+    }
+  ],
+  "required_subjects": [
+    {
+      "number": 1,
+      "text": "Introduction to Agent Hub and its purpose"
+    },
+    {
+      "number": 2,
+      "text": "High-level system architecture"
+    },
+    {
+      "number": 3,
+      "text": "How the repository system is organized"
+    },
+    {
+      "number": 4,
+      "text": "How repositories are registered, discovered and represented"
+    },
+    {
+      "number": 5,
+      "text": "How repository information flows into the application"
+    },
+    {
+      "number": 6,
+      "text": "How repositories appear in the dashboard"
+    },
+    {
+      "number": 7,
+      "text": "How to read repository status, pull requests, stories and progress"
+    },
+    {
+      "number": 8,
+      "text": "How the dashboard helps monitor and manage development"
+    },
+    {
+      "number": 9,
+      "text": "How the parts of the system work together"
+    },
+    {
+      "number": 10,
+      "text": "Summary and future topics"
+    }
+  ],
+  "production": {
+    "created_by": "video skill",
+    "tools": {
+      "humanizer": "4.0.0"
+    },
+    "notes": ""
+  }
+}

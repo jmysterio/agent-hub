@@ -1,5 +1,6 @@
 {
   "name": "training-video",
+  "source": { "repo": "agent-hub-dashboard", "path": "src/ui/tokens.css" },
   "canvas": { "width": 1920, "height": 1080 },
   "colors": {
     "bg": "#050809",

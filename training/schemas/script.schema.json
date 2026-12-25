@@ -114,8 +114,11 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["id", "path", "source", "sha256"],
+        "dependentRequired": { "repo": ["commit"], "commit": ["repo"] },
         "properties": {
           "id": { "$ref": "#/$defs/id" },
+          "repo": { "description": "One of the sources in production.json. Without it, the file is outside artwork in the workspace.", "$ref": "#/$defs/text" },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
           "path": { "$ref": "#/$defs/text" },
           "source": { "$ref": "#/$defs/text" },
           "licence": { "$ref": "#/$defs/text" },

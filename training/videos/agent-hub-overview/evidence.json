@@ -1,0 +1,940 @@
+{
+  "claims": [
+    {
+      "id": "hub-purpose",
+      "claim": "Agent Hub holds how the owner builds software and the agents that help",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Agent Hub"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "The hub for my markdown, context and agent files: what I want to build, in what order, how I build it, and the agents that help me run it.",
+      "fingerprint": "8353348fa2ecfcdf977d9900c59ed2b0013e108cb1f9df18665319d7ce5b11af"
+    },
+    {
+      "id": "hub-read-elsewhere",
+      "claim": "Claude reads these files from other repositories",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Agent Hub"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Claude reads these files from other repos and sessions",
+      "fingerprint": "edf896aa669a9e19e65b540fc78d1a37ce25f83802b928f9de110c22d5de9223"
+    },
+    {
+      "id": "shared-process",
+      "claim": "It is the shared process for all the owner's repositories",
+      "repo": "agent-hub",
+      "path": "devops/shim/AGENT-HUB.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Agent Hub"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "the shared process for all my repos.",
+      "fingerprint": "6b141f804fc8bdb26eda859fd34596fc35b5131b0f008670e848363ba5f66ff0"
+    },
+    {
+      "id": "team",
+      "claim": "One person and seven AI agents",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "1. The team"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "One person (me) and seven AI agents.",
+      "fingerprint": "2eab954079c76a8fab74c4ffbbd19bd3365be58c8f46e395d067f4ac1fb2528c"
+    },
+    {
+      "id": "owner-decides",
+      "claim": "The person says what is wanted, approves stories and decides",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "1. The team"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "I say what I want and why, approve stories by merging them, own the order in `priorities.md` (my word overrides it), review every release into `main`, and make the decisions agents flag for me.",
+      "fingerprint": "ec8ca77ee7a44ab521468022c19a8d7fe6683c0d0aeba51ef811516924290e31"
+    },
+    {
+      "id": "stories-in-repos",
+      "claim": "Every other project keeps its stories in its own repository",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Every other project keeps its stories in the same folder in its own repo.",
+      "fingerprint": "5540cf4a50c9eab7dde31d5ebe9cd9c4a736b2615bbbc9e63ea8733c4003234b"
+    },
+    {
+      "id": "story-meaning",
+      "claim": "A story says what is wanted, with acceptance criteria and a test script",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "2. Words"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "**User story:** an intent made precise: \"As a … I want … so that …\", acceptance criteria in Gherkin (Given / When / Then), and a test script with one line per scenario.",
+      "fingerprint": "dfffc46cae8b03b1f820133118e6a1cdd91e620d63244f3cc160a1bf7b2ecc7b"
+    },
+    {
+      "id": "app-reads",
+      "claim": "The app reads branches, pull requests and check runs",
+      "repo": "agent-hub-dashboard",
+      "path": "docs/live-github.md",
+      "anchor": {
+        "type": "heading",
+        "value": "What it reads"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "For each repository: the repository, branches, open and recently closed pull requests, their files, reviews and check runs",
+      "fingerprint": "9ae40ef980b6fcb247864ea5bda485a0ec778328e7198432c07bb1114558b44d"
+    },
+    {
+      "id": "app-purpose",
+      "claim": "NEON//OPS is a read-only console for Agent Hub that answers what needs you",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "NEON//OPS"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "A read-only operations console for [Agent Hub](https://github.com/jmysterio/agent-hub) and the GitHub repositories that use it. It answers one question first: **what needs me right now?**",
+      "fingerprint": "39f93cfa3fa3f9967c984d280a8baf474a01566d8fcc57b311452c386b5e2233"
+    },
+    {
+      "id": "app-only-reads",
+      "claim": "The app only ever reads",
+      "repo": "agent-hub-dashboard",
+      "path": "docs/live-github.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Live GitHub"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "It only ever reads.",
+      "fingerprint": "a0e1a4c74ac85b222a58280f1dfbcdd9f99379972eb43c448e101f79f8e572c6"
+    },
+    {
+      "id": "map-agents",
+      "claim": "agents/ holds one rulebook per agent",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `agents/` | Rulebooks for the agents. One file per agent. |",
+      "fingerprint": "8342298584261424b3024afc6681469c6d6ab8dabf85b6c4261ee508e32ee9b7"
+    },
+    {
+      "id": "map-guides",
+      "claim": "guides/ says how any app is built",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |",
+      "fingerprint": "bb21f79b1cafaa8ba2ec8f721f708ead07f236fac00756bc716d4c278f029794"
+    },
+    {
+      "id": "map-security",
+      "claim": "guides/ also holds the security rules",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `guides/security.md` | The one page of security rules",
+      "fingerprint": "7e953d40c5e28003c690ed5c7862e9f1c9b20f66ee7ddba50e584f1d0fb9c3a5"
+    },
+    {
+      "id": "map-devops",
+      "claim": "devops/ holds the shared DevOps kit",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `devops/` | My DevOps kit. `devops/README.md` explains it. |",
+      "fingerprint": "c0284cbf62bce680e00ce99face0a58faab303efea84bd89a96c37ad07da43b6"
+    },
+    {
+      "id": "map-template",
+      "claim": "The template is copied into each app repository",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `devops/template/` | Files `/adopt-devops` copies into each app repo, including `DEVOPS.md`. |",
+      "fingerprint": "ea096f6fd7358b8a2206d6d53ff3560f99738501717f93de77780a1171a3a40b"
+    },
+    {
+      "id": "map-shim",
+      "claim": "The shim connects a repository to Agent Hub",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `devops/shim/` | The Agent Hub shim. `adopt.sh` adds it to a repo",
+      "fingerprint": "554828730f7a79230dc0ab4aeb728f3111692d0382f50e76e864d32942d27069"
+    },
+    {
+      "id": "map-stories",
+      "claim": "Stories live in docs/requirements/",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `docs/requirements/` | Agent Hub's own user stories and their list.",
+      "fingerprint": "75764a70b1e220d31098888cc568f17646dd1898c394dbc54d596c20e42046c1"
+    },
+    {
+      "id": "map-priorities",
+      "claim": "priorities.md sets the order and wins over every other file on it",
+      "repo": "agent-hub",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Map"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| `priorities.md` | What I'm working on, in order. Wins over every other file on order. |",
+      "fingerprint": "74c07786a62cfb42030cb4edaf444bca2143eed9d26c9becd4a351e373d317d2"
+    },
+    {
+      "id": "shim-version",
+      "claim": "AGENT-HUB.md names the version a repository follows",
+      "repo": "agent-hub",
+      "path": "devops/shim/AGENT-HUB.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Agent Hub"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Branches, stories, releases and deploys follow Agent Hub at that version.",
+      "fingerprint": "5b12841e06a6325ca0f44e1135d18d773de43a8c6f8cc8ae5b7429c59d541af0"
+    },
+    {
+      "id": "hub-list",
+      "claim": "Agent Hub keeps a list of the repositories that use it",
+      "repo": "agent-hub",
+      "path": ".github/agent-hub-repos.json",
+      "anchor": {
+        "type": "key",
+        "value": "repos"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Repos that use Agent Hub (they have AGENT-HUB.md). When Agent Hub tags a new version, .github/workflows/agent-hub-update.yml opens a pull request in each one that changes only the version line in its AGENT-HUB.md.",
+      "fingerprint": "6e3a813b26ff2671ef226eb81c4ddef55d9fa1668d29faea4bcd5b37894a4ee2"
+    },
+    {
+      "id": "version-pr",
+      "claim": "A new version opens a pull request that changes only the version line, and the owner merges it",
+      "repo": "agent-hub",
+      "path": "devops/shim/AGENT-HUB.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Agent Hub"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "When Agent Hub tags a new version, it opens a pull request here that changes only the version line above. I review it and merge it.",
+      "fingerprint": "99e2a568b6dea08821d4d64fb797a345da78d74f5e12ecb77233fba39459b0a4"
+    },
+    {
+      "id": "app-add-repo",
+      "claim": "You add repositories to the app yourself, from a list or as owner/name",
+      "repo": "agent-hub-dashboard",
+      "path": "docs/live-github.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Turn it on"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Add the repositories you want from the list under Repositories, or type `owner/name`.",
+      "fingerprint": "ae11fcb1e05fbb0d79c3458cff291455cc29c105096b85dcfc2e339ca690ae17"
+    },
+    {
+      "id": "app-own-list",
+      "claim": "The app keeps its own list of repositories in its database",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/sync/store.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "registerRepository"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "INSERT INTO repositories (id, owner, name, full_name, html_url, registered_at)",
+      "fingerprint": "cf9240078280d449bb36ac30b048bd16400fee26ef9364b259e12adbeda99ba8"
+    },
+    {
+      "id": "app-adoption",
+      "claim": "The app shows whether a repository has adopted Agent Hub",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/ReposPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "agentHubLine"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "if (r.adoptionState === 'not-adopted') return 'Agent Hub: not adopted';",
+      "fingerprint": "864c0d8212da6f635416b97ef908426dea0c4cbf8d0a12a5a0a31c8892c6a199"
+    },
+    {
+      "id": "live-desktop",
+      "claim": "Live data needs the desktop app",
+      "repo": "agent-hub-dashboard",
+      "path": "docs/live-github.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Turn it on"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "You need the **desktop app**.",
+      "fingerprint": "8d254e62d40b362f336fcacca9dd912ebae338af970b32641fc6f35a1e70838f"
+    },
+    {
+      "id": "live-token",
+      "claim": "The token needs read-only access",
+      "repo": "agent-hub-dashboard",
+      "path": "docs/live-github.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Turn it on"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Make a **fine-grained** token on GitHub, with read-only access to just the repositories you want to watch.",
+      "fingerprint": "d659b4f41651719a03c220d44a1c956133df04388b0a23e3692e1a0571538af5"
+    },
+    {
+      "id": "flow",
+      "claim": "GitHub to TypeScript core to SQLite to React",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "How it is put together"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "GitHub (or the fixture)  ->  TypeScript core  ->  SQLite  ->  React",
+      "fingerprint": "6fe549070a7e9495c2c942994aaa9355994bfe9a4b171a966a5720c8f1deb83c"
+    },
+    {
+      "id": "core-parts",
+      "claim": "The core holds the client, parsers, lifecycle engine and sync",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "How it is put together"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "GitHub client, parsers, **lifecycle engine**, sync, attention rules, dashboard view model.",
+      "fingerprint": "936005be0129932c2a01c542a2ba17a12ee1742d7f76b2d49c2112819231e9ac"
+    },
+    {
+      "id": "local-sqlite",
+      "claim": "Everything is stored in a local SQLite file",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Status, in plain words"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "A desktop shell (Tauri 2) that stores everything in a local SQLite file.",
+      "fingerprint": "eae2ebfe96771bd95a5d4ac4a84cdd13ad92d1581848e376a44dc79ebd07e807"
+    },
+    {
+      "id": "react-limits",
+      "claim": "React never calls GitHub and never decides a status",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "How it is put together"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "React never calls GitHub and never decides a story's status.",
+      "fingerprint": "8ab08febe26450f5acbbe48191dc40d72052e377da897fbb680ea47b1b45bd6d"
+    },
+    {
+      "id": "not-modified",
+      "claim": "Unchanged answers don't count against the hourly limit",
+      "repo": "agent-hub-dashboard",
+      "path": "docs/live-github.md",
+      "anchor": {
+        "type": "heading",
+        "value": "What it costs"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "**all answered \"not modified\"** | GitHub does not count these against the hourly limit |",
+      "fingerprint": "f9feaafda1d8b2774eabe29808421fd7bf26a5b393eac807bfbfc11b81bf23cb"
+    },
+    {
+      "id": "token-in-rust",
+      "claim": "Rust attaches the token; the page never sees it",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "How it is put together"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "`github.rs` makes read-only GETs to `api.github.com` with the token attached in Rust, after checking the path against an allow-list. The page names a path; it never sees the token or builds a URL.",
+      "fingerprint": "c86fa1f4bf79d20957d18a465b57b623ad59e0cfae08d29d05c8262439f2d5cf"
+    },
+    {
+      "id": "shots-are-demo",
+      "claim": "The screenshots show made-up data",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "More screenshots"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Unless a line says \"desktop app\", they are the browser build on fixture data",
+      "fingerprint": "a1e7aebf63fb7da7f55ac9922a7cbc21d9beeac91349d2dc0206bb8261ae7f5e"
+    },
+    {
+      "id": "panel-attention",
+      "claim": "The attention panel lists what needs you",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/AttentionPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "AttentionPanel"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "When a pull request, issue or run needs a human, it lands here.",
+      "fingerprint": "ea2b81cec54a5d370c164299fdf64a6575c397382482268168f40033e5388453"
+    },
+    {
+      "id": "panel-pulls",
+      "claim": "The pull request panel shows open ones and the branch each goes into",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/PullsPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "PullsPanel"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "<span>into {p.baseRef}</span>",
+      "fingerprint": "7d64028467a21f2910325b6c3887cbfe2766036509c921aa63e00af17a405af1"
+    },
+    {
+      "id": "panel-pull-checks",
+      "claim": "Each pull request shows its check result",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/PullsPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "CI"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "passing: ['ok', 'CI passing'], failing: ['fail', 'CI failed'],",
+      "fingerprint": "d895ca4a0032dd260da193b20a657f39c6fcd3c1ecca3980fbb60491439467cb"
+    },
+    {
+      "id": "panel-repos",
+      "claim": "Each repository shows open pull requests, active stories and what needs you",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/ReposPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "ReposPanel"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "{r.openPulls} PRs open, {r.activeStories} stories active, {r.attentionCount} need you",
+      "fingerprint": "495ebad2b0b32e0f62fc2ad756696df01a0dec5a58f4129c8651bced14af4ee3"
+    },
+    {
+      "id": "panel-repo-health",
+      "claim": "Each repository shows its health",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/ReposPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "HEALTH"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "healthy: ['ok', 'Healthy'], 'needs-you': ['wait', 'Needs you'],",
+      "fingerprint": "662e7c9ee2179d930557ec006df8a8184cdf48a2054efb6e845ecaab54f6dfa6"
+    },
+    {
+      "id": "panel-board",
+      "claim": "The board has a column per status",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/KanbanPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "KanbanPanel"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "{columns.map((status: Status) => {",
+      "fingerprint": "f8d465f9964865f3fc082a9d278fba50538a0de53b361d0933abffa4e73b4ced"
+    },
+    {
+      "id": "six-statuses",
+      "claim": "There are exactly six statuses",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/lifecycle/types.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "STATUSES"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "['Planning', 'Backlog', 'Ready to build', 'In progress', 'Review ready', 'Done'] as const",
+      "fingerprint": "d77ca35bb43301d280c8d77151a10de1787cf13b2214e036aaf1dd940b0fa68b"
+    },
+    {
+      "id": "by-hand",
+      "claim": "Backlog is the only status written by hand",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| Backlog | Approved but parked by me. | Me (the only word written by hand) |",
+      "fingerprint": "942cbf0fed707c1730710e888b12d174bea2a60ffb2b7edc0014868b74b9e670"
+    },
+    {
+      "id": "from-github",
+      "claim": "The later statuses come from GitHub",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Everything after Ready to build comes from GitHub, so nobody writes it",
+      "fingerprint": "590bc0a5e18ed4b7c83bed438c698aef2ac122f7362c1e77b58d8c2e5ffa4c52"
+    },
+    {
+      "id": "planning-place",
+      "claim": "Planning comes from where the story file is",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| Planning | Story written, not yet on `main` (waiting for my approval). | Where the file is |",
+      "fingerprint": "c0578d28fb402ec3a1455c0bcbd92af4fb6cf2789ffe9b6e683105246a80ff0d"
+    },
+    {
+      "id": "lamp-shape",
+      "claim": "Lamps differ by shape and fill, not only color",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/Lamp.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "Lamp"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Shape and fill carry the meaning, so it still reads without colour.",
+      "fingerprint": "a500f454e71b55e3df03c4db8ea4096850253b115bd2018dbe054972b049b8e0"
+    },
+    {
+      "id": "lamp-ok",
+      "claim": "The healthy lamp is solid teal",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/tokens.css",
+      "anchor": {
+        "type": "lines",
+        "value": "44-44"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": ".lamp.ok { background: var(--teal); }",
+      "fingerprint": "59401670a363688d92c6f43ead2ac76679fbebc703ada2b05456d4992844c382"
+    },
+    {
+      "id": "lamp-wait",
+      "claim": "The waiting lamp is an amber ring",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/tokens.css",
+      "anchor": {
+        "type": "lines",
+        "value": "45-45"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": ".lamp.wait { border: 2px solid var(--amber); }",
+      "fingerprint": "574e0fd7f8379d49b4dc94fea40b11adf0f8a203fa2e747be8002a041bb99e24"
+    },
+    {
+      "id": "lamp-fail",
+      "claim": "The failed lamp is solid amber",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/tokens.css",
+      "anchor": {
+        "type": "lines",
+        "value": "46-46"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": ".lamp.fail { background: var(--amber); box-shadow: 0 0 8px var(--amber); } /* the only glow */",
+      "fingerprint": "da4be7c9b44df226bb7b17a1a16fe677af74be18fa38c0caf5b4a8d3e3c2fc80"
+    },
+    {
+      "id": "lamp-agent",
+      "claim": "The agent lamp is a violet diamond",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/tokens.css",
+      "anchor": {
+        "type": "lines",
+        "value": "47-47"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": ".lamp.agent { background: var(--violet); border-radius: 0; transform: rotate(45deg); width: 8px; height: 8px; }",
+      "fingerprint": "30f5e249c7ae78e36f7a74b91cbfde49f77ab2ce0a96691611718fcf45ca3aa4"
+    },
+    {
+      "id": "lamp-unknown",
+      "claim": "The no-evidence lamp is a hollow square",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/tokens.css",
+      "anchor": {
+        "type": "lines",
+        "value": "48-48"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": ".lamp.unknown { border: 1.5px solid var(--muted); border-radius: 0; width: 9px; height: 9px; } /* hollow square: no evidence */",
+      "fingerprint": "819d18c8e5e1de730f681b6bf5f49bec5b79c53482518b7e3c5a68105ee606b7"
+    },
+    {
+      "id": "unclassified",
+      "claim": "A story it can't place goes to the Unclassified tray with the missing evidence",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "How it is put together"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "A story it cannot place gets no status and lands in the Unclassified tray with the missing evidence listed.",
+      "fingerprint": "18ba72c6bc31574a39529449036d99ef799999b74f5070c9df00278719ff5187"
+    },
+    {
+      "id": "att-release",
+      "claim": "A release waiting for review is an item",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "deriveAttention"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "A release is waiting for you to review and merge it into main.",
+      "fingerprint": "79c3e538c06525d0efeb4244026c8e0261d8ddaeb713167917663c5c9473bacd"
+    },
+    {
+      "id": "att-story",
+      "claim": "A story waiting for approval is an item",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "deriveAttention"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "A story is waiting for your approval: merging it is the approval.",
+      "fingerprint": "e9aa8caf0e60d65112ab852bcd32db68f70501dc63422412eb7e81e4a815797e"
+    },
+    {
+      "id": "att-decision",
+      "claim": "An issue that needs your decision is an item",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "deriveAttention"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "This issue needs a decision only you can make.",
+      "fingerprint": "b80352d27ee9e5c9121a5f82194aa4d9429a5e6003dc4d1eeee6c510ea7dc8c5"
+    },
+    {
+      "id": "att-ci",
+      "claim": "Failing checks are an item",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "deriveAttention"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Checks are failing on this pull request.",
+      "fingerprint": "e5341abe0e676b2858c096b89680a25ee36e2f1e342abcfa211cbe336bcd4d3e"
+    },
+    {
+      "id": "att-qa",
+      "claim": "A failed QA result is an item",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "deriveAttention"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "QA failed this pull request, so it cannot merge.",
+      "fingerprint": "f6f5250e3b2763e49690e8c0372756d069e34989ae34a693c62e0d741046c118"
+    },
+    {
+      "id": "att-retry",
+      "claim": "A build at its retry cap is an item",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "deriveAttention"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "The build stopped at its retry cap after repeated failures and is waiting for you.",
+      "fingerprint": "34223a5884508f6e2df6d22922f307a7a15168062548248542b4b39059171fee"
+    },
+    {
+      "id": "att-reason",
+      "claim": "Each item says why it needs you in one plain sentence",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/attention.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "AttentionItem"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Why it needs you. One plain sentence.",
+      "fingerprint": "f2b5e48cadbe350c95259c18352fe89b7f28e50e179e7718e46b9a106352b038"
+    },
+    {
+      "id": "att-link",
+      "claim": "Items link to GitHub when they have a page there",
+      "repo": "agent-hub-dashboard",
+      "path": "src/ui/AttentionPanel.tsx",
+      "anchor": {
+        "type": "symbol",
+        "value": "AttentionRow"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "{item.htmlUrl ? <ExtLink href={item.htmlUrl}>Open on GitHub</ExtLink> : <span className=\"muted\">Not on GitHub</span>}",
+      "fingerprint": "2e165f149baab698ec07a97ba6c4dc7cd259dd1f25709ccba06cf9777d91dc42"
+    },
+    {
+      "id": "poll",
+      "claim": "The default time between syncs is five minutes",
+      "repo": "agent-hub-dashboard",
+      "path": "src/core/dashboard.ts",
+      "anchor": {
+        "type": "symbol",
+        "value": "DEFAULT_POLL_MS"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "export const DEFAULT_POLL_MS = 5 * 60_000;",
+      "fingerprint": "d23ee1fcfdbf060a53744fc84b310d2c7f8b13851e40b3b47d84686bafd03dca"
+    },
+    {
+      "id": "last-good",
+      "claim": "Stale and failed syncs keep showing the last good data",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Status, in plain words"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "stale and failed states that keep showing the last good data.",
+      "fingerprint": "efa99bf6561cbe391f1f4cbeb78aecf88a9678f47d830c35a8d8dad65e873e19"
+    },
+    {
+      "id": "okufre",
+      "claim": "Okufre turns ideas into user stories",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "1. The team"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Turns my rough ideas and every new GitHub issue into user stories with a solution.",
+      "fingerprint": "e9759ddd51346c197d38fffa5ccca2eb09a4f206be850e06f053eeaaddbba7e8"
+    },
+    {
+      "id": "ready",
+      "claim": "A story merged into main is Ready to build",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| Ready to build | Approved (merged into `main`), not started. | The merge |",
+      "fingerprint": "0656c0cb9a5c1f5120026bb13a2c40e8be9ce12dbfa56d2b623098266d58e8f2"
+    },
+    {
+      "id": "approval",
+      "claim": "The owner's merge into main is the approval",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "4. Writing stories (Okufre)"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "**My merge into `main` is my approval.**",
+      "fingerprint": "5ac64e0cc4f92b368e78f9eef4493ee73ca480ca1dc7d87c7b504279ea285102"
+    },
+    {
+      "id": "jesse",
+      "claim": "Jesse builds one story at a time on its own branch",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "1. The team"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Builds one approved story at a time on its own branch",
+      "fingerprint": "d80b7f037d766172272a02e7382cc8822a5fa2ee72c76abc3b6342a64d4b69e0"
+    },
+    {
+      "id": "in-progress",
+      "claim": "A story being built on its branch is In progress",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| In progress | Being built right now on its branch",
+      "fingerprint": "0714f10528f727bd9de5b1215362813aef57d22d96d72248a68e8019aef7721e"
+    },
+    {
+      "id": "review-ready",
+      "claim": "A story whose build pull request is open and ready is Review ready",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| Review ready | Built and waiting for my review: its build pull request is open and marked ready. |",
+      "fingerprint": "495cd29811b0d99a13967aa9cd6c52b0c1743535a306f7e26feac97bde48165b"
+    },
+    {
+      "id": "hyma",
+      "claim": "Hyma checks every scenario of a story on its pull request",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "1. The team"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "Checks every scenario of a story on Jesse's pull request, plus its GitHub checks",
+      "fingerprint": "fbb268e3a70035b3e6140309ac49e1857ffbc8c7c491611242f906aa6a5426a0"
+    },
+    {
+      "id": "gate",
+      "claim": "The release gate merges a feature pull request once every check passes",
+      "repo": "agent-hub",
+      "path": "DEVOPS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Same rules as every app"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "the gate merges a feature pull request itself once every check passes, with a merge commit.",
+      "fingerprint": "f0a15401e85d446c8578aac4ee8c0313db25cea09a0fbaad851033d6adb6b2d4"
+    },
+    {
+      "id": "done",
+      "claim": "A story is Done when its build merges into a release branch or main",
+      "repo": "agent-hub",
+      "path": "AGILE-PROCESS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "3. Story flow and status"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "| Done | Its build pull request merged into a release branch or `main`. | GitHub: the merge |",
+      "fingerprint": "0fbd0590cc44e5f1401d8718c8ace7065dc46eecd66714ebabaedb7d4b6a8627"
+    },
+    {
+      "id": "release-mine",
+      "claim": "The owner always reviews and merges the release into main",
+      "repo": "agent-hub",
+      "path": "DEVOPS.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Same rules as every app"
+      },
+      "commit": "78ce02ba0e565c85c2e0624790b74cb476b3cbe1",
+      "excerpt": "The release pull request into `main` is always mine to review and merge.",
+      "fingerprint": "f0af999ffab163d4db8cb78a1f8feecc5d29ee3541fa0a90f78be850f09b73a8"
+    },
+    {
+      "id": "agents-unknown",
+      "claim": "Agent status always reads Unknown",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Status, in plain words"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "Agent status always reads **Unknown**. Agents do not write events yet.",
+      "fingerprint": "b9c4b44408c6e681c75425e56379b9492c2a09674e6abb5feac27a393e1690ca"
+    },
+    {
+      "id": "windows",
+      "claim": "Windows hasn't been tested",
+      "repo": "agent-hub-dashboard",
+      "path": "README.md",
+      "anchor": {
+        "type": "heading",
+        "value": "Status, in plain words"
+      },
+      "commit": "20da32e15ab42be543175154bf5872f7903a55b4",
+      "excerpt": "**Windows has not been tested.**",
+      "fingerprint": "6090dea6001dd9f23cfca2e4a5df378ef9d038557150833d873c5e037670b92d"
+    }
+  ]
+}

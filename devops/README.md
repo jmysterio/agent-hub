@@ -9,7 +9,7 @@ A free, lightweight CI/CD process for every app built with Claude Code. Slimmed 
 | `claude-global/commands/` | `/adopt-agent-hub` (replaces `/adopt-devops`), `/uninstall-agent-hub` (takes Agent Hub back out), `/start-session`, `/start-feature`, `/end-session`, `/deploy`, `/hotfix`, `/status` | `~/.claude/commands/` |
 | `claude-global/hooks/` | `git-guard.sh`: blocks pushes to main, force pushes and `--no-verify` | `~/.claude/hooks/` + settings |
 | `claude-global/claude-md-addition.md` | Two short sections for the global CLAUDE.md: DevOps baseline and Tools | Merged into `~/.claude/CLAUDE.md` |
-| `claude-global/skills/` | Skills kept here as the master copy (`update-tools-list`) | `~/.claude/skills/` |
+| `claude-global/skills/` | Skills kept here as the master copy (`update-tools-list`, `training-video`) | `~/.claude/skills/` |
 | `../tools.md` | Which tools load on their own, and when to use each | Read by Claude from Agent Hub |
 
 How the process works: `template/DEVOPS.md`.
