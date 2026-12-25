@@ -19,9 +19,18 @@ from .theme import FONT_WEIGHTS, font_file, marp_css, mermaid_config
 SHOWN = 3
 
 
+DRAWN_AS = "tvdiagram"  # the drawing's id. It's renamed for each slide, so it must be a word no label would hold
+
+
 def _tools(cfg: Config) -> dict:
-    """The Node packages in use. Their lock file names every version."""
-    return {"node packages": file_hash(cfg.repo / "training/package-lock.json")}
+    """What draws the slides: the packages really installed, our own scripts, and the browser."""
+    training = cfg.repo / "training"
+    installed, browser = training / "node_modules/.package-lock.json", find_browser()
+    if not installed.is_file() or browser is None:
+        raise UserError("The slide tools aren't ready. Run: training-video doctor")
+    seen = browser.stat()
+    return {"node packages": file_hash(installed), "browser": [str(browser), seen.st_size, int(seen.st_mtime)],
+            "scripts": {path.name: file_hash(path) for path in sorted((training / "render").glob("*.mjs"))}}
 
 
 def _node(cfg: Config, script: str, job: dict, folder: Path) -> str:
@@ -56,9 +65,10 @@ def prepare_fonts(cfg: Config, store: Store, theme: dict) -> Path:
                              f'src: url("./{font_file(theme["type"][kind], weight)}") format("woff2"); }}')
         (folder / "fonts.css").write_text("\n".join(rules), encoding="utf-8")
         (folder / "ttf").mkdir()
-        font = TTFont(source("sans", 400, ".woff"))
-        font.flavor = None
-        font.save(folder / "ttf/caption.ttf")
+        for kind, name in (("sans", "caption"), ("mono", "mono")):
+            font = TTFont(source(kind, 400, ".woff"))
+            font.flavor = None
+            font.save(folder / f"ttf/{name}.ttf")
         return {}
 
     families = {kind: theme["type"][kind] for kind in FONT_WEIGHTS}
@@ -67,7 +77,7 @@ def prepare_fonts(cfg: Config, store: Store, theme: dict) -> Path:
 
 def _draw_diagram(source: str, theme: dict, fonts: Path, cfg: Config, store: Store) -> str:
     def build(folder: Path) -> dict:
-        _node(cfg, "diagram.mjs", {"fonts": str(fonts / "fonts.css"), "config": mermaid_config(theme),
+        _node(cfg, "diagram.mjs", {"fonts": str(fonts / "fonts.css"), "config": mermaid_config(theme), "id": DRAWN_AS,
                                    "diagrams": {str(folder / "diagram.svg"): source}}, folder)
         return {}
     drawn = store.stage("diagram", {"source": source, "config": mermaid_config(theme)}, _tools(cfg), build)
@@ -76,8 +86,8 @@ def _draw_diagram(source: str, theme: dict, fonts: Path, cfg: Config, store: Sto
 
 def light_up(svg: str, nodes: list[str], number: int, dim: float) -> str:
     """Fade every node that isn't named, and every arrow that doesn't join two named ones."""
-    name = f"diagram{number}"  # several slides hold the same diagram, and ids must differ within a page
-    svg = re.sub(r"(?<=[\"#(])diagram(?=[\"\s_.)-])", name, svg)
+    name = f"{DRAWN_AS}{number}"  # several slides hold the same diagram, and ids must differ within a page
+    svg = svg.replace(DRAWN_AS, name)
     if not nodes:
         return svg
     known = set(re.findall(rf'id="{name}-flowchart-(\w+)-\d+"', svg))
@@ -135,7 +145,7 @@ def _slide(scene: dict, state: dict, diagram: str | None, pictures: dict[str, by
         parts.append(f'<div class="diagram">{diagram}</div>')
     for field in ("screenshot", "asset"):
         if field in state:
-            parts.append(_picture(state[field], f"{state[field]}.png", pictures[state[field]], state.get("crop")))
+            parts.append(_picture(state[field], f"asset-{state[field]}.png", pictures[state[field]], state.get("crop")))
     if "code" in state:
         parts.append(_code(state["code"]))
     if state["body"]:
@@ -144,10 +154,19 @@ def _slide(scene: dict, state: dict, diagram: str | None, pictures: dict[str, by
     return re.sub(r"\s*\n\s*", " ", "".join(f"<div>{p}</div>" if p.startswith("<h2") else p for p in parts))
 
 
-def _measure(page: Path, theme: dict, cfg: Config, folder: Path) -> dict:
-    return json.loads(_node(cfg, "measure.mjs", {
-        "html": str(page), "band": theme["captions"]["band_px"], "minFont": cfg.limits["min_font_px"],
-        "families": [theme["type"]["mono"], theme["type"]["sans"]]}, folder))
+def _limits(theme: dict, cfg: Config) -> dict:
+    return {"band": theme["captions"]["band_px"], "minFont": cfg.limits["min_font_px"], "families": [theme["type"]["mono"], theme["type"]["sans"]]}
+
+
+def _check_characters(scene_id: str, slides: list[dict], fonts: Path) -> list[Finding]:
+    """The browser quietly borrows another font for a character ours don't have."""
+    from fontTools.ttLib import TTFont
+    ours = set.intersection(*(set(TTFont(path).getBestCmap()) for path in sorted((fonts / "ttf").glob("*.ttf"))))
+    found = []
+    for number, slide in enumerate(slides, 1):
+        if odd := sorted({c for c in slide["text"] if not c.isspace() and ord(c) not in ours}):
+            found.append(error(f"scenes/{scene_id}/states/{number}", f"The app's fonts don't have {' '.join(odd)}"))
+    return found
 
 
 def problems(scene_id: str, slides: list[dict]) -> list[Finding]:
@@ -187,13 +206,13 @@ def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: St
         (folder / "deck.md").write_text(deck, encoding="utf-8", newline="\n")
         (folder / "theme.css").write_text(css, encoding="utf-8", newline="\n")
         for name, data in pictures.items():
-            (folder / f"{name}.png").write_bytes(data)
+            (folder / f"asset-{name}.png").write_bytes(data)
         browser = find_browser()
         marp = [str(cfg.repo / "training/node_modules/@marp-team/marp-cli/marp-cli.js"), "--no-stdin", "--html", "--allow-local-files",
                 "--theme-set", "theme.css", "--template", "bare", *(["--browser-path", str(browser)] if browser else [])]
         run_tool("node", *marp, "deck.md", "-o", "deck.html", cwd=folder)
-        seen = _measure(folder / "deck.html", theme, cfg, folder)
-        if found := problems(scene["id"], seen["slides"]):
+        seen = json.loads(_node(cfg, "measure.mjs", {"html": str(folder / "deck.html")} | _limits(theme, cfg), folder))
+        if found := problems(scene["id"], seen["slides"]) + _check_characters(scene["id"], seen["slides"], fonts):
             raise UserError("Slides that need fixing:\n" + "\n".join(f"  {f.where}: {f.message}" for f in found))
         run_tool("node", *marp, "deck.md", "--images", "png", "-o", "slide.png", cwd=folder)
         made = sorted(folder.glob("slide.*.png"))
@@ -203,5 +222,5 @@ def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: St
             path.rename(folder / f"state-{number:02d}.png")
         return {"browser": seen["browser"], "text": [slide["text"] for slide in seen["slides"]]}
 
-    done = store.stage("slides", {"deck": deck, "css": css, "pictures": {n: assets[n]["sha256"] for n in pictures}}, _tools(cfg), build)
-    return [done.outputs[name] for name in sorted(done.outputs) if name.startswith("state-")]
+    done = store.stage("slides", {"deck": deck, "css": css, "limits": _limits(theme, cfg), "pictures": {n: assets[n]["sha256"] for n in pictures}}, _tools(cfg), build)
+    return [done.outputs[f"state-{number:02d}.png"] for number in range(1, len(scene["states"]) + 1)]

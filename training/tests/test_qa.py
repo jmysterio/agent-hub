@@ -104,3 +104,15 @@ def test_report_does_not_claim_the_lesson_is_right(check):
     text = report_markdown(check(cues=[CUES[0]]))
     assert text.splitlines()[2] == "These checks are technical. They don't prove the lesson is right."
     assert "FAILED" in text and "every word is captioned" in text
+
+
+def test_sound_that_stops_early_fails(check, good, tmp_path):
+    short = tmp_path / "short.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(good[1]), "-f", "lavfi", "-t", "7.2", "-i", VOICE.format(d=7.2, out=6.7),
+                    "-c:v", "copy", "-c:a", "aac", str(short)], check=True)
+    assert failed(check(short)) == ["length"]
+
+
+def test_a_file_without_a_picture_fails(check, tmp_path):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-t", "8", "-i", VOICE.format(d=8, out=7.5), str(tmp_path / "s.mp4")], check=True)
+    assert failed(check(tmp_path / "s.mp4")) == ["opens and plays"]

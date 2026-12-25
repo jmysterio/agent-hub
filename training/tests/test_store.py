@@ -1,11 +1,12 @@
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from conftest import TRAINING
 
 from training_video.config import UserError
-from training_video.store import Store, file_hash
+from training_video.store import StorageError, Store, file_hash
 
 
 @pytest.fixture
@@ -88,3 +89,23 @@ def test_lock_of_a_dead_process_is_taken_over(cfg, tmp_path):
     assert list((cfg.workspace / "projects/Tiny").glob("*.lock"))
     with Store(cfg, "Tiny", "tiny-overview"):
         pass
+
+
+def test_a_folder_that_is_busy_for_a_moment_is_waited_for(store, monkeypatch):
+    real, tries = Path.rename, []
+
+    def busy(self, target):
+        tries.append(1)
+        if len(tries) < 3:
+            raise PermissionError("in use")
+        return real(self, target)
+    monkeypatch.setattr(Path, "rename", busy)
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    assert run(store, {}).outputs["out.txt"].is_file() and len(tries) == 3
+
+
+def test_a_folder_that_stays_busy_is_a_storage_problem(store, monkeypatch):
+    monkeypatch.setattr(Path, "rename", lambda self, target: (_ for _ in ()).throw(PermissionError("in use")))
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    with pytest.raises(StorageError, match="in use"):
+        run(store, {})

@@ -66,6 +66,16 @@ def _node_ids(diagram: str) -> set[str]:
     return set(re.findall(r"\w+", bare))
 
 
+def _check_diagram(id: str, source: str) -> list[Finding]:
+    """Mermaid reads some text as code, and would show other words than the ones approved."""
+    found = []
+    if odd := re.search(r"<(?!br ?/?>|-)[^\n>]*>?|\\\w?|[&#]\w+;", source):
+        found.append(error(f"diagrams/{id}", f"Mermaid wouldn't show {odd[0]} as written. Say it another way. Only <br/> is allowed."))
+    if re.match(r"\s*---", source) or "%%{" in source:
+        found.append(error(f"diagrams/{id}", "A diagram can't have settings of its own. The look comes from theme.json."))
+    return found
+
+
 def _check_state(state: dict, where: str, script: dict, asset_ids: set[str]) -> list[Finding]:
     found = []
     if "screenshot" in state and "demo_data" not in state:
@@ -119,6 +129,8 @@ def check_script(script: dict, cfg: Config) -> list[Finding]:
     found += [error(f"assets/{id}", "Two assets have this id.") for id in _duplicates([a["id"] for a in script["assets"]])]
     found += [error(f"assets/{a['id']}", "It has no licence, so it can't be used.") for a in script["assets"] if "licence" not in a]
     asset_ids = {asset["id"] for asset in script["assets"]}
+    for id, source in script["diagrams"].items():
+        found += _check_diagram(id, source)
     for scene in script["scenes"]:
         found += _check_scene(scene, script, asset_ids)
 

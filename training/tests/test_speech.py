@@ -1,4 +1,6 @@
+import errno
 import hashlib
+import io
 import json
 import wave
 
@@ -6,7 +8,7 @@ import pytest
 
 from training_video.config import UserError
 from training_video.speech import check_models, download_models, load_tts, narrate, spoken
-from training_video.store import Store
+from training_video.store import StorageError, Store
 
 
 def write_wav(path, seconds=0.5, level=8000, rate=24000):
@@ -131,3 +133,27 @@ def test_a_download_that_does_not_match_is_not_kept(cfg):
 def test_settings_are_valid(cfg):
     tts = load_tts(cfg.repo)
     assert tts["order"] == ["kokoro", "piper"] and json.dumps(tts)
+
+
+@pytest.mark.parametrize("problem", [StorageError("the cache is in use"), OSError(errno.ENOSPC, "No space left on device")])
+def test_a_storage_problem_is_not_a_voice_problem(video, cfg, store, problem):
+    with pytest.raises(StorageError):
+        narrate(video, cfg, store, [Voice("kokoro", fail=99, error=problem), Voice("piper")])
+
+
+def test_a_wrong_model_is_fetched_again(cfg):
+    (cfg.workspace.parent / "source.onnx").write_bytes(b"right")
+    folder = cfg.cache / "models"
+    folder.mkdir(parents=True)
+    (folder / "m.onnx").write_bytes(b"wrong")
+    download_models([model(cfg, hashlib.sha256(b"right").hexdigest())], folder)
+    assert (folder / "m.onnx").read_bytes() == b"right"
+
+
+def test_half_a_download_is_not_kept(cfg, monkeypatch):
+    class Half(io.BytesIO):
+        headers = {"Content-Length": "1000"}
+    monkeypatch.setattr("urllib.request.urlopen", lambda *a, **k: Half(b"x" * 300))
+    with pytest.raises(UserError, match="300 of 1000"):
+        download_models([model(cfg, None)], cfg.cache / "models")
+    assert list((cfg.cache / "models").iterdir()) == []

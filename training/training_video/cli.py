@@ -215,6 +215,9 @@ def main(argv: list[str] | None = None) -> int:
     except UserError as error:
         print(f"Stopped: {error}", file=sys.stderr)
         return 2
+    except OSError as problem:
+        print(f"Stopped: this computer said no: {problem}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

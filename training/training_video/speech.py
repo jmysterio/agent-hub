@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import array
+import errno
 import hashlib
 import re
 import sys
@@ -13,7 +14,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .config import Config, UserError, check_schema, read_json
-from .store import Store, file_hash
+from .store import StorageError, Store, file_hash
 
 QUIET = 300  # of 32767: a recording that never gets louder than this has no speech in it
 SHORTEST = 0.15  # seconds
@@ -88,6 +89,8 @@ def narrate(script: dict, cfg: Config, store: Store, providers: list[Provider]) 
                 name, text = f"{scene['id']}/{segment['id']}", spoken(segment["text"], shared, scene["pronunciation"])
                 try:
                     segments[name] = _say(text, provider, settings, store, tts["retries"])
+                except StorageError:
+                    raise
                 except Exception as problem:  # a voice can fail in any way, and the video goes on
                     failures.append({"provider": provider.name, "segment": name, "why": _why(problem)})
                     break
@@ -110,8 +113,13 @@ def _say(text: str, provider: Provider, settings: dict, store: Store, retries: i
     for left in range(retries, -1, -1):
         try:
             return store.stage("voice", inputs, tools, build).outputs["speech.wav"]
-        except (ImportError, MemoryError):
+        except (ImportError, MemoryError, StorageError):
             raise  # trying again won't help
+        except OSError as problem:
+            if problem.errno == errno.ENOSPC:
+                raise StorageError(f"The disk is full: {problem}") from None
+            if not left:
+                raise
         except Exception:
             if not left:
                 raise
@@ -135,18 +143,22 @@ def check_models(models: list[dict], folder: Path) -> None:
 
 
 def download_models(models: list[dict], folder: Path) -> dict[str, str]:
-    """Fetch what isn't there yet. A file with the wrong fingerprint is thrown away. Gives back each file's fingerprint."""
+    """Fetch what isn't there yet or isn't right. A broken or wrong download is thrown away. Gives back each fingerprint."""
     folder.mkdir(parents=True, exist_ok=True)
     got = {}
     for model in models:
         path, partial = folder / model["file"], folder / f"{model['file']}.part"
-        if not path.is_file():
+        if not path.is_file() or model["sha256"] not in (None, file_hash(path)):
             try:
-                digest = hashlib.sha256()
+                digest, size = hashlib.sha256(), 0
                 with urllib.request.urlopen(model["url"], timeout=60) as source, open(partial, "wb") as target:
+                    promised = source.headers.get("Content-Length")
                     while block := source.read(1 << 20):
+                        size += len(block)
                         digest.update(block)
                         target.write(block)
+                if promised and size != int(promised):
+                    raise UserError(f"{model['file']} stopped halfway: {size} of {promised} bytes. Run this again.")
                 if model["sha256"] not in (None, digest.hexdigest()):
                     raise UserError(f"{model['url']} isn't the file named in training/config/tts.json. It was thrown away.")
                 partial.replace(path)

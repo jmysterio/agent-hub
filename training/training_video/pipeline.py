@@ -12,7 +12,7 @@ from .assets import check_assets
 from .captions import Cue, scene_timeline, shift, write_ass, write_vtt
 from .config import Config, UserError
 from .contract import check_script, content_hash, load_script
-from .qa import QaContext, QaReport, report_markdown, run_qa
+from .qa import QaCheck, QaContext, QaReport, report_markdown, run_qa
 from .speech import Narration, Provider, default_providers, narrate
 from .store import Store, file_hash
 from .theme import load_theme
@@ -50,17 +50,25 @@ def _captions(cues: list[Cue], theme: dict, store: Store) -> Path:
     return store.stage("captions", {"cues": said, "look": look}, {"format": 1}, build).outputs["captions.ass"]
 
 
-def _publish(files: dict[Path, Path | str]) -> None:
-    """Put the finished files in the renders folder. An older draft of the same name is replaced."""
-    for target, source in files.items():
-        partial = target.with_name(f"{target.name}.part")
-        try:
-            partial.write_text(source, encoding="utf-8", newline="\n") if isinstance(source, str) else shutil.copy(source, partial)
-            partial.replace(target)
-        except PermissionError:
-            raise UserError(f"{target} is open in another program. Close it and run this again. Nothing has to be made twice.") from None
-        finally:
-            partial.unlink(missing_ok=True)
+def _publish(files: dict[Path, Path | str], last: list[Path]) -> None:
+    """Put finished files in the renders folder, in place of an older draft of the same name.
+
+    The files in `last` say that the others are good. They go first and come back last, so they never describe other files.
+    """
+    parts = {target: target.with_name(f"{target.name}.part") for target in files}
+    try:
+        for target, source in files.items():
+            parts[target].write_text(source, encoding="utf-8", newline="\n") if isinstance(source, str) else shutil.copy(source, parts[target])
+        for target in last:
+            target.unlink(missing_ok=True)
+        for target in sorted(files, key=lambda path: path in last):
+            parts[target].replace(target)
+    except PermissionError as problem:
+        raise UserError(f"{problem.filename2 or problem.filename or 'A finished file'} is open in another program. "
+                        "Close it and run this again. Nothing has to be made twice.") from None
+    finally:
+        for part in parts.values():
+            part.unlink(missing_ok=True)
 
 
 def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg: Config, providers: list[Provider] | None = None) -> RenderResult:
@@ -104,21 +112,27 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
             "files": {video.name: file_hash(film), vtt.name: file_hash(captions)},
             "qa": {"passed": qa.passed, "checks": {c.name: c.ok for c in qa.checks}}, "started": started,
         }
-        _publish({video: film, vtt: captions, manifest: json.dumps(record, indent=2, ensure_ascii=False) + "\n",
-                  folder / f"{name}-qa.md": report_markdown(qa)})
+        report = folder / f"{name}-qa.md"
+        _publish({video: film, vtt: captions, report: report_markdown(qa),
+                  manifest: json.dumps(record, indent=2, ensure_ascii=False) + "\n"}, last=[report, manifest])
     return RenderResult(video, vtt, manifest, qa)
 
 
 def check_again(video_id: str, cfg: Config) -> list[tuple[Path, QaReport]]:
     """Run the checks on every render of this video that's still in the workspace."""
-    folder = cfg.workspace / "projects" / load_script(cfg.repo / "training/videos" / video_id / "script.json")["library"]["project"] / "renders"
-    done, theme = [], load_theme(cfg.repo)
-    for path in sorted(folder.glob("*.json")):
-        record = json.loads(path.read_text(encoding="utf-8"))
-        if record["video_id"] == video_id:
-            report = run_qa(path.with_suffix(".mp4"), path.with_suffix(".vtt"), QaContext(record["mode"], record["seconds"], record["words"], cfg, theme))
-            _publish({path.with_name(f"{path.stem}-qa.md"): report_markdown(report)})
-            done.append((path.with_suffix(".mp4"), report))
+    script, done, theme = load_script(cfg.repo / "training/videos" / video_id / "script.json"), [], load_theme(cfg.repo)
+    with Store(cfg, script["library"]["project"], video_id) as store:
+        for path in sorted((store.folder / "renders").glob("*.json")):
+            record = json.loads(path.read_text(encoding="utf-8"))
+            if record["video_id"] != video_id:
+                continue
+            video, vtt = path.with_suffix(".mp4"), path.with_suffix(".vtt")
+            other = [p.name for p in (video, vtt) if not p.is_file() or file_hash(p) != record["files"][p.name]]
+            same = QaCheck("technical", "same files as recorded", not other, f"changed or missing: {', '.join(other)}" if other else "unchanged since the render")
+            report = QaReport([same, *run_qa(video, vtt, QaContext(record["mode"], record["seconds"], record["words"], cfg, theme)).checks])
+            notes = path.with_name(f"{path.stem}-qa.md")
+            _publish({notes: report_markdown(report)}, last=[notes])
+            done.append((video, report))
     if not done:
         raise UserError(f"There's no render of {video_id} yet. Run: training-video render {video_id} --draft")
     return done

@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -15,6 +16,25 @@ from .config import Config, UserError
 
 MANIFEST = "manifest.json"
 LOCK_BYTE = 4096  # past the text, so the text stays readable on Windows while the file is locked
+
+
+WAITS = (0.1, 0.3, 1, 2, 4)  # seconds
+
+
+class StorageError(UserError):
+    """The disk or another program is in the way. Making the thing differently won't help."""
+
+
+def patiently(action: Callable[[], object]) -> None:
+    """Windows won't move a folder while a virus scanner looks at it, so try for a few seconds."""
+    for wait in (*WAITS, None):
+        try:
+            action()
+            return
+        except PermissionError as problem:
+            if wait is None:
+                raise StorageError(f"Another program is using the workspace: {problem}. Close it and run this again.") from None
+            time.sleep(wait)
 
 
 @dataclass(frozen=True)
@@ -102,9 +122,9 @@ class Store:
                         "started": started, "finished": _now()}
             (work / MANIFEST).write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
             if folder.exists():
-                shutil.rmtree(folder)
+                patiently(lambda: shutil.rmtree(folder))
             folder.parent.mkdir(parents=True, exist_ok=True)
-            work.rename(folder)
+            patiently(lambda: work.rename(folder))
         finally:
             shutil.rmtree(work, ignore_errors=True)
         return StageResult(folder, {n: folder / n for n in outputs}, key, False, info)

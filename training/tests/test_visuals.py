@@ -107,8 +107,8 @@ def test_a_broken_diagram_says_so(drawn, video):
 
 
 def test_only_unlit_parts_fade():
-    svg = ('<svg id="diagram"><path data-id="L_a_b_0"/><path data-id="L_b_c_0"/>'
-           '<g id="diagram-flowchart-a-0"/><g id="diagram-flowchart-b-1"/><g id="diagram-flowchart-c-2"/></svg>')
+    svg = ('<svg id="tvdiagram"><path data-id="L_a_b_0"/><path data-id="L_b_c_0"/>'
+           '<g id="tvdiagram-flowchart-a-0"/><g id="tvdiagram-flowchart-b-1"/><g id="tvdiagram-flowchart-c-2"/></svg>')
     rule = light_up(svg, ["a", "b"], 2, 0.35).split("<style>")[1]
     assert "flowchart-c-" in rule and "L_b_c_0" in rule and "0.35" in rule
     assert "flowchart-a-" not in rule and "flowchart-b-" not in rule and "L_a_b_0" not in rule
@@ -119,3 +119,30 @@ def test_caption_font_keeps_its_name(drawn, cfg):
     from fontTools.ttLib import TTFont
     font = TTFont(prepare_fonts(cfg, drawn.store, drawn.theme) / "ttf/caption.ttf")
     assert font["name"].getBestFamilyName() == "IBM Plex Sans"
+
+
+def test_words_in_a_diagram_are_never_rewritten(drawn, video):
+    video["diagrams"]["flow"] = 'flowchart LR\n  hub["Flow (diagram) & #diagram"] --> app["NEON//OPS {b}"]'
+    text = shown(drawn(scene=1)[0])
+    assert "Flow (diagram) & #diagram" in text and "NEON//OPS {b}" in text
+
+
+def test_a_character_the_fonts_lack_is_an_error(drawn):
+    with pytest.raises(UserError, match="日"):
+        drawn(body=["日本"])
+
+
+def test_new_limits_check_old_slides_again(drawn, cfg):
+    drawn()
+    cfg.limits["min_font_px"] = 200
+    with pytest.raises(UserError, match="smallest allowed is 200"):
+        drawn()
+
+
+def test_a_picture_cannot_pass_for_a_slide(drawn, video, cfg):
+    png = drawn()[0].read_bytes()
+    folder = cfg.workspace / "projects/Tiny/visuals/imported"
+    folder.mkdir(parents=True)
+    (folder / "own.png").write_bytes(png)
+    video["assets"] = [{"id": "state-00", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    assert [p.name for p in drawn(screenshot="state-00", demo_data=False)] == ["state-01.png"]

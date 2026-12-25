@@ -13,6 +13,6 @@ Kokoro is first and Piper is the backup. This is provisional: Piper hasn't been 
 
 ## Still to do on the owner's PC
 
-1. `training-video doctor --download-voices`. It prints a fingerprint for both Piper files. Put them in `training/config/tts.json`: until then Piper is never used. The Piper download addresses haven't been tried yet either.
+1. `training-video doctor --download-voices`. It prints a fingerprint for both Piper files. Compare each with the SHA-256 shown on that file's page on huggingface.co. If they match, put them in `training/config/tts.json`: until then Piper is never used. The Piper download addresses haven't been tried yet either.
 2. `training-video benchmark-voices`, then replace the table above with that one.
 3. Play a recording of each voice, pick one, and write why here. To change the first voice, swap `order` in `tts.json`.

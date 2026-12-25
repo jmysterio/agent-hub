@@ -1,5 +1,5 @@
 // Draws Mermaid sources as SVG, measured with the theme's own fonts.
-// Usage: node diagram.mjs job.json, with { browser, fonts (a CSS file), config, diagrams: { "out.svg": "source" } }
+// Usage: node diagram.mjs job.json, with { browser, fonts (a CSS file), config, id, diagrams: { "out.svg": "source" } }
 import { readFile, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { renderMermaid } from "@mermaid-js/mermaid-cli";
@@ -14,7 +14,7 @@ try {
       mermaidConfig: job.config,
       customFontCSS: [{ cssUrl: pathToFileURL(job.fonts) }],
       fontEmbed: false,
-      svgId: "diagram",
+      svgId: job.id,
     });
     await writeFile(out, data);
   }

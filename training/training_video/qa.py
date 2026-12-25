@@ -54,7 +54,7 @@ def _picture_checks(video: Path, info: dict, context: QaContext) -> list[QaCheck
     want, kinds = context.cfg.video, [s["codec_type"] for s in info["streams"]]
     picture = next(s for s in info["streams"] if s["codec_type"] == "video")
     top, bottom = map(int, picture["r_frame_rate"].split("/"))
-    length = float(info["format"]["duration"])
+    lengths = {s["codec_type"]: float(s["duration"]) for s in info["streams"]}
     wanted = ["video", "audio"] if context.mode == "narrated" else ["video"]
     log = run_tool("ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-an", "-vf", "blackdetect=d=0.5:pix_th=0.02", "-f", "null", "-", timeout=1800).stderr
     black = re.findall(r"black_start:([\d.]+)", log)
@@ -62,7 +62,8 @@ def _picture_checks(video: Path, info: dict, context: QaContext) -> list[QaCheck
         QaCheck("technical", "picture format", (picture["codec_name"], picture["pix_fmt"]) == ("h264", "yuv420p"), f"{picture['codec_name']}, {picture['pix_fmt']}"),
         QaCheck("technical", "picture size", (picture["width"], picture["height"]) == (want["width"], want["height"]), f"{picture['width']}x{picture['height']}"),
         QaCheck("technical", "frame rate", top == want["fps"] * bottom, f"{top / bottom:g} a second"),
-        QaCheck("technical", "length", abs(length - context.seconds) <= SYNC, f"{length:.2f} s, planned {context.seconds:.2f} s"),
+        QaCheck("technical", "length", all(abs(length - context.seconds) <= SYNC for length in lengths.values()),
+                f"{', '.join(f'{kind} {length:.2f} s' for kind, length in lengths.items())}; planned {context.seconds:.2f} s"),
         QaCheck("audio", "sound", sorted(kinds) == sorted(wanted), f"has {', '.join(kinds)}; a {context.mode} video needs {', '.join(wanted)}"),
         QaCheck("visual", "black frames", not black, f"black at {', '.join(black)} s" if black else "none"),
     ]
@@ -111,6 +112,8 @@ def run_qa(video: Path, vtt: Path, context: QaContext) -> QaReport:
     try:
         info = probe(video)
         run_tool("ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-", timeout=1800)
+        if not any(s["codec_type"] == "video" for s in info["streams"]):
+            raise UserError("There's no picture in it.")
     except UserError as problem:
         return QaReport([QaCheck("technical", "opens and plays", False, str(problem))])
     checks = [QaCheck("technical", "opens and plays", True, "every frame decodes"), *_picture_checks(video, info, context)]

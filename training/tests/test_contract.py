@@ -164,3 +164,15 @@ def test_markdown_shows_the_code_and_the_crop(video, cfg):
     text = to_markdown(video, {"claims": []}, cfg)
     assert "print('hi')" in text and "line 1" in text
     assert "the part 30 by 40 at 1, 2" in text
+
+
+@pytest.mark.parametrize("label", ["clone <repo> now", "<b>bold</b>", r"C:\new", "a &lt; b", "a #35; b"])
+def test_a_diagram_label_mermaid_would_change_is_refused(video, cfg, label):
+    video["diagrams"]["flow"] = f'flowchart LR\n  hub["{label}"] <--> app["one<br/>two & three"]'
+    assert errors(check_script(video, cfg)) == ["diagrams/flow"]
+
+
+@pytest.mark.parametrize("source", ['%%{init: {"themeCSS": "text {display: none}"}}%%\nflowchart LR\n  hub --> app', "---\ntitle: x\n---\nflowchart LR\n  hub --> app"])
+def test_a_diagram_cannot_bring_its_own_look(video, cfg, source):
+    video["diagrams"]["flow"] = source
+    assert errors(check_script(video, cfg)) == ["diagrams/flow"]

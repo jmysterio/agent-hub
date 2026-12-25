@@ -1,5 +1,6 @@
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 from conftest import TRAINING, write_json
@@ -88,3 +89,24 @@ def test_commands_say_where_the_draft_is(hub, capsys, monkeypatch):
     assert cli.main(["--repo", str(hub.repo), "qa", "tiny-overview"]) == 0
     next((hub.workspace / "projects/Tiny/renders").glob("*.vtt")).write_text("broken", encoding="utf-8")
     assert cli.main(["--repo", str(hub.repo), "qa", "tiny-overview"]) == 1
+
+
+def test_a_file_that_is_open_elsewhere_leaves_no_old_pass_behind(hub, monkeypatch):
+    made = render(hub, [], text_led=True)
+    real = Path.replace
+
+    def busy(self, target):
+        if str(target).endswith(".vtt"):
+            raise PermissionError("in use")
+        return real(self, target)
+    monkeypatch.setattr(Path, "replace", busy)
+    with pytest.raises(UserError, match="open in another program"):
+        render(hub, [], text_led=True)
+    assert not made.manifest.exists() and not list(made.video.parent.glob("*-qa.md")) and not list(made.video.parent.glob("*.part"))
+
+
+def test_qa_notices_a_swapped_file(hub):
+    made = render(hub, [], text_led=True)
+    made.vtt.write_text(made.vtt.read_text(encoding="utf-8") + "\n", encoding="utf-8")
+    [(_, again)] = pipeline.check_again("tiny-overview", hub)
+    assert [c.name for c in again.checks if not c.ok] == ["same files as recorded"]
