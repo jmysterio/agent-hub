@@ -65,20 +65,27 @@ def _publish(files: dict[Path, Path | str], last: list[Path]) -> None:
     """Put finished files in the renders folder, in place of an older draft of the same name.
 
     The files in `last` say that the others are good. They go first and come back last, so they never describe other files.
+    If nothing could be replaced, the old ones come back.
     """
+    old, replaced = {target: target.with_name(f"{target.name}.old") for target in last}, False
     parts = {target: target.with_name(f"{target.name}.part") for target in files}
     try:
         for target, source in files.items():
             parts[target].write_text(source, encoding="utf-8", newline="\n") if isinstance(source, str) else shutil.copy(source, parts[target])
         for target in last:
-            target.unlink(missing_ok=True)
+            if target.exists():
+                target.replace(old[target])
         for target in sorted(files, key=lambda path: path in last):
             parts[target].replace(target)
+            replaced = True
     except PermissionError as problem:
         raise UserError(f"{problem.filename2 or problem.filename or 'A finished file'} is open in another program. "
                         "Close it and run this again. Nothing has to be made twice.") from None
     finally:
-        for part in parts.values():
+        for target, kept in old.items():
+            if kept.exists() and not replaced:
+                kept.replace(target)
+        for part in [*parts.values(), *old.values()]:
             part.unlink(missing_ok=True)
 
 
@@ -90,6 +97,16 @@ def _settings(cfg: Config) -> dict:
     """A fingerprint of every setting that shapes the video."""
     prints = {name: file_hash(cfg.repo / f"training/config/{name}.json") for name in ("theme", "tts", "pronunciation")}
     return prints | {"production": text_hash(json.dumps([cfg.video, cfg.limits], sort_keys=True))}
+
+
+def _refuse_changes(video_id: str, script: dict, settings: dict, cfg: Config) -> None:
+    """What was checked and approved must be what the video is made with, and saving a file takes one second of a long render."""
+    now, path = _settings(cfg), f"training/videos/{video_id}/script.json"
+    changed = [f"training/config/{name}.json" for name in now if now[name] != settings[name]]
+    if content_hash(load_script(cfg.repo / path)) != content_hash(script):
+        changed.append(path)
+    if changed:
+        raise UserError(f"{' and '.join(changed)} changed while the video was being made, so nothing was saved. Run this again.")
 
 
 def _errors(findings: list[Finding]) -> str:
@@ -140,10 +157,13 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
     if scene and not draft:
         raise UserError("One scene is never a finished video. Add --draft to look at it.")
     source = cfg.repo / "training/videos" / video_id
-    whole = load_script(source / "script.json")
+    whole, settings = load_script(source / "script.json"), _settings(cfg)
     _refuse_errors(whole, cfg)
     approval = None if draft else _approve(video_id, whole, source, cfg)
     if approval:
+        _refuse_changes(video_id, whole, settings, cfg)
+        if approval.content_hash != content_hash(whole):
+            raise UserError("The script changed while its approval was being checked. Run this again.")
         say(f"Approved: pull request {approval.pr_number}, merged by {approval.merged_by}.")
     script, theme = _pick(whole, scene), load_theme(cfg.repo)
     evidence = load_evidence(source / "evidence.json") if (source / "evidence.json").is_file() else {"claims": []}
@@ -195,7 +215,7 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
         record = {
             "video_id": video_id, "version": script["version"], "draft": draft, "mode": told.mode, "scenes": [s["id"] for s in script["scenes"]],
             "approval": asdict(approval) if approval else None,
-            "content_hash": content_hash(whole), "evidence_hash": text_hash(json.dumps(evidence, sort_keys=True, ensure_ascii=False)), "config_hashes": _settings(cfg),
+            "content_hash": content_hash(whole), "evidence_hash": text_hash(json.dumps(evidence, sort_keys=True, ensure_ascii=False)), "config_hashes": settings,
             "tools": dict(sorted(store.tools.items())), "models": load_tts(cfg.repo)["providers"][told.provider]["models"] if told.provider else [],
             "voice": {"asked_for": not text_led, "provider": told.provider, "voice": told.voice}, "fallback": told.failures,
             "stages": _stages(store), "outputs": {video.name: file_hash(joined), vtt.name: file_hash(captions), sheet.name: file_hash(pictures.sheet)},
@@ -205,6 +225,7 @@ def render(video_id: str, *, draft: bool, text_led: bool, scene: str | None, cfg
         record["qa"] = {"passed": qa.passed, "checks": {c.name: c.ok for c in qa.checks}}
         warnings = {part["id"]: [f.message for f in check_script(whole, cfg) if f.where.startswith(f"scenes/{part['id']}/")] for part in script["scenes"]}
         status = "DRAFT. Not approved." if draft else f"Approved in pull request {approval.pr_number}."
+        _refuse_changes(video_id, whole, settings, cfg)
         _publish({video: joined, vtt: captions, sheet: pictures.sheet, report: report_markdown(qa),
                   page: review_report(script, evidence, moments, pictures.stills, qa, status, cfg, warnings),
                   manifest: json.dumps(record, indent=2, ensure_ascii=False) + "\n"}, last=[report, page, manifest])

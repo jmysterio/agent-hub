@@ -1,4 +1,5 @@
 """These draw real slides, so they need Node, the packages in training/node_modules, and Chrome or Edge."""
+import hashlib
 import json
 import re
 import shutil
@@ -10,8 +11,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from conftest import TRAINING
+from test_assets import png
 from test_captions import AWKWARD
 
+from training_video import visuals
 from training_video.config import UserError
 from training_video.doctor import find_browser
 from training_video.store import Store
@@ -105,7 +108,7 @@ def test_a_picture_can_be_cropped_but_not_past_its_edge(drawn, video, cfg):
     folder = cfg.workspace / "projects/Tiny/visuals/imported"
     folder.mkdir(parents=True)
     (folder / "own.png").write_bytes(png)
-    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": hashlib.sha256(png).hexdigest()}]
     slide = drawn(screenshot="own", demo_data=False, crop={"x": 100, "y": 50, "w": 800, "h": 300})[0]
     assert (slide.parent / "deck.html").read_text(encoding="utf-8").count('viewBox="100 50 800 300"') == 2  # shown, and cut off there
     with pytest.raises(UserError, match="outside the picture"):
@@ -162,7 +165,7 @@ def test_a_picture_cannot_pass_for_a_slide(drawn, video, cfg):
     folder = cfg.workspace / "projects/Tiny/visuals/imported"
     folder.mkdir(parents=True)
     (folder / "own.png").write_bytes(png)
-    video["assets"] = [{"id": "state-00", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    video["assets"] = [{"id": "state-00", "path": "own.png", "source": "x", "licence": "x", "sha256": hashlib.sha256(png).hexdigest()}]
     assert [p.name for p in drawn(screenshot="state-00", demo_data=False)] == ["state-01.png"]
 
 
@@ -178,7 +181,7 @@ def own_picture(video, cfg, png):
     folder = cfg.workspace / "projects/Tiny/visuals/imported"
     folder.mkdir(parents=True)
     (folder / "own.png").write_bytes(png.read_bytes())
-    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": hashlib.sha256(png.read_bytes()).hexdigest()}]
 
 
 def test_the_camera_moves_closer_to_part_of_a_screenshot(drawn, video, cfg):
@@ -278,6 +281,25 @@ def test_a_long_chain_turns_onto_a_second_row(drawn, video):
 def test_only_a_plain_chain_is_turned(drawn, video, source):
     video["diagrams"]["flow"] = f"flowchart LR\n  {source}"
     assert drawn(scene=1, highlight=["b"])
+
+
+@pytest.mark.parametrize("source", [
+    'flowchart RL\n  a["Short<br/>name"] --> b["Short<br/>name"] --> c["Short<br/>name"] --> d["Short<br/>name"] --> e["Short<br/>name"]',
+    'flowchart LR\n  subgraph one\n  a["Short<br/>name"] --> b["Short<br/>name"] --> c["Short<br/>name"] --> d["Short<br/>name"] --> e["Short<br/>name"]\n  end',
+], ids=["right to left", "inside a group"])
+def test_a_chain_that_would_come_out_wrong_is_not_turned(drawn, video, monkeypatch, source):
+    turned = []
+    monkeypatch.setattr(visuals, "_two_rows", lambda svg, real=visuals._two_rows: turned.append(real(svg)) or turned[-1])
+    video["diagrams"]["flow"] = source
+    drawn(scene=1, highlight=["b"])
+    assert turned and not any(turned)
+
+
+def test_a_picture_that_changed_after_its_check_is_refused(drawn, video, monkeypatch):
+    video["assets"] = [{"id": "dash", "path": "dash.png", "source": "x", "licence": "own work", "sha256": hashlib.sha256(png()).hexdigest()}]
+    monkeypatch.setattr(visuals, "read_asset", lambda *_: png(high=5))
+    with pytest.raises(UserError, match="dash.png.*changed"):
+        drawn(screenshot="dash", demo_data=True)
 
 
 @pytest.mark.parametrize("page", [

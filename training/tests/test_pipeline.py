@@ -266,3 +266,42 @@ def test_what_a_picture_file_says_about_itself_stays_out_of_the_video(hub, video
     render(hub, [], text_led=True)
     made = [p for p in (hub.workspace / "projects/Tiny/renders").iterdir() if p.is_file()]
     assert made and all(place not in p.read_bytes() for p in made)
+
+
+def test_settings_that_change_while_it_renders_stop_it(approved, monkeypatch):
+    """Whatever was checked and approved is what the video has to be made with."""
+    said = approved.repo / "training/config/pronunciation.json"
+
+    def verify(repo, path, *_):
+        write_json(said, {"NEON//OPS": "something else"})  # saved while GitHub is being asked
+        return replace(YES, content_hash=content_hash(load_script(repo / path)))
+    monkeypatch.setattr(pipeline, "verify_approval", verify)
+    with pytest.raises(UserError, match="pronunciation.*changed while"):
+        whole(approved, draft=False)
+    assert not list(approved.workspace.rglob("renders/*"))
+
+
+def test_the_script_that_was_approved_is_the_one_that_renders(approved, monkeypatch):
+    path = approved.repo / "training/videos/tiny-overview/script.json"
+    good = json.loads(path.read_text(encoding="utf-8"))
+    write_json(path, good | {"title": "Nobody approved this"})
+    monkeypatch.setattr(pipeline, "fetch_sources", lambda cfg: write_json(path, good) or [])
+    with pytest.raises(UserError, match="script.*changed while"):
+        whole(approved, draft=False)
+    assert not list(approved.workspace.rglob("renders/*"))
+
+
+def test_a_video_that_is_open_keeps_its_record(tmp_path, monkeypatch):
+    video, sheet, record = (tmp_path / name for name in ("a.mp4", "a.png", "a.json"))
+    for file in (video, sheet, record):
+        file.write_text("old", encoding="utf-8")
+    swap = Path.replace
+
+    def busy(self, target):
+        if Path(target) == video:
+            raise PermissionError(13, "in use", str(self), None, str(target))
+        return swap(self, target)
+    monkeypatch.setattr(Path, "replace", busy)
+    with pytest.raises(UserError, match="a.mp4 is open"):
+        pipeline._publish({video: "new", sheet: "new", record: "new"}, last=[record])
+    assert {file.name: file.read_text(encoding="utf-8") for file in tmp_path.iterdir()} == {"a.mp4": "old", "a.png": "old", "a.json": "old"}

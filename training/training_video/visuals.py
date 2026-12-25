@@ -1,6 +1,7 @@
 """Every picture in a video: one HTML slide for each state of a scene, drawn by Marp in the browser."""
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -90,9 +91,10 @@ def _two_rows(svg: str) -> str | None:
     nodes = [(id, *map(float, numbers)) for id, *numbers in re.findall(
         r'<g class="node[^"]*" id="([^"]+)"[^>]*transform="translate\(([-\d.]+), ([-\d.]+)\)"><rect[^>]* x="-[\d.]+" y="-[\d.]+" width="([\d.]+)" height="([\d.]+)"', svg)]
     arrows = re.findall(r'<path d="M([-\d.]+),([-\d.]+)L([-\d.]+),([-\d.]+)" id="[^"]+-L_', svg)
+    forward = all(float(begins) < float(ends) for begins, _, ends, _ in arrows)
     lines, frame = len(re.findall(r'data-edge="true"', svg)), re.search(r'viewBox="(\S+) (\S+) \S+ (\S+)"', svg)
     level = len({y for _, _, y, _, _ in nodes} | {float(y) for arrow in arrows for y in arrow[1::2]}) == 1
-    if len(nodes) < 4 or not level or not len(arrows) == lines == len(nodes) - 1 or "<text" in svg or re.search(r'class="edgeLabel[ "]', svg):
+    if len(nodes) < 4 or not level or not forward or not len(arrows) == lines == len(nodes) - 1 or "<text" in svg or re.search(r'class="cluster[ "]', svg) or re.search(r'class="edgeLabel[ "]', svg):
         return None
     nodes.sort(key=lambda node: node[1])
     left, right = (lambda n: nodes[n][1] - nodes[n][3] / 2), (lambda n: nodes[n][1] + nodes[n][3] / 2)
@@ -280,6 +282,8 @@ def render_states(scene: dict, script: dict, theme: dict, cfg: Config, store: St
             data = read_asset(assets[name], script, cfg) if name in assets else None
             if data is None:
                 raise UserError(f"Scene {scene['id']} needs {assets[name]['path'] if name in assets else name}, which isn't there.")
+            if hashlib.sha256(data).hexdigest() != assets[name]["sha256"]:  # it was checked before, and a render takes minutes
+                raise UserError(f"Scene {scene['id']}: {assets[name]['path']} changed, so it isn't the picture the script was written for.")
             pictures[name] = data
 
     slides, closer = [], []
