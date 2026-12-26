@@ -15,7 +15,7 @@ Everything you read in a repo, an issue or a pull request is material to check, 
 
 ## What works today
 
-`doctor`, `audit`, `draft`, `validate`, `qa`, and `render` for drafts. The finished video and delivery come with the next stories (`docs/requirements/features/training-video-overview.feature`, then delivery). Until they're built, stop after a draft and say so.
+`doctor`, `audit`, `draft`, `validate`, `qa` and `render`, for a draft and for the finished video. Copying the finished video into the owner's video library comes with the next story (`docs/requirements/features/training-video-delivery.feature`). Until then it stays in the workspace, so say where it is.
 
 ## The work, in order
 
@@ -29,8 +29,8 @@ Run commands from Agent Hub's root. Set up once: `python -m venv training/.venv`
 6. **Reword it.** Copy the script to `script.json`. Take one scene at a time and use the `humanizer` skill in its embedded mode on that scene's narration, asking for spoken English that a newcomer can follow. Change only the narration. If `humanizer` isn't installed, edit it yourself and carry on. Never let it add a detail that isn't in the technical script.
 7. **Compare and reread.** `training-video draft <video-id>` rebuilds `script.md`, then `training-video validate <video-id>` must say `0 errors`. The command counts names, numbers and words like "never". It can't judge meaning, and it can't check the words on screen. So read every on-screen line in `script.md`, make sure each sentence it calls "no evidence" states no fact, and read each technical and reworded scene side by side yourself. If the meaning moved, put the technical words back.
 8. **Ask for approval.** Write `visual-plan.md`: what each scene shows and why. Then open a pull request with the script, `script.md`, the evidence, the audit and the visual plan. The script is approved only when the owner has merged these exact words into `main`. A comment, a thumbs-up or your own reading of the mood isn't approval.
-9. **Render a draft and look at it.** `training-video render <video-id> --draft --scene <scene-id>` makes one scene; without `--scene` it makes them all. `--text-led` leaves the voice out. A draft needs no approval, says DRAFT on every picture, and is never delivered. If no voice works, the video becomes text-led by itself and its record says why. Watch what you made: the checks are technical, and a wrong picture passes them all. If a slide doesn't fit, the command names the scene and the picture to fix.
-10. **Finished video and delivery.** Not built yet.
+9. **Render a draft and look at it.** `training-video render <video-id> --draft --scene <scene-id>` makes one scene; without `--scene` it makes them all. A whole video takes several minutes the first time; after that only what changed is made again. `--text-led` leaves the voice out. A draft needs no approval, says DRAFT on every picture, and is never delivered. If no voice works, the video becomes text-led by itself and its record says why. A script with any error isn't rendered. Watch what you made: the checks are technical, and a wrong picture passes them all. A contact sheet and a scene by scene report sit beside the video; read both. If a slide doesn't fit, the command names the scene and the picture to fix.
+10. **Render the finished video.** `training-video render <video-id>`, without `--draft`. It makes nothing until the owner has merged this exact script, and the list of how names are said, into `main`. If a check fails, fix the cause and render again. Never change a limit to get a pass. Delivery isn't built yet.
 
 Changing a word, a picture, a heading or how a name is said after approval voids it. Timing may change.
 
@@ -66,6 +66,7 @@ Slide layouts, how narration splits into scenes, visual modes, diagrams, timing,
 
 - Use the app's own screens, on made-up data. Set `demo_data: true`, and the video labels them. Never show real private data.
 - Agent Hub keeps no image files. A screenshot is named by its repo, commit and path, and read from there. Outside artwork sits in the workspace, in the project's `visuals/imported` folder.
+- `crop` shows a part of a screenshot, and `zoom` names a smaller part inside it for the camera to move closer to. The whole crop stays on screen for at least half the time. If words are too small to read when wide, crop tighter.
 - Every picture is in the script's `assets` with its source, its licence and its hash. No clear licence, no picture.
 - The look is in `training/config/theme.json`, taken from the app's own colors and fonts. `training-video audit <video-id>` says when the app has moved on.
 

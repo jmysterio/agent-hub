@@ -68,17 +68,8 @@
                 "diagram": { "$ref": "#/$defs/id" },
                 "highlight": { "type": "array", "items": { "type": "string", "pattern": "^\\w+$" } },
                 "screenshot": { "$ref": "#/$defs/id" },
-                "crop": {
-                  "type": "object",
-                  "additionalProperties": false,
-                  "required": ["x", "y", "w", "h"],
-                  "properties": {
-                    "x": { "type": "integer", "minimum": 0 },
-                    "y": { "type": "integer", "minimum": 0 },
-                    "w": { "type": "integer", "minimum": 1 },
-                    "h": { "type": "integer", "minimum": 1 }
-                  }
-                },
+                "crop": { "description": "The part of the picture to show.", "$ref": "#/$defs/part" },
+                "zoom": { "description": "The part the camera then moves closer to, inside the crop.", "$ref": "#/$defs/part" },
                 "code": {
                   "type": "object",
                   "additionalProperties": false,
@@ -147,6 +138,17 @@
     }
   },
   "$defs": {
+    "part": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 },
+        "w": { "type": "integer", "minimum": 1 },
+        "h": { "type": "integer", "minimum": 1 }
+      }
+    },
     "id": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
     "text": { "type": "string", "minLength": 1 },
     "folder": { "description": "Safe as a folder or file name on Windows too.", "type": "string", "pattern": "^[A-Za-z0-9]+([-_.][A-Za-z0-9]+)*$" }

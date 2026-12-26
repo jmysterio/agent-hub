@@ -1,6 +1,7 @@
 """Runs another program and turns its failure into a message a person can act on."""
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -18,6 +19,7 @@ def run_tool(program: str, *args: str, cwd: Path | None = None, timeout: int = 6
     except subprocess.TimeoutExpired:
         raise UserError(f"{program} was stopped after {timeout} seconds without finishing.") from None
     if done.returncode != 0:
-        said = "\n".join((done.stderr or done.stdout).strip().splitlines()[-12:])
+        lines = (done.stderr or done.stdout).strip().splitlines()
+        said = "\n".join([line for line in lines if re.search(r"\b(error|failed|invalid|do not match)\b", line, re.IGNORECASE)][:6] + lines[-6:])
         raise UserError(f"{program} failed:\n{said}")
     return done

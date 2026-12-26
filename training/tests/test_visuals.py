@@ -1,4 +1,5 @@
 """These draw real slides, so they need Node, the packages in training/node_modules, and Chrome or Edge."""
+import copy
 import hashlib
 import json
 import re
@@ -16,12 +17,13 @@ from test_captions import AWKWARD
 
 from training_video import visuals
 from training_video.config import UserError
+from training_video.contract import check_script
 from training_video.doctor import find_browser
 from training_video.store import Store
 from training_video.theme import load_theme
-from training_video.visuals import _node, light_up, prepare_fonts, render_states
+from training_video.visuals import _node, light_up, prepare_fonts, render_card, render_states
 
-CAMERA = {"shots": [{"from": [], "to": []}], "scale": 1, "most": 1, "text": 1, "font": 1, "frames": 1}
+CAMERA = {"closer": [None], "sharpest": 2, "scale": 1, "most": 1, "text": 1, "font": 1, "frames": 1}
 pytestmark = pytest.mark.skipif(
     not (shutil.which("node") and find_browser() and (TRAINING / "node_modules/@marp-team").is_dir()),
     reason="slides need Node, npm ci in training/, and Chrome or Edge")
@@ -60,6 +62,26 @@ def test_each_state_is_one_1080p_png(drawn, video):
     first, second = (corner(p, 80, 100, 900, 90) for p in pngs)
     assert max(first) > 200 < max(second) and first != second  # both headings are really there
     assert drawn()[0].stat().st_mtime_ns == pngs[0].stat().st_mtime_ns  # nothing changed, so nothing was drawn again
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="reads the pictures with FFmpeg")
+def test_three_visual_styles(drawn, video, cfg):
+    video["scenes"].append(copy.deepcopy(video["scenes"][0]) | {"id": "deep", "mode": "technical-deep-dive"})
+    video["scenes"][2]["states"][0].update(body=[], code={"language": "json", "text": '{\n  "a": 1\n}', "lines": [2]})
+    assert [s["mode"] for s in video["scenes"]] == ["presentation", "animated-explainer", "technical-deep-dive"]
+    assert not [f for f in check_script(video, cfg) if f.where.endswith("/mode")]
+    pictures = [drawn(scene=n)[0] for n in range(3)]
+    slides = [re.search(r"<section.*?</section>", (p.parent / "deck.html").read_text(encoding="utf-8"), re.S)[0] for p in pictures]
+    #        big words                       a diagram, one part lit          numbered lines, one lit
+    marks = ['<ul class="body lead"', '<div class="diagram"', '<div class="on"']
+    assert [[mark in slide for mark in marks] for slide in slides] == [[n == m for m in range(3)] for n in range(3)]
+    colors, ours = drawn.theme["colors"], {drawn.theme["type"][kind] for kind in ("mono", "sans")}
+    for picture in pictures:
+        seen = subprocess.run(["ffmpeg", "-v", "error", "-i", str(picture), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        dots = {seen[i:i + 3] for i in range(0, len(seen), 3)}
+        assert {bytes.fromhex(colors[name][1:]) for name in ("bg", "text")} <= dots
+        css = (picture.parent / "theme.css").read_text(encoding="utf-8")
+        assert set(re.findall(r'font-family: "([^"]+)"', css)) == ours  # and a slide in any other font is refused
 
 
 def test_awkward_text_shows_literally(drawn):
@@ -108,7 +130,7 @@ def test_a_picture_can_be_cropped_but_not_past_its_edge(drawn, video, cfg):
     folder = cfg.workspace / "projects/Tiny/visuals/imported"
     folder.mkdir(parents=True)
     (folder / "own.png").write_bytes(png)
-    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": hashlib.sha256(png).hexdigest()}]
     slide = drawn(screenshot="own", demo_data=False, crop={"x": 100, "y": 50, "w": 800, "h": 300})[0]
     assert (slide.parent / "deck.html").read_text(encoding="utf-8").count('viewBox="100 50 800 300"') == 2  # shown, and cut off there
     with pytest.raises(UserError, match="outside the picture"):
@@ -165,18 +187,50 @@ def test_a_picture_cannot_pass_for_a_slide(drawn, video, cfg):
     folder = cfg.workspace / "projects/Tiny/visuals/imported"
     folder.mkdir(parents=True)
     (folder / "own.png").write_bytes(png)
-    video["assets"] = [{"id": "state-00", "path": "own.png", "source": "x", "licence": "x", "sha256": "0" * 64}]
+    video["assets"] = [{"id": "state-00", "path": "own.png", "source": "x", "licence": "x", "sha256": hashlib.sha256(png).hexdigest()}]
     assert [p.name for p in drawn(screenshot="state-00", demo_data=False)] == ["state-01.png"]
 
 
-def test_the_camera_moves_closer_and_the_next_picture_starts_there(drawn, video):
-    video["scenes"][1]["states"] = [{"at_segment": "s1", "heading": "One", "body": [], "diagram": "flow", "highlight": lit} for lit in (["hub"], ["app"], ["hub", "app"])]
+def test_the_camera_starts_from_the_whole_picture(drawn, video):
+    video["scenes"][1]["states"] = [{"at_segment": "s1", "heading": "One", "body": [], "diagram": "flow", "highlight": lit} for lit in (["hub"], ["app"])]
     drawn(scene=1)
-    first, second, third = drawn.shots
-    assert len(first.frames) == len(second.frames) == 25 and len({p.read_bytes() for p in first.frames}) == 25
-    assert first.frames[0].read_bytes() == first.still.read_bytes() != first.frames[-1].read_bytes()
-    assert second.frames[0].read_bytes() != second.still.read_bytes()
-    assert third.frames[0].read_bytes() != third.frames[-1].read_bytes() != second.frames[-1].read_bytes()  # both are lit, so it steps back
+    for shot in drawn.shots:
+        assert len(shot.frames) == 31 and len({p.read_bytes() for p in shot.frames}) == 31
+        assert shot.frames[0].read_bytes() == shot.still.read_bytes()
+
+
+def own_picture(video, cfg, png):
+    folder = cfg.workspace / "projects/Tiny/visuals/imported"
+    folder.mkdir(parents=True)
+    (folder / "own.png").write_bytes(png.read_bytes())
+    video["assets"] = [{"id": "own", "path": "own.png", "source": "x", "licence": "x", "sha256": hashlib.sha256(png.read_bytes()).hexdigest()}]
+
+
+def test_the_camera_moves_closer_to_part_of_a_screenshot(drawn, video, cfg):
+    own_picture(video, cfg, drawn()[0])
+    state = {"screenshot": "own", "demo_data": False, "crop": {"x": 0, "y": 0, "w": 1600, "h": 600}}
+    drawn(**state)
+    assert drawn.shots[0].frames == [drawn.shots[0].still]
+    drawn(**state, zoom={"x": 80, "y": 60, "w": 800, "h": 200})
+    assert drawn.shots[0].frames[0].read_bytes() == drawn.shots[0].still.read_bytes() != drawn.shots[0].frames[-1].read_bytes()
+
+
+def test_a_small_screenshot_is_not_blown_up(drawn, video, cfg):
+    own_picture(video, cfg, drawn()[0])
+    slide = drawn(screenshot="own", demo_data=False, crop={"x": 0, "y": 50, "w": 300, "h": 100})[0]
+    assert max(corner(slide, 0, 300, 600, 400)) < 40 and "max-width: 600px" in (slide.parent / "deck.html").read_text(encoding="utf-8")
+
+
+def test_code_has_line_numbers(drawn):
+    html = (drawn(code={"language": "ts", "text": "one\ntwo", "lines": [2]})[0].parent / "deck.html").read_text(encoding="utf-8")
+    assert '<div class="off">one</div><div class="on">two</div>' in html and "counter(line)" in html
+
+
+def test_the_title_card_says_only_the_title(drawn, video, cfg):
+    video["title"] = "Tiny: how it works"
+    card = render_card(video, drawn.theme, cfg, drawn.store, False)
+    assert "".join(shown(card.still).split()) == "//TinyHowitworks"
+    assert "DRAFT" in shown(render_card(video, drawn.theme, cfg, drawn.store, True).still)
 
 
 def test_a_slide_without_a_diagram_keeps_still(drawn):
@@ -185,7 +239,7 @@ def test_a_slide_without_a_diagram_keeps_still(drawn):
 
 
 def test_a_long_diagram_runs_down_the_slide(drawn, video):
-    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "cd"))
+    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Quite a long label"] --> {b}["Quite a long label"]\n' for a, b in ("ab", "bc", "cd")).replace("-->", "-->|then|")
     deck = (drawn(scene=1, highlight=["a"])[0].parent / "deck.html").read_text(encoding="utf-8")
     wide, high = re.search(r'id="tvdiagram1"[^>]*viewBox="\S+ \S+ (\S+) (\S+)"', deck).groups()
     assert float(high) > 400 and float(wide) < 600
@@ -233,6 +287,41 @@ def test_slides_never_open_a_web_address(drawn, cfg, tmp_path, listener):
         with pytest.raises(UserError, match="asked for http"):
             _node(cfg, script, {"html": str(tmp_path / "deck.html"), "folder": str(tmp_path), "band": 200, "minFont": 1, "families": [], "fonts": [], **CAMERA}, tmp_path)
     assert asked == []
+
+
+def test_a_long_chain_turns_onto_a_second_row(drawn, video):
+    names = "abcdef"
+    video["diagrams"]["flow"] = "flowchart LR\n" + "".join(f'  {a}["Short<br/>name"] --> {b}["Short<br/>name"]\n' for a, b in zip(names, names[1:]))
+    deck = (drawn(scene=1, highlight=["c", "d"])[0].parent / "deck.html").read_text(encoding="utf-8")
+    at = {n: tuple(map(float, xy)) for n, *xy in re.findall(r'id="tvdiagram1-flowchart-(\w)-\d+"[^>]*translate\(([\d.]+), ([\d.]+)\)', deck)}
+    assert at["a"][1] == at["b"][1] == at["c"][1] < at["d"][1] == at["e"][1] == at["f"][1] and at["a"][0] == at["d"][0] < at["b"][0]
+    points = [tuple(map(float, p.split(","))) for p in re.search(r'd="M([^"]+)"[^>]*data-id="L_c_d_0"', deck)[1].split("L")]
+    assert points[0][0] == at["c"][0] and points[-1][0] == at["d"][0] and at["c"][1] < points[0][1] < points[-1][1] < at["d"][1]
+
+
+@pytest.mark.parametrize("source", ["a --> b\n  a --> c\n  c --> d", "a -->|says| b --> c --> d --> e"], ids=["a fork", "a label on an arrow"])
+def test_only_a_plain_chain_is_turned(drawn, video, source):
+    video["diagrams"]["flow"] = f"flowchart LR\n  {source}"
+    assert drawn(scene=1, highlight=["b"])
+
+
+@pytest.mark.parametrize("source", [
+    'flowchart RL\n  a["Short<br/>name"] --> b["Short<br/>name"] --> c["Short<br/>name"] --> d["Short<br/>name"] --> e["Short<br/>name"]',
+    'flowchart LR\n  subgraph one\n  a["Short<br/>name"] --> b["Short<br/>name"] --> c["Short<br/>name"] --> d["Short<br/>name"] --> e["Short<br/>name"]\n  end',
+], ids=["right to left", "inside a group"])
+def test_a_chain_that_would_come_out_wrong_is_not_turned(drawn, video, monkeypatch, source):
+    turned = []
+    monkeypatch.setattr(visuals, "_two_rows", lambda svg, real=visuals._two_rows: turned.append(real(svg)) or turned[-1])
+    video["diagrams"]["flow"] = source
+    drawn(scene=1, highlight=["b"])
+    assert turned and not any(turned)
+
+
+def test_a_picture_that_changed_after_its_check_is_refused(drawn, video, monkeypatch):
+    video["assets"] = [{"id": "dash", "path": "dash.png", "source": "x", "licence": "own work", "sha256": hashlib.sha256(png()).hexdigest()}]
+    monkeypatch.setattr(visuals, "read_asset", lambda *_: png(high=5))
+    with pytest.raises(UserError, match="dash.png.*changed"):
+        drawn(screenshot="dash", demo_data=True)
 
 
 def browse(tmp_path, page):

@@ -42,16 +42,20 @@
     "diagram": { "$ref": "#/$defs/numbers", "required": ["font_px", "unlit_opacity", "node_spacing", "rank_spacing", "edge_px"] },
     "captions": { "$ref": "#/$defs/numbers", "required": ["band_px", "max_lines", "max_chars", "outline_px"] },
     "zoom": {
-      "description": "The camera moves closer to the part of a diagram being talked about: by scale, or up to max_scale to bring small words to text_px. A max_scale of 1 turns it off.",
+      "description": "The camera moves closer to what is being talked about, and back out: by scale, or up to max_scale to bring small words to text_px. A max_scale of 1 turns it off. Each picture is seen whole for at least wide_share of its time. One too short for that doesn't move.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["scale", "max_scale", "text_px", "seconds", "opening_seconds"],
+      "required": ["scale", "max_scale", "text_px", "seconds", "wide_share", "wide_first", "wide_before", "wide_after", "shortest_stay"],
       "properties": {
         "scale": { "type": "number", "minimum": 1, "maximum": 2 },
         "max_scale": { "type": "number", "minimum": 1, "maximum": 3 },
         "text_px": { "type": "number", "minimum": 1 },
-        "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 3 },
-        "opening_seconds": { "type": "number", "minimum": 0, "maximum": 5 }
+        "seconds": { "description": "How long one move takes.", "type": "number", "exclusiveMinimum": 0, "maximum": 3 },
+        "wide_share": { "type": "number", "minimum": 0, "maximum": 1 },
+        "wide_first": { "description": "Seconds a scene's first picture is seen whole before the camera moves.", "type": "number", "minimum": 0 },
+        "wide_before": { "description": "The same, for later pictures.", "type": "number", "minimum": 0 },
+        "wide_after": { "type": "number", "minimum": 0 },
+        "shortest_stay": { "description": "Seconds the camera stays close. If there's no time for this, it doesn't move.", "type": "number", "minimum": 0 }
       }
     },
     "transitions": { "$ref": "#/$defs/numbers", "required": ["state_seconds", "scene_seconds"] },

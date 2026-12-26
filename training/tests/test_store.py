@@ -1,5 +1,7 @@
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -109,3 +111,16 @@ def test_a_folder_that_stays_busy_is_a_storage_problem(store, monkeypatch):
     monkeypatch.setattr("time.sleep", lambda _: None)
     with pytest.raises(StorageError, match="in use"):
         run(store, {})
+
+
+def test_two_scenes_that_need_the_same_step_make_it_once(store):
+    made = []
+
+    def slow(folder):
+        made.append(folder)
+        time.sleep(0.2)
+        return write(folder)
+    with ThreadPoolExecutor(3) as pool:
+        results = list(pool.map(lambda _: run(store, {"t": 1}, build=slow), range(3)))
+    assert len(made) == 1 and sorted(r.cached for r in results) == [False, True, True]
+    assert sorted(step["cached"] for step in store.used) == [False, True, True]

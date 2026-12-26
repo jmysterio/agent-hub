@@ -6,7 +6,7 @@ import wave
 
 import pytest
 
-from training_video.config import UserError
+from training_video.config import UserError, read_json
 from training_video.speech import check_models, download_models, load_tts, narrate, spoken
 from training_video.store import StorageError, Store
 
@@ -53,15 +53,19 @@ def test_scene_override_beats_shared():
     assert spoken("CI", {"CI": "C I"}, {"CI": "see eye"}) == "see eye"
 
 
+def settings(cfg):
+    return load_tts(cfg.repo), read_json(cfg.repo / "training/config/pronunciation.json")
+
+
 def test_names_are_said_right(video, cfg, store):
     voice = Voice("kokoro")
     video["scenes"][0]["segments"][0]["text"] = "Okufre writes, Hyma checks CI in NEON//OPS."
-    narrate(video, cfg, store, [voice])
+    narrate(video, *settings(cfg), store, [voice])
     assert voice.said[0] == "Oh koo frey writes, Hi-mah checks C I in Neon Ops."
 
 
 def test_retry_then_success_stays_on_first_provider(video, cfg, store):
-    n = narrate(video, cfg, store, [Voice("kokoro", fail=2), Voice("piper")])
+    n = narrate(video, *settings(cfg), store, [Voice("kokoro", fail=2), Voice("piper")])
     assert (n.mode, n.provider, n.voice, n.failures) == ("narrated", "kokoro", load_tts(cfg.repo)["providers"]["kokoro"]["voice"], [])
     assert set(n.segments) == {"intro/s1", "intro/s2", "flow/s1"}
 
@@ -73,32 +77,32 @@ def test_second_provider_does_the_whole_video(video, cfg, store):
                 raise RuntimeError("out of breath")
             super().synthesize(text, voice, speed, out)
     second = Voice("piper")
-    n = narrate(video, cfg, store, [FailsLate("kokoro"), second])
+    n = narrate(video, *settings(cfg), store, [FailsLate("kokoro"), second])
     assert n.provider == "piper" and len(second.said) == 3
     assert n.failures == [{"provider": "kokoro", "segment": "intro/s2", "why": "RuntimeError: out of breath"}]
 
 
 def test_all_fail_gives_text_led_and_records_why(video, cfg, store):
-    n = narrate(video, cfg, store, [Broken("kokoro"), Broken("piper")])
+    n = narrate(video, *settings(cfg), store, [Broken("kokoro"), Broken("piper")])
     assert n.mode == "text-led" and n.segments == {} and [f["provider"] for f in n.failures] == ["kokoro", "piper"]
 
 
 @pytest.mark.parametrize("error,why", [(ModuleNotFoundError("No module named 'kokoro_onnx'"), "isn't installed"),
                                        (MemoryError(), "memory"), (UserError("kokoro-v1.0.onnx is missing."), "is missing")])
 def test_the_reason_is_in_plain_words(video, cfg, store, error, why):
-    assert why in narrate(video, cfg, store, [Voice("kokoro", fail=99, error=error)]).failures[0]["why"]
+    assert why in narrate(video, *settings(cfg), store, [Voice("kokoro", fail=99, error=error)]).failures[0]["why"]
 
 
 @pytest.mark.parametrize("write", [lambda p: write_wav(p, seconds=0), lambda p: write_wav(p, level=0), lambda p: p.write_bytes(b"no")])
 def test_empty_or_silent_wav_counts_as_failure(video, cfg, store, write):
-    assert narrate(video, cfg, store, [Voice("kokoro", write=write)]).mode == "text-led"
+    assert narrate(video, *settings(cfg), store, [Voice("kokoro", write=write)]).mode == "text-led"
 
 
 def test_only_the_changed_sentence_is_said_again(video, cfg, store):
-    narrate(video, cfg, store, [Voice("kokoro")])
+    narrate(video, *settings(cfg), store, [Voice("kokoro")])
     video["scenes"][0]["segments"][1]["text"] = "Every repo follows it now."
     voice = Voice("kokoro")
-    narrate(video, cfg, store, [voice])
+    narrate(video, *settings(cfg), store, [voice])
     assert voice.said == ["Every repo follows it now."]
 
 
@@ -138,7 +142,7 @@ def test_settings_are_valid(cfg):
 @pytest.mark.parametrize("problem", [StorageError("the cache is in use"), OSError(errno.ENOSPC, "No space left on device")])
 def test_a_storage_problem_is_not_a_voice_problem(video, cfg, store, problem):
     with pytest.raises(StorageError):
-        narrate(video, cfg, store, [Voice("kokoro", fail=99, error=problem), Voice("piper")])
+        narrate(video, *settings(cfg), store, [Voice("kokoro", fail=99, error=problem), Voice("piper")])
 
 
 def test_a_wrong_model_is_fetched_again(cfg):

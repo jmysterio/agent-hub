@@ -89,7 +89,13 @@ def _check_state(state: dict, where: str, script: dict, asset_ids: set[str]) -> 
             found.append(error(where, f"{field} {state[field]} isn't in assets."))
     if "diagram" in state and state["diagram"] not in script["diagrams"]:
         found.append(error(where, f"diagram {state['diagram']} isn't in diagrams."))
-    elif state.get("highlight"):
+    if "zoom" in state and "crop" not in state:
+        found.append(error(where, "zoom needs a crop, the wider part to start from."))
+    elif "zoom" in state:
+        wide, near = state["crop"], state["zoom"]
+        if near["x"] < wide["x"] or near["y"] < wide["y"] or near["x"] + near["w"] > wide["x"] + wide["w"] or near["y"] + near["h"] > wide["y"] + wide["h"]:
+            found.append(error(where, "zoom reaches outside the crop."))
+    if state.get("highlight") and state.get("diagram") in {None, *script["diagrams"]}:
         nodes = _node_ids(script["diagrams"][state["diagram"]]) if "diagram" in state else set()
         found += [error(where, f"highlight {node} is no part of the diagram.") for node in state["highlight"] if node not in nodes]
     return found
@@ -110,6 +116,12 @@ def _check_scene(scene: dict, script: dict, asset_ids: set[str]) -> list[Finding
 
     found += [error(f"{top}/pronunciation", f"{word} is an ordinary word. Only protected terms and capitals like CI may be respelled.")
               for word in scene["pronunciation"] if word not in script["protected_terms"] and not re.fullmatch(r"[A-Z0-9]{2,}", word)]
+
+    lit = any("diagram" in state and state.get("highlight") for state in scene["states"])
+    if scene["mode"] == "animated-explainer" and not lit:
+        found.append(error(f"{top}/mode", "An animated explainer needs a diagram with a part lit up."))
+    elif scene["mode"] == "technical-deep-dive" and not lit and not any({"code", "zoom", "crop"} & state.keys() for state in scene["states"]):
+        found.append(error(f"{top}/mode", "A technical deep dive needs code, a close-up, or a diagram with a part lit up."))
 
     last = -1
     for number, state in enumerate(scene["states"], 1):
@@ -179,7 +191,7 @@ def _fence(text: str, shortest: int) -> str:
     return "`" * max(shortest, *(len(run) + 1 for run in re.findall("`+", text)), 0)
 
 
-def _clock(seconds: float) -> str:
+def clock(seconds: float) -> str:
     return f"{int(round(seconds)) // 60}:{int(round(seconds)) % 60:02d}"
 
 
@@ -192,6 +204,8 @@ def _state_line(state: dict) -> str:
         parts.append(f"screenshot {state['screenshot']}{', labelled Demo data' if state.get('demo_data') else ''}")
     if "crop" in state:
         parts.append("the part {w} by {h} at {x}, {y}".format(**state["crop"]))
+    if "zoom" in state:
+        parts.append("then closer on {w} by {h} at {x}, {y}".format(**state["zoom"]))
     if "asset" in state:
         parts.append(f"picture {state['asset']}")
     if "code" in state:
@@ -202,10 +216,14 @@ def _state_line(state: dict) -> str:
     return f"- From {state['at_segment']}: " + "; ".join(parts)
 
 
+def source_url(claim: dict, cfg: Config) -> str:
+    return f"https://github.com/{quote(cfg.github.get(claim['repo'], claim['repo']))}/blob/{claim['commit']}/{quote(claim['path'])}"
+
+
 def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
     claims = {claim["id"]: claim for claim in evidence["claims"]}
     words = sum(len(s["text"].split()) for scene in script["scenes"] for s in scene["segments"])
-    length = {mode: _clock(estimate_seconds(script, mode, cfg) + INTRO_OUTRO_SECONDS) for mode in ("narrated", "text-led")}
+    length = {mode: clock(estimate_seconds(script, mode, cfg) + INTRO_OUTRO_SECONDS) for mode in ("narrated", "text-led")}
     out = [
         f"# {as_markdown(script['title'])}", "",
         "Made from `script.json` by `training-video draft`. Change that file, not this one.", "",
@@ -236,6 +254,5 @@ def to_markdown(script: dict, evidence: dict, cfg: Config) -> str:
         out += [f"- {a['id']}: {_code(a['path'])}, from {as_markdown(a['source'])}. {as_markdown(a.get('licence', 'No licence'))}." for a in script["assets"]]
     out += ["", "## Evidence", ""]
     for id, claim in claims.items():
-        url = f"https://github.com/{quote(cfg.github.get(claim['repo'], claim['repo']))}/blob/{claim['commit']}/{quote(claim['path'])}"
-        out.append(f"- **{id}**: {as_markdown(claim['claim'])} [{as_markdown(claim['repo'])}, {as_markdown(claim['path'])}, {as_markdown(claim['anchor']['value'])}]({url})")
+        out.append(f"- **{id}**: {as_markdown(claim['claim'])} [{as_markdown(claim['repo'])}, {as_markdown(claim['path'])}, {as_markdown(claim['anchor']['value'])}]({source_url(claim, cfg)})")
     return "\n".join(out) + "\n"

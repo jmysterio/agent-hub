@@ -51,6 +51,8 @@ section::after {{ content: ""; position: absolute; left: 0; right: 0; bottom: 0;
 h1 {{ margin: 0; font: 600 {size["title"]}px/1.15 {mono}; letter-spacing: .03em; }}
 h1 b {{ color: {color["teal"]}; font-weight: 600; }}
 h2 {{ margin: 0; font: 600 {size["heading"]}px/1.2 {mono}; }}
+.card {{ flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 40px; }}
+.card p {{ margin: 0; font-size: {size["lead"]}px; color: {color["muted"]}; }}
 /* Mermaid calls its own text "label" too, so this one is named by its place. */
 .top .label {{ font: 400 {size["label"]}px/1.4 {mono}; color: {color["muted"]}; }}
 
@@ -73,20 +75,22 @@ h2 {{ margin: 0; font: 600 {size["heading"]}px/1.2 {mono}; }}
 .chips {{ display: flex; gap: 16px; }}
 
 /* The camera moves inside this box. It reaches the sides of the slide, and its top and bottom fade out. */
-.diagram {{ flex: 1; min-height: 0; margin: 0 -{space["margin_px"]}px; padding: {edge}px {space["margin_px"]}px; overflow: hidden;
+.diagram, .picture {{ flex: 1; min-height: 0; margin: 0 -{space["margin_px"]}px; padding: {edge}px {space["margin_px"]}px; overflow: hidden;
   mask-image: linear-gradient(transparent, {color["bg"]} {edge}px, {color["bg"]} calc(100% - {edge}px), transparent); }}
 .diagram svg {{ display: block; width: 100%; height: 100%; max-width: none !important; transform-origin: 0 0; text-rendering: geometricPrecision; }}
 .diagram p {{ margin: 0; }}
-.shot {{ flex: 1; min-height: 0; width: 100%; }}
+.shot {{ display: block; margin: 0 auto; max-width: 100%; width: 100%; height: 100%; transform-origin: 0 0; }}
 
 .body {{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px; }}
 .body li {{ display: flex; gap: {space["gap_px"]}px; padding-left: 28px; border-left: 4px solid {color["teal"]}; }}
 .body code {{ min-width: 520px; font: 500 {size["body"]}px/1.4 {mono}; color: {color["cyan"]}; background: none; padding: 0; }}
-.diagram + .body {{ gap: 12px; }}
+.diagram + .body, .picture + .body {{ gap: 12px; }}
 .lead {{ flex: 1; justify-content: center; gap: 40px; font-size: {size["lead"]}px; }}
 .lead li {{ padding-left: 40px; border-left-width: 6px; }}
 .lead code {{ min-width: 720px; font-size: {size["lead"]}px; }}
 
+.code {{ counter-reset: line; }}
+.code div::before {{ counter-increment: line; content: counter(line); display: inline-block; width: 2ch; margin-right: 2ch; text-align: right; color: {color["muted"]}; }}
 .code div {{ font: 400 {size["body"]}px/1.45 {mono}; white-space: pre; }}
 .code .on {{ color: {color["text"]}; }}
 .code .off {{ color: {color["muted"]}; }}

@@ -79,8 +79,8 @@ def _why(problem: Exception) -> str:
     return str(problem) if isinstance(problem, UserError) else f"{type(problem).__name__}: {problem}"
 
 
-def narrate(script: dict, cfg: Config, store: Store, providers: list[Provider]) -> Narration:
-    tts, shared = load_tts(cfg.repo), read_json(cfg.repo / "training/config/pronunciation.json")
+def narrate(script: dict, tts: dict, shared: dict[str, str], store: Store, providers: list[Provider]) -> Narration:
+    """`shared` is how names are said in every video."""
     failures = []
     for provider in providers:
         settings, segments = tts["providers"][provider.name], {}
@@ -176,9 +176,9 @@ def download_models(models: list[dict], folder: Path) -> dict[str, str]:
     return got
 
 
-def default_providers(cfg: Config) -> list[Provider]:
+def default_providers(tts: dict, cfg: Config) -> list[Provider]:
     from .kokoro_provider import Kokoro
     from .piper_provider import Piper
-    tts, folder = load_tts(cfg.repo), cfg.cache / "models"
+    folder = cfg.cache / "models"
     kinds = {"kokoro": Kokoro, "piper": Piper}
     return [kinds[name](tts["providers"][name], folder) for name in tts["order"]]

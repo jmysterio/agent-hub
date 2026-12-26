@@ -18,7 +18,7 @@ from .store import Store, file_hash
 SILENCE = -70  # LUFS: a track measured at or below this has nothing to normalise
 
 
-def _tools() -> dict:
+def ffmpeg_version() -> dict:
     return {"ffmpeg": run_tool("ffmpeg", "-version").stdout.splitlines()[0]}
 
 
@@ -35,17 +35,33 @@ def _check_font(log: str, family: str) -> None:
                         "Either its file is missing, or a caption has a character it doesn't have.")
 
 
-def _filters(timeline: SceneTimeline, theme: dict, fps: int) -> str:
+def camera_times(length: float, first: bool, zoom: dict, fps: int) -> tuple[float, float, float] | None:
+    """How long a picture is seen whole, then close, then whole again. None if there's no time for the camera to move."""
+    before, after = zoom["wide_first"] if first else zoom["wide_before"], zoom["wide_after"]
+    away = min(length * (1 - zoom["wide_share"]), length - before - after)  # both moves, and the stay between them
+    stay = away - 2 * (zoom["seconds"] + 1 / fps)
+    if stay < zoom["shortest_stay"]:
+        return None
+    stay = int(stay * fps) / fps
+    return round((length - stay - after) * fps) / fps - 2 * (round(zoom["seconds"] * fps) + 1) / fps, stay, after
+
+
+def _filters(timeline: SceneTimeline, moving: list[bool], theme: dict, fps: int) -> str:
     """Pictures that cross-fade when their sentence starts, a fade at both ends, and captions on top."""
     cross, fade = theme["transitions"]["state_seconds"], theme["transitions"]["scene_seconds"]
     ground = theme["colors"]["bg"].replace("#", "0x")
     steps, last = [], len(timeline.states) - 1
     for number, state in enumerate(timeline.states):
         length = state.end - state.start + (cross if number < last else 0)
-        # The camera waits until the new picture has faded in, moves, and then stays where it is.
-        wait = theme["zoom"]["opening_seconds"] if number == 0 else cross
-        steps.append(f"[{number}:v]tpad=start_mode=clone:start_duration={wait}:stop_mode=clone:stop_duration={length:.6f},trim=duration={length:.6f},"
-                     f"scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[p{number}]")
+        steps.append(f"[{number}:v]scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[s{number}]")
+        if times := moving[number] and camera_times(state.end - state.start, number == 0, theme["zoom"], fps):
+            before, stay, _ = times
+            steps.append(f"[s{number}]split[there{number}][back{number}]")
+            steps.append(f"[there{number}]tpad=start_mode=clone:start_duration={before:.6f}:stop_mode=clone:stop_duration={stay:.6f}[in{number}]")
+            steps.append(f"[back{number}]reverse,tpad=stop_mode=clone:stop_duration={length:.6f}[out{number}]")
+            steps.append(f"[in{number}][out{number}]concat=n=2:v=1,trim=duration={length:.6f},settb=1/{fps}[p{number}]")
+        else:
+            steps.append(f"[s{number}]trim=end_frame=1,tpad=stop_mode=clone:stop_duration={length:.6f},trim=duration={length:.6f}[p{number}]")
     shown = "p0"
     for number in range(1, len(timeline.states)):
         steps.append(f"[{shown}][p{number}]xfade=transition=fade:duration={cross}:offset={timeline.states[number].start:.6f}[x{number}]")
@@ -56,9 +72,9 @@ def _filters(timeline: SceneTimeline, theme: dict, fps: int) -> str:
 
 
 def render_scene(timeline: SceneTimeline, shots: list[list[Path]], ass: Path, fonts: Path, theme: dict, cfg: Config, store: Store) -> Path:
-    """One scene, without sound. Each state has one or more pictures, played one per frame."""
+    """One scene, without sound. A state with several pictures has a camera that moves closer and back, one picture per frame."""
     video, frames = cfg.video, round(timeline.duration * cfg.video["fps"])
-    filters = _filters(timeline, theme, video["fps"])
+    filters = _filters(timeline, [len(pictures) > 1 for pictures in shots], theme, video["fps"])
 
     def build(folder: Path) -> dict:
         for number, pictures in enumerate(shots):
@@ -71,7 +87,8 @@ def render_scene(timeline: SceneTimeline, shots: list[list[Path]], ass: Path, fo
                         "-frames:v", str(frames), "-c:v", "libx264", "-preset", video["preset"], "-crf", str(video["crf"]),
                         "-r", str(video["fps"]), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
                         "-video_track_timescale", "30000", "scene.mp4", cwd=folder, timeout=3600)
-        _check_font(done.stderr, theme["type"]["sans"])
+        if timeline.cues:
+            _check_font(done.stderr, theme["type"]["sans"])
         for left in folder.iterdir():
             if left.name != "scene.mp4":
                 shutil.rmtree(left) if left.is_dir() else left.unlink()
@@ -79,7 +96,7 @@ def render_scene(timeline: SceneTimeline, shots: list[list[Path]], ass: Path, fo
 
     inputs = {"filters": filters, "frames": frames, "pictures": [[file_hash(p) for p in pictures] for pictures in shots], "captions": file_hash(ass),
               "fonts": [file_hash(p) for p in sorted(fonts.iterdir())], "video": video}
-    return store.stage("scene", inputs, _tools(), build).outputs["scene.mp4"]
+    return store.stage("scene", inputs, ffmpeg_version(), build).outputs["scene.mp4"]
 
 
 def _lay_out(timelines: list[SceneTimeline], wavs: list[list[Path]], out: Path) -> None:
@@ -127,7 +144,7 @@ def build_audio(timelines: list[SceneTimeline], wavs: list[list[Path]], cfg: Con
 
     places = [[t.duration, [s.start for s in t.segments]] for t in timelines]
     inputs = {"places": places, "speech": [[file_hash(p) for p in scene] for scene in wavs], "goal": goal, "rate": video["audio_rate"]}
-    return store.stage("audio", inputs, _tools(), build).outputs["narration.wav"]
+    return store.stage("audio", inputs, ffmpeg_version(), build).outputs["narration.wav"]
 
 
 def join(scenes: list[Path], audio: Path | None, cfg: Config, store: Store) -> Path:
@@ -144,4 +161,4 @@ def join(scenes: list[Path], audio: Path | None, cfg: Config, store: Store) -> P
         return {}
 
     inputs = {"scenes": [file_hash(p) for p in scenes], "audio": file_hash(audio) if audio else None, "kbps": cfg.video["audio_kbps"]}
-    return store.stage("video", inputs, _tools(), build).outputs["video.mp4"]
+    return store.stage("video", inputs, ffmpeg_version(), build).outputs["video.mp4"]

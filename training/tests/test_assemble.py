@@ -4,7 +4,7 @@ import subprocess
 import pytest
 from test_speech import write_wav
 
-from training_video.assemble import build_audio, join, probe, render_scene
+from training_video.assemble import build_audio, camera_times, join, probe, render_scene
 from training_video.captions import scene_timeline, write_ass
 from training_video.config import UserError
 from training_video.speech import Narration
@@ -155,9 +155,47 @@ def test_a_failed_program_says_why(studio, cfg, tmp_path):
         studio.scene(0, Narration("text-led"))
 
 
-def test_the_camera_waits_moves_and_stays(studio, video, cfg, tmp_path):
-    line = scene_timeline(video["scenes"][0], Narration("text-led"), cfg, load_theme(cfg.repo))
-    write_ass(line.cues, load_theme(cfg.repo), tmp_path / "a.ass")
-    path = render_scene(line, [[studio.png("red"), *[studio.png("green")] * 5, studio.png("blue")]], tmp_path / "a.ass", studio.fonts, load_theme(cfg.repo), cfg, studio.store)
-    assert color_at(path, 1.0)[0] > 200 and color_at(path, 1.3)[1] > 100 and color_at(path, 2.0)[2] > 200
+def test_the_camera_goes_there_and_back(studio, video, cfg, tmp_path):
+    video["scenes"][0]["segments"][0]["text"] = "Agent Hub holds one process that every repo of mine follows. " * 3
+    line, theme = scene_timeline(video["scenes"][0], Narration("text-led"), cfg, load_theme(cfg.repo)), load_theme(cfg.repo)
+    write_ass(line.cues, theme, tmp_path / "a.ass")
+    path = render_scene(line, [[studio.png("red"), *[studio.png("green")] * 29, studio.png("blue")]], tmp_path / "a.ass", studio.fonts, theme, cfg, studio.store)
+    before, stay, after = camera_times(line.duration, True, theme["zoom"], 30)
+    there, back = before + 1.0, before + 1.0 + stay
+    assert color_at(path, before - 0.2)[0] > 200 and color_at(path, before + 0.5)[1] > 100 and color_at(path, there + 0.3)[2] > 200
+    assert color_at(path, back - 0.2)[2] > 200 and color_at(path, back + 0.5)[1] > 100 and color_at(path, line.duration - after + 0.1)[0] > 200
     assert seconds(path, "video") == pytest.approx(line.duration, abs=FRAME)
+
+
+@pytest.mark.parametrize("first", [True, False])
+@pytest.mark.parametrize("length", [5.0, 6.5, 7.9, 8.0, 10.0, 14.3, 30.0])
+def test_a_picture_is_seen_whole_for_at_least_half_its_time(cfg, length, first):
+    zoom = load_theme(cfg.repo)["zoom"]
+    times = camera_times(length, first, zoom, 30)
+    if times is None:
+        assert length < 8
+    else:
+        before, stay, after = times
+        assert before + after >= length / 2 - 0.1 and before >= (3 if first else 2) - 0.1 and after >= 1 and stay >= 1 - FRAME
+        assert before + stay + after + 2 * (1 + FRAME) == pytest.approx(length, abs=0.05)
+
+
+def test_a_picture_too_short_to_move_keeps_still(studio, video, cfg, tmp_path):
+    line, theme = scene_timeline(video["scenes"][0], Narration("text-led"), cfg, load_theme(cfg.repo)), load_theme(cfg.repo)
+    write_ass(line.cues, theme, tmp_path / "a.ass")
+    path = render_scene(line, [[studio.png("red"), studio.png("blue")]], tmp_path / "a.ass", studio.fonts, theme, cfg, studio.store)
+    assert line.duration < 5 and all(color_at(path, when)[0] > 200 for when in (1, 2, 3))
+
+
+def test_still_and_moving_pictures_follow_each_other(studio, video, cfg, tmp_path):
+    for segment in video["scenes"][0]["segments"]:
+        segment["text"] = "Agent Hub holds one process that every repo of mine follows. " * 3
+    video["scenes"][0]["states"].append({"at_segment": "s2", "heading": "x", "body": []})
+    line, theme = scene_timeline(video["scenes"][0], Narration("text-led"), cfg, load_theme(cfg.repo)), load_theme(cfg.repo)
+    write_ass(line.cues, theme, tmp_path / "a.ass")
+    moving = [studio.png("red"), *[studio.png("green")] * 29, studio.png("blue")]
+    for shots in ([[studio.png("yellow")], moving], [moving, [studio.png("yellow")]]):
+        path = render_scene(line, shots, tmp_path / "a.ass", studio.fonts, theme, cfg, studio.store)
+        first, second = (color_at(path, state.start + 1) for state in line.states)
+        assert (first[1] > 200, second[1] > 200) == ((True, False) if len(shots[0]) == 1 else (False, True))
+        assert seconds(path, "video") == pytest.approx(line.duration, abs=FRAME)
