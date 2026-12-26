@@ -33,6 +33,7 @@ def _font_faces(theme: dict, fonts_dir: Path) -> str:
 def marp_css(theme: dict, fonts_dir: Path) -> str:
     color, size, canvas, space = theme["colors"], theme["type"]["sizes"], theme["canvas"], theme["spacing"]
     grid, tick, border = theme["background"], theme["panel"]["tick_px"], theme["panel"]["border_px"]
+    edge = theme["diagram"]["edge_px"]
     mono, sans = f'"{theme["type"]["mono"]}", monospace', f'"{theme["type"]["sans"]}", sans-serif'
     return f"""/* @theme {theme["name"]} */
 {_font_faces(theme, fonts_dir)}
@@ -40,16 +41,18 @@ def marp_css(theme: dict, fonts_dir: Path) -> str:
 section {{
   width: {canvas["width"]}px; height: {canvas["height"]}px; box-sizing: border-box; position: relative;
   display: flex; flex-direction: column; justify-content: flex-start; gap: {space["gap_px"]}px;
-  padding: {space["margin_px"] * 3 // 4}px {space["margin_px"]}px {theme["captions"]["band_px"]}px;
+  padding: {space["margin_px"] // 2}px {space["margin_px"]}px {theme["captions"]["band_px"]}px;
   background-color: {color["bg"]}; color: {color["text"]}; font: 400 {size["body"]}px/1.4 {sans};
   background-image: linear-gradient({grid["grid_color"]} 1px, transparent 1px),
                     linear-gradient(90deg, {grid["grid_color"]} 1px, transparent 1px);
   background-size: {grid["grid_px"]}px {grid["grid_px"]}px;
 }}
+section::after {{ content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: {theme["captions"]["band_px"]}px; background: {color["bg"]}; border-top: {border}px solid {color["line"]}; box-sizing: border-box; }}
 h1 {{ margin: 0; font: 600 {size["title"]}px/1.15 {mono}; letter-spacing: .03em; }}
 h1 b {{ color: {color["teal"]}; font-weight: 600; }}
 h2 {{ margin: 0; font: 600 {size["heading"]}px/1.2 {mono}; }}
-.label {{ font: 400 {size["label"]}px/1.4 {mono}; color: {color["muted"]}; }}
+/* Mermaid calls its own text "label" too, so this one is named by its place. */
+.top .label {{ font: 400 {size["label"]}px/1.4 {mono}; color: {color["muted"]}; }}
 
 .panel {{ position: relative; min-height: 0; padding: {space["panel_padding_px"]}px; background: {color["surface"]}; border: {border}px solid {color["line"]}; }}
 .panel::before, .panel::after {{ content: ""; position: absolute; width: {tick}px; height: {tick}px; border: 0 solid {color["teal"]}; }}
@@ -66,6 +69,27 @@ h2 {{ margin: 0; font: 600 {size["heading"]}px/1.2 {mono}; }}
 
 .chip {{ display: inline-block; padding: 8px 14px; border: {border}px solid {color["line_strong"]}; font: 400 {size["label"]}px/1 {mono}; color: {color["cyan"]}; background: {color["bg"]}; }}
 .chip.amber {{ color: {color["amber"]}; border-color: {color["amber"]}; }}
+.top {{ display: flex; justify-content: space-between; align-items: center; min-height: 46px; }}
+.chips {{ display: flex; gap: 16px; }}
+
+/* The camera moves inside this box. It reaches the sides of the slide, and its top and bottom fade out. */
+.diagram {{ flex: 1; min-height: 0; margin: 0 -{space["margin_px"]}px; padding: {edge}px {space["margin_px"]}px; overflow: hidden;
+  mask-image: linear-gradient(transparent, {color["bg"]} {edge}px, {color["bg"]} calc(100% - {edge}px), transparent); }}
+.diagram svg {{ display: block; width: 100%; height: 100%; max-width: none !important; transform-origin: 0 0; text-rendering: geometricPrecision; }}
+.diagram p {{ margin: 0; }}
+.shot {{ flex: 1; min-height: 0; width: 100%; }}
+
+.body {{ margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 22px; }}
+.body li {{ display: flex; gap: {space["gap_px"]}px; padding-left: 28px; border-left: 4px solid {color["teal"]}; }}
+.body code {{ min-width: 520px; font: 500 {size["body"]}px/1.4 {mono}; color: {color["cyan"]}; background: none; padding: 0; }}
+.diagram + .body {{ gap: 12px; }}
+.lead {{ flex: 1; justify-content: center; gap: 40px; font-size: {size["lead"]}px; }}
+.lead li {{ padding-left: 40px; border-left-width: 6px; }}
+.lead code {{ min-width: 720px; font-size: {size["lead"]}px; }}
+
+.code div {{ font: 400 {size["body"]}px/1.45 {mono}; white-space: pre; }}
+.code .on {{ color: {color["text"]}; }}
+.code .off {{ color: {color["muted"]}; }}
 """
 
 
@@ -73,6 +97,7 @@ def mermaid_config(theme: dict) -> dict:
     color, diagram = theme["colors"], theme["diagram"]
     return {
         "theme": "base",
+        "look": "classic",
         "securityLevel": "strict",
         "themeVariables": {
             "darkMode": True,
@@ -89,8 +114,13 @@ def mermaid_config(theme: dict) -> dict:
             "edgeLabelBackground": color["bg"],
             "clusterBkg": color["bg"],
             "clusterBorder": color["muted"],
+            "useGradient": False,
+            "nodeShadow": False,
+            "dropShadow": "none",
         },
-        "flowchart": {"curve": "linear", "nodeSpacing": diagram["node_spacing"], "rankSpacing": diagram["rank_spacing"]},
+        "themeCSS": ".nodeLabel p { line-height: 1.2; }",
+        "flowchart": {"curve": "linear", "nodeSpacing": diagram["node_spacing"], "rankSpacing": diagram["rank_spacing"],
+                      "wrappingWidth": 1200, "padding": 10},
     }
 
 

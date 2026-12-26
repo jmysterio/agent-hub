@@ -3,7 +3,7 @@
   "title": "How every training video looks",
   "type": "object",
   "additionalProperties": false,
-  "required": ["name", "source", "canvas", "colors", "meaning", "type", "background", "panel", "spacing", "diagram", "captions", "transitions", "intro", "outro"],
+  "required": ["name", "source", "canvas", "colors", "meaning", "type", "background", "panel", "spacing", "diagram", "captions", "zoom", "transitions", "intro", "outro"],
   "properties": {
     "name": { "type": "string", "pattern": "^[a-z-]+$" },
     "source": {
@@ -39,8 +39,21 @@
     },
     "panel": { "$ref": "#/$defs/numbers", "required": ["border_px", "tick_px"] },
     "spacing": { "$ref": "#/$defs/numbers", "required": ["margin_px", "gap_px", "panel_padding_px"] },
-    "diagram": { "$ref": "#/$defs/numbers", "required": ["font_px", "unlit_opacity", "node_spacing", "rank_spacing"] },
+    "diagram": { "$ref": "#/$defs/numbers", "required": ["font_px", "unlit_opacity", "node_spacing", "rank_spacing", "edge_px"] },
     "captions": { "$ref": "#/$defs/numbers", "required": ["band_px", "max_lines", "max_chars", "outline_px"] },
+    "zoom": {
+      "description": "The camera moves closer to the part of a diagram being talked about: by scale, or up to max_scale to bring small words to text_px. A max_scale of 1 turns it off.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scale", "max_scale", "text_px", "seconds", "opening_seconds"],
+      "properties": {
+        "scale": { "type": "number", "minimum": 1, "maximum": 2 },
+        "max_scale": { "type": "number", "minimum": 1, "maximum": 3 },
+        "text_px": { "type": "number", "minimum": 1 },
+        "seconds": { "type": "number", "exclusiveMinimum": 0, "maximum": 3 },
+        "opening_seconds": { "type": "number", "minimum": 0, "maximum": 5 }
+      }
+    },
     "transitions": { "$ref": "#/$defs/numbers", "required": ["state_seconds", "scene_seconds"] },
     "intro": { "$ref": "#/$defs/numbers", "required": ["seconds"] },
     "outro": { "$ref": "#/$defs/numbers", "required": ["seconds"] }
