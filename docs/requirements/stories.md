@@ -87,3 +87,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Delivery to my video folder | none | docs/requirements/features/training-video-delivery.feature | Backlog | 2026-12-25 |
 | The video approval holds against rarer tricks | none | docs/requirements/features/training-video-approval-hardening.feature | Backlog | 2026-12-25 |
 | Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
+| The release pull request opens after my own merge too | none | docs/requirements/features/release-pr-after-my-merge.feature | Backlog | 2026-12-26 |
