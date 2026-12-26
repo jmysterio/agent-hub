@@ -144,3 +144,9 @@ def test_validate_sees_a_changed_source_whatever_the_clone_follows(hub, tmp_path
     newer.git("branch", "other")
     assert run(hub, "validate", "tiny-overview") == 1
     assert "The source changed" in capsys.readouterr().out
+
+
+def test_a_full_disk_has_no_traceback(hub, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "write_json", lambda *_: (_ for _ in ()).throw(OSError(28, "No space left on device")))
+    assert run(hub, "draft", "next-one") == 2
+    assert "No space left" in capsys.readouterr().err

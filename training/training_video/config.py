@@ -43,14 +43,18 @@ def read_json(path: Path) -> dict:
         return json.loads(Path(path).read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise UserError(f"{path} is missing.") from None
-    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError) as error:
         raise UserError(f"{path} isn't valid JSON: {error}") from None
 
 
 def check_schema(data: dict, schema: str, name: str) -> None:
     """Stop at the first thing the schema doesn't allow, and say where it is."""
     validator = Draft202012Validator(json.loads((SCHEMAS / f"{schema}.schema.json").read_text(encoding="utf-8")))
-    for error in sorted(validator.iter_errors(data), key=lambda e: list(map(str, e.absolute_path))):
+    try:
+        errors = sorted(validator.iter_errors(data), key=lambda e: list(map(str, e.absolute_path)))
+    except RecursionError:
+        raise UserError(f"{name} is nested too deep to read.") from None
+    for error in errors:
         where = "/".join(map(str, error.absolute_path)) or "the top level"
         raise UserError(f"{name}, at {where}: {error.message}")
 

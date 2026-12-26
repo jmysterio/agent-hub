@@ -11,6 +11,7 @@
 # From: the owner's training video spec (docs/superpowers/specs/2026-12-25-training-video-design.md), plan approved 2026-12-24
 # Why: finished videos need one safe home, and the skill has to work for the next video and the next repo.
 # Owner's call, 2026-12-24: four pull requests, one per story, so each can be reviewed on its own. That's why these four aren't one epic on one branch.
+# Owner's call, 2026-12-25: not now. The first video is only for the owner, who uploads to YouTube by hand. This waits in the backlog.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Delivery to my video folder

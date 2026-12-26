@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Voices, tried in order",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["order", "retries", "providers"],
+  "properties": {
+    "order": { "type": "array", "items": { "enum": ["kokoro", "piper"] }, "uniqueItems": true },
+    "retries": { "type": "integer", "minimum": 0, "maximum": 5 },
+    "providers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["voice", "speed", "models"],
+        "properties": {
+          "voice": { "type": "string", "minLength": 1 },
+          "speed": { "type": "number", "minimum": 0.5, "maximum": 2 },
+          "lang": { "type": "string" },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["file", "url", "sha256", "max_mb"],
+              "properties": {
+                "file": { "type": "string", "pattern": "^[\\w.-]+$" },
+                "max_mb": { "description": "A download stops here.", "type": "integer", "minimum": 1 },
+                "url": { "type": "string", "pattern": "^https://" },
+                "sha256": { "description": "null until someone has downloaded it once and checked it. A file without one is never used.", "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -7,11 +7,14 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
+from importlib.util import find_spec
 from pathlib import Path
 
-from .config import Config
+from .config import Config, UserError
+from .speech import check_models, load_tts
 
 FREE_GB = 5
+VOICE_PACKAGES = {"kokoro": "kokoro_onnx", "piper": "piper_tts"}
 BROWSERS = ("google-chrome", "google-chrome-stable", "chrome", "msedge", "microsoft-edge", "chromium", "chromium-browser")
 BROWSER_FILES = (
     "{ProgramFiles}/Google/Chrome/Application/chrome.exe",
@@ -117,7 +120,16 @@ def run_checks(cfg: Config) -> list[Check]:
     free = shutil.disk_usage(place).free / 1e9 if place else 0
     add("disk space", free >= FREE_GB, f"{free:.0f} GB free", f"Free up at least {FREE_GB} GB on the workspace's drive.")
 
-    models = sorted((cfg.cache / "models").glob("*.onnx"))
-    add("voice models", bool(models), ", ".join(m.name for m in models) or "not downloaded",
-        "Without them the video is text-led: words on screen and no voice.", "voice")
+    without = "Without a voice the video is text-led: words on screen and no sound."
+    tts = load_tts(cfg.repo)
+    packages = [name for name in tts["order"] if find_spec(VOICE_PACKAGES[name])]
+    add("voice packages", bool(packages), ", ".join(packages) or "not installed", f"Run: pip install -e training[tts]. {without}", "voice")
+    ready, problems = [], []
+    for name in tts["order"]:
+        try:
+            check_models(tts["providers"][name]["models"], cfg.cache / "models")
+            ready.append(name)
+        except UserError as problem:
+            problems.append(f"{name}: {problem}")
+    add("voice models", bool(ready), ", ".join(ready) or "none ready", f"{' '.join(problems)} {without}", "voice")
     return checks
