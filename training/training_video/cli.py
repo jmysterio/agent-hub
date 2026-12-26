@@ -7,18 +7,30 @@ import re
 import sys
 from pathlib import Path
 
-from . import doctor
+from . import doctor, pipeline
 from .assets import check_assets
+from .benchmark import benchmark, table
 from .config import Config, UserError, load_config
 from .contract import Finding, check_script, error, load_script, to_markdown
-from .evidence import check_evidence, clone_of, default_branch, fetch_main, git, load_evidence
+from .evidence import app_drift, check_evidence, clone_of, default_branch, fetch_sources, git, load_evidence
+from .qa import DISCLAIMER, QaReport
 from .refine import compare
-from .theme import load_theme, token_drift
+from .speech import default_providers, download_models, load_tts
+from .theme import load_theme
 
 HUB = Path(__file__).resolve().parents[2]
 
 
 def run_doctor(cfg: Config, args: argparse.Namespace) -> int:
+    if args.download_voices:
+        cfg.ensure_dirs()
+        for name, provider in load_tts(cfg.repo)["providers"].items():
+            try:
+                for file, digest in download_models(provider["models"], cfg.cache / "models").items():
+                    print(f"{name}: {file}, fingerprint {digest}")
+            except UserError as problem:
+                print(f"{name}: {problem}")
+        print()
     checks = doctor.run_checks(cfg)
     for check in checks:
         state = "OK     " if check.ok else "MISSING" if check.needed_for == "video" else "NO VOICE"
@@ -28,6 +40,15 @@ def run_doctor(cfg: Config, args: argparse.Namespace) -> int:
     blocked = [c.name for c in checks if not c.ok and c.needed_for == "video"]
     print(f"\nNot ready. Fix first: {', '.join(blocked)}." if blocked else "\nReady to make a video.")
     return 1 if blocked else 0
+
+
+def run_benchmark(cfg: Config, args: argparse.Namespace) -> int:
+    cfg.ensure_dirs()
+    out = cfg.workspace / "voice-benchmark"
+    tts = load_tts(cfg.repo)
+    print(table(benchmark(default_providers(tts, cfg), tts, cfg, out)))
+    print(f"Listen to the recordings in {out}")
+    return 0
 
 
 def video_folder(cfg: Config, video_id: str, new: bool = False) -> Path:
@@ -43,12 +64,6 @@ def video_folder(cfg: Config, video_id: str, new: bool = False) -> Path:
 def write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
-
-
-def fetch_sources(cfg: Config) -> list[Finding]:
-    """Get the newest main of each source, so old evidence is noticed. Offline, the last known one is used."""
-    return [Finding("warning", f"repo {name}", "GitHub couldn't be reached, so this used the last version fetched.")
-            for name in cfg.sources if not fetch_main(clone_of(name, cfg))]
 
 
 def report(findings: list[Finding]) -> int:
@@ -120,28 +135,63 @@ def run_audit(cfg: Config, args: argparse.Namespace) -> int:
     write_json(inventory, {"repos": repos})
     print(f"Listed every file in {len(repos)} repos: {inventory}")
 
-    findings += check_evidence(script, load_evidence(folder / "evidence.json"), cfg)
-    theme = load_theme(cfg.repo)
-    look = theme["source"]
-    clone = clone_of(look["repo"], cfg)
-    tokens = git(clone, "show", f"{default_branch(clone)}:{look['path']}")
-    findings += token_drift(theme, tokens) if tokens is not None else [error("theme", f"{look['repo']} no longer has {look['path']}.")]
+    findings += check_evidence(script, load_evidence(folder / "evidence.json"), cfg) + app_drift(load_theme(cfg.repo), cfg)
     return report(findings)
+
+
+def print_qa(video: Path, qa: QaReport) -> None:
+    print(f"\nQA {'passed' if qa.passed else 'FAILED'}: {video}")
+    for check in qa.checks:
+        if not check.ok:
+            print(f"  {check.name}: {check.detail}")
+
+
+def run_render(cfg: Config, args: argparse.Namespace) -> int:
+    video_folder(cfg, args.video)
+    made = pipeline.render(args.video, draft=args.draft, text_led=args.text_led, scene=args.scene, cfg=cfg, say=lambda line: print(line, flush=True))
+    record = json.loads(made.manifest.read_text(encoding="utf-8"))
+    for failure in record["fallback"]:
+        print(f"{failure['provider']} didn't work: {failure['why']}")
+    if record["voice"]["asked_for"] and not record["voice"]["provider"]:
+        print("No voice worked, so this video is text-led.")
+    if args.draft:
+        print("This is a DRAFT. It isn't approved.")
+    print_qa(made.video, made.qa)
+    print(f"Every picture on one sheet: {made.sheet}\nScene by scene: {made.report}\n{DISCLAIMER}")
+    return 0 if made.qa.passed else 1
+
+
+def run_qa_again(cfg: Config, args: argparse.Namespace) -> int:
+    video_folder(cfg, args.video)
+    reports = pipeline.check_again(args.video, cfg)
+    for video, qa in reports:
+        print_qa(video, qa)
+    print(DISCLAIMER)
+    return 0 if all(qa.passed for _, qa in reports) else 1
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="training-video", description="Makes checked, narrated training videos.")
     parser.add_argument("--repo", type=Path, default=HUB, help=argparse.SUPPRESS)
     commands = parser.add_subparsers(dest="command", required=True)
-    add = commands.add_parser("doctor", help="Say what this computer still needs. Installs nothing.")
+    add = commands.add_parser("doctor", help="Say what this computer still needs. Installs no programs.")
+    add.add_argument("--download-voices", action="store_true", help="first fetch the voice models into the workspace")
     add.set_defaults(run=run_doctor)
+    add = commands.add_parser("benchmark-voices")  # no help text, so the list of commands leaves it out
+    add.set_defaults(run=run_benchmark)
     for name, run, text in (
         ("audit", run_audit, "Compare a video's evidence and look with the newest repos, and list what the repos hold."),
         ("draft", run_draft, "Start a new video's files, or rebuild script.md from script.json. Overwrites no script."),
         ("validate", run_validate, "Check a script: its shape, evidence, pictures, and that the rewording kept the facts."),
+        ("render", run_render, "Make the video from the approved script, or a draft. It carries on where a stopped run left off."),
+        ("qa", run_qa_again, "Check the renders in the workspace again."),
     ):
         add = commands.add_parser(name, help=text, description=text)
         add.add_argument("video", help="the video's folder name in training/videos, like agent-hub-overview")
+        if name == "render":
+            add.add_argument("--draft", action="store_true", help="label every picture DRAFT, and skip the approval check")
+            add.add_argument("--text-led", action="store_true", help="no voice: words on screen, timed for reading")
+            add.add_argument("--scene", metavar="ID", help="a draft of only this scene, by its id in script.json")
         add.set_defaults(run=run)
     return parser
 
@@ -155,6 +205,9 @@ def main(argv: list[str] | None = None) -> int:
         return args.run(load_config(args.repo), args)
     except UserError as error:
         print(f"Stopped: {error}", file=sys.stderr)
+        return 2
+    except OSError as problem:
+        print(f"Stopped: this computer said no: {problem}", file=sys.stderr)
         return 2
 
 

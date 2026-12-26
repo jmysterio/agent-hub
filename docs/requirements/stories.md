@@ -40,6 +40,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Test stories say whether to keep or throw away their changes | none | docs/requirements/features/test-keep-throwaway.feature | Backlog | 2026-12-17 |
 | Hyma says when a failure was planted on purpose | none | docs/requirements/features/hyma-planted-failure.feature | Backlog | 2026-12-17 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Done | 2026-12-17 |
+| A short video for each agent | none | docs/requirements/features/agent-videos.feature | Backlog | 2026-12-25 |
 | Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-24 |
 | Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Ready to build | 2026-12-24 |
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
@@ -83,5 +84,6 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | A checked script for the overview video | none | docs/requirements/features/training-video-script.feature | Ready to build | 2026-12-24 |
 | One finished scene, with a voice and without | none | docs/requirements/features/training-video-scene.feature | Ready to build | 2026-12-24 |
 | The complete Agent Hub overview video | none | docs/requirements/features/training-video-overview.feature | Ready to build | 2026-12-24 |
-| Delivery to my video folder | none | docs/requirements/features/training-video-delivery.feature | Ready to build | 2026-12-24 |
+| Delivery to my video folder | none | docs/requirements/features/training-video-delivery.feature | Backlog | 2026-12-25 |
+| The video approval holds against rarer tricks | none | docs/requirements/features/training-video-approval-hardening.feature | Backlog | 2026-12-25 |
 | Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
