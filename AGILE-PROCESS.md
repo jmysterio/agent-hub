@@ -66,6 +66,7 @@ These six are the only statuses. There is no "In review".
 2. Interview first: Okufre's five questions, then Marie's five when it has a screen (`agents/solution-architect.md` and `agents/design.md`, **The interview**), skipping any my request already answers. Then draft, then ask at most three questions per story, and only ones that change behavior, data or architecture. Never invent numbers.
 3. Each story file has header lines: status, epic, out of scope, anything on the sensitive list (database, sign-in, secrets, CI, deploy, paid services, big dependencies), branch, and:
    - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
+   - `# Priority: P1-P4` and `# Size: Small, Medium, Large or Extra large`: how much I care and how much building it takes, kept separate; what each means is in `agents/solution-architect.md`, **Priority and size**. `owner to pick` when Okufre can't tell; the board's values win.
    - `# Security: yes/no`: yes when it touches anything on the list in `guides/security.md`, **When a story is a security story**, so Vera reviews it (section 5, item 4). `launch` on the story that first lets anyone but me use an app.
    - `# Labels: needs-approval, visual-change`: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
