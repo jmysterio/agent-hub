@@ -475,7 +475,28 @@ def an_issue_field_only_status_is_named_in_the_setup_check(sync):
     assert any("issue field" in p and "Status" in p for p in problems), problems
 
 
+def an_issue_field_flags_is_left_empty_and_the_rest_still_syncs(sync):
+    project = {"fields": {"Status": {"id": "F_status", "issue": False, "options": {s: "O_" + s for s in STATUSES}},
+                          "Flags": {"id": "F_flags", "type": "TEXT", "issue": True}}}
+    assert sync.board_problems({"can_edit": True, **project}, 1) == []
+    assert sync.flags_skipped(project)
+    calls = []
+
+    class Board:
+        def add_draft(self, title, body):
+            calls.append("add"); return "I1"
+        def set_status(self, item_id, option_id):
+            calls.append("status")
+        def set_text(self, item_id, field_id, text):
+            calls.append("text")
+
+    card = {"kind": "draft", "title": "t", "body": "b", "status": "Backlog", "flags": "needs-approval"}
+    sync.apply(Board(), project, [card], [], [("flags", {"id": "I9"}, card)])
+    assert calls == ["add", "status"], calls
+
+
 SCENARIOS = [
+    ("An issue-field Flags is left empty and the rest still syncs", an_issue_field_flags_is_left_empty_and_the_rest_still_syncs),
     ("The board's own Status field wins over an issue field", the_boards_own_status_field_wins_over_an_issue_field),
     ("An issue-field-only Status is named in the setup check", an_issue_field_only_status_is_named_in_the_setup_check),
     ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),

@@ -280,23 +280,28 @@ def plan(wanted, board_items, unread_repos):
     return new, moved, edits, missing
 
 
+def flags_skipped(project):
+    """True when the board's only Flags is a GitHub issue field, which the sync can't set."""
+    return bool(project["fields"].get("Flags", {}).get("issue"))
+
+
 def apply(board, project, new, moved, edits):
     opts = project["fields"]["Status"]["options"]
-    flags = project["fields"]["Flags"]["id"]
+    flags = None if flags_skipped(project) else project["fields"]["Flags"]["id"]
     for card in new:
         if card["kind"] == "pr":
             item_id = board.add_pr(card["node_id"], card["key"])
         else:
             item_id = board.add_draft(card["title"], card["body"])
         board.set_status(item_id, opts[card["status"]])
-        if card["flags"]:
+        if card["flags"] and flags:
             board.set_text(item_id, flags, card["flags"])
     for item, card, _ in moved:
         board.set_status(item["id"], opts[card["status"]])
     for what, item, card in edits:
         if what == "draft":
             board.update_draft(item["draft_id"], card["title"], card["body"])
-        else:
+        elif flags:
             board.set_text(item["id"], flags, card["flags"])
 
 
@@ -325,7 +330,7 @@ def board_problems(project, number):
         out.append("Status columns on the board: " + ", ".join(lacking))
     flags = project["fields"].get("Flags")
     if flags and flags.get("issue"):
-        out.append("the board's own Flags field: the only Flags it has is a GitHub issue field, which the sync can't set")
+        pass  # a GitHub issue field: the sync can't set it, so it goes on without Flags and says so
     elif not flags:
         out.append("a text field named Flags on the board")
     elif flags.get("type", "TEXT") != "TEXT":
@@ -360,7 +365,11 @@ def sync(config, token, projects, gh, open_board, now):
         wanted += cards + pr_cards
     new, moved, edits, missing = plan(wanted, project["items"], unread)
     apply(board, project, new, moved, edits)
-    return summary(now, project["url"], new, moved, missing, unread, wanted), 0
+    text = summary(now, project["url"], new, moved, missing, unread, wanted)
+    if flags_skipped(project):
+        text += ("\nFlags left empty: the board's Flags is a GitHub issue field, which the sync can't set. "
+                 "Every other change was made.\n")
+    return text, 0
 
 
 def summary(now, url, new, moved, missing, unread, wanted):
