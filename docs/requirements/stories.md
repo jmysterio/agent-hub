@@ -89,3 +89,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
 | The release pull request opens after my own merge too | none | docs/requirements/features/release-pr-after-my-merge.feature | Backlog | 2026-12-26 |
 | One open update pull request per repo | none | docs/requirements/features/reuse-open-update-pr.feature | Backlog | 2026-12-26 |
+| The board sync works with GitHub issue fields | none | docs/requirements/features/board-sync-issue-fields.feature | Ready to build | 2026-12-27 |
+| What each priority and size means | none | docs/requirements/features/priority-and-size.feature | Ready to build | 2026-12-27 |
+| Agent Hub updates go into the release branch, one pull request per repo | none | docs/requirements/features/updates-into-release-branch.feature | Backlog | 2026-12-27 |
+| Hyma checks the release once, feature pull requests get a quick check | none | docs/requirements/features/hyma-on-release.feature | Backlog | 2026-12-27 |
