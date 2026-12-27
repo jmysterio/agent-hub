@@ -457,7 +457,48 @@ def the_daily_check_gets_my_order_and_my_dates(sync):
     assert stories["Shipped one"]["merged_on"] == "2026-12-15", stories["Shipped one"]
 
 
+def the_boards_own_status_field_wins_over_an_issue_field(sync):
+    nodes = [{"id": "F_issue", "name": "Status", "dataType": "SINGLE_SELECT", "options": [{"id": "x", "name": "Open"}]},
+             {"id": "F_own", "name": "Status", "dataType": "SINGLE_SELECT", "options": [{"id": "o1", "name": "Backlog"}]},
+             {"id": "F_flags", "name": "Flags", "dataType": "TEXT"}]
+    for order in (nodes, list(reversed(nodes))):
+        fields = sync.pick_fields(order, {"F_issue"})
+        assert fields["Status"]["id"] == "F_own", fields
+        assert not fields["Status"]["issue"]
+
+
+def an_issue_field_only_status_is_named_in_the_setup_check(sync):
+    fields = sync.pick_fields([{"id": "F_issue", "name": "Status", "dataType": "SINGLE_SELECT",
+                                "options": [{"id": "o" + s, "name": s} for s in STATUSES]},
+                               {"id": "F_flags", "name": "Flags", "dataType": "TEXT"}], {"F_issue"})
+    problems = sync.board_problems({"can_edit": True, "fields": fields}, 1)
+    assert any("issue field" in p and "Status" in p for p in problems), problems
+
+
+def an_issue_field_flags_is_left_empty_and_the_rest_still_syncs(sync):
+    project = {"fields": {"Status": {"id": "F_status", "issue": False, "options": {s: "O_" + s for s in STATUSES}},
+                          "Flags": {"id": "F_flags", "type": "TEXT", "issue": True}}}
+    assert sync.board_problems({"can_edit": True, **project}, 1) == []
+    assert sync.flags_skipped(project)
+    calls = []
+
+    class Board:
+        def add_draft(self, title, body):
+            calls.append("add"); return "I1"
+        def set_status(self, item_id, option_id):
+            calls.append("status")
+        def set_text(self, item_id, field_id, text):
+            calls.append("text")
+
+    card = {"kind": "draft", "title": "t", "body": "b", "status": "Backlog", "flags": "needs-approval"}
+    sync.apply(Board(), project, [card], [], [("flags", {"id": "I9"}, card)])
+    assert calls == ["add", "status"], calls
+
+
 SCENARIOS = [
+    ("An issue-field Flags is left empty and the rest still syncs", an_issue_field_flags_is_left_empty_and_the_rest_still_syncs),
+    ("The board's own Status field wins over an issue field", the_boards_own_status_field_wins_over_an_issue_field),
+    ("An issue-field-only Status is named in the setup check", an_issue_field_only_status_is_named_in_the_setup_check),
     ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),
     ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
     ("Labels on story cards", labels_on_story_cards),
