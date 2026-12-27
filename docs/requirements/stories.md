@@ -89,3 +89,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
 | The release pull request opens after my own merge too | none | docs/requirements/features/release-pr-after-my-merge.feature | Backlog | 2026-12-26 |
 | One open update pull request per repo | none | docs/requirements/features/reuse-open-update-pr.feature | Backlog | 2026-12-26 |
+| What each priority and size means | none | docs/requirements/features/priority-and-size.feature | Backlog | 2026-12-27 |
