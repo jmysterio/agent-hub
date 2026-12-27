@@ -7,7 +7,7 @@
 # Sensitive (DEVOPS.md list): yes, CI: .github/workflows/agent-hub-update.yml, .github/workflows/version-tag.yml and .github/scripts/agent-hub-update.sh. Waits for the owner's okay.
 # Branch: feature/updates-on-my-command off the open release branch (DEVOPS.md)
 # Files: .github/workflows/agent-hub-update.yml, .github/workflows/version-tag.yml, .github/scripts/agent-hub-update.sh, tests/agent-hub-update.sh, devops/README.md, AGILE-PROCESS.md
-# Merge after: reuse-open-update-pr (both change agent-hub-update.sh; together they mean one update pull request per repo, into its release branch, opened when I ask)
+# Fits with: reuse-open-update-pr.feature (build that one first; both change agent-hub-update.sh; together they mean one update pull request per repo, into its release branch, opened when I ask)
 # From: the owner's rule, 2026-12-16 (voice): "I don't want Agent Hub changes pushed to each individual repo automatically unless I ask for it." Update pull requests come on the owner's command, into the repo's open release branch. Owner's yes to this story, 2026-12-27: "Yes, add that story".
 # Why: today the update job doesn't follow that rule (found 2026-12-26 while writing reuse-open-update-pr.feature).
 # How it works today (read 2026-12-26): version-tag.yml starts agent-hub-update.yml after every new version tag, and a tag pushed by hand starts it too. agent-hub-update.sh opens each pull request into the repo's default branch (main).
