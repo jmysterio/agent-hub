@@ -457,7 +457,27 @@ def the_daily_check_gets_my_order_and_my_dates(sync):
     assert stories["Shipped one"]["merged_on"] == "2026-12-15", stories["Shipped one"]
 
 
+def the_boards_own_status_field_wins_over_an_issue_field(sync):
+    nodes = [{"id": "F_issue", "name": "Status", "dataType": "SINGLE_SELECT", "options": [{"id": "x", "name": "Open"}]},
+             {"id": "F_own", "name": "Status", "dataType": "SINGLE_SELECT", "options": [{"id": "o1", "name": "Backlog"}]},
+             {"id": "F_flags", "name": "Flags", "dataType": "TEXT"}]
+    for order in (nodes, list(reversed(nodes))):
+        fields = sync.pick_fields(order, {"F_issue"})
+        assert fields["Status"]["id"] == "F_own", fields
+        assert not fields["Status"]["issue"]
+
+
+def an_issue_field_only_status_is_named_in_the_setup_check(sync):
+    fields = sync.pick_fields([{"id": "F_issue", "name": "Status", "dataType": "SINGLE_SELECT",
+                                "options": [{"id": "o" + s, "name": s} for s in STATUSES]},
+                               {"id": "F_flags", "name": "Flags", "dataType": "TEXT"}], {"F_issue"})
+    problems = sync.board_problems({"can_edit": True, "fields": fields}, 1)
+    assert any("issue field" in p and "Status" in p for p in problems), problems
+
+
 SCENARIOS = [
+    ("The board's own Status field wins over an issue field", the_boards_own_status_field_wins_over_an_issue_field),
+    ("An issue-field-only Status is named in the setup check", an_issue_field_only_status_is_named_in_the_setup_check),
     ("Every story has a card in the right column", every_story_has_one_card_in_the_right_column),
     ("Open pull requests are on the board", open_prs_are_on_the_board_in_review_ready_with_labels),
     ("Labels on story cards", labels_on_story_cards),
