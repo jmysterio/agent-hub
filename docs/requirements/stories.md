@@ -92,3 +92,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | The board sync works with GitHub issue fields | none | docs/requirements/features/board-sync-issue-fields.feature | Ready to build | 2026-12-27 |
 | What each priority and size means | none | docs/requirements/features/priority-and-size.feature | Ready to build | 2026-12-27 |
 | Agent Hub updates go into the release branch, one pull request per repo | none | docs/requirements/features/updates-into-release-branch.feature | Backlog | 2026-12-27 |
+| Hyma checks the release once, feature pull requests get a quick check | none | docs/requirements/features/hyma-on-release.feature | Backlog | 2026-12-27 |
