@@ -1,14 +1,16 @@
-# Status: draft
+# Status: approved 2026-12-27 (the owner asked on a call to build it in this pull request)
 # Epic: none
+# Priority: owner to pick
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (rule and story-format wording only: no sign-in, secrets, data or outside services)
 # Out of scope: the board sync filling in Priority or Size (the owner fills those on the board), estimating time or cost, reordering priorities.md
 # Sensitive (DEVOPS.md list): none
 # Branch: feature/priority-and-size off the open release branch (DEVOPS.md)
-# Files: agents/solution-architect.md, AGILE-PROCESS.md, docs/requirements/features/ (the story format's new lines)
+# Files: agents/solution-architect.md, AGILE-PROCESS.md, tests/priority-and-size.sh
 # From: the owner's ask on a call, 2026-12-27 (voice): "one story for Akufre would be to define our priorities and t-shirt size types, like what qualifies for each. I would say P1s are most important, P4s are least important." Priority is how much the owner cares; size is how much building it takes. Easy wins are high priority and small size. Their example: the Obsidian second brain is Extra large but maybe the second or third priority.
 # Why: the board gets Priority (P1 to P4) and Size (Small to Extra large) fields, and each needs a meaning so Okufre and the owner stamp stories the same way.
-# Owner's call, 2026-12-27: write it to the backlog. This waits in the backlog.
+# Owner's call, 2026-12-27: write it to the backlog. Then, the same day (voice): build it in the same pull request.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: What each priority and size means
