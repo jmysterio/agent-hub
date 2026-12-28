@@ -280,23 +280,28 @@ def plan(wanted, board_items, unread_repos):
     return new, moved, edits, missing
 
 
+def flags_skipped(project):
+    """True when the board's only Flags is a GitHub issue field, which the sync can't set."""
+    return bool(project["fields"].get("Flags", {}).get("issue"))
+
+
 def apply(board, project, new, moved, edits):
     opts = project["fields"]["Status"]["options"]
-    flags = project["fields"]["Flags"]["id"]
+    flags = None if flags_skipped(project) else project["fields"]["Flags"]["id"]
     for card in new:
         if card["kind"] == "pr":
             item_id = board.add_pr(card["node_id"], card["key"])
         else:
             item_id = board.add_draft(card["title"], card["body"])
         board.set_status(item_id, opts[card["status"]])
-        if card["flags"]:
+        if card["flags"] and flags:
             board.set_text(item_id, flags, card["flags"])
     for item, card, _ in moved:
         board.set_status(item["id"], opts[card["status"]])
     for what, item, card in edits:
         if what == "draft":
             board.update_draft(item["draft_id"], card["title"], card["body"])
-        else:
+        elif flags:
             board.set_text(item["id"], flags, card["flags"])
 
 
@@ -318,11 +323,15 @@ def board_problems(project, number):
     if not project["can_edit"]:
         out.append("edit rights: PROJECT_BOARD_TOKEN can't edit the board (it needs the project scope)")
     status = project["fields"].get("Status")
+    if status and status.get("issue"):
+        out.append("the board's own Status field: the only Status it has is a GitHub issue field, which the sync can't set")
     lacking = [s for s in STATUSES if not status or s not in status["options"]]
     if lacking:
         out.append("Status columns on the board: " + ", ".join(lacking))
     flags = project["fields"].get("Flags")
-    if not flags:
+    if flags and flags.get("issue"):
+        pass  # a GitHub issue field: the sync can't set it, so it goes on without Flags and says so
+    elif not flags:
         out.append("a text field named Flags on the board")
     elif flags.get("type", "TEXT") != "TEXT":
         out.append("the Flags field as a text field (it's " + str(flags.get("type")).lower().replace("_", " ") + " now)")
@@ -356,7 +365,11 @@ def sync(config, token, projects, gh, open_board, now):
         wanted += cards + pr_cards
     new, moved, edits, missing = plan(wanted, project["items"], unread)
     apply(board, project, new, moved, edits)
-    return summary(now, project["url"], new, moved, missing, unread, wanted), 0
+    text = summary(now, project["url"], new, moved, missing, unread, wanted)
+    if flags_skipped(project):
+        text += ("\nFlags left empty: the board's Flags is a GitHub issue field, which the sync can't set. "
+                 "Every other change was made.\n")
+    return text, 0
 
 
 def summary(now, url, new, moved, missing, unread, wanted):
@@ -500,6 +513,7 @@ class Board:
     def __init__(self, owner, number, token):
         self.owner, self.number, self.token = owner, number, token
         self.id = self.status_field = None
+        self.seen = ""
 
     def gql(self, query, **variables):
         try:
@@ -524,19 +538,34 @@ class Board:
                 break
             cursor = page["endCursor"]
         self.id = project["id"]
-        fields = {}
-        for f in project["fields"]["nodes"]:
-            if "name" in f:
-                fields[f["name"]] = {"id": f["id"], "type": f.get("dataType"),
-                                     "options": {o["name"]: o["id"] for o in f.get("options") or []}}
+        issue_ids = self.issue_field_ids()
+        fields = pick_fields(project["fields"]["nodes"], issue_ids)
+        self.seen = ", ".join(f'{f["name"]} ({str(f.get("dataType") or "?").lower()}'
+                              + (", issue field" if f["id"] in issue_ids else "") + ")"
+                              for f in project["fields"]["nodes"] if "name" in f)
         self.status_field = fields.get("Status", {}).get("id")
         return {"id": project["id"], "url": project["url"], "title": project["title"],
                 "can_edit": project["viewerCanUpdate"], "fields": fields, "items": items}
 
+    def issue_field_ids(self):
+        """Ids of the board's fields that are GitHub issue fields (shared fields the board shows but
+        doesn't own), which updateProjectV2ItemFieldValue refuses. Only some field types can say,
+        so each query asks for fewer types; empty when GitHub can't say at all."""
+        for types in (("ProjectV2Field", "ProjectV2SingleSelectField"), ("ProjectV2Field",)):
+            parts = " ".join("... on %s { id isIssueField }" % t for t in types)
+            q = ("query($login: String!, $number: Int!) { user(login: $login) { projectV2(number: $number) {"
+                 " fields(first: 50) { nodes { %s } } } } }" % parts)
+            data = self.gql(q, login=self.owner, number=int(self.number))
+            if data.get("errors"):
+                continue
+            project = ((data.get("data") or {}).get("user") or {}).get("projectV2") or {}
+            return {f["id"] for f in project.get("fields", {}).get("nodes", []) if f.get("isIssueField")}
+        return set()
+
     def mutate(self, query, **variables):
         data = self.gql(query, **variables)
         if data.get("errors"):
-            raise RuntimeError(f"board change failed: {data['errors']}")
+            raise RuntimeError(f"board change failed: {data['errors']}. Fields the board has: {self.seen or 'unknown'}")
         return data["data"]
 
     def add_draft(self, title, body):
@@ -565,6 +594,22 @@ class Board:
           updateProjectV2ItemFieldValue(input: {projectId: $p, itemId: $i, fieldId: $f,
             value: {text: $t}}) { projectV2Item { id } } }"""
         self.mutate(q, p=self.id, i=item_id, f=field_id, t=text)
+
+
+def pick_fields(nodes, issue_ids):
+    """The board's fields by name. When a name belongs both to the board's own field and to an issue
+    field, the board's own one is used, because only it can be set by the sync. A field that is only
+    an issue field is kept, marked "issue", so the setup check can say so."""
+    fields = {}
+    for f in nodes:
+        if "name" not in f:
+            continue
+        entry = {"id": f["id"], "type": f.get("dataType"), "issue": f["id"] in issue_ids,
+                 "options": {o["name"]: o["id"] for o in f.get("options") or []}}
+        if f["name"] in fields and entry["issue"] and not fields[f["name"]]["issue"]:
+            continue
+        fields[f["name"]] = entry
+    return fields
 
 
 def to_item(node):

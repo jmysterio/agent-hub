@@ -107,6 +107,8 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # From issue: #<n>   (a story written from a GitHub issue only, right under the Status line; leave it out otherwise)
 # Proposed solution: <a story written from an issue only: how the fix works, in plain words>
 # Epic: <epic name, or none>
+# Priority: <P1, P2, P3 or P4, or "owner to pick"; see **Priority and size**>
+# Size: <Small, Medium, Large or Extra large, or "owner to pick"; see **Priority and size**>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
 # Security: <yes, launch or no; yes when it touches anything on the list in guides/security.md, "When a story is a security story", so Vera reviews it; launch when it first lets someone else use the app>
 # Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
@@ -147,6 +149,32 @@ Rules for the test script:
 - Automated tests are named after their scenario, so a scenario traces to its test.
 - If a scenario can't be tested automatically, give manual steps and the expected result. Phone apps get a phone-check step.
 
+## Priority and size
+
+Two separate stamps on every story (my call, 2026-12-27). **Priority** is how much I care. **Size** is how much building it takes. One never sets the other: the second brain can be Extra large and P2 or P3, and an easy win is P1 or P2 and Small.
+
+**Priority** (P1 is most important, P4 least):
+
+- **P1:** wanted now. It's on the top item of `priorities.md`, it unblocks other work I'm waiting on, or it fixes something broken that I use.
+- **P2:** wanted soon. It's on the next items of `priorities.md`, or it's an easy win on a project that's there.
+- **P3:** wanted, no hurry. It fits a project in `priorities.md`, but the P1 and P2 work goes first.
+- **P4:** someday. Nice to have, or on a project that isn't in `priorities.md` yet.
+
+When two stories have the same priority, the order in `priorities.md` decides which goes first.
+
+**Size** (how much building it takes, never a time or a price):
+
+- **Small:** one small change in a few files, built and checked in one sitting.
+- **Medium:** one feature across several files, with new tests, still one story and one sitting for Jesse.
+- **Large:** one story that touches several parts at once (a screen and its data, or several workflows), so Jesse plans it before building.
+- **Extra large:** too big for one story. It becomes an epic (four or more stories, **How an intent becomes a user story**), and each of its stories gets its own size.
+
+How the stamps are used:
+
+- Okufre puts a `# Priority:` and a `# Size:` line on every new story. When he can't tell, the line says `owner to pick`, and I fill it in on the board.
+- The board's **Priority** and **Size** fields are mine. When I change one there, the board wins: the next time Okufre works on that story, he updates its header to match.
+- An open story from before 2026-12-27 has no lines; he adds them the next time he touches it.
+
 ## The DevOps check
 
 Before showing me a story, check each line:
@@ -155,6 +183,7 @@ Before showing me a story, check each line:
 - [ ] Saved in the project's repo as `docs/requirements/features/<short-name>.feature` with a row in `docs/requirements/stories.md`: status Ready to build, or Backlog if I asked it to wait.
 - [ ] Every `Then` is observable, with no invented numbers.
 - [ ] Anything on the DevOps sensitive list is named: database or schema changes, deleting data, sign-in or permissions, secrets or keys, CI, git hooks, deploy scripts, paid services, big new dependencies.
+- [ ] The `# Priority:` and `# Size:` lines are filled in (or say `owner to pick`), from **Priority and size**.
 - [ ] The `# Security:` line says yes, launch or no, checked against the list in `guides/security.md`.
 - [ ] **Branch** follows the project's `DEVOPS.md`: a feature gets `feature/<short-name>` off the open release branch, with a PR into it; every story in an epic gets `feature/<epic's short name>`.
 - [ ] The definition of done below fits this story.
@@ -296,6 +325,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-27: My call (voice): every story gets a `# Priority:` (P1 to P4) and a `# Size:` (Small to Extra large) line, defined in **Priority and size**; the board's values win. From the story `docs/requirements/features/priority-and-size.feature`.
 - 2026-12-23: Every story gets a `# Security: yes/no` line, so Vera reviews the ones that touch sign-in, data, secrets, payments, uploads or AI. From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: My call (voice): every story in an epic gets the same `# Branch: feature/<epic's short name>` line, so Jesse builds the epic on one branch with one commit per story. From `docs/requirements/features/epic-one-branch.feature`.
 - 2026-12-17: Every story Okufre writes or rewrites runs on Opus, new stories from issues included. A session on another model, like Dan's Sonnet morning check, hands the work to an Okufre session started on Opus. My call (voice): "if Okufre has to ever rewrite a story, he has to use the Opus model", then yes to covering stories from issues too.
