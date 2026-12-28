@@ -6,10 +6,11 @@
 # Out of scope: rewriting the lessons already written (they stay as they are); a check that blocks a lesson missing these lines (that can come later from "Repeat lessons become automatic checks" if it keeps happening); other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)
 # Branch: feature/lesson-root-cause-link off the open release branch (DEVOPS.md)
-# Files: agents/developer.md, agents/qa.md, agents/design.md, agents/project-manager.md, agents/release-manager.md, agents/solution-architect.md, guides/playbook.md, AGILE-PROCESS.md, tests/lesson-root-cause-link.sh
-# Merge after: hyma-pass-check
+# Files: agents/developer.md, agents/qa.md, agents/design.md, agents/project-manager.md, agents/release-manager.md, agents/solution-architect.md, agents/security.md, guides/playbook.md, AGILE-PROCESS.md, tests/lesson-root-cause-link.sh
+# Merge after: hyma-scenario-match, protect-tests
 # From: your voice call, 2026-12-17, picking idea 4 ("root cause plus a link") from the research on how others build self-healing agents
 # Why: so the Saturday review can see why each miss happened and open the proof, instead of guessing.
+# Owner's call, 2026-12-28: "go with your reccomendation": build this one of the four lessons stories. The other three stay in the backlog.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's call (a guess, not the owner's): the four lines go in this order, What happened, Root cause, Change, Shows it, because the playbook's own lesson already uses What happened, Root cause, Fix.
 

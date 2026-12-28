@@ -8,7 +8,7 @@
 # Sensitive (DEVOPS.md list): CI. It changes the release gate (devops/template/.github/scripts/release-gate.sh), so its build pull request waits for your approval.
 # Branch: feature/protect-tests off the open release branch (DEVOPS.md)
 # Files: devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, agents/qa.md, agents/solution-architect.md, AGILE-PROCESS.md
-# Merge after: gate-exceptions, hyma-scenario-match
+# Merge after: github-auto-merge, hyma-scenario-match
 # From: your voice call, 2026-12-17, approving idea 6 in this form: block a deleted or skipped test, flag any other test change for Hyma, and let it through when the story says so up front
 # Why: when a check keeps failing, the lazy fix is to loosen the test until it passes; this stops that.
 # Owner's call, 2026-12-28: "yes to all your 5 questions." It moves from the backlog to ready.

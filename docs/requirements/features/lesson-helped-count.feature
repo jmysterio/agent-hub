@@ -10,6 +10,7 @@
 # Merge after: hyma-pass-check
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 3, each lesson counts how often it helped)
 # Why: the 10-lesson limit should keep the lessons that earn their place, not just the newest ones.
+# Parked, 2026-12-28 (the owner's call): it relies on an agent running every day or week, and nothing scheduled runs the daily one. Look again after lesson-root-cause-link.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's calls (guesses, not the owner's): a lesson "helped" when an agent changed what it did because of it, and says so on the pull request or issue. A lesson gets four weeks before it can be dropped for never helping, since the voice assistant noted on the call that a count is useless with only a week of lessons. You can change that number when it's built.
 

@@ -10,11 +10,12 @@
 # Sensitive (DEVOPS.md list): yes, CI and secrets: two workflows. Waits for the owner's okay.
 # Branch: feature/workflow-least-rights off the open release branch (DEVOPS.md)
 # Files: .github/workflows/merge-conflict.yml, .github/workflows/qa-check.yml, tests/workflow-least-rights.sh (new), devops/README.md
-# Merge after: hyma-on-release
+# Merge after: hyma-on-release, remove-conflict-robot
 # From: Vera, issue #200, found while checking pull request #195. The owner's yes to writing this story, 2026-12-28: "yes to all your 5 questions."
 # Why: some workflows give a pushed branch more rights than they need. It takes push access, not a stranger.
 # Okufre's call (a guess, not the owner's): the size. It was set from the two files the issue names, not from Vera's private notes.
 # Okufre's call (a guess): if limiting which branches can use a secret needs a GitHub setting, the owner does it by hand from numbered steps in devops/README.md, and it's read back after.
+# With remove-conflict-robot built first, merge-conflict.yml has no Claude step left, so most of the work here is in qa-check.yml.
 # Before building: read Vera's private notes on #200 if the session can reach them. If it can't, work from the two files and have Vera check the result against her notes. Nothing from those notes goes in a commit, a comment or a pull request.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 

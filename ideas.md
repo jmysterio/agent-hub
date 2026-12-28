@@ -267,7 +267,7 @@ Feature: Move my list to a new phone
 ---
 
 ## 8. A better way to change my priorities
-**Status: Decided and set up 2026-12-28. Two loose ends below.**
+**Status: Decided and set up 2026-12-28. The two loose ends below are now one story, `priorities-read-right`.**
 
 **My decision (2026-12-28):** I edit `priorities.md` myself on the `priorities` branch, which stays open, and open a pull request into `main` when I want it live. Git keeps the history. Priorities may change weekly or daily, so no test may pin what the list says or what order it's in.
 
@@ -370,7 +370,9 @@ Feature: Move my list to a new phone
 
 **The idea:** agents read their lessons before each job, and a lesson that keeps coming back turns into a story.
 
-**Don't write new stories for it yet.** Four are already in Backlog and cover most of it:
+**Decided 2026-12-28:** build only `lesson-root-cause-link`. The other three stay in Backlog.
+
+**Don't write new stories for it yet.** These four cover most of it:
 - `lesson-root-cause-link`: every lesson says why it happened and links the proof
 - `lesson-helped-count`: each lesson counts how often it helped
 - `repeat-lessons-become-checks`: a repeat becomes an automatic check

@@ -10,6 +10,7 @@
 # Merge after: slim-agent-files
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 5, Dan finds the lessons nobody logged). The voice assistant suggested this one go next, since you catch things in reviews that the agents never write down.
 # Why: the lessons rule only works if every miss gets logged; your rejections and review comments are the misses most likely to be skipped.
+# Parked, 2026-12-28 (the owner's call): it relies on an agent running every day or week, and nothing scheduled runs the daily one. Look again after lesson-root-cause-link.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's call (a guess, not the owner's): Dan reads what you wrote since his last morning post: pull requests you closed without merging, with your reason, and your review comments asking for a change. He matches each one to a lesson by date and pull request, which works best once lessons link their pull request (the root cause and proof story).
 
