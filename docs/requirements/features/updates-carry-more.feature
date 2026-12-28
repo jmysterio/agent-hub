@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Medium
 # Visual: no (Agent Hub has no screens)
 # Security: yes (a script with a token that can write to the owner's other repos changes one more file there)
 # Labels: needs-approval, sensitive-change
@@ -7,7 +9,7 @@
 # Sensitive (DEVOPS.md list): yes, CI: .github/scripts/agent-hub-update.sh. Waits for the owner's okay.
 # Branch: feature/updates-carry-more off the open release branch (DEVOPS.md)
 # Files: .github/scripts/agent-hub-update.sh, devops/shim/uninstall.sh, devops/shim/AGENT-HUB.md, devops/README.md, AGILE-PROCESS.md, tests/adopt-agent-hub.sh, tests/uninstall-agent-hub.sh
-# Merge after: ponytail-audit-fixes
+# Merge after: updates-into-release-branch, before-you-start
 # From: the owner's Field Notes rollout file, 2026-12-24, lessons 5 and 7
 # Why: an update changes only the version line. Field Notes says it follows the newest Agent Hub while it runs an old copy of the release gate, one with no check for Vera.
 # Okufre's call (a guess, not the owner's): the file asked for this in move.sh. That script only runs once, on repos set up the old way, and Field Notes has already moved. The update pull request reaches every repo, every version.

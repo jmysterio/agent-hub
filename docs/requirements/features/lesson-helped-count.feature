@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P3
+# Size: Small
 # Visual: no
 # Out of scope: a score or chart (the lessons board story can show the count later); dropping a lesson in the middle of the week; other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)

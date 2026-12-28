@@ -12,7 +12,7 @@
 # From: the owner on a call, 2026-12-27 (voice): "Hyma, the QA, is taking a long time on each feature branch. I'm wondering if we shouldn't move her to just only run on the release branch." Then, to a quick check on each feature and Hyma's full pass once on the release: "Let's do it. Yep."
 # Why: Hyma's full check on every feature pull request is slow and uses Claude usage each time; one full pass on the release covers the same work once.
 # Owner's call, 2026-12-27: write it to the backlog. Then, 2026-12-28: "yes build it. We can update release branches easy enough and the pro of cutting usage is key." It's built first, before the other open stories.
-# Okufre's call (a guess, not the owner's): Hyma's local check of each story, where Jesse builds it (hyma-local-checks.feature), stays as it is. This story only moves her check on the pull request.
+# Owner's call, 2026-12-28: Hyma's local check of each story, where Jesse builds it (hyma-local-checks.feature), stays as it is ("yes to all your 5 questions"). This story only moves her check on the pull request.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Hyma checks the release once, feature pull requests get a quick check

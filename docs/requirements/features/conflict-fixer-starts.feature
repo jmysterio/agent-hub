@@ -9,7 +9,7 @@
 # Sensitive (DEVOPS.md list): yes, CI: .github/workflows/merge-conflict.yml. Waits for the owner's okay.
 # Branch: feature/conflict-fixer-starts off the open release branch (DEVOPS.md)
 # Files: .github/workflows/merge-conflict.yml, .github/scripts/merge-conflict-check.sh, .github/scripts/test-merge-conflict-check.sh, agents/release-manager.md
-# Merge after: justin-to-actions, release-pr-on-hand-merge
+# Merge after: justin-to-actions, release-pr-on-hand-merge, workflow-least-rights
 # From: found by Claude on 2026-12-24 while building hyma-in-github. Not in either lessons file.
 # Why: the merge conflict fixer has never fixed a conflict. Its one real try (Actions run 50359137989, 2026-12-18) stopped with "Unsupported event type: push".
 # Checked 2026-12-24: Claude's GitHub action takes a run started by name (workflow_dispatch) and refuses one started by a push. Pull request #177 starts this workflow by name after the gate merges, which should work. A push or a merge by hand still fails.

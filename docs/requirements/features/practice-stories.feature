@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Medium
 # Visual: no
 # Out of scope: paid test services or an API key in GitHub; running the practice set on every pull request (only rulebook changes); other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none for the practice set and rulebook text. If Jesse adds a workflow under .github/ for it, that part is CI and waits for your approval.

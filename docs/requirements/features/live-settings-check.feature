@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Medium
 # Visual: no (Agent Hub has no screens)
 # Security: yes (it's about the file that holds an app's secrets, and nothing here may open it)
 # Labels: needs-approval, sensitive-change

@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Small
 # Visual: no
 # Out of scope: the keep or throwaway labels and Justin undoing test changes (story test-keep-throwaway); the monthly fire drill (story fire-drill); changing the test pull requests already open (112 to 114); other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none. It changes only Hyma's and Okufre's rulebooks and adds a test for it.

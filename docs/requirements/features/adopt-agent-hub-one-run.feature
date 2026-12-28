@@ -1,8 +1,11 @@
 # Status: draft
 # Epic: Agent Hub in every repo (story 2 of 5)
+# Priority: P2
+# Size: Medium
 # Visual: no (Agent Hub has no screens)
 # Security: yes (it sets who can change main in a repo)
 # Labels: needs-approval, sensitive-change
+# Waiting on: step 0 of the test script, on a throwaway public repo that the owner says yes to. In Backlog since 2026-12-28 so no agent starts it before that.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # From: my call with Claude on 2026-12-16 ("I want it to be seamless and easy, ideally just running a skill" ... "it needs to be as automatic as possible"). Taken out of the Backlog and rewritten from the owner's Kaizen install file, 2026-12-24, changes 2, 3 and 4.
 # Out of scope: moving repos set up the old way (move.sh does that); shared checks (story 5); a check of what the update token can reach

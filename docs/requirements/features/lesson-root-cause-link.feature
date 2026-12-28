@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P3
+# Size: Small
 # Visual: no
 # Out of scope: rewriting the lessons already written (they stay as they are); a check that blocks a lesson missing these lines (that can come later from "Repeat lessons become automatic checks" if it keeps happening); other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)

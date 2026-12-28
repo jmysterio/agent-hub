@@ -1,6 +1,6 @@
 # Status: draft
 # Epic: none
-# Priority: owner to pick
+# Priority: P2
 # Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (it changes what the check says after a try; what the AI call is given and can do stays the same)
@@ -9,10 +9,11 @@
 # Sensitive (DEVOPS.md list): yes, CI: .github/workflows/merge-conflict.yml. Waits for the owner's okay.
 # Branch: feature/conflict-fixer-honest-report off the open release branch (DEVOPS.md)
 # Files: .github/workflows/merge-conflict.yml, .github/scripts/merge-conflict-check.sh, .github/scripts/test-merge-conflict-check.sh
-# Fits with: conflict-fixer-starts.feature, which already covers the fixer failing when a push starts it. That one makes the fixer start; this one makes its report true. Either can be built first.
+# Merge after: conflict-fixer-starts
+# Fits with: conflict-fixer-starts.feature, which already covers the fixer failing when a push starts it. That one makes the fixer start; this one makes its report true. Build that one first, so this one reports on a fixer that starts.
 # From: found by Claude on 2026-12-27 on pull request #205. Actions run 52125620487: the Claude step stopped with "Unsupported event type: push", the conflict was fixed separately in commit 5fc32ac, and the check still commented "Claude fixed the merge conflict".
 # Why: the comment looks only at whether the conflict is gone, never at whether Claude's step worked. A false "fixed" also starts the two-try count over.
-# Owner's call, 2026-12-27: "Yes" to putting it in the Backlog. This waits in the backlog.
+# Owner's call, 2026-12-27: "Yes" to putting it in the Backlog. Then, 2026-12-28, to moving it to ready: "yes to all your 5 questions."
 # Okufre's call (a guess, not the owner's): the workflow hands the script the result of the Claude step, and "fixed" needs both that step's success and a conflict that's gone.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 

@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Medium
 # Visual: no
 # Out of scope: undoing anything without a label (no blanket rule that undoes every test story, since some you'll want to keep); changing the test pull requests already open (111 to 116); other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): CI if Jesse teaches the release gate to check for the label; otherwise none (rulebook text and labels). Okufre marks it once the build plan is known.

@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P3
+# Size: Small
 # Visual: no
 # Out of scope: Dan writing lessons himself (he stays read-only); reading direct messages or anything outside the repo's pull requests and issues; other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none (rulebook text and a test script)

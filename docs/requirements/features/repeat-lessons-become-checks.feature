@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P3
+# Size: Small
 # Visual: no
 # Out of scope: building any particular check (each one is its own story that you approve); judging repeats by a script (Dan already spots them in the morning post); changing the 10-lesson cap; other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none for this story (rulebook text and a test script). Each check story it leads to will usually touch .github/ or hooks, so those wait for your approval as sensitive changes.

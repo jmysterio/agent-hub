@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Medium
 # Visual: no
 # Out of scope: planting anything on main or on a real release; drills in other repos until you say Agent Hub is ready for them; paid tools
 # Sensitive (DEVOPS.md list): none for the rulebook text. A drill pull request may touch .github/ on purpose, but it is never merged.
