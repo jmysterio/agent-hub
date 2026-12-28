@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Large
 # Visual: no (Agent Hub has no screens)
 # Security: no (it renders files already approved, and sends nothing anywhere)
 # Out of scope: publishing or uploading; a new voice; changes to the video tools; videos about the dashboard, repositories or pull requests

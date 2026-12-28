@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P1
+# Size: Medium
 # Visual: no (Agent Hub has no screens)
 # Security: yes (a workflow that can write to the repo runs on one more event)
 # Labels: needs-approval, sensitive-change
@@ -7,12 +9,13 @@
 # Sensitive (DEVOPS.md list): yes, CI: the release gate's workflow and script, here and in devops/template/. Waits for the owner's okay.
 # Branch: feature/release-pr-on-hand-merge off the open release branch (DEVOPS.md)
 # Files: .github/workflows/release-gate.yml, devops/template/.github/workflows/release-gate.yml, devops/template/.github/scripts/release-gate.sh, devops/template/.github/scripts/test-release-gate.sh, agents/release-manager.md
-# Merge after: justin-to-actions, hyma-in-github
+# Merge after: justin-to-actions, hyma-in-github, hyma-on-release
 # From: the owner's Field Notes rollout file, 2026-12-24, lesson 2
 # Why: only a merge the gate makes opens the release pull request. It was missed on 2026-12-16, again in Field Notes on 2026-12-24, and again here the same day: #180 was merged by hand into release/2026-12-24b and no release pull request opened.
 # Checked 2026-12-24: pull request #177 makes the gate run when a pull request closes, but then it only closes the "Ready to merge" issue. Its rulebook text says a feature the owner merges isn't added to the notes. This story replaces that line.
 # Okufre's call (a guess, not the owner's): it covers any branch merged into the open release branch, not only feature/..., because #180 came from a claude/... branch.
 # Okufre's call (a guess): it starts no checks. A draft release pull request needs none, and when the release pull request is already ready, the owner's own merge starts them. So a hand merge costs one short gate run and nothing else.
+# Merged in, 2026-12-28 (the owner's yes): release-pr-after-my-merge.feature, the same story written again on 2026-12-26 after release/2026-12-25 had four merged pull requests and no release pull request (opened by hand as #202). Its one extra rule, that hand-written notes stay, is in the second scenario.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: The release pull request keeps up when I merge by hand
@@ -30,6 +33,7 @@ Feature: The release pull request keeps up when I merge by hand
     Given an open release pull request
     When I merge another pull request into its release branch by hand
     Then the notes list that one too
+    And what was written there by hand is still there
 
   Scenario: Nothing is listed twice
     Given a pull request the notes already list, whether the gate or I merged it

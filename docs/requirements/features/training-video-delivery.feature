@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Medium
 # Visual: no (Agent Hub has no screens)
 # Security: yes (it writes into the owner's folders and must never overwrite or publish by itself)
 # Labels: needs-approval, sensitive-change

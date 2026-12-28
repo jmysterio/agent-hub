@@ -267,7 +267,7 @@ Feature: Move my list to a new phone
 ---
 
 ## 8. A better way to change my priorities
-**Status: Decided and set up 2026-12-28. Two loose ends below.**
+**Status: Decided and set up 2026-12-28. The two loose ends below are now one story, `priorities-read-right`.**
 
 **My decision (2026-12-28):** I edit `priorities.md` myself on the `priorities` branch, which stays open, and open a pull request into `main` when I want it live. Git keeps the history. Priorities may change weekly or daily, so no test may pin what the list says or what order it's in.
 
@@ -329,6 +329,10 @@ Feature: Move my list to a new phone
 2. How many Vera runs may one release cost: one, two or no limit?
 3. Should Vera's automatic start stay on until this is decided?
 
+**If #195 comes back:** its two follow-up issues, [#198](https://github.com/jmysterio/agent-hub/issues/198) and [#199](https://github.com/jmysterio/agent-hub/issues/199), were closed on 2026-12-28 because #195 never merged. Reopen them with it.
+
+**Hyma's part is decided (2026-12-28):** `hyma-on-release` moves her pull request check to the release and is built first.
+
 **Would touch:** `agents/security.md`, `agents/qa.md`, `agents/solution-architect.md`, `AGILE-PROCESS.md`, the release gate and both check workflows. All of the workflow parts need my okay.
 
 ---
@@ -366,7 +370,9 @@ Feature: Move my list to a new phone
 
 **The idea:** agents read their lessons before each job, and a lesson that keeps coming back turns into a story.
 
-**Don't write new stories for it yet.** Four are already in Backlog and cover most of it:
+**Decided 2026-12-28:** build only `lesson-root-cause-link`. The other three stay in Backlog.
+
+**Don't write new stories for it yet.** These four cover most of it:
 - `lesson-root-cause-link`: every lesson says why it happened and links the proof
 - `lesson-helped-count`: each lesson counts how often it helped
 - `repeat-lessons-become-checks`: a repeat becomes an automatic check

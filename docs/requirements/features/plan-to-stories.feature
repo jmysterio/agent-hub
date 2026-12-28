@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (rulebook words; approval rules stay as they are)
 # Out of scope: changing what the release gate counts as approved; building from a plan whose stories aren't on main; skipping Hyma, Vera or any check
@@ -12,6 +14,7 @@
 # Owner's call, 2026-12-24: "I dont want a script to approve stories. That should be my job." So the gate keeps its rule that a story is approved only on main, where only the owner merges. The stories go into a release branch by themselves, and that release goes into main before any code is built. It's how the five audit stories went in on 2026-12-24 (pull requests #175, then #176).
 # How a story gets marked today (checked 2026-12-24): the owner's merge into main is the approval. When the build starts, Jesse changes the story's first line from draft to approved, with the date it reached main (/start-feature, step 0b). That line records the approval and never gives it. No script changes it, and the git history shows none that ever did.
 # Okufre's call (a guess, not the owner's): when a release branch is already open with unfinished work, the stories wait for that release. One open release branch at a time stays the rule.
+# Fits with updates-into-release-branch: a release branch that only holds an Agent Hub update isn't unfinished work. The plan's stories join that release instead of waiting.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: A finished plan goes straight to stories
@@ -44,7 +47,7 @@ Feature: A finished plan goes straight to stories
     Then every story names the same branch, and they're built there in the plan's order with one pull request
 
   Scenario: A release is already open
-    Given a release branch is open with unfinished work
+    Given a release branch is open with unfinished work, not only an Agent Hub update
     When I hand over a plan
     Then the steps tell me the stories wait for that release, and name it
 

@@ -25,6 +25,7 @@ Order comes from `priorities.md`.
 
 | Project | Repo | Goal | Deadline | Where status lives |
 |---|---|---|---|---|
+| Agent Hub Dashboard | `jmysterio/agent-hub-dashboard` (public) | Desktop dashboard for my repos, stories, pull requests and agents | None | `README.md` |
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
 | Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |
@@ -89,6 +90,8 @@ Once the post is written, the morning check hands Jesse (developer) every story 
 - Handing stories to Jesse doesn't run Claude inside GitHub Actions. This is the free version (my call, 2026-12-15).
 
 ## Noon story check (Jesse, no pick needed)
+
+**Not running (checked 2026-12-28):** the schedule for this check was removed around 2026-12-23, and no schedule starts builds. Jesse builds only when I or a session tells him to. The GitHub Actions checks only report and update the board. The steps below are how it works if I turn it back on.
 
 A second hand-off at lunch, so a story I approve in the morning (by merging a release into `main`) gets built the same day (my call, 2026-12-17: "Jesse can build them without me approving"). A scheduled run in the main chat wakes it daily at about 12:13 PM Eastern, and the main chat starts it in its own Claude session.
 

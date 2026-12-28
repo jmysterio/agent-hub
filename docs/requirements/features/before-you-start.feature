@@ -1,16 +1,19 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (words in the Process section; touches nothing on the list in guides/security.md)
 # Out of scope: new rules (every line repeats one that exists, and links to it); getting the list into repos that already follow Agent Hub (updates-carry-more.feature); the push guard's message
 # Sensitive (DEVOPS.md list): none
 # Branch: feature/before-you-start off the open release branch (DEVOPS.md)
-# Merge after: env-files-are-mine
+# Merge after: env-files-are-mine, release-pr-on-hand-merge, phone-check-skill
 # Files: devops/shim/claude-md-process.md, tests/before-you-start.sh (new), tests/adopt-agent-hub.sh
 # From: the owner's Field Notes rollout file, 2026-12-24, lesson 5
 # Why: the rules run to about 200 KB, so a session skipped them and read them only after the push guard blocked it twice.
 # Okufre's call (a guess, not the owner's): the file's "run each git push as its own command" line and its new block message are left out. The new push guard (pull request #179) reads each command in a line on its own, so that advice would be out of date on arrival.
 # Okufre's call: an app follows the Agent Hub version its AGENT-HUB.md names, not whatever is checked out on the laptop. The owner already decided this on 2026-12-16 ("I do not want my other repos auto updating"). The commands and the guard on the PC are always the newest copy, and the list says so.
+# Why it waits: two of its lines repeat rules those stories write down: a draft release pull request opens after the first merge, whoever merges, and never stop a server you didn't start.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: A short list to read before you start

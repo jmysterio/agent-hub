@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P3
+# Size: Small
 # Visual: no
 # Out of scope: building any particular check (each one is its own story that you approve); judging repeats by a script (Dan already spots them in the morning post); changing the 10-lesson cap; other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none for this story (rulebook text and a test script). Each check story it leads to will usually touch .github/ or hooks, so those wait for your approval as sensitive changes.
@@ -8,6 +10,7 @@
 # Merge after: slim-agent-files
 # From: your voice call, 2026-12-17, picking idea 1 ("repeat lessons become checks") from the research on how others build self-healing agents
 # Why: a lesson is only a note, so an agent can read it and still make the same mistake; a check in GitHub stops it every time.
+# Parked, 2026-12-28 (the owner's call): it relies on an agent running every day or week, and nothing scheduled runs the daily one. Look again after lesson-root-cause-link.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's calls (guesses, not the owner's): "a check" means one that runs free in the GitHub checks with no Claude, like the Rulebook check, so it costs nothing. Okufre picks up the repeats Dan flagged in his next morning step, the same step where he turns issues into stories, so nothing new has to be scheduled.
 
