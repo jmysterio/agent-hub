@@ -49,3 +49,4 @@ Feature: Every test runs on every ready pull request
 # 1-3, 5. Automated tests of those names in tests/every-test-runs.sh: they run CI's own test step on a small made-up folder of scripts (one new, one failing, one that can't run).
 # 4. Tests of a script run the script: automated the same way, on a copy of the daily check's script with the draft rule broken.
 # 6. Agent Hub first follows the owner's newer list: tests/agent-hub-first.sh passes on priorities.md as it is, and still fails when Agent Hub isn't item 1.
+#    Retired 2026-12-28 (my call): that test was removed, so this check no longer applies (ideas.md #8).

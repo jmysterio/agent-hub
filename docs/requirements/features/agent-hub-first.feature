@@ -11,6 +11,9 @@
 # Okufre's rewrite (owner, 2026-12-17, voice: "Let's have Okufre rewrite today"): the morning-post scenario now checks Dan's rules on this branch, because Hyma can't see a morning post until the change is on main. It failed her check twice as written.
 # Okufre's call (a guess, not the owner's): nothing moves Agent Hub down on its own. It stays first until the owner says it's stable.
 
+# Retired 2026-12-28 (my call): a one-time change, done 2026-12-17. Its test (tests/agent-hub-first.sh) was removed,
+# because it failed any later change to the list. The scenarios below are history, not rules (ideas.md #8).
+
 Feature: Agent Hub first in my priorities
   As the owner of Agent Hub
   I want Agent Hub at the top of priorities.md until it's a stable build

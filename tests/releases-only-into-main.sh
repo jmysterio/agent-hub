@@ -11,12 +11,17 @@ COPIES=(.github/workflows/ci.yml devops/template/.github/workflows/ci.yml)
 work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 
-# The stand-in answers with the base in $work/base, and fails when that file is gone.
+# The stand-in answers with the base in $work/base, the pull request's files in $work/files (JSON,
+# read with the step's own jq filter) and main's ci.yml in $work/main-ci. A missing file fails the call.
 mkdir "$work/bin"
 cat >"$work/bin/gh" <<FAKE
 #!/usr/bin/env bash
-[ "\$*" = "api repos/me/app/pulls/7 --jq .base.ref" ] || { echo "unexpected call: \$*" >&2; exit 2; }
-cat "$work/base"
+case "\$*" in
+  "api repos/me/app/pulls/7 --jq .base.ref") cat "$work/base" ;;
+  "api repos/me/app/pulls/7/files?per_page=100 --jq "*) jq -r "\$4" "$work/files" ;;
+  "api repos/me/app/contents/.github/workflows/ci.yml?ref=main -H Accept: application/vnd.github.raw") cat "$work/main-ci" ;;
+  *) echo "unexpected call: \$*" >&2; exit 2 ;;
+esac
 FAKE
 chmod +x "$work/bin/gh"
 
@@ -88,6 +93,38 @@ fixing_the_base_clears_it() {
   return "$bad"
 }
 
+# files <name>...: the pull request changes these.
+files() { printf '%s\n' "$@" | jq -R '{filename: .}' | jq -s . >"$work/files"; }
+
+priorities_go_straight_to_main() {
+  local bad=0 f="${COPIES[0]}" head
+  cp "$f" "$work/main-ci" # main has the rule
+  files priorities.md
+  try "$f" priorities main || { echo "    priorities.md alone is red: $(cat "$work/out")"; bad=1; }
+  files priorities.md agents/developer.md
+  try "$f" priorities main && { echo "    another file rode in on priorities"; bad=1; }
+  grep -q '^::error::.*priorities.md.*agents/developer.md' "$work/out" ||
+    { echo "    the message doesn't name the extra file: $(cat "$work/out")"; bad=1; }
+  echo '[{"filename": "priorities.md", "previous_filename": "DEVOPS.md"}]' >"$work/files"
+  try "$f" priorities main && { echo "    a file renamed to priorities.md got in"; bad=1; }
+  rm "$work/files"
+  try "$f" priorities main && { echo "    green when GitHub couldn't list the files"; bad=1; }
+  files priorities.md
+  for head in priorities-x priorities/x my-priorities; do
+    try "$f" "$head" main && { echo "    $head got into main"; bad=1; }
+  done
+  # The pull request that brings the rule in: main doesn't have it yet, so other files may come along.
+  files priorities.md .github/workflows/ci.yml
+  echo 'main:release/* | main:hotfix/*)' >"$work/main-ci"
+  try "$f" priorities main || { echo "    the pull request that adds the rule is red: $(cat "$work/out")"; bad=1; }
+  rm "$work/main-ci"
+  try "$f" priorities main && { echo "    green when GitHub couldn't show main's ci.yml"; bad=1; }
+  # Project repos have no priorities.md, so their copy doesn't allow the branch.
+  try "${COPIES[1]}" priorities main && { echo "    priorities is let into a project repo's main"; bad=1; }
+  return "$bad"
+}
+
+priorities_go_straight_to_main; result priorities_go_straight_to_main $?
 any_other_branch_into_main_is_red; result any_other_branch_into_main_is_red $?
 releases_and_hotfixes_pass; result releases_and_hotfixes_pass $?
 fixing_the_base_clears_it; result fixing_the_base_clears_it $?

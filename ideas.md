@@ -267,7 +267,20 @@ Feature: Move my list to a new phone
 ---
 
 ## 8. A better way to change my priorities
-**Status: Backlog. Needs my decision. Discuss first (my call, 2026-12-25).**
+**Status: Decided and set up 2026-12-28. Two loose ends below.**
+
+**My decision (2026-12-28):** I edit `priorities.md` myself on the `priorities` branch, which stays open, and open a pull request into `main` when I want it live. Git keeps the history. Priorities may change weekly or daily, so no test may pin what the list says or what order it's in.
+
+**Done:**
+- Removed `tests/agent-hub-first.sh`, which failed any change that moved Agent Hub off item 1.
+- CI lets `priorities` into `main`, for `priorities.md` only (`DEVOPS.md`).
+- Not `release/priorities`: it sorts after every dated release branch, so the release gate, the hotfix merge-back and the board sync would have taken it for the newest release.
+
+**Still open:**
+1. **The "Other repos: ready" line.** `devops/shim/move.sh` needs a line that says exactly that. The 2026-12-28 rewrite says "Other repositories: READY", so moving old repos onto Agent Hub stops.
+2. **Project order.** The board sync and the daily check only read lines that start `1. `, and look for a project's name before the first colon. Headings like `### 1.` are ignored.
+
+**The options weighed earlier (2026-12-25):**
 
 **The problem:** agents read the order from `priorities.md` on `main`. Changing it goes through a release, so a new order can wait for days.
 
