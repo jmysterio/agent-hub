@@ -8,6 +8,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-28 |
 | A merge conflict tags me and starts no Claude run | none | docs/requirements/features/remove-conflict-robot.feature | Ready to build | 2026-12-28 |
 | The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Ready to build | 2026-12-28 |
+| Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Ready to build | 2026-12-28 |
 | Workflows get only the rights they need | none | docs/requirements/features/workflow-least-rights.feature | Ready to build | 2026-12-28 |
 | The board and the move script read my priorities file as I write it | none | docs/requirements/features/priorities-read-right.feature | Ready to build | 2026-12-28 |
 | The release pull request keeps up when I merge by hand | none | docs/requirements/features/release-pr-on-hand-merge.feature | Ready to build | 2026-12-28 |
@@ -83,7 +84,6 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Only releases and hotfixes go into main | Ponytail audit fixes | docs/requirements/features/releases-only-into-main.feature | Ready to build | 2026-12-24 |
 | The daily check and the board agree on every story | Ponytail audit fixes | docs/requirements/features/daily-check-shares-status.feature | Ready to build | 2026-12-24 |
 | Every test runs on every ready pull request | Ponytail audit fixes | docs/requirements/features/every-test-runs.feature | Ready to build | 2026-12-24 |
-| Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Backlog | 2026-12-28 |
 | A checked script for the overview video | none | docs/requirements/features/training-video-script.feature | Ready to build | 2026-12-24 |
 | One finished scene, with a voice and without | none | docs/requirements/features/training-video-scene.feature | Ready to build | 2026-12-24 |
 | The complete Agent Hub overview video | none | docs/requirements/features/training-video-overview.feature | Ready to build | 2026-12-24 |
