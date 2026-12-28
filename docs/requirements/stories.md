@@ -93,3 +93,4 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | What each priority and size means | none | docs/requirements/features/priority-and-size.feature | Ready to build | 2026-12-27 |
 | Agent Hub updates go into the release branch, one pull request per repo | none | docs/requirements/features/updates-into-release-branch.feature | Backlog | 2026-12-27 |
 | Hyma checks the release once, feature pull requests get a quick check | none | docs/requirements/features/hyma-on-release.feature | Backlog | 2026-12-27 |
+| The merge conflict fixer only says "fixed" when it fixed it | none | docs/requirements/features/conflict-fixer-honest-report.feature | Backlog | 2026-12-27 |
