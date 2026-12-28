@@ -267,17 +267,18 @@ Feature: Move my list to a new phone
 ---
 
 ## 8. A better way to change my priorities
-**Status: Decided 2026-12-28, partly in place. Still Backlog until the open points below are done.**
+**Status: Decided and set up 2026-12-28. Two loose ends below.**
 
-**My decision (2026-12-28):** I edit `priorities.md` myself on a branch I keep open, and open a pull request into `main` when I want it live. Git keeps the history. Priorities may change weekly or daily, so no test may pin what the list says or what order it's in.
+**My decision (2026-12-28):** I edit `priorities.md` myself on the `priorities` branch, which stays open, and open a pull request into `main` when I want it live. Git keeps the history. Priorities may change weekly or daily, so no test may pin what the list says or what order it's in.
 
-**Done:** removed `tests/agent-hub-first.sh`, which failed any change that moved Agent Hub off item 1.
+**Done:**
+- Removed `tests/agent-hub-first.sh`, which failed any change that moved Agent Hub off item 1.
+- CI lets `priorities` into `main`, for `priorities.md` only (`DEVOPS.md`).
+- Not `release/priorities`: it sorts after every dated release branch, so the release gate, the hotfix merge-back and the board sync would have taken it for the newest release.
 
-**Still open, found on pull request #215:**
-1. **The branch name.** `release/priorities` sorts after every dated release branch, so the release gate, the hotfix merge-back and the board sync treat it as the newest release branch. After it merges once, the gate would stop every feature pull request. Fix: those three only count dated `release/` branches, or the branch gets another name and CI lets it into `main`.
-2. **The "Other repos: ready" line.** `devops/shim/move.sh` needs a line that says exactly that. The rewrite says "Other repositories: READY", so moving old repos onto Agent Hub stops.
-3. **Project order.** The board sync and the daily check only read lines that start `1. `, and look for a project's name before the first colon. Headings like `### 1.` are ignored.
-4. **Old comment.** `.github/workflows/ci.yml` still names the removed test beside `fetch-depth: 0`.
+**Still open:**
+1. **The "Other repos: ready" line.** `devops/shim/move.sh` needs a line that says exactly that. The 2026-12-28 rewrite says "Other repositories: READY", so moving old repos onto Agent Hub stops.
+2. **Project order.** The board sync and the daily check only read lines that start `1. `, and look for a project's name before the first colon. Headings like `### 1.` are ignored.
 
 **The options weighed earlier (2026-12-25):**
 

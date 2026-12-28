@@ -13,6 +13,7 @@
 # Okufre's call (a guess): the step asks GitHub for the base at that moment, so "Re-run failed jobs" sees a changed base. Checking again on every edit would run all of CI each time a description changes.
 # Okufre's call (a guess): a draft isn't checked until it's marked ready, like every other check.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
+# Changed 2026-12-28 (my call): the `priorities` branch may also go into main, for priorities.md only (ideas.md #8). Agent Hub's copy only.
 
 Feature: Only releases and hotfixes go into main
   As the owner of Agent Hub
@@ -35,6 +36,18 @@ Feature: Only releases and hotfixes go into main
     When I change its base to the open release branch and re-run the failed check
     Then this step is green, with no new commit
 
+  Scenario: Priorities go straight to main
+    Given a ready pull request from priorities into main that changes only priorities.md
+    When its checks run
+    Then this step is green
+
+  Scenario: Nothing else rides along
+    Given main has this rule
+    And a ready pull request from priorities into main that also changes another file
+    When its checks run
+    Then CI is red and names the other file
+
 # Test script
+# Priorities scenarios: automated test "priorities_go_straight_to_main" in tests/releases-only-into-main.sh.
 # 1-2. Automated tests of those names in tests/releases-only-into-main.sh: they run the step's own script with each branch pair, from both copies of ci.yml.
 # 3. Fixing the base clears it: automated (a stand-in gh first answers main, then release/2026-12-24: the same branch goes from red to green); manual once, on a test pull request labeled test-only and closed without merging: change its base, re-run the failed check, expect green.

@@ -41,6 +41,16 @@ jobs:
           base="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .base.ref)"
           case "$base:$HEAD" in
             main:release/* | main:hotfix/*) echo "$HEAD may go into main." ;;
+            main:priorities)
+              # My own branch for priorities.md, and nothing else (ideas.md #8).
+              others="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --jq '.[] | select([.filename, .previous_filename // .filename] != ["priorities.md", "priorities.md"]) | .filename')"
+              rule="$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/ci.yml?ref=main" -H 'Accept: application/vnd.github.raw')"
+              # Until main has this rule, the pull request that brings it may carry its other files.
+              if [ -n "$others" ] && grep -q 'main:priorities)' <<<"$rule"; then
+                echo "::error::The priorities branch may only change priorities.md. Also changed: $(paste -sd ' ' <<<"$others"). Move those to a release branch, then re-run the failed check."
+                exit 1
+              fi
+              echo "$HEAD may go into main." ;;
             main:*)
               echo "::error::Only release and hotfix branches go into main, and this one is $HEAD. Change the base to the open release branch (Edit, next to the title), then re-run the failed check."
               exit 1 ;;
@@ -49,7 +59,7 @@ jobs:
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # tests/agent-hub-first.sh reads when priorities.md last changed
+          fetch-depth: 0 # tests/slim-agent-files.sh reads an old commit
 
       # Warnings and errors fail the run. Info-level notes (like jq filters in single quotes) don't.
       - name: Shellcheck scripts and hooks
