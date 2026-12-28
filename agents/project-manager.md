@@ -25,6 +25,7 @@ Order comes from `priorities.md`.
 
 | Project | Repo | Goal | Deadline | Where status lives |
 |---|---|---|---|---|
+| Agent Hub Dashboard | `jmysterio/agent-hub-dashboard` (public) | Desktop dashboard for my repos, stories, pull requests and agents | None | `README.md` |
 | XR Fieldbook | `jmysterio/fieldnotes-ai` (private) | Trip, photo and story journal for next riding season | April 1, 2027 (soft, depends on weather): whole app built and test-run | `docs/learning/STATUS.md` |
 | Kaizen | `jmysterio/kaizen` (public) | Daily habit journal, v1 in daily use | None | `DEVELOPMENT.md`, my own notes |
 | Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |

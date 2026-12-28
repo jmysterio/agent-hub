@@ -329,6 +329,10 @@ Feature: Move my list to a new phone
 2. How many Vera runs may one release cost: one, two or no limit?
 3. Should Vera's automatic start stay on until this is decided?
 
+**If #195 comes back:** its two follow-up issues, [#198](https://github.com/jmysterio/agent-hub/issues/198) and [#199](https://github.com/jmysterio/agent-hub/issues/199), were closed on 2026-12-28 because #195 never merged. Reopen them with it.
+
+**Hyma's part is decided (2026-12-28):** `hyma-on-release` moves her pull request check to the release and is built first.
+
 **Would touch:** `agents/security.md`, `agents/qa.md`, `agents/solution-architect.md`, `AGILE-PROCESS.md`, the release gate and both check workflows. All of the workflow parts need my okay.
 
 ---

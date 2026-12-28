@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P1
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (how a local app is started; touches nothing on the list in guides/security.md)
 # Labels: needs-approval, sensitive-change
@@ -11,6 +13,7 @@
 # Why: the live app ran in a window. The window was closed and the app went down with a 502 error.
 # Checked 2026-12-24: Microsoft's docs say a task can run with no password stored (LogonType S4U), and that a task with no time limit set is stopped after three days. Without the time limit setting, the fix would take the app down every three days.
 # Okufre's call (a guess, not the owner's): S4U is the first thing to try, because it needs no Windows password. Nobody has tried it on this laptop yet.
+# Waiting on: step 0 of the test script, which only the owner can do on the laptop. Back to Backlog on 2026-12-28 so no agent starts it before that.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 
 Feature: Closing a window can't stop the live app

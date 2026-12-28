@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: Agent Hub in every repo (story 1 of 5)
+# Priority: P1
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: yes (it decides who can change main)
 # Labels: needs-approval, sensitive-change

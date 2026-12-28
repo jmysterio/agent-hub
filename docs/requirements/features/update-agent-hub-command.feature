@@ -16,6 +16,9 @@
 #   and version-tag.yml no longer starts it. Running /update-agent-hub is how I ask. It uses my own GitHub sign-in, so no update token is needed.
 # Hold (my call, 2026-12-16, voice): "no other repositories are going to be updated until I say Agent Hub is finalized and ready for release to other repositories." Fitness Tracker included.
 #   Nobody builds or runs this on another repo before that word. Okufre's call: my word is recorded as a line in priorities.md ("Other repos: ready"), which only changes when I say so.
+# Checked 2026-12-28: this command isn't built. What runs today is .github/scripts/agent-hub-update.sh, which sends an update pull request to each repo by itself on every new version, one per version.
+#   The owner's 2026-12-27 call (updates go out by themselves) reverses the "only when asked" part of this story. Stopping the pile-up of pull requests is in two stories that aren't built either: reuse-open-update-pr and updates-into-release-branch.
+#   Seeing each repo's version is already in the dashboard (its releases-agent-hub-versions story). What's left here is catching up one repo on demand. It waits for the owner to say keep or drop.
 # Why: I think this is for updating every repo after an Agent Hub change without visiting each one.
 
 Feature: Update every repo with one command

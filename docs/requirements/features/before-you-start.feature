@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (words in the Process section; touches nothing on the list in guides/security.md)
 # Out of scope: new rules (every line repeats one that exists, and links to it); getting the list into repos that already follow Agent Hub (updates-carry-more.feature); the push guard's message

@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: yes (who may read a secret)
 # Out of scope: how a deploy tells me about a new setting (live-settings-check.feature); searching old code in every repo; a hook that blocks reading a .env
