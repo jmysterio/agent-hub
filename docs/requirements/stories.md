@@ -78,7 +78,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | The daily check and the board agree on every story | Ponytail audit fixes | docs/requirements/features/daily-check-shares-status.feature | Ready to build | 2026-12-24 |
 | Every test runs on every ready pull request | Ponytail audit fixes | docs/requirements/features/every-test-runs.feature | Ready to build | 2026-12-24 |
 | A deploy tells me which settings to add, and I add them | none | docs/requirements/features/live-settings-check.feature | Ready to build | 2026-12-24 |
-| The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Backlog | 2026-12-28 |
+| The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Ready to build | 2026-12-28 |
 | Update pull requests carry what changed | none | docs/requirements/features/updates-carry-more.feature | Ready to build | 2026-12-24 |
 | Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Backlog | 2026-12-28 |
 | A checked script for the overview video | none | docs/requirements/features/training-video-script.feature | Ready to build | 2026-12-24 |

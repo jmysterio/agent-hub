@@ -91,6 +91,8 @@ Once the post is written, the morning check hands Jesse (developer) every story 
 
 ## Noon story check (Jesse, no pick needed)
 
+**Not running (checked 2026-12-28):** the schedule for this check was removed around 2026-12-23, and no schedule starts builds. Jesse builds only when I or a session tells him to. The GitHub Actions checks only report and update the board. The steps below are how it works if I turn it back on.
+
 A second hand-off at lunch, so a story I approve in the morning (by merging a release into `main`) gets built the same day (my call, 2026-12-17: "Jesse can build them without me approving"). A scheduled run in the main chat wakes it daily at about 12:13 PM Eastern, and the main chat starts it in its own Claude session.
 
 1. **Which stories:** Ready to build per **Story status** right now, in `priorities.md` order, `urgent` first. Skip any story that's on this morning's `For Jesse:` lines (the morning hand-off already has it), any story that's In progress, Review ready or Done, and any story whose branch (its `# Branch:` line) already exists or has an open pull request.
