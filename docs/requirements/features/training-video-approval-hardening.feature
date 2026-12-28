@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Medium
 # Visual: no (Agent Hub has no screens)
 # Security: yes (it's about whose merge counts as approval)
 # Labels: needs-approval, sensitive-change

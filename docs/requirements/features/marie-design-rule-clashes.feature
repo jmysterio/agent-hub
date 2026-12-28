@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P3
+# Size: Small
 # Visual: no (Agent Hub has no screens; this changes Marie's rules and the style library guide)
 # Out of scope: changing any repo's own design file; picking a winner for me; installing Agent Hub in other repos (that waits for my "Agent Hub is finalized" call)
 # Sensitive (DEVOPS.md list): none (docs and one shell test only)
@@ -8,6 +10,7 @@
 # Merge after: marie-style-library (this story changes the style library that story adds)
 # From: my voice call, 2026-12-17 ("Let's make that a backlog story"), after I asked whether Marie's design rules should beat a repo's own design rules when Agent Hub goes into a new repo
 # Why: A repo with its own look (like Kaizen's) shouldn't get steamrolled by Marie's defaults, and nothing should get overwritten without me knowing.
+# Owner's call, 2026-12-28: "yes to all your 5 questions." It moves from the backlog to ready.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Tests: tests/design-rule-clashes.sh
 #

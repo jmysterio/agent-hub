@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P4
+# Size: Medium
 # Visual: no
 # Out of scope: paid test services or an API key in GitHub; running the practice set on every pull request (only rulebook changes); other repos until you say Agent Hub is ready for them
 # Sensitive (DEVOPS.md list): none for the practice set and rulebook text. If Jesse adds a workflow under .github/ for it, that part is CI and waits for your approval.
@@ -8,6 +10,7 @@
 # Merge after: hyma-pass-check
 # From: your voice call, 2026-12-17: "let's just write them all as backlog stories" (research idea 2, a practice set that reruns when a rulebook changes)
 # Why: a rulebook edit can quietly break how an agent behaves; a small practice set shows it before the change merges.
+# Before it's ready: rewrite it for hyma-on-release. Hyma no longer checks every feature pull request, and this story counts on that.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's calls (guesses, not the owner's): the practice set starts small, a handful of past stories with the answer we already know is right, taken from real misses in the lessons. Hyma runs it in her normal QA on a pull request that changes a rulebook in agents/ or guides/playbook.md, so it uses the same Claude usage as her other checks and needs no new account. The voice assistant noted on the call that this gets more useful as history builds up.
 

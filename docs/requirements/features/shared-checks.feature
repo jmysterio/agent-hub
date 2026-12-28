@@ -1,5 +1,7 @@
 # Status: backlog
 # Epic: Agent Hub in every repo (story 5 of 5)
+# Priority: P3
+# Size: Large
 # Visual: no (Agent Hub has no screens)
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Depends on: agent-hub PR 97 (adopt-agent-hub) merged, and Agent Hub's first version tag (made when a release with PR 97 merges into main)
