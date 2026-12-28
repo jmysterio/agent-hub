@@ -4,6 +4,12 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
+| Hyma checks the release once, feature pull requests get a quick check | none | docs/requirements/features/hyma-on-release.feature | Ready to build | 2026-12-28 |
+| Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-28 |
+| The release pull request keeps up when I merge by hand | none | docs/requirements/features/release-pr-on-hand-merge.feature | Ready to build | 2026-12-28 |
+| Only I open a .env file | none | docs/requirements/features/env-files-are-mine.feature | Ready to build | 2026-12-28 |
+| A short list to read before you start | none | docs/requirements/features/before-you-start.feature | Ready to build | 2026-12-28 |
+| A finished plan goes straight to stories | none | docs/requirements/features/plan-to-stories.feature | Ready to build | 2026-12-28 |
 | Release manager merges feature PRs on its own | Release gate | docs/requirements/features/auto-merge-rule.feature | Done | 2026-12-16 |
 | CI runs on feature PRs before the merge | Release gate | docs/requirements/features/ci-on-feature-prs.feature | Done | 2026-12-16 |
 | No CI, no auto-merge | Release gate | docs/requirements/features/no-ci-no-auto-merge.feature | Done | 2026-12-16 |
@@ -33,7 +39,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Process guardrails | Agile build process | docs/requirements/features/process-guardrails.feature | Review ready | 2026-12-16 |
 | Merge checks before a feature reaches the release branch | Agile build process | docs/requirements/features/merge-checks.feature | Review ready | 2026-12-16 |
 | Every lesson says why it happened and links the proof | none | docs/requirements/features/lesson-root-cause-link.feature | Backlog | 2026-12-17 |
-| GitHub auto-merges checked feature PRs | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-16 |
+| The gate's automatic merge works on real pull requests | Release gate | docs/requirements/features/github-auto-merge.feature | Backlog | 2026-12-28 |
 | Project board kept current by Dan | Agile build process | docs/requirements/features/project-board.feature | Review ready | 2026-12-16 |
 | Re-run the gate on the pull request itself | Release gate | docs/requirements/features/gate-rerun.feature | Done | 2026-12-17 |
 | Update my PC from Agent Hub | Agile build process | docs/requirements/features/update-my-pc.feature | Review ready | 2026-12-16 |
@@ -41,10 +47,9 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Hyma says when a failure was planted on purpose | none | docs/requirements/features/hyma-planted-failure.feature | Backlog | 2026-12-17 |
 | One-page visual map of Agent Hub | none | docs/requirements/features/agent-map.feature | Done | 2026-12-17 |
 | A short video for each agent | none | docs/requirements/features/agent-videos.feature | Backlog | 2026-12-25 |
-| Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-24 |
 | Set up Agent Hub in one run | Agent Hub in every repo | docs/requirements/features/adopt-agent-hub-one-run.feature | Ready to build | 2026-12-24 |
 | Move older repos onto Agent Hub | Agent Hub in every repo | docs/requirements/features/move-older-repos.feature | Backlog | 2026-12-16 |
-| Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-16 |
+| Update every repo with one command | Agent Hub in every repo | docs/requirements/features/update-agent-hub-command.feature | Backlog | 2026-12-28 |
 | Shared checks from Agent Hub | Agent Hub in every repo | docs/requirements/features/shared-checks.feature | Backlog | 2026-12-16 |
 | Hyma matches every scenario to what the PR really does | Agile build process | docs/requirements/features/hyma-scenario-match.feature | Backlog | 2026-12-17 |
 | Hyma says why each failure happened, in plain words | none | docs/requirements/features/hyma-plain-failure-reason.feature | Backlog | 2026-12-17 |
@@ -72,25 +77,19 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 | Only releases and hotfixes go into main | Ponytail audit fixes | docs/requirements/features/releases-only-into-main.feature | Ready to build | 2026-12-24 |
 | The daily check and the board agree on every story | Ponytail audit fixes | docs/requirements/features/daily-check-shares-status.feature | Ready to build | 2026-12-24 |
 | Every test runs on every ready pull request | Ponytail audit fixes | docs/requirements/features/every-test-runs.feature | Ready to build | 2026-12-24 |
-| The release pull request keeps up when I merge by hand | none | docs/requirements/features/release-pr-on-hand-merge.feature | Ready to build | 2026-12-24 |
 | A deploy tells me which settings to add, and I add them | none | docs/requirements/features/live-settings-check.feature | Ready to build | 2026-12-24 |
-| Only I open a .env file | none | docs/requirements/features/env-files-are-mine.feature | Ready to build | 2026-12-24 |
-| The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Ready to build | 2026-12-24 |
-| A short list to read before you start | none | docs/requirements/features/before-you-start.feature | Ready to build | 2026-12-24 |
-| A finished plan goes straight to stories | none | docs/requirements/features/plan-to-stories.feature | Ready to build | 2026-12-24 |
+| The phone check never touches the live app | none | docs/requirements/features/phone-check-skill.feature | Backlog | 2026-12-28 |
 | Update pull requests carry what changed | none | docs/requirements/features/updates-carry-more.feature | Ready to build | 2026-12-24 |
-| Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Ready to build | 2026-12-24 |
-| The merge conflict fixer really starts | none | docs/requirements/features/conflict-fixer-starts.feature | Ready to build | 2026-12-24 |
+| Closing a window can't stop the live app | none | docs/requirements/features/live-app-stays-up.feature | Backlog | 2026-12-28 |
 | A checked script for the overview video | none | docs/requirements/features/training-video-script.feature | Ready to build | 2026-12-24 |
 | One finished scene, with a voice and without | none | docs/requirements/features/training-video-scene.feature | Ready to build | 2026-12-24 |
 | The complete Agent Hub overview video | none | docs/requirements/features/training-video-overview.feature | Ready to build | 2026-12-24 |
 | Delivery to my video folder | none | docs/requirements/features/training-video-delivery.feature | Backlog | 2026-12-25 |
 | The video approval holds against rarer tricks | none | docs/requirements/features/training-video-approval-hardening.feature | Backlog | 2026-12-25 |
 | Agent files stay small | none | docs/requirements/features/slim-agent-files.feature | Ready to build | 2026-12-24 |
-| The release pull request opens after my own merge too | none | docs/requirements/features/release-pr-after-my-merge.feature | Backlog | 2026-12-26 |
 | One open update pull request per repo | none | docs/requirements/features/reuse-open-update-pr.feature | Backlog | 2026-12-26 |
 | The board sync works with GitHub issue fields | none | docs/requirements/features/board-sync-issue-fields.feature | Ready to build | 2026-12-27 |
-| What each priority and size means | none | docs/requirements/features/priority-and-size.feature | Ready to build | 2026-12-27 |
+| What each priority and size means | none | docs/requirements/features/priority-and-size.feature | Done | 2026-12-28 |
 | Agent Hub updates go into the release branch, one pull request per repo | none | docs/requirements/features/updates-into-release-branch.feature | Backlog | 2026-12-27 |
-| Hyma checks the release once, feature pull requests get a quick check | none | docs/requirements/features/hyma-on-release.feature | Backlog | 2026-12-27 |
 | The merge conflict fixer only says "fixed" when it fixed it | none | docs/requirements/features/conflict-fixer-honest-report.feature | Backlog | 2026-12-27 |
+| The merge conflict fixer really starts | none | docs/requirements/features/conflict-fixer-starts.feature | Ready to build | 2026-12-28 |

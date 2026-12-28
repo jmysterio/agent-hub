@@ -1,5 +1,7 @@
 # Status: draft
 # Epic: none
+# Priority: P2
+# Size: Small
 # Visual: no (Agent Hub has no screens)
 # Security: no (rulebook words; approval rules stay as they are)
 # Out of scope: changing what the release gate counts as approved; building from a plan whose stories aren't on main; skipping Hyma, Vera or any check
