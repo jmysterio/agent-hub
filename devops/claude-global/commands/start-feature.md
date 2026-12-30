@@ -16,13 +16,25 @@ Look in this repo's `docs/requirements/stories.md` on `main` for a story that ma
 - **Found, but its row says Backlog:** ask me one yes/no question before you build it.
 - **Not found:** carry on from step 1.
 
+## 0c. Did I hand over a finished plan?
+A written plan (a file, or a long message that says what to build and in what order) skips steps 1 to 4. Okufre's rulebook has the same steps (Agent Hub's `agents/solution-architect.md`, **A finished plan**).
+
+1. **Skip the interview.** Read the plan and the repo. Then ask only what the plan leaves open, all in one message, and nothing the plan already answers. If nothing is open, ask nothing.
+2. **Save the plan** as I wrote it in `docs/requirements/plans/<short-name>.md`, on a `docs/<short-name>-stories` branch off the release branch. (Under `docs/requirements/` it never counts as build work.)
+3. **Write all its stories in one go,** in the format of step 3, each `# Status: draft`, with a row each in `stories.md` in the plan's order. Four or more stories are one epic: every story names the same `# Branch: feature/<epic's short name>`. Mark every guess as Claude's.
+4. **Open one pull request that holds only the stories and the plan** into the release branch. Two merges approve them, both mine: that pull request into the release branch, then the release into `main`. Say so in it. The release pull request names each story my merge will approve: check it, and add any that's missing.
+5. **No build starts before both.** Until they're on `main` they wait for me, whatever their status line says. No script and no Claude approves a story.
+6. **Then build** (step 0b, then 5) in the plan's order, with one pull request for the epic.
+
+**If a release branch is open with unfinished work,** don't add the stories to it. Tell me the stories wait for that release, and name it. Open their pull request once it's on `main`. A branch that only holds an Agent Hub update isn't unfinished work: the stories join it.
+
 ## 1. Feature or small fix?
 - **Small fix, tweak, copy or style change:** skip Gherkin. Just do it on the release branch and tell me in one line.
 - **New behavior or a new screen:** it's a feature. Continue.
 - Not sure? Ask me one yes/no question.
 
 ## 2. Interview first, then draft, then ask
-**The interview, every time.** Before drafting, ask me Okufre's five questions (in Agent Hub, `agents/solution-architect.md`, **The interview**): who it's for, what problem it solves, what done looks like, what's in the first version and what can wait, and any limits (cost, my data or privacy, a deadline, a device). If it has a screen, then ask Marie's five (`agents/design.md`, **The interview**): phone, computer or both; how it should feel; apps or sites I like the look of; the one main thing on the screen; must-haves and no-gos. Use the [Vibe coding cheat sheet](https://ajtraveldiary.github.io/vibecodinghelper/) to help me find the words. Skip any question my request already answers, ask the rest one at a time, and keep my answers in the story as mine.
+**The interview, every time** (a finished plan skips it: step 0c). Before drafting, ask me Okufre's five questions (in Agent Hub, `agents/solution-architect.md`, **The interview**): who it's for, what problem it solves, what done looks like, what's in the first version and what can wait, and any limits (cost, my data or privacy, a deadline, a device). If it has a screen, then ask Marie's five (`agents/design.md`, **The interview**): phone, computer or both; how it should feel; apps or sites I like the look of; the one main thing on the screen; must-haves and no-gos. Use the [Vibe coding cheat sheet](https://ajtraveldiary.github.io/vibecodinghelper/) to help me find the words. Skip any question my request already answers, ask the rest one at a time, and keep my answers in the story as mine.
 
 Then write the best draft you can from my answers, what I said and what's in the repo. Then ask only the questions that would change behavior, data or architecture. One at a time, three at most after the draft. When a question affects data or architecture, say why in one line. Beyond the interview, don't run a questionnaire.
 
