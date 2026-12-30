@@ -25,6 +25,7 @@
 ## Risks and deploy notes
 <!-- Migrations, new config or keys, anything to do before or after /deploy. -->
 -
+- **New settings:** none <!-- Or for each one: its name (never the value), what it's for, whether it's required, and how the app says it's missing. Add the name to scripts/required-settings.txt too. -->
 
 ## Checklist
 - [ ] `/ponytail-review` run, fixes pushed, `Ponytail review:` comment posted naming the latest commit

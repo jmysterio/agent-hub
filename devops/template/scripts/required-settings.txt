@@ -1,0 +1,4 @@
+# The settings this app needs in its .env. Names only, never a value. /deploy reads this list:
+# when a new version has a name the live one didn't, it stops and shows the owner how to add it.
+# One per line, as NAME: what it's for. For example:
+# PHOTO_DIR: the folder the photos are saved in
