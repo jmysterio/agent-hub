@@ -9,6 +9,9 @@
 # .github/scripts/qa-check.sh, run here with a stand-in gh, because nothing here may reach GitHub.
 # Run from the repo root: bash .github/scripts/test-qa-status.sh
 set -u
+# The stand-ins below read these two. Hyma's own run in GitHub sets BASE for its step, and that one
+# must not reach them.
+unset BASE FROM
 
 root="$(pwd)"
 wf="$root/.github/workflows/qa-status.yml"
