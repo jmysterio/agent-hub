@@ -184,13 +184,14 @@ own_commit_on_the_open_pr() {
   send v2026.12.30
   check "a pull request into a shipped release moves to the open one" same "$(cat "$FAKE/log")" "PATCH me/app 1 -> release/2026-12-29"
   check "and the summary says so" says "moved it there from $rel"
-  # One opened the old way, into main, is added to as well, and the summary says where it goes.
+  # Into main: opened the old way, or GitHub moved it there when its shipped release branch was deleted.
   new_case old-way; add_repo me/app v2026.12.24 "$rel"
   on "$old" main; bash "$set_version" "$w/AGENT-HUB.md" v2026.12.26; save "chore: follow Agent Hub v2026.12.26"
   echo "[{\"number\": 1, \"html_url\": \"https://github.com/me/app/pull/1\", \"head\": {\"ref\": \"$old\", \"repo\": {\"full_name\": \"me/app\"}}, \"base\": {\"ref\": \"main\"}}]" >"$FAKE/me/app/open.json"
   send v2026.12.30
-  check "one opened into main gets the new version" same "$(version_at me/app "$old")" v2026.12.30
-  check "and the summary says it goes into main" says "added v2026.12.30 to https://github.com/me/app/pull/1 into main"
+  check "one aimed at main gets the new version" same "$(version_at me/app "$old")" v2026.12.30
+  check "and moves to the open release branch" same "$(cat "$FAKE/log")" "PATCH me/app 1 -> $rel"
+  check "and the summary says so" says "moved it there from main"
   report "Each new version is its own commit on the open pull request"
 }
 
@@ -256,6 +257,28 @@ conflict_settled_by_script() {
   check "the new version still goes in" same "$(version_at me/app "$old")" v2026.12.30
   check "the summary names the file in conflict" says "app.txt"
   check "so does the pull request" grep -q 'app\.txt' <(pr me/app .body)
+
+  # File names come from the repo: they can't start a line of their own in the log, summary or pull request.
+  new_case odd-names; add_repo me/app v2026.12.24 "$rel"
+  local odd=$'a\r::error::made-up\n## Heading'
+  send v2026.12.26
+  on "$old"; echo left >"$w/$odd"; echo left >"$w/"$'AGENT-HUB.md\n'; save "left"
+  on "$rel"; echo right >"$w/$odd"; echo right >"$w/"$'AGENT-HUB.md\n'; save "right"
+  send v2026.12.30
+  check_not "no odd line in the log or summary" grep -qE $'\r|^::error|^## Heading' "$FAKE/out" "$summary"
+  check_not "nor in the pull request" grep -qE $'\r|^::error|^## Heading' <(pr me/app .body)
+  check "the conflict is still said" says "merge conflict"
+  # A name that only looks like AGENT-HUB.md isn't it.
+  new_case look-alike; add_repo me/app v2026.12.24 "$rel"
+  send v2026.12.26
+  on "$old"; echo left >"$w/"$'AGENT-HUB.md\n'; save "left"
+  on "$rel"; echo right >"$w/"$'AGENT-HUB.md\n'; save "right"
+  send v2026.12.30
+  check "a look-alike file isn't settled with conflict marks in it" same "$(at me/app "$old" $'AGENT-HUB.md\n')" left
+  new_case odd-branch; add_repo me/app v2026.12.24 'release/z<img/src=x>@someone'
+  send v2026.12.26
+  check "an odd release branch name is refused" same "$status$(cat "$FAKE/log")" 1
+  check_not "and not repeated in the summary" says '<img'
 
   check "the conflict check leaves update branches alone" bash .github/scripts/test-merge-conflict-check.sh
   check "and has a test that says so" grep -q 'agent-hub/v' .github/scripts/test-merge-conflict-check.sh

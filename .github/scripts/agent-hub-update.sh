@@ -167,7 +167,7 @@ describe() {
 # so every call checks its own result.
 update_repo() {
   local repo="$1" main rows number head base url version best="" best_version="" others="" from flags="" notes="" cut="" left="" is tries
-  local start head_sha base_sha before tree conflicts new message settled=yes
+  local start head_sha base_sha before tree conflicts names new message settled=yes
   fail() { say "- $repo: **$1** Stopped there for this repo."; return 1; }
   clone="$work/clone-${repo//\//_}.git"
 
@@ -199,8 +199,11 @@ update_repo() {
       say "- $repo: $url into $base already names $best_version, so it's left as it is.$notes"
       return 0
     fi
-    # Its release shipped without it: move it to the open one, or it would never reach main.
-    if [[ "$base" == release/* ]]; then
+    # Not in an open release (opened into main the old way, or its release shipped without it and
+    # GitHub may have aimed it at main): it moves to the open one.
+    if [[ "$base" != release/* ]]; then
+      left="$base"
+    else
       is="$(shipped "$repo" "$main" "$base")" || { fail "couldn't tell whether $base is still open."; return 1; }
       if [ "$is" = yes ]; then left="$base"; fi
     fi
@@ -213,6 +216,10 @@ update_repo() {
       cut="$(new_release "$repo" "$main")" || { fail "couldn't find a free name for a new release branch."; return 1; }
       base="$cut"
     fi
+  fi
+  # Branch names from the repo end up in the summary, so only plain ones.
+  if ! [[ "$base $head $left" =~ ^[A-Za-z0-9._/\ -]+$ ]]; then
+    fail "a branch name there has characters this script doesn't accept."; return 1
   fi
   # A release branch that isn't there yet starts where main is.
   if [ -n "$cut" ]; then start="$main"; else start="$base"; fi
@@ -252,30 +259,30 @@ update_repo() {
   if [ -n "$number" ]; then
     # Would that conflict? merge-tree says so without touching any branch: the merged tree, then the files.
     if in_clone merge-tree --write-tree -z --name-only --no-messages "$new" "$base_sha" >"$work/merge" 2>"$work/err"; then
-      conflicts=""
+      conflicts=()
     elif [ $? = 1 ]; then
-      conflicts="$(tr '\0' '\n' <"$work/merge" | tail -n +2 | sed '/^$/d')"
+      mapfile -d '' -t conflicts <"$work/merge"
+      tree="${conflicts[0]}"; conflicts=("${conflicts[@]:1}")
     else
       fail "couldn't check $head for conflicts."; return 1
     fi
-    if [ "$conflicts" = "$file" ]; then
+    if [ "${#conflicts[@]}" = 1 ] && [ "${conflicts[0]}" = "$file" ]; then
       before="$(in_clone merge-base "$head_sha" "$base_sha")" || before=""
       if [ -n "$before" ] && settle "$head_sha" "$base_sha" "$before" "$work/settled.md"; then
-        tree="$(tr '\0' '\n' <"$work/merge" | head -n 1)"
         new="$(commit_copy "$tree" "$work/settled.md" "$message, with $base merged in" "$head_sha" "$base_sha")" \
           || { fail "couldn't make the merge commit."; return 1; }
         notes+=" It had a conflict in $file, settled with Agent Hub's newest copy."
       else
         settled=no
       fi
-    elif [ -n "$conflicts" ]; then
+    elif [ "${#conflicts[@]}" -gt 0 ]; then
       settled=no
     fi
     if [ "$settled" = no ]; then
-      # File names come from the repo, so they go in as code, on one line.
-      conflicts="$(tr '`\n' "' " <<<"$conflicts")"
-      flags+="${flags:+$'\n'}- It has a merge conflict with \`$base\` that this script won't settle, in: \`${conflicts% }\`. Ask Claude to solve it."
-      notes+=" **It has a merge conflict with $base in \`${conflicts% }\`; ask Claude to solve it.**"
+      # File names come from the repo, so they go in as code, with nothing that could start a new line.
+      names="$(printf '%s, ' "${conflicts[@]}" | LC_ALL=C tr '`[:cntrl:]' "'[ *]")"
+      flags+="${flags:+$'\n'}- It has a merge conflict with \`$base\` that this script won't settle, in: \`${names%, }\`. Ask Claude to solve it."
+      notes+=" **It has a merge conflict with $base in \`${names%, }\`; ask Claude to solve it.**"
     fi
   fi
 
@@ -284,12 +291,9 @@ update_repo() {
   if [ -n "$cut" ]; then set -- "$base_sha:refs/heads/$cut" "$@"; fi
   in_clone push -q --atomic "$git_server/$repo.git" "$@" 2>"$work/err" \
     || { fail "couldn't push to $head${cut:+ and $cut}. Run this again."; return 1; }
-  if [[ "$base" != release/* ]]; then
-    notes+=" It was opened into $base before updates went into release branches; change its base if you want it in a release."
-  fi
   if [ -n "$cut" ]; then notes=" There was no open release branch, so it made $cut from $main.$notes"; fi
 
-  if [ -n "$left" ]; then notes=" $left already shipped, so this run moved it there from $left.$notes"; fi
+  if [ -n "$left" ]; then notes=" It wasn't in an open release, so this run moved it there from $left.$notes"; fi
 
   local title="Agent Hub $tag (from ${from:-an unknown version})" body
   body="$(describe "${from:-an unknown version}" "$flags")"
