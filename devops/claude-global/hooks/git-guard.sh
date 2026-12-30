@@ -362,9 +362,9 @@ check_push() {
       *) if [ "$remote" = 0 ]; then remote=1; else refs+=("$word"); fi ;;
     esac
   done
-  # The main-branch rules only apply in repos that adopted the baseline (DEVOPS.md at the root).
+  # The main-branch rules only apply in repos that adopted the baseline (DEVOPS.md at the root) or follow Agent Hub (AGENT-HUB.md).
   top="$(top_of "$at")"
-  [ -n "$top" ] && [ -f "$top/DEVOPS.md" ] || return 0
+  [ -n "$top" ] && { [ -f "$top/DEVOPS.md" ] || [ -f "$top/AGENT-HUB.md" ]; } || return 0
   local why="pushing to main. Main only changes through an approved pull request on GitHub."
   [ "$all" = 0 ] || block "$why"
   if [ "$new" = 1 ]; then now="$new_trees"; else now="$(branches "$top")"; fi

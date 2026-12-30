@@ -1,6 +1,7 @@
 # Update pull requests (AGILE-PROCESS.md, section 7, "Shared process").
-# When Agent Hub gets a new version tag, this opens a pull request in each repo listed in
-# .github/agent-hub-repos.json that changes only the version line in its AGENT-HUB.md.
+# When Agent Hub gets a new version tag, this sends it to each repo listed in
+# .github/agent-hub-repos.json: one pull request into that repo's open release branch, changing only
+# the version line in its AGENT-HUB.md. One that's still open gets the new version as another commit.
 # The owner reviews and merges each one. It never merges anything.
 # Needs the AGENT_HUB_UPDATE_TOKEN secret: a token that can write to those repos
 # (devops/README.md, "Agent Hub versions"). Without it, it changes nothing and says so.

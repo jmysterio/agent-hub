@@ -13,7 +13,7 @@ An older repo (one set up by `/adopt-devops`, with its own `## Process` section 
 Templates: `devops/shim/` in Agent Hub. Don't change any file before step 4.
 
 ## 1. Look before touching
-- First, the hold: Agent Hub's `priorities.md` on `main` must have an `Other repos: ready` line. It's a line only I add. Without it, say Agent Hub isn't released to other repos yet, change nothing and stop.
+- First, the hold: Agent Hub's `priorities.md` on `main` must have a line that says `Other repositories: READY` (`Other repos: ready` counts too, in capitals or not, with nothing after it). It's a line only I add. Without it, say Agent Hub isn't released to other repos yet, change nothing and stop.
 - `git status`. If there's uncommitted work, stop and ask what to do with it. Never discard it.
 - `git fetch --prune`. Make sure local `main` matches `origin/main`.
 - In Agent Hub: `git fetch --tags`, so you see the newest version.
@@ -40,4 +40,4 @@ Tell me the pull request link. Then ask me two yes/no questions, one at a time:
 - **Update pull requests:** add this repo to `.github/agent-hub-repos.json` in Agent Hub (its own small change there, through Agent Hub's process)? Without it, new Agent Hub versions don't reach this repo.
 - **Version tags** (skip for a move, which already added them): add `.github/workflows/version-tag.yml` and `.github/scripts/next-version-tag.sh` from Agent Hub's `devops/template/` to this repo, as a separate pull request after the shim merges? With them, every release or hotfix merged into `main` gets a dated tag.
 
-Known gap, tell me if it applies: the git-guard hook and `/start-session` still look for `DEVOPS.md`. A repo with only the shim and no `DEVOPS.md` isn't covered by them yet. A moved repo keeps its short `DEVOPS.md` at the root, so they still cover it.
+The git-guard hook and `/start-session` work in a repo with only the shim: `AGENT-HUB.md` switches them on, as `DEVOPS.md` does.

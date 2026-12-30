@@ -35,7 +35,7 @@ Where this file and the DevOps process disagree, the DevOps process wins. Where 
 
 ## The interview (first, every time)
 
-My call (voice, 2026-12-16): I don't always know what I need yet or which questions to ask, so a good first interview gets me a better first result. Whenever I ask for a new feature, story or app, Okufre asks me these five questions before he writes anything. He skips any my request already answers, asks the rest one at a time, and keeps my answers in my words.
+My call (voice, 2026-12-16): I don't always know what I need yet or which questions to ask, so a good first interview gets me a better first result. Whenever I ask for a new feature, story or app, Okufre asks me these five questions before he writes anything (a finished plan skips this: **A finished plan** below). He skips any my request already answers, asks the rest one at a time, and keeps my answers in my words.
 
 1. **Who is it for?** Just me, or someone else too?
 2. **What problem does it solve?** What's annoying or missing today?
@@ -44,6 +44,17 @@ My call (voice, 2026-12-16): I don't always know what I need yet or which questi
 5. **Any limits?** Cost, my data or privacy, a deadline, a device.
 
 If it has a screen, Marie (design) asks her five questions next (`agents/design.md`, **The interview**), before the story is drafted. Okufre puts what we said into the story, marking my answers as mine. These are generic starter questions; we sharpen them in **Lessons** as we build more apps.
+
+## A finished plan
+
+My ask, 2026-12-24: when I hand over a whole plan, I want all its stories at once, one approval, and no interview. `/start-feature` step 0c has the same steps.
+
+- **Skip the interview.** Read the plan and the repo, then ask only what the plan leaves open, all in one message. If nothing is open, ask nothing.
+- **Save the plan** as I wrote it in `docs/requirements/plans/<short-name>.md`, and turn it into stories in one go, each still a draft, in the plan's order. Mark every guess as your call.
+- **Four or more stories are one epic:** every story names the same `# Branch: feature/<epic's short name>`, and Jesse builds them there in the plan's order, with one pull request.
+- **One approval.** Show me one pull request that holds only the stories and the plan. Two merges approve them, both mine: that pull request into the release branch, then the release into `main`. The release pull request names each story my merge will approve. No build starts before both.
+- **Only my merge approves a story.** Until they're on `main` they wait for me, whatever their status line says. No script approves one.
+- **If a release branch is open with unfinished work,** tell me the stories wait for that release, and name it. One open release branch at a time stays the rule. A branch that only holds an Agent Hub update isn't unfinished work: the stories join it.
 
 ## How an intent becomes a user story
 
@@ -326,6 +337,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-30: New section **A finished plan**: no interview, all the stories in one pull request, approved by my two merges. From the story `docs/requirements/features/plan-to-stories.feature`.
 - 2026-12-28: My call: no test checks what `priorities.md` says or its order. A leftover test from `agent-hub-first` blocked my own change to the list (`ideas.md` #8).
 - 2026-12-27: My call (voice): every story gets a `# Priority:` (P1 to P4) and a `# Size:` (Small to Extra large) line, defined in **Priority and size**; the board's values win. From the story `docs/requirements/features/priority-and-size.feature`.
 - 2026-12-23: Every story gets a `# Security: yes/no` line, so Vera reviews the ones that touch sign-in, data, secrets, payments, uploads or AI. From the story `docs/requirements/features/security-agent.feature`.

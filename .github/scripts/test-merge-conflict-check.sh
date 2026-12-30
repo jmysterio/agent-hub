@@ -22,6 +22,7 @@ while [ $# -gt 0 ]; do
     -X) method="$2"; shift 2 ;;
     -f|-F) fields+=("$2"); shift 2 ;;
     --jq) jqf="$2"; shift 2 ;;
+    --paginate) shift ;;
     *) path="$1"; shift ;;
   esac
 done
@@ -36,6 +37,7 @@ if [ "$method" = GET ]; then
   if [ -n "$jqf" ]; then jq -r "$jqf" "$file"; else cat "$file"; fi
 else
   printf '%s %s\n' "$method" "$path" >>"$GH_LOG"
+  [ -z "${GH_REFUSES_WRITES:-}" ] || { echo "fake gh: HTTP 403" >&2; exit 1; }
   for f in "${fields[@]}"; do printf '%s\n' "$f" >>"$GH_LOG"; done
   echo '{}'
 fi
@@ -54,42 +56,95 @@ new_case() {
 
 prs_fixture() { local IFS=,; echo "[$*]" >"$FIXTURES/repos_me_app_pulls_state_open_per_page_100.json"; }
 comments_fixture() { local IFS=,; echo "[$*]" >"$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json"; }
-marker() { printf '{"body": "x <!-- merge-conflict-check %s -->"}' "$1"; }
+# marker <what's in it> [who wrote it]: one of this check's own comments, number 55.
+marker() { printf '{"id": 55, "user": {"login": "%s"}, "body": "x <!-- merge-conflict-check %s -->"}' "${2:-github-actions[bot]}" "$1"; }
 
-# run_check [VAR=value...] [-- script args...]: runs the script, output in out.txt.
+# run_check [VAR=value...]: runs the script. Its exit code goes to $code, what it printed to out.txt.
 run_check() {
-  local vars=() args=()
-  while [ $# -gt 0 ] && [ "$1" != -- ]; do vars+=("$1"); shift; done
-  [ "${1:-}" = -- ] && shift
-  args=("$@")
-  env PATH="$work/bin:$PATH" GITHUB_REPOSITORY=me/app POLL_SECONDS=0 FIXER_READY=true "${vars[@]}" \
-    bash "$check" "${args[@]}" >"$work/$case_name/out.txt" 2>"$work/$case_name/err.txt" ||
-    echo "check exited with an error: $(tail -1 "$work/$case_name/err.txt")" >>"$GH_LOG"
+  code=0
+  env PATH="$work/bin:$PATH" GITHUB_REPOSITORY=me/app POLL_SECONDS=0 "$@" \
+    bash "$check" >"$work/$case_name/out.txt" 2>&1 || code=$?
 }
 comments_posted() { grep -c '^POST repos/me/app/issues/7/comments$' "$GH_LOG" || true; }
+
+comments_edited() { grep -c '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" || true; }
 
 pass() { printf 'ok   %s\n' "$1"; }
 fail() { printf 'FAIL %s: %s\n' "$1" "$2"; failures=$((failures + 1)); }
 
-# --- Scenario: A conflict gets one comment tagging Claude, and is handed to the fix job
-t="A conflict gets one comment tagging Claude, and is handed to the fix job"
+# --- Scenario: A conflict tags me once
+t="A conflict tags me once"
 new_case conflict
 run_check
-if [ "$(comments_posted)" = 1 ] && grep -q '^body=@claude This pull request has a merge conflict' "$GH_LOG" &&
-  grep -q 'head=abc123 fix=yes' "$GH_LOG" &&
-  [ "$(cat "$work/$case_name/out.txt")" = '[{"number":7,"head":"feature/x","base":"release/2026-01-01"}]' ]; then
-  pass "$t"
-else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG") out: $(cat "$work/$case_name/out.txt")"; fi
+first="$(comments_posted)" body="$(cat "$GH_LOG")"
+# The next pushes: the comment is there, and the conflict still is, on a newer commit too.
+new_case conflict-again
+comments_fixture "$(marker 'state=open base=release/2026-01-01')"
+prs_fixture '{"number": 7, "draft": false, "head": {"ref": "feature/x", "sha": "def456", "repo": {"full_name": "me/app"}}, "base": {"ref": "release/2026-01-01"}}'
+run_check
+if [ "$first" = 1 ] && grep -q '^body=@me .*merge conflict with `release/2026-01-01`' <<<"$body" &&
+  grep -qi 'ask Claude to solve it' <<<"$body" && ! grep -q '@claude' <<<"$body" &&
+  [ ! -s "$GH_LOG" ] && [ "$code" = 0 ]; then pass "$t"
+else fail "$t" "first: $body then: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
-# --- Scenario: No comment when there's no conflict
+# --- updates-into-release-branch: an Agent Hub update branch gets no comment
+t="An Agent Hub update branch gets no comment"
+new_case agent-hub-update
+prs_fixture '{"number": 7, "draft": false, "head": {"ref": "agent-hub/v2026.12.26", "sha": "abc123", "repo": {"full_name": "me/app"}}, "base": {"ref": "release/2026-01-01"}}'
+run_check
+if [ ! -s "$GH_LOG" ] && [ "$code" = 0 ] && grep -q '#7: skipped (Agent Hub update)' "$work/$case_name/out.txt"; then pass "$t"
+else fail "$t" "$(cat "$GH_LOG" "$work/$case_name/out.txt")"; fi
+
+# --- Scenario: No Claude run starts
+t="No Claude run starts"
+workflow="$here/../workflows/merge-conflict.yml"
+code_lines="$(grep -v '^ *#' "$workflow")"
+if ! grep -niE 'claude|anthropic|secrets\.|id-token|contents: *write|write-all' <<<"$code_lines" &&
+  grep -q '^permissions: {}' "$workflow" && grep -q 'contents: read' <<<"$code_lines" &&
+  [ "$(sed -n '/^jobs:/,$p' "$workflow" | grep -cE '^  [a-z-]+:')" = 1 ] &&
+  ! grep -niE 'FIXER_READY|MAX_TRIES|after.fix' "$check"; then pass "$t"
+else fail "$t" "the workflow or its script still has a part of the robot (above)"; fi
+
+# --- Scenario: A solved conflict that comes back tags me again
+t="A solved conflict that comes back tags me again"
+new_case solved
+echo '{"mergeable": true}' >"$FIXTURES/repos_me_app_pulls_7.json"
+comments_fixture "$(marker 'state=open base=release/2026-01-01')"
+run_check
+edited="$(comments_edited)" edit="$(cat "$GH_LOG")"
+new_case comes-back
+comments_fixture "$(marker 'state=solved base=release/2026-01-01')"
+run_check
+if [ "$edited" = 1 ] && grep -q 'state=solved' <<<"$edit" && ! grep -q '@me' <<<"$edit" &&
+  [ "$(comments_posted)" = 1 ] && grep -q '^body=@me ' "$GH_LOG"; then pass "$t"
+else fail "$t" "solved: $edit back: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+# --- Scenario: The rulebooks say the same
+t="The rulebooks say the same"
+root="$here/../.."
+bad=0
+for f in agents/release-manager.md agents/project-manager.md AGILE-PROCESS.md; do
+  # Their changelogs keep what was true once.
+  text="$(sed '/^## Changelog/,$d' "$root/$f")"
+  if grep -niE 'tagging @claude|after (its )?two tries|gets? merge conflicts( on open pull requests)? fixed' <<<"$text"; then
+    echo "    $f still describes the robot"; bad=1
+  fi
+done
+for f in agents/release-manager.md AGILE-PROCESS.md; do
+  grep -qF "tags me once, and I ask Claude to solve it" "$root/$f" || { echo "    $f doesn't say I'm tagged and ask Claude"; bad=1; }
+done
+grep -qF "a merge conflict comment tagging me, until I ask Claude to solve it" "$root/agents/project-manager.md" ||
+  { echo "    agents/project-manager.md doesn't say a conflict waits for me"; bad=1; }
+if (( bad )); then fail "$t" "see above"; else pass "$t"; fi
+
+# --- The rest of the check's behavior
 t="No comment when there's no conflict"
 new_case clean
 echo '{"mergeable": true}' >"$FIXTURES/repos_me_app_pulls_7.json"
 run_check
-if [ ! -s "$GH_LOG" ] && [ "$(cat "$work/$case_name/out.txt")" = '[]' ]; then pass "$t"
+if [ ! -s "$GH_LOG" ] && [ "$code" = 0 ]; then pass "$t"
 else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
-# --- Scenario: Waits while GitHub is still working out the conflict
 t="Waits while GitHub is still working out the conflict"
 new_case waits
 echo '{"mergeable": null}' >"$FIXTURES/repos_me_app_pulls_7.1.json"
@@ -98,42 +153,50 @@ run_check
 if [ "$(comments_posted)" = 1 ] && [ "$(cat "$FIXTURES/.calls_repos_me_app_pulls_7")" = 3 ]; then pass "$t"
 else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
-# --- Scenario: The same conflict on the same commit isn't flagged twice
-t="The same conflict on the same commit isn't flagged twice"
-new_case once
-comments_fixture "$(marker 'head=abc123 fix=yes')"
+t="The old robot's comments, and a marker someone else pastes, don't count as tagging me"
+new_case not-mine
+comments_fixture "$(marker 'head=abc123 fix=yes')" "$(marker 'state=open base=release/2026-01-01' stranger)"
 run_check
-if [ ! -s "$GH_LOG" ] && [ "$(cat "$work/$case_name/out.txt")" = '[]' ]; then pass "$t"
+if [ "$(comments_posted)" = 1 ] && [ "$(comments_edited)" = 0 ]; then pass "$t"
 else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
-# --- Scenario: After two tries in a row, the owner is tagged instead of Claude
-t="After two tries in a row, the owner is tagged instead of Claude"
-new_case cap
-comments_fixture "$(marker 'head=old1 fix=yes')" "$(marker 'result=failed')" "$(marker 'head=old2 fix=yes')"
+t="A conflict with another branch tags me too"
+new_case other-base
+comments_fixture "$(marker 'state=open base=release/2025-12-01')"
 run_check
-if [ "$(comments_posted)" = 1 ] && grep -q '^body=@me .*Claude has already tried to fix conflicts here 2 times' "$GH_LOG" &&
-  ! grep -q '@claude' "$GH_LOG" && [ "$(cat "$work/$case_name/out.txt")" = '[]' ]; then
-  pass "$t"
-else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if [ "$(comments_posted)" = 1 ]; then pass "$t"; else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
-# --- Scenario: A fix that worked resets the count
-t="A fix that worked resets the count"
-new_case reset
-comments_fixture "$(marker 'head=old1 fix=yes')" "$(marker 'head=old2 fix=yes')" "$(marker 'result=fixed')"
+t="A conflict solved while the pull request is a draft is marked solved, and a draft is never tagged"
+new_case draft-solved
+draft='{"number": 7, "draft": true, "head": {"ref": "feature/x", "sha": "a", "repo": {"full_name": "me/app"}}, "base": {"ref": "release/2026-01-01"}}'
+prs_fixture "$draft"
+echo '{"mergeable": true}' >"$FIXTURES/repos_me_app_pulls_7.json"
+comments_fixture "$(marker 'state=open base=release/2026-01-01')"
 run_check
-if grep -q '^body=@claude' "$GH_LOG" && grep -q 'attempt 1 of 2' "$GH_LOG"; then pass "$t"
+edited="$(comments_edited)"
+new_case draft-conflict
+prs_fixture "$draft"
+run_check
+if [ "$edited" = 1 ] && [ ! -s "$GH_LOG" ]; then pass "$t"
+else fail "$t" "edited: $edited, then: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Moving to another branch closes the tag for the old one"
+new_case moved
+comments_fixture "$(marker 'state=open base=release/2025-12-01')"
+run_check
+if [ "$(comments_posted)" = 1 ] && [ "$(comments_edited)" = 1 ] && grep -q 'state=solved base=release/2025-12-01' "$GH_LOG"; then pass "$t"
 else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
-# --- Scenario: With no Claude secret, the owner is tagged
-t="With no Claude secret, the owner is tagged"
-new_case no-secret
-run_check FIXER_READY=false
-if [ "$(comments_posted)" = 1 ] && grep -q '^body=@me .*merge conflict' "$GH_LOG" &&
-  grep -q 'CLAUDE_CODE_OAUTH_TOKEN' "$GH_LOG" && [ "$(cat "$work/$case_name/out.txt")" = '[]' ]; then
-  pass "$t"
-else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
+t="Comments it can't read, or a tag GitHub refuses, turn the check red instead of passing quietly"
+new_case unreadable
+mv "$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json" "$FIXTURES/moved.json"
+run_check
+unread="$code/$(comments_posted)"
+new_case refused
+run_check GH_REFUSES_WRITES=yes
+if [ "$unread" = 1/0 ] && [ "$code" = 1 ]; then pass "$t"
+else fail "$t" "unreadable: $unread (want 1/0), refused: $code (want 1)"; fi
 
-# --- Scenario: Drafts, forks and main are left alone
 t="Drafts, forks and main are left alone"
 new_case skips
 prs_fixture \
@@ -143,19 +206,6 @@ prs_fixture \
 run_check
 if [ ! -s "$GH_LOG" ] && [ ! -f "$FIXTURES/.calls_repos_me_app_pulls_7" ]; then pass "$t"
 else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
-
-# --- Scenario: After Claude's try, the pull request says whether it worked
-t="After Claude's try, the pull request says whether it worked"
-new_case after-fixed
-echo '{"mergeable": true}' >"$FIXTURES/repos_me_app_pulls_7.json"
-run_check -- after-fix 7 release/2026-01-01 https://run
-ok=0
-if grep -q '^body=Claude fixed the merge conflict' "$GH_LOG" && grep -q 'result=fixed' "$GH_LOG"; then
-  new_case after-failed
-  run_check -- after-fix 7 release/2026-01-01 https://run
-  if grep -q "^body=@me Claude couldn't fix the merge conflict" "$GH_LOG" && grep -q 'result=failed' "$GH_LOG"; then ok=1; fi
-fi
-if (( ok )); then pass "$t"; else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
 echo
 if (( failures )); then echo "$failures failed"; exit 1; fi

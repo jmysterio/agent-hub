@@ -457,7 +457,7 @@ she_runs_on_sonnet_with_only_her_four_things() {
   check "pushing, committing and editing are refused by name too" is \
     "[t for t in ['Edit', 'Write', 'NotebookEdit', 'Bash(git push:*)', 'Bash(git commit:*)', 'Read(//proc/**)'] if t not in [l for l in args.splitlines() if 'disallowedTools' in l][0]]" "[]"
   check "the pull request's code never sits in the job that holds the secret" is \
-    "[s['uses'] for s in jobs['hyma']['steps'] if 'actions/checkout' in s.get('uses','') and 'ref' in s.get('with',{})]" "[]"
+    "[s['uses'] for s in jobs['hyma']['steps'] if 'actions/checkout' in s.get('uses','') and s.get('with',{}).get('ref', '') != '\${{ github.event.repository.default_branch }}']" "[]"
   check "the job that runs the pull request's tests has no secret and can only read" is \
     "[jobs['tests']['permissions'], 'secrets.' in str(jobs['tests'])]" "[{'contents': 'read'}, False]"
   check "nothing is granted by default" is "w['permissions']" "{}"

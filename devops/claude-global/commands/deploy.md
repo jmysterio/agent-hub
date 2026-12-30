@@ -8,6 +8,7 @@ Deploy what's on `main` to the live copy of the app on this laptop.
 2. Run: `powershell -ExecutionPolicy Bypass -File scripts/deploy.ps1`
    The script checks CI on main, backs up if configured, updates the live folder, restarts the app and checks it loads. If the health check fails, it rolls back to the previous version on its own.
 3. If the script stops before changing anything (CI still running, CI failed, live folder edited by hand), tell me why. Don't work around it.
+   **It stops with steps for a new setting** (exit code 2): show me those steps word for word and wait. Never open, read, copy or edit a `.env`, never offer to, and never ask me for the value. When I say it's done, run the same command again with `-SettingsDone`. Never add `-SettingsDone` before I've said so.
 4. On success:
    - Report the deployed commit, its message and the health check result in two lines.
    - Delete the local release branch with `git branch -d`. If it refuses, the branch has commits that aren't in `main`: stop and tell me instead of forcing it. GitHub deletes the remote branch if "auto-delete head branches" is on.
