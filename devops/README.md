@@ -86,7 +86,12 @@ The release gate (`template/.github/workflows/release-gate.yml`) merges feature 
 A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request. `/uninstall-agent-hub` takes it back out the same way: a plan I OK, then a pull request in the repo and one in Agent Hub that takes the repo off its lists. Tags and old commits stay.
 
 - **Version tags.** When a release or hotfix merges into `main`, `.github/workflows/version-tag.yml` tags it: `v2026.12.15`, then `v2026.12.15b` for a second one that day. Project repos can have the same workflow (`template/.github/workflows/version-tag.yml`).
-- **Update pull requests.** When Agent Hub gets a new tag, `.github/workflows/agent-hub-update.yml` opens a pull request in each repo listed in `.github/agent-hub-repos.json`, changing only the version line in its `AGENT-HUB.md`. Review and merge each one.
+- **Update pull requests.** When Agent Hub gets a new tag, `.github/workflows/agent-hub-update.yml` sends it to each repo listed in `.github/agent-hub-repos.json`, by itself: one pull request that changes only the version line in its `AGENT-HUB.md`. Review and merge each one.
+  - It goes into the repo's open release branch. If none is open, it makes `release/<today>` from `main` first.
+  - If an update pull request is still open, the new version goes on it as one more commit. The branch keeps its first name; the title and description name the new version. It's never moved back to an older one.
+  - A conflict in `AGENT-HUB.md` is settled by the script, with Agent Hub's newest copy. No Claude run. A conflict in any other file is named in the pull request for you.
+  - If someone changed `AGENT-HUB.md` by hand in that repo, the edit stays, and the pull request and the run summary say so.
+  - The run summary has one line per repo: the pull request, its branch, or why there's none.
 
 To turn update pull requests on (once, on GitHub):
 1. Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for only the repos that use Agent Hub, with **Contents: Read and write** and **Pull requests: Read and write**, and nothing else.

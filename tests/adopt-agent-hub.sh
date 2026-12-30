@@ -154,36 +154,7 @@ new_agent_hub_version_opens_update_pull_requests() {
   : >"$summary"
   check "no repos listed: it stops cleanly" env GH_TOKEN=x TAG=v2026.12.16 REPOS_FILE="$work/no-repos.json" GITHUB_STEP_SUMMARY="$summary" bash "$update"
   check "no repos listed: the run summary says so" grep -q 'No repos' "$summary"
-  # One listed repo, with a stand-in gh (GitHub can't run offline; this is the only stand-in):
-  # it answers reads from the throwaway repo's own AGENT-HUB.md and logs every write.
-  local fake="$work/fake-gh" log="$work/gh.log"
-  mkdir -p "$fake/bin"
-  base64 <"$repo/AGENT-HUB.md" | tr -d '\n' >"$fake/content.b64"
-  cat >"$fake/bin/gh" <<'FAKE'
-#!/usr/bin/env bash
-case "$*" in
-  "api repos/me/app --jq .default_branch") echo main ;;
-  "pr list --repo me/app --head agent-hub/v2026.12.17 --state open --json number --jq length") echo 0 ;;
-  "api repos/me/app/contents/AGENT-HUB.md?ref=main") printf '{"sha":"filesha","content":"%s"}\n' "$(cat "$FAKE_DIR/content.b64")" ;;
-  "api repos/me/app/git/ref/heads/main --jq .object.sha") echo mainsha ;;
-  "pr create "*) printf '%s\n' "$*" >>"$GH_LOG"; echo https://github.com/me/app/pull/1 ;;
-  "api -X "*) printf '%s\n' "$*" >>"$GH_LOG"; echo '{}' ;;
-  *) echo "fake gh: unexpected call: $*" >&2; exit 1 ;;
-esac
-FAKE
-  chmod +x "$fake/bin/gh"
-  printf '{"repos": ["me/app"]}\n' >"$work/one-repo.json"
-  : >"$log"; : >"$summary"
-  check "one repo listed: it runs" env PATH="$fake/bin:$PATH" FAKE_DIR="$fake" GH_LOG="$log" GH_TOKEN=x TAG=v2026.12.17 \
-    REPOS_FILE="$work/one-repo.json" GITHUB_STEP_SUMMARY="$summary" bash "$update"
-  check "it makes a branch from main" grep -q 'POST repos/me/app/git/refs -f ref=refs/heads/agent-hub/v2026.12.17 -f sha=mainsha' "$log"
-  check "it opens a pull request into main" grep -q '^pr create --repo me/app --base main --head agent-hub/v2026.12.17' "$log"
-  check "the summary links the pull request" grep -q 'me/app: opened https://github.com/me/app/pull/1' "$summary"
-  sed -n 's/.* -f content=\([^ ]*\) .*/\1/p' "$log" | base64 -d >"$work/sent.md"
-  changed="$(diff "$repo/AGENT-HUB.md" "$work/sent.md" | grep -c '^[<>]')"
-  check "the file it sends changes exactly one line" same "$changed" 2
-  check "and that line names the new version" grep -q '^Agent Hub version: \[v2026\.12\.17\]' "$work/sent.md"
-  check "it writes only AGENT-HUB.md" same "$(grep -c '^api -X' "$log")" 2
+  # What it does in a listed repo: tests/agent-hub-update.sh.
 
   check "the repo list file is valid JSON with a repos list" jq -e '.repos | type == "array"' "$root/.github/agent-hub-repos.json"
   check "the update workflow exists" test -f "$root/.github/workflows/agent-hub-update.yml"
@@ -191,7 +162,7 @@ FAKE
   check "it uses the AGENT_HUB_UPDATE_TOKEN secret" grep -q 'secrets.AGENT_HUB_UPDATE_TOKEN' "$root/.github/workflows/agent-hub-update.yml"
   check "Agent Hub's tag workflow starts it (a tag made by a workflow can't)" grep -q 'gh workflow run agent-hub-update.yml' "$root/.github/workflows/version-tag.yml"
 
-  echo "    MANUAL: add the AGENT_HUB_UPDATE_TOKEN secret and a throwaway repo to .github/agent-hub-repos.json, tag Agent Hub's main; the throwaway repo gets a pull request that changes one line of AGENT-HUB.md."
+  echo "    MANUAL: add the AGENT_HUB_UPDATE_TOKEN secret and a throwaway repo to .github/agent-hub-repos.json, tag Agent Hub's main; the throwaway repo gets a pull request into its release branch that changes one line of AGENT-HUB.md."
   report "New Agent Hub version opens update pull requests"
 }
 
