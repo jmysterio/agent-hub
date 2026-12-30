@@ -1,16 +1,16 @@
-# Hyma (QA) check: shows on every pull request into a release branch whether Hyma has checked its
-# newest commit. Each new commit starts yellow ("Waiting for Hyma (QA)"). qa-result.yml then
+# Hyma (QA) check: shows on every release (and hotfix) pull request into main whether Hyma has checked its
+# newest commit. A feature pull request has none: she checks the release (hyma-on-release.feature). Each new commit starts yellow ("Waiting for Hyma (QA)"). qa-result.yml then
 # turns it green or red from her report, on the commit she checked (agents/qa.md, "Her report").
 # Story: docs/requirements/features/hyma-pass-check.feature.
 # Free: GitHub's built-in token, a commit status only. It never checks out or runs the pull
-# request's code, and the release gate doesn't read it (the gate reads her report).
+# request's code.
 name: Hyma (QA) check
 
 on:
   pull_request:
-    # A draft gets only Hyma's local checks; her check starts once it's marked ready.
+    # Her check starts once the release is marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
-    branches: ["release/**"]
+    branches: [main]
 
 permissions: {}
 
@@ -19,7 +19,9 @@ jobs:
     # This job's own run shows green once it has set the yellow check. The yellow one is Hyma's.
     name: Set Hyma's check to waiting
     # A pull request from a fork gets a read-only token, so it can't set the check: skip it.
-    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft &&
+      (startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
