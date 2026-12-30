@@ -44,7 +44,7 @@ if [ "$method" != GET ]; then
   echo '{}'; exit 0
 fi
 f="$GH_DIR/$(tr '/?&=:' _____ <<<"$path")"
-[ -f "$f" ] || { echo "stand-in gh: nothing at $path" >&2; exit 1; }
+[ -f "$f" ] || { echo "gh: $(cat "$f.error" 2>/dev/null || echo "nothing at $path")" >&2; exit 1; }
 if [ -n "$jq" ]; then jq -r "$jq" "$f"; else cat "$f"; fi
 STUB
 chmod +x "$work/bin/gh"
@@ -113,7 +113,7 @@ built() { # built <number> <branch> <story, or - for none> <file it changed>...
   local n="$1" branch="$2" body="docs/requirements/features/$3.feature"
   [ "$3" != - ] || body="No story."
   shift 3
-  merged_list="$(jq --argjson p "$(pull "$n" "$branch" $rel ".body = \"${BODY:-$body}\" | .state = \"closed\" | .merged_at = \"2026-01-01T10:00:0${n}Z\"")" '[$p] + .' <<<"$merged_list")"
+  merged_list="$(jq --argjson p "$(pull "$n" "$branch" $rel ".body = \"${BODY:-$body}\" | .state = \"closed\" | .merged_at = \"2026-01-01T10:00:0${n}Z\" | .title = \"${TITLE:-Add x}\"")" '[$p] + .' <<<"$merged_list")"
   put "repos/me/app/pulls?state=closed&base=$rel&per_page=100" <<<"$merged_list"
   files "$@" | put "repos/me/app/pulls/$n/files?per_page=100"
 }
@@ -198,6 +198,14 @@ built 6 feature/revert-b b lib.sh
 check "one taken back out isn't" checks_stories a.feature c.feature
 BODY="Reverts me/app#1" built 7 revert-1-feature/a - app.sh
 check "nor one taken back with GitHub's Revert button" checks_stories c.feature
+TITLE='Reapply \"Add x\"' BODY="Reverts me/app#7" built 8 revert-7-revert-1-feature/a - app.sh
+check "one put back that way is checked again" checks_stories a.feature c.feature
+built 9 feature/gone gone app.sh; gone="repos/me/app/contents/docs/requirements/features/gone.feature?ref=$sha"
+echo 'HTTP 404' >"$(at "$gone").error"
+check "a story file that was removed since doesn't stop her for good" decide true
+check "and she's told about it" checks_stories a.feature c.feature gone.feature
+echo 'HTTP 502' >"$(at "$gone").error"
+check "one GitHub couldn't give does stop her" decide false "couldn't read"
 echo '{}' | put "repos/me/app/pulls?state=closed&base=$rel&per_page=100"
 check "a list GitHub won't give is never read as an empty release" decide false "couldn't read"
 check "it's said on the pull request" logged 'POST repos/me/app/issues/9/comments'

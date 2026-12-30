@@ -77,8 +77,9 @@ is_release() { [[ "$(pr_field .base.ref)" == main && "$(pr_field .head.ref)" == 
 # docs/requirements/, or the story still says draft and names another branch.
 # Fails when GitHub won't give a list or a story, so a half-read release never looks small.
 load_stories() {
-  local merged pull n head title links path text files undone
-  local -A links_of=() built=()
+  local merged pull n head title links other path text files
+  # built: a story's path -> the branches that built it. links_of, dropped: what each pull request links or took out.
+  local -A built=() links_of=() dropped=()
   stories=""
   if ! is_release; then stories="$(linked_stories)"; return 0; fi
   merged="$(get_all "repos/$REPO/pulls?state=closed&base=$(pr_field .head.ref)&per_page=100" |
@@ -87,27 +88,45 @@ load_stories() {
     [ -n "$pull" ] || continue
     n="$(jq -r .number <<<"$pull")"; head="$(jq -r .head.ref <<<"$pull")"; title="$(jq -r .title <<<"$pull")"
     links="$(pr_json="$pull" linked_stories)"
-    links_of[$n]="$links"
-    # Taken back out: the stories it links, and those of the pull request GitHub's Revert button names.
-    # (A revert of a revert brings them back, so that one counts as a build.)
-    if [[ "$title" != 'Revert "Revert '* ]] && { [[ "$head" == revert-* ]] || pr_json="$pull" is_revert; }; then
-      undone="$(jq -r '.body // ""' <<<"$pull" | grep -oE 'Reverts [^ ]*#[0-9]+' | grep -oE '[0-9]+$' | head -n 1 || true)"
+    # GitHub's Revert button names only the pull request it undoes.
+    other="$(jq -r '.body // ""' <<<"$pull" | grep -oE 'Reverts [^ ]*#[0-9]+' | sed -n '1s/.*#//p' || true)"
+    if [[ "$title" == 'Reapply "'* || "$title" == 'Revert "Revert '* ]]; then
+      links+=$'\n'"${other:+${dropped[$other]:-}}" # put back in
+    elif [[ "$head" == revert-* ]] || pr_json="$pull" is_revert; then
+      dropped[$n]="$links"$'\n'"${other:+${links_of[$other]:-}}"
       while IFS= read -r path; do
         if [ -n "$path" ]; then unset "built[$path]"; fi
-      done <<<"$links"$'\n'"${undone:+${links_of[$undone]:-}}"
+      done <<<"${dropped[$n]}"
       continue
     fi
-    [ -n "$links" ] || continue
+    links_of[$n]="$links"
+    [ -n "${links//$'\n'/}" ] || continue
     files="$(get_all "repos/$REPO/pulls/$n/files?per_page=100" | jq -r '.[].filename')" || return 1
     grep -qv '^docs/requirements/' <<<"$files" || continue
     while IFS= read -r path; do
-      text="$(story_at "$path" "$(pr_field .head.sha)")"
-      [ -n "$text" ] || return 1
-      if [[ "$text" == "# Status: draft"* ]] && ! grep -qwF -- "$head" < <(grep -E '^# Branch:' <<<"$text"); then continue; fi
-      built[$path]=1
+      if [ -n "$path" ]; then built[$path]+=" $head "; fi
     done <<<"$links"
   done <<<"$merged"
-  stories="$(printf '%s\n' "${!built[@]}" | sort)"
+  for path in "${!built[@]}"; do
+    if text="$(gh api "repos/$REPO/contents/$path?ref=$(pr_field .head.sha)" 2>&1)"; then
+      text="$(jq -r '.content // ""' <<<"$text" | base64 -d)" || return 1
+      if [[ "$text" == "# Status: draft"* ]] && ! names_a_branch "$text" "${built[$path]}"; then continue; fi
+    elif [[ "$text" != *"HTTP 404"* ]]; then
+      return 1
+    fi # a file that's gone since stays on the list, so she says so
+    stories+="$path"$'\n'
+  done
+  stories="$(sort <<<"$stories" | sed '/^$/d')"
+}
+
+# names_a_branch <story text> <branches>: its "# Branch:" line names one of them.
+names_a_branch() {
+  local line b
+  line="$(grep -E '^# Branch:' <<<"$1" || true)"
+  for b in $2; do
+    if grep -qwF -- "$b" <<<"$line"; then return 0; fi
+  done
+  return 1
 }
 
 # nothing_built: only stories or docs changed, so there's nothing to check. A file list GitHub
@@ -258,7 +277,8 @@ inputs() {
   load_stories || { echo "GitHub wouldn't give every story."; return 1; }
   while IFS= read -r path; do
     [ -n "$path" ] || continue
-    git show "$sha:$path" >"$dir/stories/$(basename "$path")" || echo "$path isn't on $sha." >"$dir/stories/$(basename "$path")"
+    git show "$sha:$path" >"$dir/stories/$(basename "$path")" ||
+      echo "$path isn't on $sha: it was removed or renamed after its story was built. That's not a failure by itself. Say so in the report." >"$dir/stories/$(basename "$path")"
   done <<<"$stories"
   if [ -z "$(ls "$dir/stories")" ] && is_release; then
     echo "No pull request in this release links a built story, so there are no scenarios. Decide from the whole test suite and the GitHub checks, and say in the report that this code has no story." >"$dir/stories/no-story.txt"
