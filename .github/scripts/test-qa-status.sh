@@ -9,6 +9,9 @@
 # .github/scripts/qa-check.sh, run here with a stand-in gh, because nothing here may reach GitHub.
 # Run from the repo root: bash .github/scripts/test-qa-status.sh
 set -u
+# The stand-ins below read these two. Hyma's own run in GitHub sets BASE for its step, and that one
+# must not reach them.
+unset BASE FROM
 
 root="$(pwd)"
 wf="$root/.github/workflows/qa-status.yml"
@@ -53,7 +56,7 @@ STUB
 sets_pending() { run_step "$1" | grep -q 'statuses/abc123 -f state=pending' || { echo "didn't set pending with \"$1\" already there"; return 1; }; }
 keeps_result() { ! run_step "$1" | grep 'statuses/abc123' || { echo "overwrote \"$1\" with pending"; return 1; }; }
 
-# Runs qa-result.yml's step for pull request 7 (base $BASE, default release/2026-12-17c; commits
+# Runs qa-result.yml's step for pull request 7 (from $FROM, default release/2026-12-17c, into $BASE, default main; commits
 # old111… and new222…) on the report text in $1, with a stand-in gh. Prints the gh calls.
 # job_script <job id>: the script of that job's one step in qa-result.yml.
 job_script() {
@@ -76,7 +79,7 @@ echo "gh \$*" >>"$dir/log"
 [ -n "${GH_FAILS:-}" ] && exit 1
 case "\$*" in
   *"pulls/7/commits"*) printf '%s\n%s\n' $old $new ;;
-  *"pulls/7 --jq"*) echo "${BASE:-release/2026-12-17c}" ;;
+  *"pulls/7 --jq"*) echo "${BASE:-main} ${FROM:-release/2026-12-17c}" ;;
 esac
 exit 0
 STUB
@@ -91,7 +94,7 @@ STUB
 
 # Runs the "look-again" job's step for commit $new with a stand-in gh. The gate's newest run is $1
 # ("<id> <status> <conclusion>", several calls apart by |, "" = none), its newest comment is $2, and
-# the pull request's newest commit is $HEAD_SHA (default $new). Prints the gh calls and what it said.
+# the pull request's newest commit is $HEAD_SHA (default $new). The report is $REPORT (default: Vera's pass on $new). Prints the gh calls and what it said.
 run_again() {
   local dir; dir="$(mktemp -d)"
   job_script look-again >"$dir/step.sh"
@@ -104,6 +107,7 @@ case "\$*" in
   *"/rerun"*) ;;
   *"actions/workflows/release-gate.yml/runs"*) sed -n 1p "$dir/runs"; [ "\$(wc -l <"$dir/runs")" -gt 1 ] && sed -i 1d "$dir/runs" ;;
   *"issues/7/comments"*) cat "$dir/comment"; echo ;;
+  *"pulls/7 --jq"*".base.ref"*) echo "$new ${BASE:-release/2026-12-17c}" ;;
   *"pulls/7 --jq"*) echo "${STATE:-open} ${DRAFT:-false} ${HEAD_SHA:-$new}" ;;
 esac
 exit 0
@@ -111,13 +115,14 @@ STUB
   printf '#!/bin/sh\necho slept >>"%s"\n' "$dir/log" >"$dir/sleep"
   chmod +x "$dir/gh" "$dir/sleep"
   : >"$dir/log"
-  PATH="$dir:$PATH" REPO=owner/repo PR=7 SHA=$new bash -eo pipefail "$dir/step.sh" >"$dir/said" 2>&1 || echo "step exit $?" >>"$dir/log"
+  PATH="$dir:$PATH" REPO=owner/repo PR=7 BODY="${REPORT:-$(vera pass $new)}" bash -eo pipefail "$dir/step.sh" >"$dir/said" 2>&1 || echo "step exit $?" >>"$dir/log"
   cat "$dir/log" "$dir/said"
   rm -rf "$dir"
 }
+vera() { printf '**Vera (Security)**\nSecurity result: %s\nCommit checked: %s\n' "$1" "$2"; }
 waiting_comment="Release gate: not merged. Checked commit $new.
 
-- QA: no report from Hyma names commit ${new:0:7}."
+- Security review: no report from Vera names commit ${new:0:7}."
 starts_again() { # starts_again <runs> <comment>: exactly one re-run, of run 55
   local log; log="$(run_again "$1" "$2")"
   [ "$(grep -c -- '-X POST repos/owner/repo/actions/runs/55/rerun$' <<<"$log")" = 1 ] && [ "$(grep -c -- '-X ' <<<"$log")" = 1 ] ||
@@ -140,9 +145,8 @@ new_push_stops_it() { HEAD_SHA=$old leaves_it "55 completed success" "$waiting_c
 closed_stops_it() { STATE=closed leaves_it "55 completed success" "$waiting_comment" "isn't the newest commit"; }
 draft_stops_it() { DRAFT=true leaves_it "55 completed skipped" "$waiting_comment" "It's a draft"; }
 nothing_pasted_in() { ! { job_script result; job_script look-again; } | grep -nF '${{' || { echo "a value is pasted into a script"; return 1; }; }
-passes_on() { # passes_on <pass or fail>: the commit handed to look-again, or nothing
-  run_result "$(report_on "$1" $new)" | sed -n 's/^output: passed=//p'
-}
+with_report() { local REPORT="$1"; shift; "$@"; }
+into_main_too() { BASE=main leaves_it "55 completed success" "$waiting_comment" "doesn't go into a release branch"; }
 report_on() { printf '**Hyma (QA)**\nQA result: %s\nCommit checked: %s\n\n- Scenario: x: passed\n' "$1" "$2"; }
 sets() { # sets <report result> <commit> <state> <description>
   local log; log="$(run_result "$(report_on "$1" "$2")")"
@@ -154,7 +158,8 @@ sets_nothing() { # sets_nothing <report text> <the reason it must give>
   ! grep 'statuses/' <<<"$log" || { echo "set a status it shouldn't have"; return 1; }
   grep -qF -- "$2" <<<"$log" || { echo "stopped, but not with \"$2\"; it said:"; echo "$log"; return 1; }
 }
-into_main() { BASE=main sets_nothing "$(report_on pass $new)" 'Not a pull request into a release branch'; }
+into_main() { FROM=feature/x sets_nothing "$(report_on pass $new)" 'Not a release or hotfix pull request'; }
+hotfix_too() { FROM=hotfix/x sets fail $new failure "QA result: fail. Back to Jesse (developer)"; }
 fails_loudly() { # a failed GitHub call ends the run red, with no status set
   local log; log="$(GH_FAILS=1 run_result "$(report_on pass $new)")"
   grep -q 'step exit' <<<"$log" && ! grep 'statuses/' <<<"$log" || { echo "a failed GitHub call didn't stop the run red:"; echo "$log"; return 1; }
@@ -169,7 +174,7 @@ a_new_pull_request_starts_yellow() {
   scenario_ok=1
   check "the workflow exists" test -f "$wf"
   check "it runs on pull requests" has_re "$wf" '^  pull_request:'
-  check "into release branches" has "$wf" 'branches: ["release/**"]'
+  check "into main, from a release or a hotfix (hyma-on-release.feature)" has "$wf" "(startsWith(github.head_ref, 'release/') || startsWith(github.head_ref, 'hotfix/'))"
   check "when one opens" has_re "$wf" 'types: \[(.*, )?opened[],]'
   check "it sets a commit status" has "$wf" 'gh api "repos/$REPO/statuses/$SHA"'
   check "on this repo" has "$wf" 'REPO: ${{ github.repository }}'
@@ -193,7 +198,8 @@ hymas_pass_turns_it_green() {
 # Scenario: Hyma's fail turns it red
 hymas_fail_turns_it_red() {
   scenario_ok=1
-  check "a fail turns it red and says it goes back to Jesse" sets fail $new failure "QA result: fail. Back to Jesse (developer)"
+  check "a fail turns it red and says how it's fixed" sets fail $new failure "QA result: fail. Fix it in a new feature pull request into this release"
+  check "a hotfix's fail goes back to Jesse" hotfix_too
   echo "    MANUAL (once this is on main): the same with \"QA result: fail\"; the check is red and says it goes back to Jesse."
   report "Hyma's fail turns it red"
 }
@@ -208,7 +214,7 @@ a_new_push_turns_it_yellow_again() {
   check "one already yellow stays yellow" sets_pending pending
   check "a reopened pull request or a re-run keeps a green result" keeps_result success
   check "and keeps a red one" keeps_result failure
-  check "pull requests from forks are skipped (their token can't set it)" has "$wf" 'if: github.event.pull_request.head.repo.full_name == github.repository'
+  check "pull requests from forks are skipped (their token can't set it)" has "$wf" 'github.event.pull_request.head.repo.full_name == github.repository &&'
   echo "    MANUAL: push a commit to the test pull request; the newest commit's check is yellow, the older one keeps its color."
   report "A new push turns it yellow again"
 }
@@ -224,7 +230,7 @@ a_report_for_an_older_commit_doesnt_clear_the_newest_one() {
   check "a report with no result line is left alone" sets_nothing "$(printf '**Hyma (QA)**\nCommit checked: %s\n' $new)" "isn't a QA result"
   check "a result line further down (like a quoted older report) doesn't count" sets_nothing "$(printf '**Hyma (QA)**\nQA result:pass\nCommit checked: %s\n\nQA result: pass\n' $new)" "isn't a QA result"
   check "a failed GitHub call ends the run red instead of dropping her result quietly" fails_loudly
-  check "a pull request into main is left alone" into_main
+  check "a feature into main is left alone" into_main
   check "her report counts from the owner's account" has "$rw" 'github.event.comment.user.login == github.repository_owner'
   echo "    MANUAL (once this is on main): post a pass naming an older commit; the newest commit stays yellow."
   report "A report for an older commit doesn't clear the newest one"
@@ -241,28 +247,33 @@ hyma_doesnt_wait_on_her_own_check() {
   report "Hyma doesn't wait on her own check"
 }
 
-# Scenario: The gate looks again by itself after Hyma's report (justin-to-actions.feature)
+# Scenario: The gate looks again by itself after Hyma's report (justin-to-actions.feature). Since
+# hyma-on-release.feature, a feature waits for Vera's and Marie's reports, not Hyma's.
 the_gate_looks_again_by_itself_after_hymas_report() {
   scenario_ok=1
-  check "a pass is handed on with its commit" test "$(passes_on pass)" = $new
-  check "a fail isn't" test -z "$(passes_on fail)"
-  check "the second job runs only on a pass" has "$rw" "if: needs.result.outputs.passed != ''"
+  check "Hyma's own report on a release starts no gate" bash -c "! grep -q 'needs: result' '$rw'"
+  check "an older commit's report is left alone" with_report "$(vera pass $old)" leaves_it "55 completed success" "$waiting_comment" "isn't about"
+  check "Marie's review counts too" with_report "$(printf '**Marie (Design)**\nDesign result: pass\nCommit checked: %s' $new)" starts_again "55 completed success" "Release gate: not merged. Checked commit $new.
+
+- Design review: no review from Marie names commit ${new:0:7}."
+  check "a fail after a pass is looked at too" with_report "$(vera fail $new)" starts_again "55 completed success" "Release gate: not merged. Checked commit $new."
+  check "a hotfix has no gate" into_main_too
   check "it starts the pull request's own newest gate run again" starts_again "55 completed success" "$waiting_comment"
   check "also when that run was cancelled before it could comment" starts_again "55 completed cancelled" "Release gate: not merged. Checked commit $old."
   check "also after a fail on the same commit" starts_again "55 completed success" "Release gate: not merged. Checked commit $new.
 
-- QA: Hyma's newest report on commit ${new:0:7} isn't a pass."
+- Security review: Vera's newest report on commit ${new:0:7} isn't a pass."
   check "a run that's still going is waited for first" waits_first
   check "one that never finishes ends red, not quietly" gives_up_red
-  check "a gate that already read her pass is left alone" leaves_it "55 completed success" "Release gate: would merge. Checked commit $new." "already read"
+  check "a gate that already read it is left alone" leaves_it "55 completed success" "Release gate: would merge. Checked commit $new." "already read"
   check "a new push since her report stops it" new_push_stops_it
   check "a closed pull request stops it" closed_stops_it
   check "a draft is left alone: marking it ready starts its own look" draft_stops_it
   check "a run skipped while it was a draft isn't started again" leaves_it "55 completed skipped" "$waiting_comment" "skipped"
   check "a pull request the gate never looked at is left alone" leaves_it "" "" "No release gate run"
-  check "a late pass on an older commit doesn't stop the one that's waiting" has "$rw" 'group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}'
+  check "a late pass on an older commit doesn't stop the one that's waiting" bash -c "! grep -A99 '^  look-again:' '$rw' | grep -q 'concurrency:'"
   check "it looks only at the pull request's own runs of the gate" has "$rw" 'actions/workflows/release-gate.yml/runs?head_sha=$SHA&event=pull_request'
-  echo "    MANUAL (once this is on main): post a pass on a test pull request; its Release gate check starts again with no button pressed."
+  echo "    MANUAL (once this is on main): post Vera's pass on a test pull request; its Release gate check starts again with no button pressed."
   report "The gate looks again by itself after Hyma's report"
 }
 
@@ -312,11 +323,12 @@ PY
 }
 is() { local got; got="$(wf "$1")"; [ "$got" = "$2" ] || { echo "$1 is \"$got\", not \"$2\""; return 1; }; }
 
-# A made-up GitHub for one pull request, 7, with every check green. Each test changes what it needs.
+# A made-up GitHub for one pull request, 7, with every check green. It's a hotfix: a release's own rules
+# (which stories, nothing built, no Hyma on a feature) are tested in tests/hyma-on-release.sh. Each test changes what it needs.
 new_github() {
   gh_dir="$(mktemp -d)"
   jq -n --arg sha "$new" --arg body "Story: $story" '{state: "open", draft: false, body: $body, labels: [],
-    head: {ref: "feature/x", sha: $sha, repo: {full_name: "owner/repo"}}, base: {ref: "release/2026-12-17c"}}' >"$gh_dir/pr.json"
+    head: {ref: "hotfix/x", sha: $sha, repo: {full_name: "owner/repo"}}, base: {ref: "main"}, changed_files: 1}' >"$gh_dir/pr.json"
   jq -n '{check_runs: [["Scripts, hooks and JSON", "Secret scan (blocking)", "Rulebook check"] | to_entries[]
     | {id: .key, name: .value, status: "completed", conclusion: "success", html_url: "https://x"}]}' >"$gh_dir/runs.json"
   echo '[]' >"$gh_dir/comments.json"
@@ -326,12 +338,13 @@ new_github() {
 d="$(dirname "$0")"
 printf 'gh %s\n' "$*" >>"$d/log"
 case "$*" in
-  *"-X "*) ;;
+  *"-X "* | *"/statuses/"*) ;;
   *"/check-runs"*) cat "$d/runs.json" ;;
   *"issues/7/comments"*) cat "$d/comments.json" ;;
   *"/contents/"*) jq -n --arg c "$(base64 -w0 "$d/story")" '{content: $c}' ;;
   *"pulls?state=open"*) jq '[. + {number: 7}]' "$d/pr.json" ;;
   *"pulls/7") cat "$d/pr.json" ;;
+  *"pulls/7/files"*) echo '[{"filename": "app.sh"}]' ;;
   *) echo "stand-in gh: no answer for: $*" >&2; exit 1 ;;
 esac
 STUB
@@ -344,7 +357,7 @@ qa_check() { # qa_check <subcommand> [args]: runs the real script, what it says 
     bash "$cs" "$@" >"$gh_dir/said" 2>&1
 }
 decides() { # decides <true|false> [text it must say]: on the event in $EVENT (default: a workflow finished)
-  EVENT="${EVENT:-workflow_run}" HEAD_BRANCH=feature/x HEAD_SHA="${HEAD:-$new}" PR_NUMBER=7 qa_check decide ||
+  EVENT="${EVENT:-workflow_run}" HEAD_BRANCH=hotfix/x HEAD_SHA="${HEAD:-$new}" PR_NUMBER=7 qa_check decide ||
     { echo "decide stopped with an error:"; cat "$gh_dir/said"; return 1; }
   grep -qx "go=$1" "$gh_dir/out" || { echo "expected go=$1; it said:"; cat "$gh_dir/out" "$gh_dir/said"; return 1; }
   [ -z "${2:-}" ] || grep -qF -- "$2" "$gh_dir/said" || { echo "it didn't say \"$2\" but:"; cat "$gh_dir/said"; return 1; }
@@ -375,12 +388,10 @@ hyma_starts_when_the_pull_request_is_ready_and_its_checks_are_done() {
   check "any other check still waiting: not yet" decides false "Find conflicts"
   new_github; change runs '.check_runs[0].conclusion = "failure"'
   check "a red check has finished, so she starts (and fails it)" decides true
-  new_github; change pr '.base.ref = "main"'
-  check "a feature into main gets no check" decides false "release branch"
-  new_github; change pr '.base.ref = "main" | .head.ref = "hotfix/x"'
-  check "a hotfix into main gets one (agents/qa.md)" decides true
+  new_github; change pr '.head.ref = "feature/x"'
+  check "a feature into main gets no check" decides false "release or hotfix"
   new_github; change pr '.head.repo.full_name = "stranger/repo"'
-  check "a fork's pull request gets none" decides false "release branch"
+  check "a fork's pull request gets none" decides false "release or hotfix"
   new_github; printf '# Security: yes\n' >"$gh_dir/story"
   check "a security story waits for Vera" decides false "Vera"
   comment_by owner "$(printf '**Vera (Security)**\nSecurity result: pass\nCommit checked: %s\n' "$new")"
@@ -401,7 +412,7 @@ hyma_starts_when_the_pull_request_is_ready_and_its_checks_are_done() {
   check "the workflow passes that on" is "[s['env']['FIX'] for s in jobs['tests']['steps'] if 'FIX' in s.get('env', {})]" "['\${{ needs.decide.outputs.fix }}']"
   new_github; change pr '.labels = [{name: "visual-change"}]'
   check "a visual change waits for Marie" decides false "Marie"
-  comment_by owner "$(printf '**Marie (Design)**\nReviewed %s\n' "$new")"
+  comment_by owner "$(printf '**Marie (Design)**\nDesign result: pass\nCommit checked: %s\n' "$new")"
   : >"$gh_dir/out"
   check "and starts when Marie's review is posted" env_event issue_comment decides true
   check "only Vera's and Marie's comments from the owner's account wake it" is \
@@ -456,7 +467,7 @@ she_runs_on_sonnet_with_only_her_four_things() {
   local repo="$gh_dir/repo" sha
   mkdir -p "$repo/docs/requirements/features" "$repo/tests"
   ( cd "$repo" && git init -q -b main . && git config user.email t@t && git config user.name t
-    git commit -q --allow-empty -m base && git update-ref refs/remotes/origin/release/2026-12-17c HEAD
+    git commit -q --allow-empty -m base && git update-ref refs/remotes/origin/main HEAD
     printf '# Status: approved\nFeature: X\n' >"$story"; echo 'echo "PASS: it works"' >tests/x.sh
     git add . && git commit -q -m "a secret note from Jesse" ) || scenario_ok=0
   sha="$(git -C "$repo" rev-parse HEAD)"
@@ -476,7 +487,7 @@ she_runs_on_sonnet_with_only_her_four_things() {
   echo 'echo "NOT VERIFIED: no pwsh here"; exit 3' >"$repo/tests/z.sh"
   printf 'echo "NOT VERIFIED: no pwsh"\necho "MISSING: the thing"\nexit 1\n' >"$repo/tests/both.sh"
   mkdir -p "$repo/.github/scripts"; echo 'echo "FAIL: hidden"; exit 1' >"$repo/.github/scripts/test-w.sh"
-  check "the test run finishes even when a test fails" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t"
+  check "the test run finishes even when a test fails" qa_check tests "$repo" main "$gh_dir/t"
   check "it counts them" grep -q '^5 test scripts ran, 3 failed, 1 partly not verified' "$gh_dir/t/tests.txt"
   check "a failure next to a NOT VERIFIED line is still a failure" grep -q '^FAILED (exit 1): tests/both.sh' "$gh_dir/t/tests.txt"
   check "names the failure" grep -q '^FAILED (exit 1): tests/y.sh' "$gh_dir/t/tests.txt"
@@ -488,7 +499,7 @@ she_runs_on_sonnet_with_only_her_four_things() {
   # A fix story's test also runs on the release branch without the fix (agents/qa.md, item 8).
   ( cd "$repo" && rm -r tests/y.sh tests/z.sh tests/both.sh .github/scripts && echo fixed >app
     echo 'grep -q fixed app' >tests/x.sh && git add . && git commit -q -m fix )
-  check "a fix story runs its test without the fix too" qa_check tests "$repo" release/2026-12-17c "$gh_dir/t2" true
+  check "a fix story runs its test without the fix too" qa_check tests "$repo" main "$gh_dir/t2" true
   check "where it fails" grep -q '^FAILED (exit [12]): tests/x.sh' "$gh_dir/t2/without-fix.txt"
   check "and passes with the fix" grep -q '^1 test scripts ran, 0 failed' "$gh_dir/t2/tests.txt"
   report "She runs on Sonnet with only her four things"
@@ -500,7 +511,7 @@ her_report_counts_like_before() {
   check "qa-result.yml takes her report from claude[bot] too" has "$rw" "github.event.comment.user.login == 'claude[bot]'"
   check "it still has to start with her name" has "$rw" "startsWith(github.event.comment.body, '**Hyma (QA)**')"
   check "her pass turns the check green on the commit she checked" sets pass $new success "QA result: pass"
-  check "her fail turns it red" sets fail $new failure "QA result: fail. Back to Jesse (developer)"
+  check "her fail turns it red" sets fail $new failure "QA result: fail. Fix it in a new feature pull request into this release"
   check "her prompt asks for exactly those three lines" is \
     "'**Hyma (QA)**' in prompt and 'QA result: pass' in prompt and 'Commit checked: \${{ needs.decide.outputs.sha }}' in prompt" True
   new_github; comment_by 'claude[bot]' "$(report_on fail $new)"
