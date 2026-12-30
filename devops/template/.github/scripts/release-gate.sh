@@ -540,43 +540,61 @@ owner_approved() {
   [ "$approved_cache" = yes ]
 }
 
-# is_test <path>: a file in a tests folder, or one with the word test or spec in its name (not "latest" or "special").
-# Stories and docs aren't tests.
-is_test() {
-  local name="${1##*/}"
-  [[ "$name" != *.feature && "$name" != *.md ]] || return 1
-  [[ "/$1" =~ /(tests?|specs?|__tests__)/ ]] ||
-    [[ "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [a-z0-9](Tests?|Specs?)([^a-z]|$) ]]
+# test_kind <path>: how it's known to be a test: "folder" (in a tests folder), "name" (the word test or spec in its
+# name, not "latest" or "special"), both, or nothing. Stories and docs aren't tests.
+test_kind() {
+  local name="${1##*/}" kind=""
+  [[ "$name" != *.feature && "$name" != *.md ]] || return 0
+  if [[ "/${1,,}" =~ /(tests?|specs?|__tests__)/ ]]; then kind="folder"; fi
+  if [[ "${name,,}" =~ (^|[^a-z])(tests?|specs?)([^a-z]|$) || "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [a-z0-9](Tests?|Specs?)([^a-z]|$) ]]; then kind+=" name"; fi
+  printf '%s\n' "$kind"
+}
+
+# still_runs <old path> <new path>: a moved test keeps what made it a test: its folder, its name and its ending.
+# Without one of them, the test tool may not find it any more.
+still_runs() {
+  local one was now
+  was="$(test_kind "$1")"; now="$(test_kind "$2")"
+  [ "${1##*.}" = "${2##*.}" ] || return 1
+  for one in $was; do [[ " $now " == *" $one "* ]] || return 1; done
 }
 
 # skip_marks: what a skipped test looks like (and one marked "only", which skips all the others), as a JSON list:
 # the repo's own "skip_marks" setting, or this list.
 skip_marks() {
-  local list='[".skip", ".skipif", ".fixme", "t.Skip", "xit", "xtest", "xdescribe", "test.todo", "it.todo", "it.only", "test.only", "describe.only", "@pytest.mark.skip", "@pytest.mark.xfail", "@unittest.skip", "@Ignore", "@Disabled"]'
+  local list='[".skip", ".skipif", ".fixme", ".only", "t.Skip", "t.Skipf", "t.SkipNow", "xit", "xtest", "xdescribe", "fit(", "fdescribe", "test.todo", "it.todo", "@pytest.mark.skip", "@pytest.mark.xfail", "@unittest.skip", "@Ignore", "@Disabled"]'
   if [ -f "$CONFIG" ]; then jq -c --argjson d "$list" '.skip_marks // $d' "$CONFIG"; else echo "$list"; fi
 }
 
-# added_skip <file, as GitHub lists it>: the first skip mark it has more of than before, or nothing. A big change comes
-# without its lines, so then both whole versions are read. Fails when they can't be.
+# file_at <path> <branch or commit>: a file's text there, which may be empty. Fails when GitHub doesn't give it.
+file_at() {
+  local got
+  got="$(gh api "repos/$REPO/contents/$1?ref=$2" 2>/dev/null)" || return 1
+  jq -e '(.content // "") != "" or .size == 0' <<<"$got" >/dev/null 2>&1 || return 1
+  jq -r '.content // ""' <<<"$got" | base64 -d 2>/dev/null | tr -d '\0'
+}
+
+# added_skip <file, as GitHub lists it>: the skip mark on the first line that has one and wasn't there before, or
+# nothing. By line, so skipping one test while another comes back is seen. A big or binary file comes without its
+# lines, so then both whole versions are read. Fails when they can't be.
 added_skip() {
-  local path was old new
+  local path was old="" new
   if jq -e '.patch != null' <<<"$1" >/dev/null; then
-    old="$(jq -r '.patch' <<<"$1" | grep '^-' || true)"; new="$(jq -r '.patch' <<<"$1" | grep '^+' || true)"
+    old="$(jq -r '.patch' <<<"$1" | sed -n 's/^-//p')"; new="$(jq -r '.patch' <<<"$1" | sed -n 's/^+//p')"
   else
     path="$(jq -r .filename <<<"$1")"; was="$(jq -r '.previous_filename // .filename' <<<"$1")"
-    new="$(story_at "$path" "$(pr_field .head.sha)")"; old=""
-    [ -n "$new" ] || return 1
-    if [ "$(jq -r .status <<<"$1")" != added ]; then
-      old="$(story_at "$was" "$(pr_field .base.ref)")"
-      [ -n "$old" ] || return 1
-    fi
+    new="$(file_at "$path" "$(pr_field .head.sha)")" || return 1
+    if [ "$(jq -r .status <<<"$1")" != added ]; then old="$(file_at "$was" "$(pr_field .base.ref)")" || return 1; fi
   fi
   { printf '%s' "$old" | jq -Rs .; printf '%s' "$new" | jq -Rs .; } | jq -rs --argjson marks "$(skip_marks)" '
-    . as [$old, $new]
-    | first($marks[] | . as $mark
-        | ((if test("^[A-Za-z0-9]") then "(?<![A-Za-z0-9_])" else "" end) + "\\Q" + . + "\\E"
-          + (if test("[A-Za-z0-9]$") then "(?![a-z0-9_])" else "" end)) as $find
-        | select(([$new | match($find; "g")] | length) > ([$old | match($find; "g")] | length)) | $mark) // ""'
+    def lines: split("\n") | map(gsub("^\\s+|\\s+$"; ""));
+    def mark: . as $line | first($marks[] | . as $mark
+      | ((if test("^[A-Za-z0-9]") then "(?<![A-Za-z0-9_])" else "" end) + "\\Q" + . + "\\E"
+        + (if test("[A-Za-z0-9]$") then "(?![a-z0-9_])" else "" end)) as $find
+      | select($line | test($find)) | $mark) // null;
+    def marked: lines | map({line: ., mark: mark} | select(.mark != null));
+    (.[0] | marked | group_by(.line) | map({key: .[0].line, value: length}) | from_entries) as $old
+    | [.[1] | marked | group_by(.line)[] | select(length > ($old[.[0].line] // 0)) | .[0].mark][0] // ""'
 }
 
 # allowed_test_changes: the "# Test changes:" lines of the stories this pull request builds, one per line, from main:
@@ -612,17 +630,17 @@ check_tests() {
   for (( i = 0; i < n; i++ )); do
     file="$(jq -c ".[$i]" <<<"$files_json")"
     path="$(jq -r .filename <<<"$file")"; was="$(jq -r '.previous_filename // .filename' <<<"$file")"
-    is_test "$path" || is_test "$was" || continue
+    [ -n "$(test_kind "$path")$(test_kind "$was")" ] || continue
     state="$(jq -r '.status // "modified"' <<<"$file")"
     if (( ! asked )); then lines="$(allowed_test_changes)"; asked=1; fi
     # File names come from the branch: only plain characters go in the comment.
-    shown="$(LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?' <<<"$path")"; shown="${shown%\?}"
+    shown="$(printf '%s' "$path" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')"
     what="" mark=""
     if [ "$state" = removed ]; then what="is deleted"
-    elif is_test "$was" && ! is_test "$path"; then what="was the test \`$(LC_ALL=C tr -c 'A-Za-z0-9._/@+\n-' '?' <<<"$was")\` and isn't one any more"
-    elif [ "$state" != added ] && [ "$(jq -r '.changes // 1' <<<"$file")" = 0 ]; then mark=""
+    elif [ -n "$(test_kind "$was")" ] && ! still_runs "$was" "$path"; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run under its new name"
+    elif [ "$state" = renamed ] && [ "$(jq -r '.changes // 1' <<<"$file")" = 0 ]; then mark=""
     elif ! mark="$(added_skip "$file")"; then
-      problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate.")
+      problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate, or merge it yourself.")
       continue
     elif [ -n "$mark" ]; then what="has a test that's skipped now (\`$mark\`)"; fi
     if [ -z "$what" ] && [ "$state" = added ]; then continue; fi

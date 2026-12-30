@@ -13,6 +13,7 @@
 # Why: when a check keeps failing, the lazy fix is to loosen the test until it passes; this stops that.
 # Owner's call, 2026-12-28: "yes to all your 5 questions." It moves from the backlog to ready.
 # With hyma-on-release built, Hyma no longer runs on a feature pull request. She reads the gate's list of changed tests in her local check of the story and in her check of the release.
+# Jesse's calls: a revert you asked for (gate-exceptions.feature) may take the feature's tests out with it. A test moved to a name or folder where it may not run counts as deleted. A test marked "only" counts as a skip: it skips all the others.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's calls (guesses, not the owner's): a test is a file under tests/ or a file whose name has "test" or "spec" in it. A skip is a skip mark the project's test tools use, like ".skip", "xit", "test.todo" or "@pytest.mark.skip"; Jesse lists the marks he looks for in the gate's settings so you can see them. A story allows test changes on a new header line, "# Test changes:", naming each test and why.
 
