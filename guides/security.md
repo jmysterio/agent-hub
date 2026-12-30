@@ -35,10 +35,12 @@ Vera (`agents/security.md`) checks against this page. Every other file links her
 ### 4. Secrets
 
 - No keys in code, Git or the app itself. Anything shipped inside an app can be read by whoever has the app.
+- Only the app reads its `.env`, when it starts (the app itself, or the tool that starts it), and only I open or edit it. Not Claude, not a script, not a deploy: nothing else reads, copies, moves or prints one. The names of the settings are fine to write down. The values never are.
+- When a setting changes, Claude gives me the steps: which file, which line to add, what the value is for. It never asks me to paste a value into a chat, and never offers to put it in for me.
 - Replace a leaked key first, then clean up the code. A deleted key is still in Git's history. Steps: `devops/template/docs/recovery.md`, **Git trouble**.
 - No package with a known serious hole (an open critical or high alert).
 
-**Check:** a secret scan over the whole Git history and over the built app, plus the open package alerts. Try attack 14.
+**Check:** a secret scan over the whole Git history and over the built app, plus the open package alerts. Try attack 14. Then search the change for anything that opens a `.env` besides the app starting up: its name, a pattern that matches it (like `.env*` or `*`), a copy of the whole folder. Run what changed with a made-up secret in a test `.env`, and look for that secret in the output, the logs, the error messages and any new file. Either one found is `Security result: fail`, naming the file and line, never the value.
 
 ### 5. Privacy
 
@@ -104,6 +106,7 @@ It's a yes when it adds or changes any of these:
 - who can open, change or delete what
 - what's stored, sent, exported or deleted about a person
 - a key, token or other secret, and where it's kept
+- anything that reads, copies, moves or prints a `.env`
 - a payment, a price or an unlock
 - an upload, an import or a file the app opens
 - an AI call: what it's given, or what it can do
