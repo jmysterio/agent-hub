@@ -30,9 +30,11 @@ if [ "$merged" != 0 ]; then echo "$branch already merged into main, so no releas
 release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$OWNER:$branch" | jq -c '.[0] // {}')"
 release_pr="$(jq -r '.number // empty' <<<"$release")"
 
-# start <workflow file> <branch>: a push with the built-in token starts no workflow, so start it by name.
+# start <workflow file> <branch> [pull request number]: a push with the built-in token starts no workflow, so start it by name.
 start() {
-  gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" >/dev/null ||
+  local -a pr=()
+  if [ -n "${3:-}" ]; then pr=(-f "inputs[pr]=$3"); fi
+  gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" "${pr[@]}" >/dev/null ||
     echo "Couldn't start $1 on $2. Run it by hand from the Actions tab."
 }
 
@@ -52,7 +54,10 @@ for try in 1 2 3; do
     tell "The hotfix #$HOTFIX_PR is in: \`main\` was merged into \`$branch\` with a merge commit."
     echo "Merged main into $branch."
     # A draft release runs its checks when it's marked ready. One that's ready already needs them now.
-    if [ "$(jq -r .draft <<<"$release")" = false ]; then start ci.yml "$branch"; start security.yml "$branch"; fi
+    # Hyma's check of the release (qa-check.yml, main's copy) waits for the other two.
+    if [ "$(jq -r .draft <<<"$release")" = false ]; then
+      start ci.yml "$branch"; start security.yml "$branch"; start qa-check.yml main "$release_pr"
+    fi
     start merge-conflict.yml main # another open pull request may conflict now
     exit 0
   fi
