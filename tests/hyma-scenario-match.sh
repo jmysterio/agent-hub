@@ -24,14 +24,15 @@ rule() {
 every_scenario_gets_a_match_line() {
   local bad=0
   rule "$checks" "one line per scenario" "changed file and lines" "test line" || bad=1
+  rule "$report" "one line per scenario" '"no match"' "built in" "test line" || bad=1
   rule "$pass_report" "Scenario:" "passed" "built in <file:lines>" "checked by <test file:line>" || bad=1
   return "$bad"
 }
-no_matching_code_change_fails() { rule "$checks" '"no match"' "QA result: fail" "even when its test passes"; }
+no_matching_code_change_fails() { rule "$checks" 'is marked "no match" and the result is `QA result: fail`' "even when its test passes"; }
 a_test_that_doesnt_check_the_then_fails() { rule "$checks" "never checks what the Then says" '"not verified"' "which part of the Then"; }
 a_change_no_scenario_asks_for_fails() {
   local bad=0
-  rule "$checks" '"Not in the story"' "QA result: fail" "Out of scope" || bad=1
+  rule "$checks" 'goes under "Not in the story" in her report, and the result is `QA result: fail`' "Out of scope" || bad=1
   rule "$fail_report" "Not in the story" || bad=1
   return "$bad"
 }
@@ -48,7 +49,12 @@ a_not_verified_scenario_says_why() {
   grep -A1 -E '^- Scenario: .*: not verified' <<<"$fail_report" | grep -q '^  Why: ' || { echo "    the fail template has no Why: line under its not verified scenario"; bad=1; }
   return "$bad"
 }
-a_red_check_or_a_failure_outside_the_story_says_why() { rule "$report" "Why:" "red GitHub check" "whole test suite"; }
+a_red_check_or_a_failure_outside_the_story_says_why() {
+  local bad=0
+  rule "$report" "Why:" "red GitHub check" "whole test suite" || bad=1
+  grep -A1 -E '^- Whole test suite: .*failed' <<<"$fail_report" | grep -q '^  Why: ' || { echo "    the fail template has no Why: line under a failure outside the story"; bad=1; }
+  return "$bad"
+}
 no_jargon_in_the_reason() { rule "$report" "Why:" "everyday words" "no error codes" "stack traces" "never in place of it"; }
 the_reports_first_three_lines_stay_the_same() {
   local bad=0 want

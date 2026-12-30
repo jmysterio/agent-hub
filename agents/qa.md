@@ -94,7 +94,7 @@ Commit checked: <full SHA of the commit she checked>
 
 - It starts with `**Hyma (QA)**`, then the line `QA result: pass` or `QA result: fail`, then the full SHA of the commit she checked.
 - **For a release**, each story starts with its own line, `- Story: <file name>: pass or fail`, with its scenarios under it. One failed story makes the whole result a fail.
-- Then one line per scenario: its name, passed, failed or "not verified", and the run that proves it (the test she ran, or the GitHub check that ran it).
+- Then one line per scenario: its name, passed, failed, "no match" or "not verified", the file and lines it's built in, the test line that checks it, and the run that proves it (the test she ran, or the GitHub check that ran it).
 - **Say why, in plain words.** Every line that isn't a pass gets a "Why:" line right under it:
   - A scenario that failed or has "no match": the "Why:" line says what broke and what Jesse needs to change.
   - A "not verified" scenario: the "Why:" line says what's missing, like "there's no test for this yet".
