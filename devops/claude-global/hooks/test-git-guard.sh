@@ -346,4 +346,77 @@ if [ -f "$start" ]; then # the installed copy of the hook has no commands beside
   if grep -q '/adopt-devops' "$start"; then echo "FAIL: $scenario: start-session.md still suggests /adopt-devops"; fails=$((fails + 1)); fi
 fi
 
+# --- The push guard and the release gate miss less (guard-and-gate-gaps.feature)
+scenario="Less usual ways to push to main are blocked"
+for command in 'git push origin {main,feature/x}' 'git push origin {feature/x,ma{i,o}n}' 'git push origin HEAD:{x,main}' 'git push origin m{a..a}in' \
+  'git {push,origin,main}' 'git -c alias.p=push p origin main' "git -c alias.p='push origin main' p" 'git -c alias.p=\"push origin\" -c user.name=x p main' \
+  "git config alias.p push \u0026\u0026 git p origin main" "git config --global alias.P 'push origin main'; git p" "git -c alias.p='!git push origin main' p" \
+  "git -c alias.p='!f() { git push origin main; }; f' p" 'git send-pack origin main' 'git send-pack --all origin' 'git send-pack ../there HEAD:refs/heads/main' 'git send-pack origin' \
+  'git subtree push --prefix=lib origin main' 'git -c alias.a=b -c alias.b=push a origin main'; do
+  expect block "$command" "$work"
+done
+git -C "$work" config alias.pom 'push origin main'; git -C "$work" config alias.st status; git -C "$work" config alias.loop loop
+expect block 'git pom' "$work" "$main_only"
+expect block 'git -c alias.p=\"push --force\" p' "$plain"
+expect block 'git send-pack --force origin feature/x' "$plain"
+for command in 'git push -u origin {feature/x,feature/y}' 'git push origin feature/{main,x}' 'git -c alias.p=push p -u origin feature/x' 'git st' 'git loop' 'git send-pack origin feature/x' \
+  'git subtree push --prefix=lib origin feature/x' 'git commit -m \"docs: {main,feature} and alias.p\"' 'git show HEAD@{1}' 'git push origin ${branch}' 'git log --format={a,b}'; do
+  expect allow "$command" "$work"
+done
+expect allow 'git send-pack origin main' "$plain"
+tool=PowerShell; expect allow 'git push origin feature/{x,main}' "$work"; tool=Bash
+
+# Word orders, shell aliases with their own words, and one bad setting that must not end the check.
+for command in 'git subtree -P lib push origin main' 'git subtree --prefix=lib push origin main' 'git subtree push origin main --prefix=lib' 'git subtree -q push -P lib origin main' \
+  'git send-pack --receive-pack git-receive-pack ../t' '{git,push,origin,main}' 'git push origin {x,\"a b\",main}' \
+  "git -c alias.p='!git push origin HEAD:\${1:-main}' p" "git -c alias.p='!f() { git push origin \\\"\${1:-main}\\\"; }; f' p" "git -c alias.p='!f() { git push origin \$1; }; f' p main" \
+  "git -c alias.p='!f() { git push origin \\\"\$@\\\"; }; f' p main" "git -c alias.p='!git fetch \u0026\u0026 git push' p origin main" \
+  "git -c alias.p='!git push -- origin main' p" "git -c alias.p='!git push --' p origin main" \
+  'git -c alias.=x status; git push origin main' 'git -c alias.=x push origin main' 'git config alias. x; git push origin main' 'git -c alias.@=x status; git push origin main'; do
+  expect block "$command" "$work"
+done
+git -C "$repo" config alias.pf '!f() { git push -u origin "${1:-$(git branch --show-current)}"; }; f'
+git -C "$repo" config alias.bclean '!f() { git branch --merged $1 | grep -v $1 | xargs git branch -d; }; f'
+git -C "$repo" config alias.up 'push -u origin HEAD'
+expect allow 'git pf feature/y' "$repo"
+expect block 'git pf' "$repo" "$main_only"
+expect allow 'git bclean main' "$repo"
+expect allow 'git worktree add ../x -b feature/x \u0026\u0026 git -C ../x up' "$repo"
+expect block 'git up' "$repo" "$main_only"
+expect allow 'git commit -m \"{fix,-n}\"' "$work"
+expect allow "git commit -m '{a,b} {c,d}' -m {x,y}" "$work"
+words=""; for n in $(seq 600); do words+=" f$n"; done
+expect allow "git add$words {a,b}" "$work"
+# An alias that calls itself over and over, and a very long list: it answers in time, and never lets the push through.
+again=""; for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do again+="false && git z; "; done
+git -C "$work" config alias.z "!${again}true"
+SECONDS=0
+expect block 'git z; git push origin main' "$work"
+expect block "git push origin {$(seq -s, 20000),main}" "$work"
+# The mark the guard uses itself, in a command. And aliases that hold thousands of commands.
+expect allow 'git log \u0002' "$work"
+expect allow 'git commit -m \"a\u0002b\"' "$work"
+expect block 'git push origin \u0002{main,x}' "$work"
+long=""; for _ in $(seq 3000); do long+="git status;"; done
+git -C "$work" config alias.huge "!$long"
+git -C "$work" config alias.m1 "!${long:0:550}"; git -C "$work" config alias.m2 "!$(printf 'git m1;%.0s' $(seq 50))"
+expect block 'git huge; git push origin main' "$work"
+expect block 'git m2; git push origin main' "$work"
+git -C "$work" config alias.t '!npm test'
+expect allow 'git t' "$work"
+[[ "$out" != *subscript* ]] || { echo "FAIL: $scenario: an alias with no git in it gives an error"; fails=$((fails + 1)); }
+[ "$SECONDS" -le 10 ] || { echo "FAIL: $scenario: the long lines took $SECONDS seconds"; fails=$((fails + 1)); }
+
+scenario="Turning the safety hooks off is stopped"
+for command in 'git -c core.hooksPath=/dev/null push origin feature/x' 'git -c core.hookspath= commit -m x' 'git --config-env=core.hooksPath=NONE commit -m x' \
+  'git --config-env core.hooksPath=NONE commit -m x' 'git clone -c core.hooksPath=/dev/null url there' 'git clone --config=core.hooksPath=/dev/null url'; do
+  expect block "$command" "$work" "skips the safety hooks"
+done
+for command in 'git config core.hooksPath /dev/null' 'git config --global core.hooksPath /tmp/none' 'git config set core.hooksPath none' 'git config --unset core.hooksPath' 'git config unset core.hooksPath'; do
+  expect ask "$command" "$work" "safety hooks"
+done
+for command in 'git config core.hooksPath .githooks' 'git config core.hooksPath' 'git config --get core.hooksPath' 'git config get core.hooksPath' 'git -c core.hooksPath=.githooks commit -m x' 'git config core.hooksPath \"$(git rev-parse --show-toplevel)/.githooks\"' 'git clone -c core.autocrlf=true url' 'git -c user.name=x commit -m y'; do
+  expect allow "$command" "$work"
+done
+
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1
