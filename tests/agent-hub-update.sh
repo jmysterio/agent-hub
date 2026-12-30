@@ -260,13 +260,14 @@ conflict_settled_by_script() {
 
   # File names come from the repo: they can't start a line of their own in the log, summary or pull request.
   new_case odd-names; add_repo me/app v2026.12.24 "$rel"
-  local odd=$'a\r::error::made-up\n## Heading'
+  local odd=$'a\r::error::made-up\n## Heading ##[error]made-up'
   send v2026.12.26
   on "$old"; echo left >"$w/$odd"; echo left >"$w/"$'AGENT-HUB.md\n'; save "left"
   on "$rel"; echo right >"$w/$odd"; echo right >"$w/"$'AGENT-HUB.md\n'; save "right"
   send v2026.12.30
   check_not "no odd line in the log or summary" grep -qE $'\r|^::error|^## Heading' "$FAKE/out" "$summary"
   check_not "nor in the pull request" grep -qE $'\r|^::error|^## Heading' <(pr me/app .body)
+  check_not "nor anything GitHub could read as a command" grep -qF '##[' "$FAKE/out"
   check "the conflict is still said" says "merge conflict"
   # A name that only looks like AGENT-HUB.md isn't it.
   new_case look-alike; add_repo me/app v2026.12.24 "$rel"
@@ -279,6 +280,12 @@ conflict_settled_by_script() {
   send v2026.12.26
   check "an odd release branch name is refused" same "$status$(cat "$FAKE/log")" 1
   check_not "and not repeated in the summary" says '<img'
+  # The same, when the open pull request already names this version.
+  new_case odd-base; add_repo me/app v2026.12.24 "$rel"
+  send v2026.12.26
+  jq '.[0].base.ref = "release/z<img/src=x>@someone"' "$FAKE/me/app/open.json" >"$FAKE/x" && mv "$FAKE/x" "$FAKE/me/app/open.json"
+  send v2026.12.26
+  check_not "nor when there's nothing to add" says '<img'
 
   check "the conflict check leaves update branches alone" bash .github/scripts/test-merge-conflict-check.sh
   check "and has a test that says so" grep -q 'agent-hub/v' .github/scripts/test-merge-conflict-check.sh

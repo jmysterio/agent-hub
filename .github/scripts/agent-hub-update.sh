@@ -163,6 +163,13 @@ describe() {
   printf '%s\n' "Review it and merge it with a merge commit. A newer Agent Hub version is added here while this is open."
 }
 
+# plain_names <branch...>: branch names from a repo end up in the summary, so only plain ones will do.
+odd="a branch name there has characters this script doesn't accept."
+plain_names() {
+  local name
+  for name in "$@"; do [[ "$name" =~ ^[A-Za-z0-9._/-]+$ ]] || return 1; done
+}
+
 # The caller runs this inside "if", where a failed command doesn't stop the script,
 # so every call checks its own result.
 update_repo() {
@@ -173,6 +180,7 @@ update_repo() {
 
   main="$(gh api "repos/$repo" --jq .default_branch)" && [ -n "$main" ] \
     || { fail "couldn't read the repo (does the token have access to it?)."; return 1; }
+  plain_names "$main" || { fail "$odd"; return 1; }
   # Its own open update pull requests. A fork can use any branch name, so forks don't count.
   rows="$(gh api --paginate "repos/$repo/pulls?state=open&per_page=100" \
     --jq ".[] | select(.head.repo.full_name == \"$repo\" and (.head.ref | startswith(\"agent-hub/v\"))) | [.number, .head.ref, .base.ref, .html_url] | @tsv")" \
@@ -195,6 +203,7 @@ update_repo() {
 
   if [ -n "$best" ]; then
     IFS=$'\t' read -r number head base url <<<"$best"
+    plain_names "$head" "$base" || { fail "$odd"; return 1; }
     if [ -n "$best_version" ] && at_least "$best_version" "$tag"; then
       say "- $repo: $url into $base already names $best_version, so it's left as it is.$notes"
       return 0
@@ -217,10 +226,7 @@ update_repo() {
       base="$cut"
     fi
   fi
-  # Branch names from the repo end up in the summary, so only plain ones.
-  if ! [[ "$base $head $left" =~ ^[A-Za-z0-9._/\ -]+$ ]]; then
-    fail "a branch name there has characters this script doesn't accept."; return 1
-  fi
+  plain_names "$base" "$head" || { fail "$odd"; return 1; }
   # A release branch that isn't there yet starts where main is.
   if [ -n "$cut" ]; then start="$main"; else start="$base"; fi
   base_sha="$(in_clone rev-parse -q --verify "refs/heads/$start")" || { fail "couldn't read its $start branch."; return 1; }
@@ -279,8 +285,8 @@ update_repo() {
       settled=no
     fi
     if [ "$settled" = no ]; then
-      # File names come from the repo, so they go in as code, with nothing that could start a new line.
-      names="$(printf '%s, ' "${conflicts[@]}" | LC_ALL=C tr '`[:cntrl:]' "'[ *]")"
+      # File names come from the repo, so anything but plain letters, digits and ._/- becomes a "?".
+      names="$(printf '%s\0' "${conflicts[@]}" | LC_ALL=C tr -c 'A-Za-z0-9._/\0-' '?' | sed 's/\x0/, /g')"
       flags+="${flags:+$'\n'}- It has a merge conflict with \`$base\` that this script won't settle, in: \`${names%, }\`. Ask Claude to solve it."
       notes+=" **It has a merge conflict with $base in \`${names%, }\`; ask Claude to solve it.**"
     fi
