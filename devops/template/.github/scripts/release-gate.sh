@@ -169,9 +169,10 @@ check_ci() {
     runs="$(check_runs_for "$sha")"
     pending=(); failed=(); missing=()
     for name in "${required[@]}"; do
-      run="$(jq -c --arg n "$name" '[.check_runs[] | select(.name == $n)] | sort_by(.id) | last // empty' <<<"$runs")"
-      # "skipped" is the run from while it was a draft: the real one hasn't started yet.
-      if [ -z "$run" ] || [ "$(jq -r .conclusion <<<"$run")" = skipped ]; then missing+=("$name")
+      run="$(jq -c --arg n "$name" '[.check_runs[] | select(.name == $n and .conclusion != "skipped")] | sort_by(.id) | last // empty' <<<"$runs")"
+      # "skipped" is the run from while it was a draft, and it can have the higher number. With only
+      # that one, the real one hasn't started yet.
+      if [ -z "$run" ]; then missing+=("$name")
       elif [ "$(jq -r .status <<<"$run")" != completed ]; then pending+=("$name")
       elif [ "$(jq -r .conclusion <<<"$run")" != success ]; then failed+=("$name|$(jq -r .conclusion <<<"$run")")
       fi
@@ -847,7 +848,8 @@ update_release_pr() {
       after_notes+=("The release PR into \`main\` already lists this feature.")
     else
       if grep -qF "$end" <<<"$body"; then
-        body="$(awk -v entry="$entry" -v end="$end" '$0 == end { print entry } { print }' <<<"$body")"
+        # Through the environment: awk -v would turn a \n in a title into a new line.
+        body="$(entry="$entry" end="$end" awk '$0 == ENVIRON["end"] { print ENVIRON["entry"] } { print }' <<<"$body")"
       else
         body+=$'\n\n'"## Merged into this release"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
       fi
