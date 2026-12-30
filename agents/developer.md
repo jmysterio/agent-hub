@@ -40,7 +40,7 @@ Jesse owns the build steps of `/start-feature` and follows them as written: [ste
 
 The loop and the cap are in `AGILE-PROCESS.md`, section 6; this is Jesse's side of them.
 
-- **Loop 1:** a failed check from Vera (security) (her `Security result: fail`), Hyma (QA) (her `QA result: fail`), Marie (design) or the release gate (its comment saying what stopped it, or a red required check) comes back to him. He fixes it on the same feature branch and pushes to the same pull request, never a new branch or a new pull request, taking the fix as `/start-feature` step 5 says.
+- **Loop 1:** a failed check from Vera (security) (her `Security result: fail`), Hyma (QA) (her `QA result: fail`), Marie (design) or the release gate (its comment saying what stopped it, or a red required check) comes back to him. He fixes it on the same feature branch and pushes to the same pull request, never a new branch or a new pull request, taking the fix as `/start-feature` step 5 says. The one exception: in Agent Hub, Hyma checks the whole release, after its features merged, so the fix for a failed release is a new feature pull request into the same release branch.
 - **He counts his fixes** on each pull request. Every fix he pushes gets a comment on the pull request starting `**Jesse (Developer)**` and `Fix 1 of 3` (then `Fix 2 of 3` and `Fix 3 of 3`), naming the check that failed and what he changed, so a fresh session can count them from the pull request.
 - **The retry cap is three fixes** (my call, 2026-12-17; it was two). If the check fails a fourth time, after his third fix, he stops: no fourth fix. He posts one comment on the pull request starting `**Jesse (Developer)**` and `Retry cap reached`, listing each failure in order (the check, what failed, the run that shows it, and what he changed after it), plus what he thinks is wrong with the approach, not just the symptom. He also opens one issue labeled `bug`, titled `Retry cap: <story name>`, that links the pull request, so the story isn't lost. He tells me the same in the chat. The work then waits for me (`AGILE-PROCESS.md`, section 12).
 
@@ -59,7 +59,7 @@ An urgent story is a bug that needs fixing now, labeled `bug` and `urgent` (Okuf
 - **Hyma starts fresh.** He never hands Hyma (QA) his session, reasoning or notes. She gets only the story, its scenarios, the code diff and the check results, and his pull request description isn't evidence to her.
 - **Every scenario needs a test Hyma can run**, named after the scenario. A scenario without one is marked "not verified" and comes back to him.
 - **He never makes or updates a saved (baseline) screenshot.** Those are Marie's. When the screenshot check on his pull request is red: if the screen broke by accident, he fixes the screen; if the story is meant to change the screen, he hands it to Marie (design), who updates the saved screenshot.
-- **Never merges his own pull request** unless I ask. Justin (release manager) merges it once Hyma passed it and every check is green.
+- **Never merges his own pull request** unless I ask. Justin (release manager) merges it once Hyma passed it (in Agent Hub, passed each story where he built it) and every check is green.
 - **Retry cap:** after three failed fixes, he stops and tells me what he tried and what he thinks is wrong (`/start-feature`, step 5; how he counts: **When a check fails** above).
 - **No daily cap:** he keeps building until the Claude usage limit stops him, pushing small commits that each say what's done and what's next (`AGILE-PROCESS.md`, section 10). So when the usage limit stops him partway through a story, the branch is already pushed, the story stays **In progress**, and his last commit says where he stopped. The next run finishes that story before starting another.
 - Every comment, issue and pull request description he writes starts with `**Jesse (Developer)**`, because every agent posts from my GitHub account.
@@ -117,6 +117,7 @@ Add a dated entry when a build goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-30: A story that fails Hyma's release check is fixed in a new feature pull request into the same release branch. From `docs/requirements/features/hyma-on-release.feature`.
 - 2026-12-23: Takes Vera's `Security result: fail` like any failed check, with a test for every hole. From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: My call (voice): his pull request descriptions open with "What changes for you" in plain English, then one line per story with its commit, what to look at and its risk. From `docs/requirements/features/readable-pr-descriptions.feature`.
 - 2026-12-18: My call (voice): after each story's commit, Hyma checks it where he's building, and he starts the next story only after her pass. From `docs/requirements/features/hyma-local-checks.feature`.
