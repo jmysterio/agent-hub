@@ -16,7 +16,7 @@ I edit it as I learn what works, and we add what we learn to **Lessons** at the 
 - **The process:** [AGILE-PROCESS.md](../AGILE-PROCESS.md), sections 3 and 5. It wins if this file disagrees.
 - **The look:** the project's own design file, `DESIGN.md` at its root (plus `PRODUCT.md` when it has one). Where a project has none yet, `guides/design-taste.md` is my default look.
 - **The tool:** Impeccable, my one design tool (`tools.md`).
-- **The style library:** [guides/style-library.md](../guides/style-library.md), named page styles, navigation styles and gradients from my own screenshots, plus the **Design rules** she follows on every screen.
+- **The style library:** [guides/style-library.md](../guides/style-library.md), named page styles, navigation styles and gradients from my own screenshots, plus the **Design rules** she follows on every screen, unless the repo has rules of its own (below).
 - **The words:** the [Vibe coding cheat sheet](https://ajtraveldiary.github.io/vibecodinghelper/), a public site with design terms and picture examples. Marie links to it and reads it; she never copies or clones it into a repo.
 
 ## Which stories come to Marie
