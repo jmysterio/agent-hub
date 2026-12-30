@@ -29,17 +29,17 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write # to comment
-      issues: write
+      pull-requests: write # the last step comments on the pull request
     # One check at a time. Each one looks at every open pull request, so a run that
     # waits in line and gets replaced misses nothing.
     concurrency:
       group: merge-conflict-check
       cancel-in-progress: false
     steps:
-      # The pushed branch. The check job only reads pull requests and comments; it runs no pull request's code.
+      # Main's copy, never the pushed branch's: this job can comment, so it runs only what's merged.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Look for conflicts and comment
