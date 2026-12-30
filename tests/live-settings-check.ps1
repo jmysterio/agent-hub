@@ -135,6 +135,10 @@ try {
   # The trap itself works: reading the file does set it off.
   $read = & timeout 5 cat "$live/.env"
   Assert 'the test would notice a read' ($read -match $secret -and (Env-Opened))
+  # A list saved with the invisible mark some Windows editors put first is still read.
+  Release 'marked' "`u{FEFF}NEW_KEY: something new"
+  Deploy -Check
+  Assert "a list with a byte order mark is read ($code)" ($code -eq 2 -and $out -match 'NEW_KEY')
   # A value typed into the list by mistake isn't repeated either.
   Release 'three' "API_KEY=$secret"
   Deploy

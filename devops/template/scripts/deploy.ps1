@@ -148,7 +148,7 @@ function Read-Settings([string[]]$Lines) {
   $n = 0
   foreach ($l in $Lines) {
     $n++
-    $t = "$l".Trim()
+    $t = "$l".Trim().TrimStart([char]0xFEFF)   # Notepad may save the file with a hidden mark in front
     if (-not $t -or $t.StartsWith('#')) { continue }
     if ($t -notmatch '^([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(\S.*)$') {
       throw "Line $n of scripts/required-settings.txt isn't 'NAME: what it is for'. Names only, never a value. Fix the list first."
