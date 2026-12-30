@@ -28,7 +28,6 @@ what_its_merges_start() {
     grep -q '^  workflow_dispatch:' ".github/workflows/$f" || { echo "    $f can't be started by name"; bad=1; }
   done
   [ "$(jq -c '[.conflict_workflow, .release_checks]' .github/release-gate.json)" = '["merge-conflict.yml",["ci.yml","security.yml"]]' ] || { echo "    the settings don't name the conflict check, CI and Security"; bad=1; }
-  grep -q 'allowed_bots:.*github-actions\[bot\]' .github/workflows/merge-conflict.yml || { echo "    Claude's conflict fix would refuse a run the gate started"; bad=1; }
   grep -qE 'types: \[.*closed' .github/workflows/release-gate.yml || { echo "    the gate never sees my own merge"; bad=1; }
   return "$bad"
 }

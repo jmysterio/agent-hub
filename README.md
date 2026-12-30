@@ -61,7 +61,7 @@ flowchart TB
   WAIT --> REL
   REL -- "⏸ release pull request:<br/>I review and merge" --> MAIN
   MAIN -- "urgent bug already live" --> HOT
-  REL -. "merge conflict on a pull request:<br/>Claude merges the base branch in" .-> FEAT
+  REL -. "merge conflict on a pull request:<br/>I'm tagged, and ask Claude to solve it" .-> FEAT
   HOT -- "⏸ pull request: I review and merge" --> MAIN
   MAIN -. "merged back after a hotfix" .-> REL
   REV -- "⏸ I merge" --> MAIN
@@ -144,7 +144,7 @@ flowchart TB
   MA["🎨 Marie · designer<br/><i>Sonnet</i><br/>reviews visual stories, owns saved screenshots"]
   VE["🔒 Vera · security<br/><i>Sonnet, Opus for launch checks</i><br/>attacks security stories on a test copy,<br/>launch check before anyone but me uses an app"]
   HY["🧪 Hyma · QA<br/><i>Sonnet</i><br/>checks every scenario from real test runs, fresh session"]
-  JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges checked features, release pull request,<br/>release notes, gets merge conflicts fixed (by Claude), rollbacks"]
+  JU["🚀 Justin · release manager<br/><i>Haiku, Sonnet for rollback summaries</i><br/>release branches, merges checked features, release pull request,<br/>release notes, tags me on merge conflicts, rollbacks"]
   GATE{{"⚙️ Release gate<br/>says when every check is green"}}
 
   ME -- "intents" --> OK
@@ -207,7 +207,7 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 | `agents/solution-architect.md` | Okufre. Turns my intents into user stories (Gherkin plus a test script). Merging a story into `main` makes it Ready to build. |
 | `agents/design.md` | Marie. Reviews every visual story with Impeccable against the project's design file before QA, designs design-first stories, and owns the saved screenshots. |
 | `agents/developer.md` | Jesse. Builds one approved story at a time on its own feature branch, following `/start-feature`'s build steps, and opens its pull request into the release branch. |
-| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, gets merge conflicts fixed, opens the release pull request with its notes, flags what's ready for `main`. A story is Done when its build pull request merges; nobody marks it. |
+| `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, tags me on merge conflicts, opens the release pull request with its notes, flags what's ready for `main`. A story is Done when its build pull request merges; nobody marks it. |
 | `agents/security.md` | Vera. Attacks every security story on a test copy before QA, runs the launch check before anyone but me uses an app, and sends every hole back to Jesse. |
 | `agents/qa.md` | Hyma. Checks every pull request Jesse opens against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
