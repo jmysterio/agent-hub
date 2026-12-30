@@ -80,8 +80,8 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
-- 2026-12-30: The release pull request opens and stays current when I merge by hand too, not only when the gate merges. From the story `docs/requirements/features/release-pr-on-hand-merge.feature`.
 - 2026-12-30: In Agent Hub the gate merges a feature without Hyma's report, asks for Marie's review on a visual change itself, and starts Hyma's check when it merges into a release that's already ready. From the story `docs/requirements/features/hyma-on-release.feature`.
+- 2026-12-30: The release pull request opens and stays current when I merge by hand too, not only when the gate merges. From the story `docs/requirements/features/release-pr-on-hand-merge.feature`.
 - 2026-12-24: My ask, 2026-12-23: Justin's jobs run as GitHub Actions in Agent Hub. The release gate merges, writes the release notes and refreshes the lessons board; `qa-result.yml` starts it again after Hyma's pass; `hotfix-merge-back.yml` merges hotfixes back. Only the rollback summary still needs Claude. From the story `docs/requirements/features/justin-to-actions.feature`.
 - 2026-12-23: Merges a `# Security: yes` story only when Vera's `Security result: pass` names its newest commit. From the story `docs/requirements/features/security-agent.feature`.
 - 2026-12-18: My call (voice): the release pull request into `main` opens as a draft and stays one until I'm done adding to it; I mark it ready, which runs its checks once, then merge it. From `docs/requirements/features/draft-release-prs.feature`.
