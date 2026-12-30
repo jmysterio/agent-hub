@@ -9,6 +9,18 @@ What to do when something breaks. Claude follows these steps and asks before any
    This puts the live folder back on the last good version.
 3. Then fix forward with `/hotfix`. The next `/deploy` puts the live folder back on `main`.
 
+## The app shows 502 or won't load
+For an app that runs as a scheduled task (the example in `scripts/deploy.config.ps1`). Use the task's name for `your-app`.
+1. **Check the task.** `State` should say Running:
+   `Get-ScheduledTask -TaskName 'your-app' | Select-Object State; Get-ScheduledTaskInfo -TaskName 'your-app'`
+2. **Start it** if it isn't running, then load the page again:
+   `Start-ScheduledTask -TaskName 'your-app'`
+3. **Read the log** if the page still won't load. The app's last lines say why it stopped:
+   `Get-Content '<live folder>.log' -Tail 50`
+4. If the page loads on the laptop (the health address in `scripts/deploy.config.ps1`) but not on the phone, the app is fine: check Tailscale on both.
+
+If there's no such task, the app was started in a window and went down with it. Set up the task from the example.
+
 ## Deploy stopped before doing anything
 | Message | Meaning | Fix |
 |---|---|---|

@@ -26,10 +26,34 @@ $Build = $null
 
 # Stop the running app. It's fine if the app isn't running.
 $Stop = $null
-# $Stop = { Stop-ScheduledTask -TaskName 'your-app' -ErrorAction SilentlyContinue }
 
-# Start the app IN THE BACKGROUND, so this script doesn't hang waiting on it.
-# A Windows scheduled task is the easiest to stop and start again. Start-Process works,
-# but then $Stop has to find the process to kill it.
+# Start the app IN THE BACKGROUND, so this script doesn't hang waiting on it. Never start a live app
+# in a window: closing the window takes the app down. A Windows scheduled task has no window and comes
+# back after a restart. The example below sets one up and fills in both $Stop and $Start.
 $Start = $null
+
+# --- Example: run the live app as a scheduled task named 'your-app' ---
+# # It runs whether you're signed in or not, with no window and no password stored.
+# # (With no password stored, the app can't use mapped network drives or passwords Windows saved for you.)
+#
+# # Step 1, once per laptop, in an administrator window (right-click PowerShell > Run as administrator).
+# # First set $LiveDir to the same path as above.
+# $loop = "while (`$true) { cmd /c 'npm run start >> `"$LiveDir.log`" 2>&1'; Start-Sleep 10 }"
+# $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($loop))
+# $action = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $LiveDir -Argument "-NoProfile -EncodedCommand $code"
+# $who = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType S4U -RunLevel Limited
+# $when = New-ScheduledTaskTrigger -AtStartup
+# # No time limit: without that line Windows stops the task after three days.
+# # The restarts are for a task that can't start. An app that crashes is started again by the loop.
+# $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+# Register-ScheduledTask -TaskName 'your-app' -Action $action -Principal $who -Trigger $when -Settings $settings -Force
+#
+# # Step 2, in this file. Use the live app's own port. No administrator window needed.
+# $Stop = {
+#   Stop-ScheduledTask -TaskName 'your-app' -ErrorAction SilentlyContinue
+#   # Stopping the task can leave the app itself running, so stop what still listens on its port.
+#   Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue |
+#     Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
+# }
 # $Start = { Start-ScheduledTask -TaskName 'your-app' }
+# --- End of the example ---
