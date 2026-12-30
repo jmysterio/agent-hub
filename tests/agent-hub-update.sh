@@ -110,7 +110,7 @@ send() {
   jq -n --argjson r "$repos" '{repos: $r}' >"$FAKE/repos.json"
   : >"$summary"; : >"$FAKE/log"
   env PATH="$work/bin:$PATH" GIT_ALLOW_PROTOCOL=file GH_TOKEN=x TAG="$1" REPOS_FILE="$FAKE/repos.json" GIT_SERVER="file://$hosts" \
-    TODAY=2026-12-30 RETRY_SECONDS=0 GITHUB_STEP_SUMMARY="$summary" bash "$update" >"$FAKE/out" 2>&1
+    TODAY=2026-12-30 RETRY_SECONDS=0 GITHUB_ACTIONS=true GITHUB_STEP_SUMMARY="$summary" bash "$update" >"$FAKE/out" 2>&1
   status=$?
 }
 at() { git -C "$hosts/$1.git" show "$2:${3:-AGENT-HUB.md}"; }
@@ -360,7 +360,9 @@ summary_per_repo() {
   check "added to, with the link and branch" says "- me/adds: added v2026.12.30 to https://github.com/me/adds/pull/1 into $rel"
   check "nothing to do, and why" says "- me/current: already on v2026.12.30"
   check "couldn't, and why" says "- me/gone: **couldn't read"
-  check "the token is never printed" same "$(grep -ci 'authorization\|eC1hY2Nlc3' "$FAKE/out")" 0
+  # On GitHub, one line tells it to hide the login. Nothing else may print it.
+  check_not "the login is never printed" grep -qi 'authorization\|eC1hY2Nlc3' <(grep -hv '^::add-mask::' "$FAKE/out" "$summary")
+  check "GitHub is told to hide it" same "$(grep -c '^::add-mask::' "$FAKE/out")" 1
   report "The run summary names the branch for each repo"
 }
 
