@@ -87,6 +87,14 @@ if [ "$first" = 1 ] && grep -q '^body=@me .*merge conflict with `release/2026-01
   [ ! -s "$GH_LOG" ] && [ "$code" = 0 ]; then pass "$t"
 else fail "$t" "first: $body then: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# --- updates-into-release-branch: an Agent Hub update branch gets no comment
+t="An Agent Hub update branch gets no comment"
+new_case agent-hub-update
+prs_fixture '{"number": 7, "draft": false, "head": {"ref": "agent-hub/v2026.12.26", "sha": "abc123", "repo": {"full_name": "me/app"}}, "base": {"ref": "release/2026-01-01"}}'
+run_check
+if [ ! -s "$GH_LOG" ] && [ "$code" = 0 ] && grep -q '#7: skipped (Agent Hub update)' "$work/$case_name/out.txt"; then pass "$t"
+else fail "$t" "$(cat "$GH_LOG" "$work/$case_name/out.txt")"; fi
+
 # --- Scenario: No Claude run starts
 t="No Claude run starts"
 workflow="$here/../workflows/merge-conflict.yml"

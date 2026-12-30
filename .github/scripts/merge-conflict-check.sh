@@ -72,6 +72,11 @@ main() {
       echo "#$number: skipped (fork or main)."
       continue
     fi
+    # Agent Hub's own update branches: the update script settles those (agent-hub-update.sh).
+    if [[ "$head" == agent-hub/v* ]]; then
+      echo "#$number: skipped (Agent Hub update)."
+      continue
+    fi
     tags="$(open_tags "$number")" || {
       echo "#$number: couldn't read its comments, so nothing was posted." >&2
       failed=1
