@@ -10,7 +10,7 @@ MARKER='<!-- release-gate -->'
 
 # Every gate check, in the order they run. A check counts as built once a function
 # named check_<name> exists. Until every one is built, the gate only reports.
-ALL_CHECKS=(no_ci base ci reviews security qa screenshots current sensitive approval merge_order)
+ALL_CHECKS=(no_ci base ci reviews tests security qa screenshots current sensitive approval merge_order)
 
 problems=()
 after_notes=()
@@ -479,8 +479,9 @@ check_security() {
 # fewer files than the pull request says it has (GitHub never lists more than 3,000).
 load_changed_files() {
   local got
-  changed_cache=""
+  changed_cache="" files_json='[]'
   got="$(get_all "repos/$REPO/pulls/$PR/files?per_page=100")" || return 1
+  files_json="$got"
   changed_cache="$(jq -r '.[] | .filename, .previous_filename // empty' <<<"$got")"
   [ "$(jq length <<<"$got")" -ge "$(pr_field '.changed_files // 0')" ]
 }
@@ -537,6 +538,102 @@ owner_approved() {
     fi
   fi
   [ "$approved_cache" = yes ]
+}
+
+# is_test <path>: a file in a tests folder, or one with the word test or spec in its name (not "latest" or "special").
+# Stories and docs aren't tests.
+is_test() {
+  local name="${1##*/}"
+  [[ "$name" != *.feature && "$name" != *.md ]] || return 1
+  [[ "/$1" =~ /(tests?|specs?|__tests__)/ ]] ||
+    [[ "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [a-z0-9](Tests?|Specs?)([^a-z]|$) ]]
+}
+
+# skip_marks: what a skipped test looks like (and one marked "only", which skips all the others), as a JSON list:
+# the repo's own "skip_marks" setting, or this list.
+skip_marks() {
+  local list='[".skip", ".skipif", ".fixme", "t.Skip", "xit", "xtest", "xdescribe", "test.todo", "it.todo", "it.only", "test.only", "describe.only", "@pytest.mark.skip", "@pytest.mark.xfail", "@unittest.skip", "@Ignore", "@Disabled"]'
+  if [ -f "$CONFIG" ]; then jq -c --argjson d "$list" '.skip_marks // $d' "$CONFIG"; else echo "$list"; fi
+}
+
+# added_skip <file, as GitHub lists it>: the first skip mark it has more of than before, or nothing. A big change comes
+# without its lines, so then both whole versions are read. Fails when they can't be.
+added_skip() {
+  local path was old new
+  if jq -e '.patch != null' <<<"$1" >/dev/null; then
+    old="$(jq -r '.patch' <<<"$1" | grep '^-' || true)"; new="$(jq -r '.patch' <<<"$1" | grep '^+' || true)"
+  else
+    path="$(jq -r .filename <<<"$1")"; was="$(jq -r '.previous_filename // .filename' <<<"$1")"
+    new="$(story_at "$path" "$(pr_field .head.sha)")"; old=""
+    [ -n "$new" ] || return 1
+    if [ "$(jq -r .status <<<"$1")" != added ]; then
+      old="$(story_at "$was" "$(pr_field .base.ref)")"
+      [ -n "$old" ] || return 1
+    fi
+  fi
+  { printf '%s' "$old" | jq -Rs .; printf '%s' "$new" | jq -Rs .; } | jq -rs --argjson marks "$(skip_marks)" '
+    . as [$old, $new]
+    | first($marks[] | . as $mark
+        | ((if test("^[A-Za-z0-9]") then "(?<![A-Za-z0-9_])" else "" end) + "\\Q" + . + "\\E"
+          + (if test("[A-Za-z0-9]$") then "(?![a-z0-9_])" else "" end)) as $find
+        | select(([$new | match($find; "g")] | length) > ([$old | match($find; "g")] | length)) | $mark) // ""'
+}
+
+# allowed_test_changes: the "# Test changes:" lines of the stories this pull request builds, one per line, from main:
+# that's what I approved, so a branch can't give itself leave. A story is built here when its "# Branch:" line (or
+# feature/<its name> without one) is this branch.
+allowed_test_changes() {
+  local path text branch
+  while IFS= read -r path; do
+    [ -n "$path" ] || continue
+    text="$(story_at "$path" main | tr -d '\r')"
+    branch="$(sed -nE 's#^\# Branch:[[:space:]`]*(feature/[A-Za-z0-9._/-]*[A-Za-z0-9]).*#\1#p' <<<"$text" | sed -n 1p)"
+    if [ "${branch:-feature/$(basename "$path" .feature)}" = "$(pr_field .head.ref)" ]; then grep '^# Test changes:' <<<"$text" || true; fi
+  done < <(linked_stories)
+}
+
+# line_naming <path> <lines>: the first of those lines that names the file, by its whole path or its own name.
+line_naming() {
+  local line words
+  while IFS= read -r line; do
+    words=" $(tr -s '`,;:()"'"'"' \t' ' ' <<<"$line" | sed 's/\. / /g; s/\.$//') "
+    if [[ "$words" == *" $1 "* || "$words" == *" ${1##*/} "* ]]; then printf '%s\n' "$line"; return 0; fi
+  done <<<"$2"
+  return 1
+}
+
+# Tests: a deleted or newly skipped test stops the merge, unless the story said so up front. Any other change to an
+# existing test is only listed, for Hyma to look at closer (protect-tests.feature). A revert I asked for takes the
+# feature's tests out with it.
+check_tests() {
+  local file path was shown state what mark line lines="" asked=0 n i
+  [ "$exception" != revert ] || return 0
+  n="$(jq length <<<"${files_json:-[]}")"
+  for (( i = 0; i < n; i++ )); do
+    file="$(jq -c ".[$i]" <<<"$files_json")"
+    path="$(jq -r .filename <<<"$file")"; was="$(jq -r '.previous_filename // .filename' <<<"$file")"
+    is_test "$path" || is_test "$was" || continue
+    state="$(jq -r '.status // "modified"' <<<"$file")"
+    if (( ! asked )); then lines="$(allowed_test_changes)"; asked=1; fi
+    # File names come from the branch: only plain characters go in the comment.
+    shown="$(LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?' <<<"$path")"; shown="${shown%\?}"
+    what="" mark=""
+    if [ "$state" = removed ]; then what="is deleted"
+    elif is_test "$was" && ! is_test "$path"; then what="was the test \`$(LC_ALL=C tr -c 'A-Za-z0-9._/@+\n-' '?' <<<"$was")\` and isn't one any more"
+    elif [ "$state" != added ] && [ "$(jq -r '.changes // 1' <<<"$file")" = 0 ]; then mark=""
+    elif ! mark="$(added_skip "$file")"; then
+      problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate.")
+      continue
+    elif [ -n "$mark" ]; then what="has a test that's skipped now (\`$mark\`)"; fi
+    if [ -z "$what" ] && [ "$state" = added ]; then continue; fi
+    if line="$(line_naming "$was" "$lines")" || line="$(line_naming "$path" "$lines")"; then
+      exception_notes+=("Test change the story allows: \`$shown\` ${what:-is changed}. The story says: \"${line#\# }\"")
+    elif [ -n "$what" ]; then
+      problems+=("Tests: \`$shown\` $what. A test that caught a problem stays. Put it back and fix the code. If the test really has to go, the story needs a \`# Test changes:\` line on \`main\` that names it and says why.")
+    else
+      exception_notes+=("Test changed, for Hyma to look at closer: \`$shown\`.")
+    fi
+  done
 }
 
 # Screenshots: a PR that changes a file on the visual list waits for my phone check.
@@ -1173,7 +1270,7 @@ post_not_merged() {
 }
 
 report() {
-  local sha built total
+  local sha built total notes="" n
   sha="$(pr_field .head.sha)"
   built="$(count_built)"
   total="${#ALL_CHECKS[@]}"
@@ -1182,7 +1279,8 @@ report() {
     return 0
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
-    post_comment "Release gate: would merge. Checked commit $sha. The gate only reports until every gate check is built ($built of $total so far) and \`dry_run\` is off in \`.github/release-gate.json\`."
+    for n in "${exception_notes[@]}"; do notes+=$'\n'"- $n"; done
+    post_comment "Release gate: would merge. Checked commit $sha. The gate only reports until every gate check is built ($built of $total so far) and \`dry_run\` is off in \`.github/release-gate.json\`.${notes:+$'\n'$notes}"
     show success "Every gate check passed. Ready to merge."
     log "Would merge (report only)."
     ready_alert "Justin can merge it now."

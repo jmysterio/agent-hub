@@ -85,6 +85,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-30: A deleted or newly skipped test stops the merge, unless the story on `main` allows it. The skip marks it looks for are `skip_marks` in `.github/release-gate.json`. My yes, 2026-12-17 and 2026-12-28. From the story `docs/requirements/features/protect-tests.feature`.
 - 2026-12-30: My yes, 2026-12-28: the gate looks again after a late code review, and shows waiting in yellow instead of calling it not merged. What waits for my approval doesn't change. From the story `docs/requirements/features/github-auto-merge.feature`.
 - 2026-12-30: My asks, 2026-12-17 ("Justin should be able to merge a revert pull request if I've already requested it.") and 2026-12-28: a revert I asked for and a lessons-only pull request skip the checks they can't have (**Two kinds with fewer checks**). From the story `docs/requirements/features/gate-exceptions.feature`.
 - 2026-12-30: My call, 2026-12-28: "remove it, I can just ask you to help solve merge conflicts when they come in." Job 6 only tags me now: no automatic fix, no tries to count, no Claude secret. From the story `docs/requirements/features/remove-conflict-robot.feature`.

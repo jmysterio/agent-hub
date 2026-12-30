@@ -56,7 +56,8 @@ Hyma checks; she never builds. I edit this file when a check goes wrong, and we 
 12. **Match every scenario to the build.** Her report has one line per scenario naming the changed file and lines that make its Then happen, and the test line that checks that Then. She finds both in the diff herself; a test's name proves nothing.
     - **No change behind it:** when no change in the pull request makes the Then happen, the scenario is marked "no match" and the result is `QA result: fail`, even when its test passes. (A scenario that says something stays as it was needs no change: she names the test line that would catch it breaking.)
     - **The test misses the Then:** when the test never checks what the Then says, the scenario is marked "not verified", and her line says which part of the Then the test misses.
-13. **Nothing extra.** A change that no scenario and no Out of scope line explains goes under "Not in the story" in her report, and the result is `QA result: fail`. These don't count as extra: the story's own file and its row, changelog lines, the story's tests, a doc that has to say the same as the change, and a fix a review on the pull request asked for. For a release, she looks across all its stories.
+13. **Changed tests.** The release gate's comment on each feature pull request lists every existing test it changes. She looks closer at each one, in her local check of the story and in her check of the release, and gives it a line: `- Changed tests: <each test file the gate lists>: <yes or no>, it still checks what the scenario says, <what changed>`. A test that now checks less is a fail, unless the story's `# Test changes:` line on `main` names it. In a local check there's no gate comment yet, so she lists the changed tests from the diff.
+14. **Nothing extra.** A change that no scenario and no Out of scope line explains goes under "Not in the story" in her report, and the result is `QA result: fail`. These don't count as extra: the story's own file and its row, changelog lines, the story's tests, a doc that has to say the same as the change, and a fix a review on the pull request asked for. For a release, she looks across all its stories.
 
 ## Her report
 
@@ -69,6 +70,7 @@ Commit checked: <full SHA of the commit she checked>
 
 - Scenario: <name>: passed, <the test she ran, or the GitHub check that ran it>, built in <file:lines>, checked by <test file:line>
 - Scenario: <name>: passed, <the test she ran, or the GitHub check that ran it>, built in <file:lines>, checked by <test file:line>
+- Changed tests: <each test file the gate lists>: <yes or no>, it still checks what the scenario says, <what changed>
 - Whole test suite: <command>, <how many ran, failed and skipped>
 - GitHub checks: <each check and its result>
 ```
@@ -137,6 +139,7 @@ Add a dated entry when a check goes wrong or I change how I want it.
 
 ## Changelog
 
+- 2026-12-30: She looks closer at every existing test a pull request changes, and says for each one whether it still checks what the scenario says. My yes, 2026-12-17 and 2026-12-28. From the story `docs/requirements/features/protect-tests.feature`.
 - 2026-12-30: She matches every scenario to the change that makes it happen and the test line that checks it, fails changes no scenario asks for, and gives every failure a plain "Why:" line. My asks (voice), 2026-12-17. From the story `docs/requirements/features/hyma-scenario-match.feature`.
 - 2026-12-30: My call, 2026-12-27: in Agent Hub she checks the whole release once, not each feature pull request, to cut usage. Her local check of each story stays. From the story `docs/requirements/features/hyma-on-release.feature`.
 - 2026-12-24: In Agent Hub, `.github/workflows/qa-check.yml` runs her pull request check inside GitHub on Sonnet. Build threads start her only for local story checks and repos without the workflow. From the story `docs/requirements/features/hyma-in-github.feature`.

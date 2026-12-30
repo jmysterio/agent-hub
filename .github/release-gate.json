@@ -20,6 +20,7 @@
     "devops/claude-global/hooks/*",
     "scripts/lessons-board.py"
   ],
+  "skip_marks": [".skip", ".skipif", ".fixme", "t.Skip", "xit", "xtest", "xdescribe", "test.todo", "it.todo", "it.only", "test.only", "describe.only", "@pytest.mark.skip", "@pytest.mark.xfail", "@unittest.skip", "@Ignore", "@Disabled"],
   "dispatch_workflows": [],
   "conflict_workflow": "merge-conflict.yml",
   "release_checks": ["ci.yml", "security.yml"],
