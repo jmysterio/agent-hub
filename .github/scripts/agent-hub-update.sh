@@ -14,6 +14,7 @@
 #   AGENT_HUB   this repo's name, for links (default jmysterio/agent-hub)
 #   GIT_SERVER  where the repos live (default https://github.com; the tests use a folder)
 #   TODAY       the day for a new release branch, like 2026-12-30 (default: today, Eastern time)
+#   RETRY_SECONDS  the wait before asking GitHub again (default 10)
 #   GITHUB_STEP_SUMMARY  where the run summary goes (set by GitHub)
 set -euo pipefail
 
@@ -57,6 +58,7 @@ problems=0
 file=AGENT-HUB.md
 shim="devops/shim/$file"
 git_server="${GIT_SERVER:-${GITHUB_SERVER_URL:-https://github.com}}"
+retry="${RETRY_SECONDS:-10}"
 today="${TODAY:-$(TZ=America/New_York date +%Y-%m-%d)}"
 
 # git gets the token through its environment, so it's never in a command line, a URL or a file.
@@ -114,23 +116,31 @@ commit_copy() {
     in_clone commit-tree "$tree" "${parents[@]}" -m "$message"
 }
 
+# shipped <repo> <main> <branch>: did that release already merge into main? Prints yes or no.
+shipped() {
+  local merged
+  merged="$(gh api "repos/$1/pulls?state=closed&base=$2&head=${1%%/*}:$3&per_page=100" \
+    --jq '[.[] | select(.merged_at != null)] | length')" || return 1
+  if [ "$merged" = 0 ]; then echo no; else echo yes; fi
+}
 # open_release <repo> <main>: its open release branch, the way the release gate picks it: the newest
-# one, unless it already merged into main. Prints nothing when none is open.
+# one, unless it already shipped. Prints nothing when none is open.
 open_release() {
-  local newest merged
+  local newest is
   newest="$(in_clone for-each-ref --format='%(refname:strip=2)' refs/heads/release/ | LC_ALL=C sort | tail -n 1)"
   [ -n "$newest" ] || return 0
-  merged="$(gh api "repos/$1/pulls?state=closed&base=$2&head=${1%%/*}:$newest&per_page=100" \
-    --jq '[.[] | select(.merged_at != null)] | length')" || return 1
-  if [ "$merged" = 0 ]; then echo "$newest"; fi
+  is="$(shipped "$1" "$2" "$newest")" || return 1
+  if [ "$is" = no ]; then echo "$newest"; fi
 }
-# new_release: release/<today>, or with the next letter when that name is taken.
+# new_release <repo> <main>: release/<today>, or with the next letter when that name was used, even
+# if its branch is gone: the gate would take a new branch with a shipped name for the shipped one.
 new_release() {
-  local letter
+  local letter name is
   for letter in "" b c d e f g h i j k l m n o p q r s t u v w x y z; do
-    if ! in_clone show-ref -q --verify "refs/heads/release/$today$letter"; then
-      echo "release/$today$letter"; return 0
-    fi
+    name="release/$today$letter"
+    if in_clone show-ref -q --verify "refs/heads/$name"; then continue; fi
+    is="$(shipped "$1" "$2" "$name")" || return 1
+    if [ "$is" = no ]; then echo "$name"; return 0; fi
   done
   return 1
 }
@@ -156,7 +166,7 @@ describe() {
 # The caller runs this inside "if", where a failed command doesn't stop the script,
 # so every call checks its own result.
 update_repo() {
-  local repo="$1" main rows number head base url version best="" best_version="" others="" from flags="" notes="" cut=""
+  local repo="$1" main rows number head base url version best="" best_version="" others="" from flags="" notes="" cut="" left="" is tries
   local start head_sha base_sha before tree conflicts new message settled=yes
   fail() { say "- $repo: **$1** Stopped there for this repo."; return 1; }
   clone="$work/clone-${repo//\//_}.git"
@@ -189,11 +199,18 @@ update_repo() {
       say "- $repo: $url into $base already names $best_version, so it's left as it is.$notes"
       return 0
     fi
+    # Its release shipped without it: move it to the open one, or it would never reach main.
+    if [[ "$base" == release/* ]]; then
+      is="$(shipped "$repo" "$main" "$base")" || { fail "couldn't tell whether $base is still open."; return 1; }
+      if [ "$is" = yes ]; then left="$base"; fi
+    fi
   else
     number=""; head="agent-hub/$tag"
+  fi
+  if [ -z "$number" ] || [ -n "$left" ]; then
     base="$(open_release "$repo" "$main")" || { fail "couldn't tell which release branch is open."; return 1; }
     if [ -z "$base" ]; then
-      cut="$(new_release)" || { fail "no free name for a release branch today."; return 1; }
+      cut="$(new_release "$repo" "$main")" || { fail "couldn't find a free name for a new release branch."; return 1; }
       base="$cut"
     fi
   fi
@@ -231,10 +248,10 @@ update_repo() {
   fi
 
   message="chore: follow Agent Hub $tag (was ${best_version:-$from})"
-  tree="$head_sha^{tree}"; set -- "$head_sha"
+  new="$(commit_copy "$head_sha^{tree}" "$work/new.md" "$message" "$head_sha")" || { fail "couldn't make the commit."; return 1; }
   if [ -n "$number" ]; then
-    # Would it conflict? merge-tree says so without touching any branch: the merged tree, then the files.
-    if in_clone merge-tree --write-tree -z --name-only --no-messages "$head_sha" "$base_sha" >"$work/merge" 2>"$work/err"; then
+    # Would that conflict? merge-tree says so without touching any branch: the merged tree, then the files.
+    if in_clone merge-tree --write-tree -z --name-only --no-messages "$new" "$base_sha" >"$work/merge" 2>"$work/err"; then
       conflicts=""
     elif [ $? = 1 ]; then
       conflicts="$(tr '\0' '\n' <"$work/merge" | tail -n +2 | sed '/^$/d')"
@@ -244,9 +261,9 @@ update_repo() {
     if [ "$conflicts" = "$file" ]; then
       before="$(in_clone merge-base "$head_sha" "$base_sha")" || before=""
       if [ -n "$before" ] && settle "$head_sha" "$base_sha" "$before" "$work/settled.md"; then
-        cp "$work/settled.md" "$work/new.md"
-        tree="$(tr '\0' '\n' <"$work/merge" | head -n 1)"; set -- "$head_sha" "$base_sha"
-        message="chore: follow Agent Hub $tag (was ${best_version:-$from}), with $base merged in"
+        tree="$(tr '\0' '\n' <"$work/merge" | head -n 1)"
+        new="$(commit_copy "$tree" "$work/settled.md" "$message, with $base merged in" "$head_sha" "$base_sha")" \
+          || { fail "couldn't make the merge commit."; return 1; }
         notes+=" It had a conflict in $file, settled with Agent Hub's newest copy."
       else
         settled=no
@@ -262,7 +279,6 @@ update_repo() {
     fi
   fi
 
-  new="$(commit_copy "$tree" "$work/new.md" "$message" "$@")" || { fail "couldn't make the commit."; return 1; }
   # Never forced: if someone pushed in the meantime, GitHub refuses it and nothing is lost.
   set -- "$new:refs/heads/$head"
   if [ -n "$cut" ]; then set -- "$base_sha:refs/heads/$cut" "$@"; fi
@@ -273,11 +289,19 @@ update_repo() {
   fi
   if [ -n "$cut" ]; then notes=" There was no open release branch, so it made $cut from $main.$notes"; fi
 
+  if [ -n "$left" ]; then notes=" $left already shipped, so this run moved it there from $left.$notes"; fi
+
   local title="Agent Hub $tag (from ${from:-an unknown version})" body
   body="$(describe "${from:-an unknown version}" "$flags")"
   if [ -n "$number" ]; then
-    gh api -X PATCH "repos/$repo/pulls/$number" -f title="$title" -f body="$body" >/dev/null \
-      || { fail "added $tag to $url but couldn't change its title and description."; return 1; }
+    set -- -f title="$title" -f body="$body"
+    if [ -n "$left" ]; then set -- "$@" -f base="$base"; fi
+    # Tried again on a hiccup: the branch already names the new version, so a later run would skip it.
+    for tries in 2 1 0; do
+      if gh api -X PATCH "repos/$repo/pulls/$number" "$@" >/dev/null; then break; fi
+      [ "$tries" -gt 0 ] || { fail "added $tag to $url but couldn't change its title, description or base. Do that by hand."; return 1; }
+      sleep "$retry"
+    done
     say "- $repo: added $tag to $url into $base.$notes"
   else
     url="$(gh api -X POST "repos/$repo/pulls" -f title="$title" -f head="$head" -f base="$base" -f body="$body" --jq .html_url)" \

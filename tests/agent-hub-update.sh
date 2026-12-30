@@ -11,7 +11,7 @@ update="$root/.github/scripts/agent-hub-update.sh"
 set_version="$root/devops/shim/set-version.sh"
 work="$(mktemp -d)"
 trap '[ -n "${KEEP:-}" ] || rm -rf -- "$work"' EXIT
-failed=0
+failed=0 scenario_ok=1
 
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=test@example.com
@@ -29,7 +29,7 @@ check_not() {
   if "$@" >"$work/out" 2>&1; then echo "    not ok: $what"; sed 's/^/      /' "$work/out"; scenario_ok=0; fi
 }
 same() { [ "$1" = "$2" ] || { echo "got [$1], want [$2]"; return 1; }; }
-report() { if [ "$scenario_ok" = 1 ]; then echo "PASS: $1"; else echo "FAIL: $1"; failed=$((failed + 1)); fi; }
+report() { if [ "$scenario_ok" = 1 ]; then echo "PASS: $1"; else echo "FAIL: $1"; failed=$((failed + 1)); fi; scenario_ok=1; }
 
 mkdir -p "$work/bin"
 cat >"$work/bin/gh" <<'FAKE'
@@ -64,9 +64,10 @@ case "$method $path" in
       "$dir/open.json" >"$dir/new.json" && mv "$dir/new.json" "$dir/open.json"
     jq '.[-1]' "$dir/open.json" | jq -r "$jqf" ;;
   "PATCH repos/$repo/pulls/"*)
-    n="${path##*/}"; echo "PATCH $repo $n" >>"$FAKE/log"
-    jq --argjson n "$n" --arg t "${field[title]}" --arg d "${field[body]}" \
-      'map(if .number == $n then .title = $t | .body = $d else . end)' "$dir/open.json" >"$dir/new.json" && mv "$dir/new.json" "$dir/open.json"
+    n="${path##*/}"; echo "PATCH $repo $n${field[base]:+ -> ${field[base]}}" >>"$FAKE/log"
+    if [ -e "$dir/refuse-once" ]; then rm -f -- "$dir/refuse-once"; echo "fake gh: HTTP 502" >&2; exit 1; fi
+    jq --argjson n "$n" --arg t "${field[title]}" --arg d "${field[body]}" --arg b "${field[base]:-}" \
+      'map(if .number == $n then .title = $t | .body = $d | (if $b != "" then .base.ref = $b else . end) else . end)' "$dir/open.json" >"$dir/new.json" && mv "$dir/new.json" "$dir/open.json"
     echo '{}' ;;
   *) echo "fake gh: unexpected call: $method $path" >&2; exit 1 ;;
 esac
@@ -75,7 +76,6 @@ chmod +x "$work/bin/gh"
 
 # new_case <name>: a fresh "GitHub" folder for this scenario.
 new_case() {
-  scenario_ok=1
   hosts="$work/$1/git"; export FAKE="$work/$1/gh"
   summary="$work/$1/summary.md"
   mkdir -p "$hosts" "$FAKE"; : >"$FAKE/log"
@@ -110,7 +110,7 @@ send() {
   jq -n --argjson r "$repos" '{repos: $r}' >"$FAKE/repos.json"
   : >"$summary"; : >"$FAKE/log"
   env PATH="$work/bin:$PATH" GIT_ALLOW_PROTOCOL=file GH_TOKEN=x TAG="$1" REPOS_FILE="$FAKE/repos.json" GIT_SERVER="file://$hosts" \
-    TODAY=2026-12-30 GITHUB_STEP_SUMMARY="$summary" bash "$update" >"$FAKE/out" 2>&1
+    TODAY=2026-12-30 RETRY_SECONDS=0 GITHUB_STEP_SUMMARY="$summary" bash "$update" >"$FAKE/out" 2>&1
   status=$?
 }
 at() { git -C "$hosts/$1.git" show "$2:${3:-AGENT-HUB.md}"; }
@@ -123,7 +123,6 @@ old=agent-hub/v2026.12.26
 rel=release/2026-12-28
 
 goes_out_by_itself() {
-  scenario_ok=1
   check "a new version tag starts the update job" grep -q 'gh workflow run agent-hub-update.yml .*-f tag="\$TAG"' .github/workflows/version-tag.yml
   check "the job runs the update script" grep -q 'run: bash .github/scripts/agent-hub-update.sh' .github/workflows/agent-hub-update.yml
   check "a tag pushed by hand starts it too" grep -q 'tags: \["v\*"\]' .github/workflows/agent-hub-update.yml
@@ -173,6 +172,18 @@ own_commit_on_the_open_pr() {
   check "the title names both versions" same "$(pr me/app .title)" "Agent Hub v2026.12.30 (from v2026.12.24)"
   check "the description names the new version" grep -q 'v2026\.12\.30' <(pr me/app .body)
   check "and the one it moved from" grep -q 'v2026\.12\.24' <(pr me/app .body)
+  # GitHub hiccups on the title: it's asked again, because a later run would find nothing to do.
+  new_case hiccup; add_repo me/app v2026.12.24 "$rel"
+  send v2026.12.26; : >"$FAKE/me/app/refuse-once"; send v2026.12.30
+  check "a hiccup on the title is tried again" same "$status $(pr me/app .title)" "0 Agent Hub v2026.12.30 (from v2026.12.24)"
+  # Its release shipped without it: it moves to the open one, or it would never reach main.
+  new_case left-behind; add_repo me/app v2026.12.24 "$rel"
+  send v2026.12.26
+  echo "[{\"head\": {\"ref\": \"$rel\"}, \"merged_at\": \"2026-12-29T00:00:00Z\"}]" >"$FAKE/me/app/merged.json"
+  on release/2026-12-29 main; git -C "$w" push -q origin release/2026-12-29
+  send v2026.12.30
+  check "a pull request into a shipped release moves to the open one" same "$(cat "$FAKE/log")" "PATCH me/app 1 -> release/2026-12-29"
+  check "and the summary says so" says "moved it there from $rel"
   # One opened the old way, into main, is added to as well, and the summary says where it goes.
   new_case old-way; add_repo me/app v2026.12.24 "$rel"
   on "$old" main; bash "$set_version" "$w/AGENT-HUB.md" v2026.12.26; save "chore: follow Agent Hub v2026.12.26"
@@ -226,6 +237,14 @@ conflict_settled_by_script() {
   check "no conflict marks are left" same "$(at me/app "$old" | grep -c '^[<=>]\{7\}')" 0
   check "the release branch's other work came along" same "$(at me/app "$old" app.txt | tail -n 1)" more
   check "the pull request still changes one file" same "$(git -C "$hosts/me/app.git" diff --name-only "$rel" "$old")" AGENT-HUB.md
+
+  # Both sides already name the same version, so only the new commit itself makes the conflict.
+  new_case same-both; add_repo me/app v2026.12.24 "$rel"
+  send v2026.12.26
+  on "$rel"; bash "$set_version" "$w/AGENT-HUB.md" v2026.12.26; save "the same update by hand"
+  send v2026.12.30
+  check "a conflict the new version makes is settled too" git -C "$hosts/me/app.git" merge-tree --write-tree "$rel" "$old"
+  check "with the new version" same "$(version_at me/app "$old")" v2026.12.30
 
   # A conflict in a file of the repo's own isn't this script's to settle.
   new_case own-conflict; add_repo me/app v2026.12.24 "$rel"
@@ -292,6 +311,11 @@ release_branch_made() {
   echo '[{"head": {"ref": "release/2026-12-30"}, "merged_at": "2026-12-30T00:00:00Z"}]' >"$FAKE/me/app/merged.json"
   send v2026.12.26
   check "a second release that day gets a letter" same "$(cat "$FAKE/log")" "POST me/app $old -> release/2026-12-30b"
+  # It shipped and its branch was deleted: the name still isn't used again.
+  new_case cut-deleted; add_repo me/app v2026.12.24
+  echo '[{"head": {"ref": "release/2026-12-30"}, "merged_at": "2026-12-30T00:00:00Z"}]' >"$FAKE/me/app/merged.json"
+  send v2026.12.26
+  check "a shipped release's name isn't used again" same "$(cat "$FAKE/log")" "POST me/app $old -> release/2026-12-30b"
   report "No open release branch, so one is made"
 }
 
