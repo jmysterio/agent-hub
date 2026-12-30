@@ -30,7 +30,7 @@ a_plan_skips_the_interview() {
   both_say "in one go" || bad=1
   both_say "only what the plan leaves open, all in one message" || bad=1
   # The place that says the interview is for every time has to know about plans.
-  grep -qF "**The interview, every time** (a finished plan skips it: step 0c)." "$command" || { echo "    $command: step 2 still interviews me about a plan"; bad=1; }
+  grep -qF "(Only a finished plan skips it: step 0c.)" "$command" || { echo "    $command: step 2 still interviews me about a plan"; bad=1; }
   return "$bad"
 }
 one_approval_for_the_whole_plan() {
