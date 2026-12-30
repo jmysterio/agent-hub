@@ -1344,6 +1344,19 @@ before '[{"number": 9, "draft": false, "body": "Notes."}]'
 run_gate
 if [ "$(writes)" = "PATCH repos/me/app/pulls/9 " ]; then pass "$t"; else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="A story merged by hand doesn't close the issue it came from"
+ok=1
+for files in "docs/requirements/features/x.feature docs/requirements/stories.md" "docs/requirements/features/x.feature src/x.js"; do
+  hand_merge "hand-story-${#files}" feature/x; before '[]'
+  spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+  # shellcheck disable=SC2086
+  files_fixture $files; run_gate
+  closes=0; if grep -q '^- Closes #12$' "$GH_LOG"; then closes=1; fi
+  wanted=0; if [[ "$files" == *src/* ]]; then wanted=1; fi
+  if (( closes != wanted )); then ok=0; fail "$t" "$files: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+if (( ok )); then pass "$t"; fi
+
 t="A merge by hand that can't be listed says so"
 hand_merge hand-down feature/x; rm "$FIXTURES/$release_prs.json"; run_gate
 if [ "$(writes)" = "POST repos/me/app/issues/7/comments " ] && grep -q "Couldn't read the release PR" "$GH_LOG"; then pass "$t"

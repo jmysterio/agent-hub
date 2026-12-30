@@ -689,7 +689,11 @@ what_changed() {
 is_revert() { [[ "$(pr_field .head.ref)" == feature/revert-* || "$(pr_field .title)" == "Revert "* ]]; }
 
 # closed_issues: the issues its stories were written from ("#12"), one per line.
-closed_issues() { load_story; story_items 'From issue' | grep -oE '^#[0-9]+' || true; }
+# None for a pull request that only writes stories (docs/requirements/): what the issue asks for isn't built yet.
+closed_issues() {
+  grep -qvE '^(docs/requirements/.*)?$' <<<"$(changed_files)" || return 0
+  load_story; story_items 'From issue' | grep -oE '^#[0-9]+' || true
+}
 
 # release_entry: this feature's lines for the release PR's notes.
 release_entry() {
