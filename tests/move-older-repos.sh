@@ -281,11 +281,48 @@ other_repos_wait_for_my_word() {
   report "Other repos wait for my word"
 }
 
+# Scenario (priorities-read-right.feature): My word on other repos is understood
+my_word_on_other_repos_is_understood() {
+  scenario_ok=1
+  local hub repo line n=0
+  for line in '**Other repositories: READY**' 'Other repositories: ready.' '**Other repos:** Ready' '- Other repositories: READY' \
+    $'```\ncode\n```\n<!-- a note -->\nOther repositories: READY' $'```inline```\nOther repositories: READY'; do
+    n=$((n + 1))
+    hub="$(new_hub "hub-word-$n")"; repo="$(old_repo "word-$n")"
+    printf '\n%s\n' "$line" >>"$hub/priorities.md"
+    git -C "$hub" commit -q -am "my word"
+    check "\"$line\" lets it go on" env AGENT_HUB_DIR="$hub" bash "$move" apply "$repo"
+  done
+  check "/adopt-agent-hub says the same line counts" grep -qF 'Other repositories: READY' "$command_file"
+  report "My word on other repos is understood"
+}
+
+# Scenario (priorities-read-right.feature): Anything less than ready still stops
+anything_less_than_ready_still_stops() {
+  scenario_ok=1
+  local hub repo text n=0
+  for text in 'Nothing about it.' '**Other repositories: NOT READY**' '**Other repositories: READY** when Kaizen passes' \
+    '**Other repositories: READY soon**' $'```\n**Other repositories: READY**\n```' $'  ~~~\nOther repositories: READY\n  ~~~' \
+    '> Other repositories: READY' '    Other repositories: READY' $'\tOther repositories: READY' \
+    $'<!--\nOther repositories: READY\n-->' $'````\n```\nOther repositories: READY\n```\n````' \
+    $'- ```\n  Other repositories: READY\n  ```' $'<!-- a --> <!--\nOther repositories: READY\n-->'; do
+    n=$((n + 1))
+    hub="$(new_hub "hub-less-$n")"; repo="$(old_repo "less-$n")"
+    printf '\n%s\n' "$text" >>"$hub/priorities.md"
+    git -C "$hub" commit -q -am "less"
+    check_not "\"$text\" stops it" env AGENT_HUB_DIR="$hub" bash "$move" apply "$repo"
+    check "  and nothing changed" same "$(changed_files "$repo")" ""
+  done
+  report "Anything less than ready still stops"
+}
+
 fitness_tracker_moves_over
 the_repos_own_rules_stay
 old_story_status_words_are_updated
 nothing_else_changes
 other_repos_wait_for_my_word
+my_word_on_other_repos_is_understood
+anything_less_than_ready_still_stops
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed scenario(s) failed."

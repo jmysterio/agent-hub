@@ -457,6 +457,67 @@ def the_daily_check_gets_my_order_and_my_dates(sync):
     assert stories["Shipped one"]["merged_on"] == "2026-12-15", stories["Shipped one"]
 
 
+MINE = [("Pie", "me/pie", "a.md"), ("Agent Hub Dashboard", "me/agent-hub-dashboard", "b.md"),
+        ("Trip Book", "me/trip-notes", "c.md"), ("Agent Hub", "me/agent-hub", "d.md")]
+# The shape of the owner's priorities.md on 2026-12-28. A copy, so no test pins what the real list says.
+MY_FILE = """# Priorities
+
+**Last updated:** 2026-12-19
+
+## Active Priorities
+
+### 1. Agent Hub \u2014 Build a dependable development ecosystem
+**Repository:** `agent-hub`
+
+Focus on:
+- Agents, workflows and pie working together.
+
+**Other repositories: READY**
+
+### 2. Notes app \u2014 Plan its introduction, maybe with pie
+
+1. Pie is a practical use case.
+2. Start small.
+
+## Ongoing Strategic Objectives
+
+### 3. Trip Book \u2014 Plan and create
+
+```
+### 0. Pie
+```
+
+## Operating Principles
+
+1. **Prioritize pie.** Focus.
+"""
+
+
+def order_of(sync, priorities):
+    return [p[1].split("/")[1] for p in sync.in_my_order(MINE, priorities)]
+
+
+def numbered_headings_set_the_order(sync):
+    """priorities-read-right.feature. Named by no heading: after the rest, in the table's order."""
+    assert order_of(sync, MY_FILE) == ["agent-hub", "trip-notes", "pie", "agent-hub-dashboard"], order_of(sync, MY_FILE)
+    both = "## 1. Pie: first\n## 2. `me/agent-hub`\n"
+    assert order_of(sync, both)[:2] == ["pie", "agent-hub"]
+    assert order_of(sync, both.replace("\n", "\r\n"))[:2] == ["pie", "agent-hub"]
+
+
+def steps_under_a_heading_dont_count(sync):
+    """priorities-read-right.feature: steps as a list, and steps as smaller headings."""
+    for steps in ("1. Pie comes in here\n", "#### 1. Pie comes in here\n"):
+        text = f"### 1. Agent Hub\n{steps}### 2. Trip Book\n"
+        assert order_of(sync, text) == ["agent-hub", "trip-notes", "pie", "agent-hub-dashboard"], (steps, order_of(sync, text))
+
+
+def the_old_format_still_works(sync):
+    """priorities-read-right.feature: numbered lines, and headings with no number."""
+    old = "# Priorities\n\n## Now\n\n1. Trip Book: get it stable, then pie\n   1. Agent Hub\n2. **Pie**: next\n"
+    assert order_of(sync, old) == ["trip-notes", "pie", "agent-hub-dashboard", "agent-hub"], order_of(sync, old)
+
+
 def the_boards_own_status_field_wins_over_an_issue_field(sync):
     nodes = [{"id": "F_issue", "name": "Status", "dataType": "SINGLE_SELECT", "options": [{"id": "x", "name": "Open"}]},
              {"id": "F_own", "name": "Status", "dataType": "SINGLE_SELECT", "options": [{"id": "o1", "name": "Backlog"}]},
@@ -511,6 +572,9 @@ SCENARIOS = [
     ("Epic story reads its epic branch", epic_story_reads_its_epic_branch),
     ("Draft PR counts as In progress", draft_pr_counts_as_in_progress),
     ("The daily check gets my order and my dates", the_daily_check_gets_my_order_and_my_dates),
+    ("Numbered headings set the order", numbered_headings_set_the_order),
+    ("Steps under a heading don't count", steps_under_a_heading_dont_count),
+    ("The old format still works", the_old_format_still_works),
 ]
 
 MANUAL = [

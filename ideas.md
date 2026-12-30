@@ -276,7 +276,7 @@ Feature: Move my list to a new phone
 - CI lets `priorities` into `main`, for `priorities.md` only (`DEVOPS.md`).
 - Not `release/priorities`: it sorts after every dated release branch, so the release gate, the hotfix merge-back and the board sync would have taken it for the newest release.
 
-**Still open:**
+**Fixed by `priorities-read-right`, 2026-12-30** (what was wrong):
 1. **The "Other repos: ready" line.** `devops/shim/move.sh` needs a line that says exactly that. The 2026-12-28 rewrite says "Other repositories: READY", so moving old repos onto Agent Hub stops.
 2. **Project order.** The board sync and the daily check only read lines that start `1. `, and look for a project's name before the first colon. Headings like `### 1.` are ignored.
 
