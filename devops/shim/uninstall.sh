@@ -110,6 +110,8 @@ look() {
     if only_heading_left "$(without_process "$repo/CLAUDE.md")"; then claude_action="file"; else claude_action="section"; fi
   fi
   version="$(sed -n 's/^Agent Hub version: \[\([^]]*\)\].*/\1/p' "$repo/AGENT-HUB.md" | head -n 1)"
+  # It goes into git commands, so only a real version will do.
+  if ! [[ "$version" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}[b-z]?$ ]]; then version=""; fi
   for f in "${tag_files[@]}"; do
     [ -f "$repo/$f" ] || continue
     if [ -e "$repo/DEVOPS.md" ]; then

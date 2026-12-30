@@ -280,6 +280,12 @@ uninstall_still_knows_its_own_text() {
       check_not "$how: and asks about nothing" grep -q ASK "$work/plan"
     fi
   done
+  # A version line that isn't a version is never handed to git.
+  sed -i "s#v2026.12.17#--output=$work/made#g" "$repo/AGENT-HUB.md"; mkdir -p "$work/made:devops/shim"
+  git -C "$repo" commit -q -am "odd version"
+  AGENT_HUB_DIR="$hub" bash "$hub/devops/shim/uninstall.sh" plan "$repo" >"$work/plan" 2>&1
+  check "an odd version line is not used" grep -q 'version not found' "$work/plan"
+  check_not "and git wrote nothing for it" test -e "$work/made:devops/shim/claude-md-process.md"
   report "Uninstall still knows its own text"
 }
 
