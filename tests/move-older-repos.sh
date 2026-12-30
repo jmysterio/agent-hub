@@ -302,7 +302,8 @@ anything_less_than_ready_still_stops() {
   local hub repo text n=0
   for text in 'Nothing about it.' '**Other repositories: NOT READY**' '**Other repositories: READY** when Kaizen passes' \
     '**Other repositories: READY soon**' $'```\n**Other repositories: READY**\n```' $'  ~~~\nOther repositories: READY\n  ~~~' \
-    '> Other repositories: READY'; do
+    '> Other repositories: READY' '    Other repositories: READY' $'\tOther repositories: READY' \
+    $'<!--\nOther repositories: READY\n-->' $'````\n```\nOther repositories: READY\n```\n````'; do
     n=$((n + 1))
     hub="$(new_hub "hub-less-$n")"; repo="$(old_repo "less-$n")"
     printf '\n%s\n' "$text" >>"$hub/priorities.md"
