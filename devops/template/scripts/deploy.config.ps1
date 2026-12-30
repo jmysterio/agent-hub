@@ -52,8 +52,11 @@ $Start = $null
 # $Stop = {
 #   Stop-ScheduledTask -TaskName 'your-app' -ErrorAction SilentlyContinue
 #   # Stopping the task can leave the app itself running, so stop what still listens on its port.
-#   Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue |
-#     Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force }
+#   $listening = { Get-NetTCPConnection -State Listen -LocalPort 3000 -ErrorAction SilentlyContinue }
+#   & $listening | Select-Object -ExpandProperty OwningProcess -Unique |
+#     ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+#   for ($i = 0; $i -lt 10 -and (& $listening); $i++) { Start-Sleep -Seconds 1 }
+#   if (& $listening) { throw 'Something still listens on port 3000.' }
 # }
 # $Start = { Start-ScheduledTask -TaskName 'your-app' }
 # --- End of the example ---

@@ -37,6 +37,16 @@ function Register-ScheduledTask($TaskName, $Action, $Principal, $Trigger, $Setti
 $askedWho; $askedWhen; $askedSet
 $null = [scriptblock]::Create($loop)   # throws when the loop itself has a typo
 "loop: $loop"
+# Its stop step, as deploy.ps1 runs it: with errors set to stop everything. The app is on the port at
+# the first look and gone by the time it's killed, as happens when stopping the task was enough.
+$script:looks = 0
+function Stop-ScheduledTask($TaskName) { }
+function Get-NetTCPConnection($State, $LocalPort) { if ($script:looks++ -lt $script:busyFor) { [pscustomobject]@{ OwningProcess = 999999 } } }
+function Start-Sleep($Seconds) { }
+$script:busyFor = 2
+try { & $Stop; 'stop step: went fine' } catch { "stop step: $_" }
+$script:looks = 0; $script:busyFor = 1000
+try { & $Stop; 'busy port: went on' } catch { "busy port: $_" }
 PS
   "$pwsh" -NoProfile -File "$work/run.ps1" "$work/example.ps1" >"$work/ran.txt" 2>&1 || echo "it stopped with an error" >>"$work/ran.txt"
 fi
@@ -67,6 +77,8 @@ the_example_keeps_the_app_up() {
   says 'RestartCount [1-9]' || bad=1
   says 'while \(`?\$true\)' || bad=1
   asked 'limit=00:00:00 restarts=3 every=00:01:00 battery=True/True' || bad=1
+  asked 'stop step: went fine' || bad=1
+  asked 'busy port: Something still listens on port 3000' || bad=1
   # Windows only retries a task that couldn't start, so the task itself starts a crashed app again.
   asked 'loop: while ($true) { cmd /c '\''npm run start >> "C:\Users\some one\Apps\app-live.log" 2>&1'\''; Start-Sleep 10 }' || bad=1
   return "$bad"
