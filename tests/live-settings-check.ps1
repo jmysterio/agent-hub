@@ -64,6 +64,8 @@ function Deploy {
   $script:out = (& timeout 60 $pwsh -NoProfile -File "$app/scripts/deploy.ps1" @args 2>&1 | ForEach-Object { "$_" }) -join "`n"
   $script:code = $LASTEXITCODE
 }
+# DeployAsOwner: the deploy stops, the owner follows the steps, and it runs again.
+function DeployAsOwner { Deploy; Deploy -SettingsDone }
 function AppLog { return ((Get-Content $log) -join ' ') }
 function LiveVersion { return (Get-Content "$live/version.txt") }
 # Watch-Env: the live .env becomes a pipe that a stand-in keeps a made-up secret ready in. Whoever opens
@@ -77,7 +79,7 @@ function Env-Opened { Start-Sleep -Milliseconds 200; return (Test-Path "$app.ope
 
 try {
   # ------------------------------------------------------------------
-  New-App 'new-setting'; Deploy -SettingsDone
+  New-App 'new-setting'; DeployAsOwner
   Assert "version one is live: $code" ($code -eq 0 -and (LiveVersion) -eq 'one')
   Release 'two' "API_KEY: signs in to the weather service`nPHOTO_DIR: the folder the photos are saved in"
   foreach ($options in @(@(), @('-Check'))) {
@@ -109,10 +111,17 @@ try {
   Release 'four' $null
   Deploy
   Assert "an app with no list is never asked (exit $code)" ($code -eq 0 -and (LiveVersion) -eq 'four')
+  # Main gained one more name after I was shown the steps: "done" doesn't cover a name I never saw.
+  Release 'five' 'MAP_KEY: draws the map'; Deploy
+  Release 'six' "MAP_KEY: draws the map`nHOME_WORD: the word that opens the app"
+  Deploy -SettingsDone
+  Assert "a name I wasn't shown stops it again ($code)" ($code -eq 2 -and (LiveVersion) -eq 'four' -and $out -match 'HOME_WORD' -and $out -notmatch 'MAP_KEY')
+  Deploy -SettingsDone
+  Assert "and then it deploys ($code)" ($code -eq 0 -and (LiveVersion) -eq 'six')
   Report "I say it's done and the deploy carries on"
 
   # ------------------------------------------------------------------
-  New-App 'never-opened'; Deploy -SettingsDone
+  New-App 'never-opened'; DeployAsOwner
   Watch-Env
   $all = ''
   Release 'two' "API_KEY: signs in`nPHOTO_DIR: photos"
@@ -150,18 +159,25 @@ try {
   Release 'two' "API_KEY: signs in`nPHOTO_DIR: photos`nHOME_WORD: the word that opens the app"
   Deploy
   Assert "after a newer version it still shows every name ($code)" ($code -eq 2 -and $out -match 'API_KEY' -and $out -match 'HOME_WORD')
+  # A first deploy that fails its health check still leaves nothing live, so it's all asked again.
+  Add-Content "$app/scripts/deploy.config.ps1" "`$HealthUrl = 'http://127.0.0.1:9/'"
+  Deploy -SettingsDone
+  Assert "a failed first deploy says so ($code)" ($code -eq 1 -and $out -match 'No previous version')
+  Add-Content "$app/scripts/deploy.config.ps1" "`$HealthUrl = 'http://127.0.0.1:$port/'"
+  Deploy -Check
+  Assert "and every name is shown again ($code)" ($code -eq 2 -and $out -match 'API_KEY' -and $out -match 'PHOTO_DIR')
   Deploy -SettingsDone
   Assert "then it starts ($code): $(AppLog)" ($code -eq 0 -and (AppLog) -match 'start')
   Report 'The first deploy'
 
   # ------------------------------------------------------------------
-  New-App 'rollback'; Deploy -SettingsDone
-  Release 'two' "API_KEY: signs in`nPHOTO_DIR: photos"; Deploy -SettingsDone
+  New-App 'rollback'; DeployAsOwner
+  Release 'two' "API_KEY: signs in`nPHOTO_DIR: photos"; DeployAsOwner
   Deploy -Rollback
   Assert "it rolls back ($code)" ($code -eq 0 -and (LiveVersion) -eq 'one')
   Assert "it asks nothing" ($out -notmatch 'VS Code|PHOTO_DIR')
   # The other way round: the older version needed a name the live one dropped.
-  New-App 'rollback-dropped'; Deploy -SettingsDone
+  New-App 'rollback-dropped'; DeployAsOwner
   Release 'two' $null; Deploy; Deploy -Rollback
   Assert "nor when the older version needs a name the live one doesn't ($code)" ($code -eq 0 -and $out -notmatch 'VS Code')
   # A live folder someone made by hand, with no deploy log yet, still has a version to go back to.

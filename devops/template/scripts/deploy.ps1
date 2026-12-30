@@ -36,9 +36,11 @@ if (-not (Test-Path $configPath)) { throw "Missing $configPath" }
 
 $logDir  = Join-Path $LiveDir '.deploy'
 $logFile = Join-Path $logDir 'history.log'
-# There from the moment the folder is made until a version has been started in it. The first deploy can
+# There from the moment the folder is made until a version runs in it. The first deploy can
 # stop for settings in between, and the next run must not take that folder for a running app.
 $notLive = Join-Path $logDir 'not-live-yet'
+# The names of the new settings the owner has been shown and that aren't live yet.
+$shownFile = Join-Path $logDir 'settings-shown'
 
 # ---------------------------------------------------------------- helpers
 function Say([string]$Text) { Write-Host "[deploy] $Text" }
@@ -89,7 +91,7 @@ function Write-Log([string]$Action, [string]$Sha, [string]$Result) {
   if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
   $line = '{0} | {1} | {2} | {3}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm'), $Action, $Sha, $Result
   Add-Content -Path $logFile -Value $line
-  if (Test-Path $notLive) { Remove-Item $notLive }
+  if ($Result -eq 'ok') { foreach ($f in $notLive, $shownFile) { if (Test-Path $f) { Remove-Item $f } } }
 }
 
 # Replays the log as a stack: a good deploy pushes its commit, a good rollback pops one.
@@ -171,6 +173,15 @@ function Get-NewSettings([string]$Sha, [string]$LiveSha) {
   return @($wanted | Where-Object { $have -notcontains $_.Name })
 }
 
+# The ones to stop for: all of them, or with -SettingsDone only those the owner was never shown
+# (main can get another one while they follow the steps).
+function Get-UnseenSettings($Settings) {
+  if (-not $SettingsDone) { return $Settings }
+  $shown = @()
+  if (Test-Path $shownFile) { $shown = @(Get-Content $shownFile) }
+  return @($Settings | Where-Object { $shown -notcontains $_.Name })
+}
+
 # Steps for the owner. Only the owner opens a .env, so this script names the file and never looks at it.
 function Show-SettingsSteps($Settings) {
   $envFile = Join-Path $LiveDir '.env'
@@ -188,6 +199,10 @@ function Show-SettingsSteps($Settings) {
   Write-Host "  5. Tell Claude it's done. Don't paste the value in the chat."
   Write-Host ''
   Write-Host 'Then the deploy runs again with -SettingsDone.'
+  if (Test-Path $LiveDir) {
+    if (-not (Test-Path $logDir)) { New-Item -ItemType Directory -Path $logDir | Out-Null }
+    Add-Content -Path $shownFile -Value @($Settings | ForEach-Object { $_.Name })
+  }
 }
 
 function Install-Version([string]$Sha) {
@@ -228,7 +243,8 @@ if ($Check) {
     $problems | ForEach-Object { Write-Host "  - $_" }
     exit 1
   }
-  if ($new.Count -gt 0 -and -not $SettingsDone) { Show-SettingsSteps $new; exit 2 }
+  $new = @(Get-UnseenSettings $new)
+  if ($new.Count -gt 0) { Show-SettingsSteps $new; exit 2 }
   Say 'Check passed. Nothing was changed.'
   exit 0
 }
@@ -271,8 +287,8 @@ if ($Rollback) {
   }
   Assert-CiPassed $target
   # Before anything touches the running app. A rollback never gets here.
-  $new = @(Get-NewSettings $target $current)
-  if ($new.Count -gt 0 -and -not $SettingsDone) { Show-SettingsSteps $new; exit 2 }
+  $new = @(Get-UnseenSettings @(Get-NewSettings $target $current))
+  if ($new.Count -gt 0) { Show-SettingsSteps $new; exit 2 }
 }
 
 $subject = Invoke-Git log -1 --format=%s $target
