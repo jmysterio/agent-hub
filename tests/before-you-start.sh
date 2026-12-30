@@ -62,7 +62,7 @@ check_links() {
   local hub="$1" line link file section bad=0 seen=0
   while IFS= read -r line; do
     seen=1
-    link="$(grep -oE "\]\($hub_link[^)]*\)" <<<"$line" | head -n 1)"
+    link="$(grep -oE "\]\(${hub_link}[^)]*\)" <<<"$line" | head -n 1)"
     link="${link#"]($hub_link"}"; link="${link%)}"
     file="${link%%#*}"; section="${link#*#}"
     if [ -z "$link" ]; then echo "    no link to its rule: $line"; bad=1
