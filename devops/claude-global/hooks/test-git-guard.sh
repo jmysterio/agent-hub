@@ -346,4 +346,36 @@ if [ -f "$start" ]; then # the installed copy of the hook has no commands beside
   if grep -q '/adopt-devops' "$start"; then echo "FAIL: $scenario: start-session.md still suggests /adopt-devops"; fails=$((fails + 1)); fi
 fi
 
+# --- The push guard and the release gate miss less (guard-and-gate-gaps.feature)
+scenario="Less usual ways to push to main are blocked"
+for command in 'git push origin {main,feature/x}' 'git push origin {feature/x,ma{i,o}n}' 'git push origin HEAD:{x,main}' 'git push origin m{a..a}in' \
+  'git {push,origin,main}' 'git -c alias.p=push p origin main' "git -c alias.p='push origin main' p" 'git -c alias.p=\"push origin\" -c user.name=x p main' \
+  "git config alias.p push \u0026\u0026 git p origin main" "git config --global alias.P 'push origin main'; git p" "git -c alias.p='!git push origin main' p" \
+  "git -c alias.p='!f() { git push origin main; }; f' p" 'git send-pack origin main' 'git send-pack --all origin' 'git send-pack ../there HEAD:refs/heads/main' 'git send-pack origin' \
+  'git subtree push --prefix=lib origin main' 'git -c alias.a=b -c alias.b=push a origin main'; do
+  expect block "$command" "$work"
+done
+git -C "$work" config alias.pom 'push origin main'; git -C "$work" config alias.st status; git -C "$work" config alias.loop loop
+expect block 'git pom' "$work" "$main_only"
+expect block 'git -c alias.p=\"push --force\" p' "$plain"
+expect block 'git send-pack --force origin feature/x' "$plain"
+for command in 'git push -u origin {feature/x,feature/y}' 'git push origin feature/{main,x}' 'git -c alias.p=push p -u origin feature/x' 'git st' 'git loop' 'git send-pack origin feature/x' \
+  'git subtree push --prefix=lib origin feature/x' 'git commit -m \"docs: {main,feature} and alias.p\"' 'git show HEAD@{1}' 'git push origin ${branch}' 'git log --format={a,b}'; do
+  expect allow "$command" "$work"
+done
+expect allow 'git send-pack origin main' "$plain"
+tool=PowerShell; expect allow 'git push origin feature/{x,main}' "$work"; tool=Bash
+
+scenario="Turning the safety hooks off is stopped"
+for command in 'git -c core.hooksPath=/dev/null push origin feature/x' 'git -c core.hookspath= commit -m x' 'git --config-env=core.hooksPath=NONE commit -m x' \
+  'git --config-env core.hooksPath=NONE commit -m x'; do
+  expect block "$command" "$work" "skips the safety hooks"
+done
+for command in 'git config core.hooksPath /dev/null' 'git config --global core.hooksPath /tmp/none' 'git config set core.hooksPath none' 'git config --unset core.hooksPath' 'git config unset core.hooksPath'; do
+  expect ask "$command" "$work" "safety hooks"
+done
+for command in 'git config core.hooksPath .githooks' 'git config core.hooksPath' 'git config --get core.hooksPath' 'git config get core.hooksPath' 'git -c core.hooksPath=.githooks commit -m x' 'git -c user.name=x commit -m y'; do
+  expect allow "$command" "$work"
+done
+
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1

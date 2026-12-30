@@ -511,6 +511,96 @@ check_commit() {
   done
 }
 
+declare -A aliases=() # git aliases this line makes, with -c or "git config"
+alias_depth=0
+# note_setting <key=value>: a setting given to one git command, with -c or --config-env.
+note_setting() {
+  local key="${1%%=*}" value=""
+  [[ "$1" != *=* ]] || value="${1#*=}"
+  case "${key,,}" in
+    core.hookspath) own_hooks "$value" || block "pointing git at another hooks folder skips the safety hooks." ;;
+    alias.*) key="${key,,}"; aliases[${key#alias.}]="$value" ;;
+  esac
+}
+own_hooks() { local to="${1%/}"; [ "${to#./}" = .githooks ]; } # the folder every repo here uses
+
+# check_config <words after "config">: a new alias, or a change of the hooks folder.
+check_config() {
+  local word reads=0 removes=0 skip=0
+  local -a names=()
+  for word in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$word" in
+      --get* | --list | -l) reads=1 ;;
+      --unset* | --remove-section | --rename-section) removes=1 ;;
+      -f | --file | --blob | --type | --default | --comment) skip=1 ;;
+      -*) ;;
+      *) names+=("$word") ;;
+    esac
+  done
+  case "${names[0]:-}" in
+    get | list) reads=1 ;;
+    set) names=("${names[@]:1}") ;;
+    unset | remove-section | rename-section) removes=1; names=("${names[@]:1}") ;;
+  esac
+  word="${names[0]:-}"; word="${word,,}"
+  if [ "$reads" = 1 ]; then return 0; fi
+  case "$word" in
+    core.hookspath | core)
+      if [ "$removes" = 1 ] || { [ "${#names[@]}" -gt 1 ] && ! own_hooks "${names[1]}"; }; then ask="this turns off the safety hooks, or points git at other ones."; fi ;;
+    alias.*) if [ "$removes" = 0 ] && [ "${#names[@]}" -gt 1 ]; then aliases[${word#alias.}]="${names[1]}"; fi ;;
+  esac
+}
+
+# check_alias <folder> <git command> <its words>: when that command is an alias, check what it stands for.
+check_alias() {
+  local at="$1" name="${2,,}" text word was="$dir" was_new="$in_new_tree"
+  local -a parts=() one=()
+  shift 2
+  [[ "$name" =~ ^[a-z0-9-]+$ ]] && [ "$alias_depth" -lt 5 ] || return 0
+  text="${aliases[$name]:-$(git -C "$at" config --get "alias.$name" 2>/dev/null)}"
+  [ -n "$text" ] || return 0
+  text="${text//[\"\'\\]/}"
+  alias_depth=$((alias_depth + 1))
+  dir="$at"
+  if [[ "$text" != '!'* ]]; then
+    read -r -d '' -a parts <<<"$text"
+    check_git "${parts[@]}" "$@"
+  else # a shell command: check each git command in it, with what the alias was given
+    text="${text#!}"
+    while IFS= read -r word; do
+      read -r -a parts <<<"$word"
+      while [ "${#parts[@]}" -gt 0 ] && [ "${parts[0]##*/}" != git ]; do parts=("${parts[@]:1}"); done
+      one=("${parts[@]:1}")
+      if [ "${#one[@]}" -gt 0 ]; then check_git "${one[@]}" "$@"; fi
+    done <<<"${text//[;&|()\{\}\`]/$'\n'}"
+  fi
+  dir="$was"; in_new_tree="$was_new"
+  alias_depth=$((alias_depth - 1))
+}
+
+# spread <word...>: the words after the shell has written out a list like {main,x}, in $spread_out.
+# A range like {a..c} becomes *, which check_push reads as "any of these".
+spread() {
+  local word before after list one
+  local -a todo=("$@")
+  spread_out=()
+  while [ "${#todo[@]}" -gt 0 ]; do
+    word="${todo[0]}"; todo=("${todo[@]:1}")
+    if [ "$powershell" = 1 ] || [[ "$word" == *[[:space:]]* ]] || ! [[ "$word" =~ ^(.*[^\$]|)\{([^{}]*(,|\.\.)[^{}]*)\}(.*)$ ]]; then spread_out+=("$word"); continue; fi
+    before="${BASH_REMATCH[1]}"; list="${BASH_REMATCH[2]}"; after="${BASH_REMATCH[4]}"
+    if [[ "$list" != *,* ]]; then todo=("$before*$after" "${todo[@]}"); continue; fi
+    local -a each=()
+    list+=","
+    while [ -n "$list" ]; do
+      one="$before${list%%,*}$after"; list="${list#*,}"
+      if [ -n "$one" ]; then each+=("$one"); fi
+    done
+    todo=("${each[@]}" "${todo[@]}")
+    if [ "$((${#todo[@]} + ${#spread_out[@]}))" -gt 500 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
+  done
+}
+
 check_git() {
   local at="$dir" from="$dir" new="$in_new_tree" sub word flags=" " plain=" "
   # Options that come before the git command, like -C <folder> and -c <key=value>.
@@ -521,7 +611,9 @@ check_git() {
         word="${1#--git-dir}"; word="${word#=}"; if [ -z "$word" ]; then word="${2:-.}"; shift; fi
         word="${word//\\//}"; word="${word%/}"; if [ "${word##*/}" = .git ]; then word="$word/.."; fi
         dir="$at"; go_to "$word"; dir="$from"; at="$there"; new="$there_new" ;;
-      -c | --work-tree | --namespace | --config-env) shift ;;
+      -c | --config-env) note_setting "${2:-}"; shift ;;
+      --config-env=*) note_setting "${1#--config-env=}" ;;
+      --work-tree | --namespace) shift ;;
       -*) ;;
       *) break ;;
     esac
@@ -539,6 +631,12 @@ check_git() {
   if [ "$new" = 0 ]; then check_other "$at" "$sub" "$@"; fi
   case "$sub" in
     push) check_push "$at" "$new" "$@" ;;
+    # What "git push" runs underneath. With no branch named it sends every one both sides have.
+    send-pack | http-push)
+      word=0; for flags in "$@"; do [[ "$flags" == -* ]] || word=$((word + 1)); done
+      if [ "$word" -gt 1 ]; then check_push "$at" "$new" "$@"; else check_push "$at" "$new" "$@" origin :; fi ;;
+    subtree) if [ "${1:-}" = push ]; then check_push "$at" "$new" origin "${@: -1}"; fi ;;
+    config) check_config "$@" ;;
     checkout | switch)
       if [[ "$plain" == *" . "* ]]; then ask="this can throw away uncommitted work or a branch."; fi
       if [ "$new" = 0 ]; then check_checkout "$at" "$@"; fi ;;
@@ -554,6 +652,10 @@ check_git() {
         ask="this can throw away uncommitted work or a branch."; fi ;;
     worktree) if [ "${1:-}" = add ]; then check_worktree "${@:2}"; fi ;;
     stash) if [[ "$plain" == " drop "* || "$plain" == " clear "* ]]; then ask="this can throw away uncommitted work or a branch."; fi ;;
+    # Common commands, which git never takes for an alias. Anything else may be one.
+    "" | status | log | diff | show | add | fetch | pull | merge | rebase | remote | tag | rev-parse | rev-list | merge-base | ls-files | ls-remote | ls-tree | mv | rm | \
+      init | clone | cherry-pick | revert | grep | blame | show-ref | for-each-ref | symbolic-ref | cat-file | describe | reflog | apply | am | submodule | bisect | gc) ;;
+    *) check_alias "$at" "$sub" "$@" ;;
   esac
 }
 
@@ -596,6 +698,7 @@ check_gh() {
 # run_git <words after "git">: checked in every folder it may be in.
 run_git() {
   local place was="$dir" was_new="$in_new_tree" done_in
+  if [[ "$*" == *"{"* ]]; then spread "$@"; set -- "${spread_out[@]}"; fi
   check_git "$@"
   done_in=" $(top_of "$dir")$in_new_tree "
   for place in "${also[@]}"; do
