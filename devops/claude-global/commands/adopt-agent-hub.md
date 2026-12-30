@@ -44,9 +44,9 @@ Wait for my OK. My answer to the question counts as the OK when I give both at o
    ```
    A move: `bash ~/Documents/Repositories/agent-hub/devops/shim/move.sh apply .`, which adds the version-tag files itself. Either script refuses if step 1 should have stopped you, or if Agent Hub has no version tag yet. Then tell me and stop.
 2. My answer on clashing rules goes in here too:
-   - **Agent Hub's way:** take those rules out of `CLAUDE.md`, and nothing else around them.
+   - **Agent Hub's way:** take those rules out of the file they're in, and nothing else around them.
    - **Keep the app's way:** move them under a `### This repo's exceptions` heading right after the Process section's text, starting with "These win over Agent Hub here (my call, <date>):". Take them out of where they were, so there's one set of rules.
-3. `git status` must show only `AGENT-HUB.md`, `CLAUDE.md`, `.github/workflows/version-tag.yml` and `.github/scripts/next-version-tag.sh` (a move: only the files the plan named, at most those plus `DEVOPS.md` and `docs/requirements/stories.md`). If anything else changed, stop and tell me.
+3. `git status` must show only `AGENT-HUB.md`, `CLAUDE.md`, `.github/workflows/version-tag.yml` and `.github/scripts/next-version-tag.sh` and any other file a clashing rule came out of (a move: only the files the plan named, at most those plus `DEVOPS.md` and `docs/requirements/stories.md`). If anything else changed, stop and tell me.
 4. Commit as `chore: follow Agent Hub <version>` (a move: `chore: move onto Agent Hub <version>`), push with `-u`, and open the pull request (step 3 says where). Plain-English bullets first: what the files do, that a new Agent Hub version will open a one-line update pull request here, and what happened to each clashing rule. Say **merge this one first**.
 5. Don't merge it. I review and merge it.
 
@@ -65,31 +65,31 @@ In the same run, without asking again. My OK in step 2 covered it.
 Read it, don't change it. Claude never touches this setting.
 ```bash
 gh api repos/<owner>/<repo> --jq .private
-gh api repos/<owner>/<repo>/branches/main --jq .protected
+gh api repos/<owner>/<repo>/branches/main/protection --jq '{pull_request: (.required_pull_request_reviews != null), approvals: (.required_pull_request_reviews.required_approving_review_count // 0), no_bypassing: .enforce_admins.enabled, force_pushes: .allow_force_pushes.enabled}'
 ```
+`main` is protected only when the second one says `pull_request: true`, `approvals: 0`, `no_bypassing: true` and `force_pushes: false`. "Branch not protected" (404) means no rule. Any other error means you couldn't read it: say that, never "protected".
 - **Private:** skip it, and say in one line: "GitHub charges for protection on private repos. The push guard covers this one."
 - **Already protected:** skip it, and say in one line that `main` is already protected.
+- **Public, with a rule that says something else:** the link is `https://github.com/<owner>/<repo>/settings/branches`, **Edit** next to `main`, and only the boxes to change.
 - **Public and not protected:** these steps go into my list in step 7, with the real link:
   1. Open `https://github.com/<owner>/<repo>/settings/branch_protection_rules/new`.
   2. **Branch name pattern:** type `main`.
   3. Tick **Require a pull request before merging**.
-  4. Untick **Require approvals**, right under it. Leave every other box unticked.
-  5. Click **Create**. It worked when the page lists a rule for `main`.
+  4. Untick **Require approvals**, right under it.
+  5. Tick **Do not allow bypassing the above settings**. Without it GitHub lets my own account skip the rule, and every agent works from my account.
+  6. Leave every other box unticked. Click **Create**. It worked when the page lists a rule for `main`.
 
   Warning, in one line: leave **Require approvals** ticked and you're locked out, because GitHub won't let you approve your own pull request.
 
-When I say it's done, read it back and say in plain words whether `main` is protected:
-```bash
-gh api repos/<owner>/<repo>/branches/main/protection --jq '{pull_request: (.required_pull_request_reviews != null), approvals: (.required_pull_request_reviews.required_approving_review_count // 0)}'
-```
-Right is `pull_request: true` and `approvals: 0`. Anything else: say which box to change.
+When I say it's done, read it back with the same command and say in plain words whether `main` is protected. If it isn't, say which box to change.
 
 ## 7. Hand off: my steps, once
 Do everything you can yourself first. Then give me one numbered list, and nothing for me to do outside it. Each step has a link, the exact values and how to tell it worked:
 1. Merge this repo's pull request. It worked when it says **Merged**.
-2. Merge Agent Hub's pull request, second. When its release reaches `main`, new versions reach this repo.
-3. Give the update token access to this repo: <https://github.com/settings/personal-access-tokens> → the token saved as `AGENT_HUB_UPDATE_TOKEN` → **Edit** → **Repository access** → add the repo → **Update**. It worked when the repo is on the token's list. Claude can't read this one back, so it goes by my word.
-4. Protect `main`: the steps from step 6, only when they apply.
+2. Merge Agent Hub's pull request, second.
+3. Merge the release pull request in each repo whose change went into a release branch (this repo's, then Agent Hub's), when you're ready to release. New versions reach this repo once both are on `main`.
+4. Give the update token access to this repo: <https://github.com/settings/personal-access-tokens> → the token saved as `AGENT_HUB_UPDATE_TOKEN` → **Edit** → **Repository access** → add the repo → **Update**. It worked when the repo is on the token's list. Claude can't read this one back, so it goes by my word.
+5. Protect `main`: the steps from step 6, only when they apply.
 
 ## 8. Is it finished?
 Call it done only when you've read all of this back from GitHub just now, not from memory:

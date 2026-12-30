@@ -251,9 +251,16 @@ i_protect_main_on_a_public_repo_from_simple_steps() {
   scenario_ok=1
   local six; six="$(step 6)"
   check "a direct link and the exact boxes" says "$six" "https://github.com/<owner>/<repo>/settings/branch_protection_rules/new" "type \`main\`" \
-    "Tick **Require a pull request before merging**" "Untick **Require approvals**" "every other box unticked"
+    "Tick **Require a pull request before merging**" "Untick **Require approvals**" "Tick **Do not allow bypassing the above settings**" "every other box unticked"
   check "one line warns about approvals" says "$(grep -F 'Warning, in one line' <<<"$six")" "Require approvals" "locked out"
   check "it's read back" says "$six" "When I say it's done, read it back" "branches/main/protection" "whether \`main\` is protected"
+  # The command's own read, on GitHub's answer: only a full rule may read as protected.
+  local read_back; read_back="$(sed -n "s/^gh api .*branches\/main\/protection --jq '\(.*\)'$/\1/p" "$command_file")"
+  reads() { jq -c "$read_back" <<<"{\"required_pull_request_reviews\": $1, \"enforce_admins\": {\"enabled\": $2}, \"allow_force_pushes\": {\"enabled\": $3}}"; }
+  check "a full rule reads as protected" same "$(reads '{"required_approving_review_count": 0}' true false)" '{"pull_request":true,"approvals":0,"no_bypassing":true,"force_pushes":false}'
+  check "one my own account can skip doesn't" same "$(reads '{"required_approving_review_count": 0}' false false)" '{"pull_request":true,"approvals":0,"no_bypassing":false,"force_pushes":false}'
+  check "one with no pull request doesn't" same "$(reads null true false)" '{"pull_request":false,"approvals":0,"no_bypassing":true,"force_pushes":false}'
+  check "the command says what counts" says "$six" 'only when the second one says `pull_request: true`, `approvals: 0`, `no_bypassing: true` and `force_pushes: false`' 'never "protected"'
   check "Claude never changes it" says "$six" "Claude never touches this setting"
   check "a private repo skips it, in one line" says "$(grep -F -- '- **Private:**' <<<"$six")" "skip it" "in one line"
   check "a protected one skips it, in one line" says "$(grep -F -- '- **Already protected:**' <<<"$six")" "skip it" "in one line"
