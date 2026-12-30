@@ -297,11 +297,11 @@ own_commits_only() {
   done <<<"$list"
 }
 
-# undoes <folder> <commit before> <files after>: the merges on this release branch that, undone on top of that
-# commit, give exactly those files, newest first. Fails when git does.
+# undoes <folder> <commit before> <files after> <which merges, for git rev-list>: the merges that, undone on top
+# of that commit, give exactly those files, newest first. Fails when git does.
 undoes() {
   local merges merge files code
-  merges="$(git -C "$1" rev-list --first-parent --merges "refs/heads/main..$2")" || return 1
+  merges="$(git -C "$1" rev-list --merges "${@:4}")" || return 1
   while IFS= read -r merge; do
     [ -n "$merge" ] || continue
     code=0; files="$(git -C "$1" merge-tree --write-tree --merge-base="$merge" "$2" "$merge^1" 2>/dev/null)" || code=$?
@@ -320,13 +320,14 @@ find_undone() {
   [ "$(git -C "$dir" rev-list --count --no-merges refs/heads/base..refs/heads/head)" = 1 ] || return 1
   files="$(git -C "$dir" rev-parse 'refs/heads/head^{tree}')" || return 1
   [ "$files" != "$(git -C "$dir" rev-parse "$from^{tree}")" ] || return 1
-  merges="$(undoes "$dir" "$from" "$files")" || return 1
+  merges="$(undoes "$dir" "$from" "$files" --first-parent "refs/heads/main..$from")" || return 1
   while IFS= read -r merge; do
     [ -n "$merge" ] || continue
     undone="$(gh api "repos/$REPO/commits/$merge/pulls" | jq -c --arg m "$merge" --arg base "$(pr_field .base.ref)" \
       '[.[] | select(.merged_at != null and .merge_commit_sha == $m and .base.ref == $base)][0] // empty')" || continue
     [ -n "$undone" ] || continue
-    earlier="$(undoes "$dir" "$merge^1" "$(git -C "$dir" rev-parse "$merge^{tree}")")" || return 1
+    # Was that one a revert, by what it did? It could undo something from any release, so look at every merge.
+    earlier="$(undoes "$dir" "$merge^1" "$(git -C "$dir" rev-parse "$merge^{tree}")" "$merge^1")" || return 1
     if [ -n "$earlier" ] || jq -e '(.head.ref // "" | startswith("feature/revert-")) or (.title // "" | startswith("Revert "))' <<<"$undone" >/dev/null; then return 1; fi
     undone_body="$(jq -r '.body // ""' <<<"$undone")"
     return 0

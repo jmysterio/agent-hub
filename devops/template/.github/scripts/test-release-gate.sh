@@ -1548,13 +1548,14 @@ jq -n --arg m "$again" '[{number: 8, title: "Take x out", merged_at: "2026-01-01
 as_t switch -qc feature/revert-revert; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"; gate_on_repo
 if ! usual; then ok=0; fail "$t" "a revert of a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
 # The same, for one that isn't named as a revert, also when git stops while looking for that.
-for stop in 99 2; do
-  exception_repo "revert-of-quiet-$stop"; as_t branch -m feature/tidy; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
+# "main" is one whose feature already reached main in an earlier release.
+for stop in 99 2 main; do
+  exception_repo "revert-of-quiet-$stop"; if [ "$stop" = main ]; then git -C "$repo" branch -f main release/2026-01-01; stop=99; fi; as_t branch -m feature/tidy; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
   as_t merge -q --no-ff -m "Merge pull request #8" feature/tidy; again="$(git -C "$repo" rev-parse HEAD)"
   jq -n --arg m "$again" '[{number: 8, title: "Tidy", merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, head: {ref: "feature/tidy"}, body: ""}]' \
     >"$FIXTURES/repos_me_app_commits_${again}_pulls.json"
   as_t switch -qc feature/revert-tidy; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"
-  printf '#!/bin/bash\nfor a in "$@"; do if [ "$a" = --first-parent ]; then echo x >>"$FIXTURES/.looks"; [ "$(wc -l <"$FIXTURES/.looks")" -lt %s ] || exit 128; fi; done\nexec %s "$@"\n' "$stop" "$(command -v git)" >"$work/bin/git"; chmod +x "$work/bin/git"
+  printf '#!/bin/bash\nfor a in "$@"; do if [ "$a" = --merges ]; then echo x >>"$FIXTURES/.looks"; [ "$(wc -l <"$FIXTURES/.looks")" -lt %s ] || exit 128; fi; done\nexec %s "$@"\n' "$stop" "$(command -v git)" >"$work/bin/git"; chmod +x "$work/bin/git"
   gate_on_repo; rm "$work/bin/git"
   if ! usual; then ok=0; fail "$t" "a quiet revert of a revert, git stops at look $stop: $(tr '\n' ' ' <"$GH_LOG")"; fi
 done
@@ -1631,10 +1632,10 @@ else
   ok=1
   for f in agents/release-manager.md AGILE-PROCESS.md; do
     revert="$(grep -F '**A revert I asked for:**' "$hub/$f" || true)"; lessons="$(grep -F '**A lessons-only pull request:**' "$hub/$f" || true)"
-    for want in 'Requested by the owner:' 'only undoes' 'no story, code review or Hyma' 'green checks' 'no conflicts' 'up to date with the release branch' "Vera's pass" "Marie's review" 'from my account' '`feature/revert-'; do
+    for want in 'Requested by the owner:' 'only undoes' 'no story, code review or Hyma' 'green checks' 'no open critical or high alert' 'no conflicts' 'up to date with the release branch' "Vera's pass" "Marie's review" 'from my account' '`feature/revert-'; do
       grep -qF -- "$want" <<<"$revert" || { ok=0; fail "$t" "$f, reverts, doesn't say: $want"; }
     done
-    for want in '`lessons`' 'under Lessons headings' 'no story or Hyma' 'code review' 'Tests that actually ran' 'green checks'; do
+    for want in '`lessons`' 'under Lessons headings' 'no story or Hyma' 'code review' 'Tests that actually ran' 'green checks' 'no open critical or high alert' 'no conflicts' 'up to date with the release branch'; do
       grep -qF -- "$want" <<<"$lessons" || { ok=0; fail "$t" "$f, lessons, doesn't say: $want"; }
     done
   done
