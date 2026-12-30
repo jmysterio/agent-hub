@@ -1738,7 +1738,7 @@ text_at() { jq -n --arg c "$(printf '%s\n' "$3" | base64 -w0)" '{content: $c}' >
 t="A deleted test blocks the merge"
 ok=1
 tests_case deleted '{"filename": "README.md", "status": "modified", "changes": 1, "patch": "+x"}' "$gone"; blocks '`tests/login.sh` is deleted.'
-for f in src/login.test.ts src/__tests__/a.ts spec/a.rb LoginTest.java scripts/test-login.sh login_spec.rb Tests/Login.swift src/LOGIN_TEST.py; do
+for f in src/login.test.ts src/__tests__/a.ts spec/a.rb LoginTest.java scripts/test-login.sh login_spec.rb Tests/Login.swift src/LOGIN_TEST.py MyAppUITests/LoginUITests.swift src/URLTest.java; do
   tests_case "deleted-${f//\//-}" "{\"filename\": \"$f\", \"status\": \"removed\", \"changes\": 1}"; blocks "\`$f\` is deleted."
 done
 tests_case renamed-away '{"filename": "old/login.txt", "previous_filename": "tests/login.sh", "status": "renamed", "changes": 0}'; blocks '`old/login.txt` was the test `tests/login.sh`'
@@ -1747,6 +1747,17 @@ moved() { tests_case "$1" "$(jq -nc --arg a "$2" --arg b "$3" '{filename: $b, pr
 moved renamed-off tests/login.sh tests/login.sh.disabled; blocks '`tests/login.sh.disabled` was the test'
 moved renamed-plain tests/login.test.ts tests/login.ts; blocks '`tests/login.ts` was the test'
 moved renamed-out tests/login.sh scripts/login.sh; blocks '`scripts/login.sh` was the test'
+while read -r was_at now_at; do moved "renamed-${now_at//\//-}" "$was_at" "$now_at"; blocks "\`$now_at\` was the test"; done <<'NAMES'
+src/login.test.ts src/login.test.disabled.ts
+src/login.test.ts src/login_test.ts
+src/test_login.py src/off_test_login.py
+src/login_test.go src/_login_test.go
+NAMES
+for pair in "src/login.test.ts src/a/sign-in.test.ts" "src/test_login.py src/test_sign_in.py" "tests/login.sh tests/a/login.sh"; do
+  read -r was_at now_at <<<"$pair"; live_case "moved-fine-${now_at//\//-}"; pr_fixture feature/x release/2026-01-01; no_reverts
+  test_files "$(jq -nc --arg a "$was_at" --arg b "$now_at" '{filename: $b, previous_filename: $a, status: "renamed", changes: 0}')"
+  text_at "$now_at" abc123 'check'; text_at "$was_at" release/2026-01-01 'check'; run_gate; goes
+done
 moved renamed-odd $'tests/a\n\nwww.example.com\n\n.sh' old/a.txt; blocks '`old/a.txt` was the test `tests/a??www.example.com??.sh`'
 # A revert I asked for takes the feature's tests out with it.
 live_case revert-tests; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$gone"; run_gate 'find_exception() { exception=revert undone_body=""; }'; goes
@@ -1765,9 +1776,12 @@ for line in "process.exit(1)" "result.skipped = 0" "say('It exits')" "outfit(1)"
   tests_case "not-skipped-$(tr -dc 'a-z' <<<"$line")" "$(mod tests/a.test.ts "+$line")"; goes
 done
 # The mark was there already, or comes off: that's no new skip.
-tests_case skipped-before "$(mod tests/a.test.ts $'-it.skip("a")\n+  it.skip("a")')"; goes
+tests_case skipped-before "$(mod tests/a.test.ts $' it.skip("a")\n-it("b")\n+it("c")')"; goes
 # One comes back while another goes, or a comment about it goes: still a new skip.
 tests_case skip-swapped "$(mod tests/a.test.ts $'-it.skip("old")\n+it("old")\n-it("login")\n+it.skip("login")')"; blocks '`tests/a.test.ts` has a test'
+for mark in "@pytest.mark.skip" "@Disabled" "  t.Skip()"; do
+  tests_case "skip-moved-$(tr -dc 'a-zA-Z' <<<"$mark")" "$(mod tests/a_test.go "-$mark"$'\n old test\n+'"$mark"$'\n login test')"; blocks '`tests/a_test.go` has a test'
+done
 tests_case skip-comment "$(mod tests/a.test.ts $'-// no it.skip here\n-it("login")\n+it.skip("login")')"; blocks '`tests/a.test.ts` has a test'
 tests_case unskipped "$(mod tests/a.test.ts $'-it.skip("a")\n+it("a")')"; goes
 # The repo's own list wins.
@@ -1779,6 +1793,8 @@ live_case big-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_fi
 live_case big-fine; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$big"; text_at tests/big.test.ts abc123 'it(2)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; goes
 # A binary file (one odd character is enough) says it has no changes.
 live_case binary; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "${big/9000/0}"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
+live_case binary-renamed; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/b2.test.ts", "previous_filename": "tests/big.test.ts", "status": "renamed", "changes": 0}'
+text_at tests/b2.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/b2.test.ts` has a test'
 tests_case big-unread "$big"; blocks "the gate couldn't read \`tests/big.test.ts\`"
 # Both settings files list the marks, so I can see them.
 for f in "$here/../release-gate.json" "$here/../../../../.github/release-gate.json"; do
@@ -1788,7 +1804,8 @@ if (( ok )); then pass "$t"; fi
 
 t="Other test changes go to Hyma"
 ok=1
-tests_case changed "$(mod tests/a.sh $'-same 1 1\n+same 1 2')" "$(mod src/b.spec.ts '+more')" '{"filename": "tests/new/c.sh", "previous_filename": "tests/c.sh", "status": "renamed", "changes": 0}'; goes
+live_case changed; pr_fixture feature/x release/2026-01-01; no_reverts; text_at tests/new/c.sh abc123 same; text_at tests/c.sh release/2026-01-01 same
+test_files "$(mod tests/a.sh $'-same 1 1\n+same 1 2')" "$(mod src/b.spec.ts '+more')" '{"filename": "tests/new/c.sh", "previous_filename": "tests/c.sh", "status": "renamed", "changes": 0}'; run_gate; goes
 for f in tests/a.sh src/b.spec.ts tests/new/c.sh; do said "- Test changed, for Hyma to look at closer: \`$f\`." || { ok=0; fail "$t" "$f isn't listed: $(tr '\n' ' ' <"$GH_LOG")"; }; done
 new_case changed-dry; pr_fixture feature/x release/2026-01-01; test_files "$(mod tests/a.sh +x)"; run_gate
 if ! said 'would merge' || ! said 'Test changed, for Hyma'; then ok=0; fail "$t" "not listed on a dry run"; fi
@@ -1822,6 +1839,7 @@ ok=1
 tests_case new-only '{"filename": "tests/new.sh", "status": "added", "changes": 3, "patch": "+check"}'; goes
 live_case new-empty; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/__init__.py", "status": "added", "changes": 0}'
 echo '{"content": "", "size": 0}' >"$FIXTURES/repos_me_app_contents_tests___init__.py_ref_abc123.json"; run_gate; goes
+tests_case new-big '{"filename": "tests/shot.png", "status": "added", "changes": 0}'; goes
 if said 'Test change'; then ok=0; fail "$t" "flagged: $(tr '\n' ' ' <"$GH_LOG")"; fi
 if (( ok )); then pass "$t"; fi
 

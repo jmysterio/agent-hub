@@ -546,17 +546,20 @@ test_kind() {
   local name="${1##*/}" kind=""
   [[ "$name" != *.feature && "$name" != *.md ]] || return 0
   if [[ "/${1,,}" =~ /(tests?|specs?|__tests__)/ ]]; then kind="folder"; fi
-  if [[ "${name,,}" =~ (^|[^a-z])(tests?|specs?)([^a-z]|$) || "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [a-z0-9](Tests?|Specs?)([^a-z]|$) ]]; then kind+=" name"; fi
+  if [[ "${name,,}" =~ (^|[^a-z])(tests?|specs?)([^a-z]|$) || "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [A-Za-z0-9](Tests?|Specs?)([^a-z]|$) ]]; then kind+=" name"; fi
   printf '%s\n' "$kind"
 }
 
-# still_runs <old path> <new path>: a moved test keeps what made it a test: its folder, its name and its ending.
-# Without one of them, the test tool may not find it any more.
+# still_runs <old path> <new path>: a moved test keeps what test tools find it by: its folder, its ending (like
+# ".test.ts"), "test" at the start of its name, and no dot or underscore put in front.
 still_runs() {
-  local one was now
-  was="$(test_kind "$1")"; now="$(test_kind "$2")"
-  [ "${1##*.}" = "${2##*.}" ] || return 1
-  for one in $was; do [[ " $now " == *" $one "* ]] || return 1; done
+  local old="${1##*/}" new="${2##*/}" one now
+  now="$(test_kind "$2")"
+  for one in $(test_kind "$1"); do [[ " $now " == *" $one "* ]] || return 1; done
+  [ "${old##*.}" = "${new##*.}" ] || return 1
+  if [[ "$old" =~ ([^A-Za-z0-9]?([Tt]ests?|[Ss]pecs?)(\.[^.]+)?)$ && "$new" != *"${BASH_REMATCH[1]}" ]]; then return 1; fi
+  if [[ "$old" =~ ^([Tt]ests?|[Ss]pecs?)[^a-z] && "$new" != "${BASH_REMATCH[0]}"* ]]; then return 1; fi
+  [[ "$old" == [._]* || "$new" != [._]* ]]
 }
 
 # skip_marks: what a skipped test looks like (and one marked "only", which skips all the others), as a JSON list:
@@ -574,27 +577,24 @@ file_at() {
   jq -r '.content // ""' <<<"$got" | base64 -d 2>/dev/null | tr -d '\0'
 }
 
-# added_skip <file, as GitHub lists it>: the skip mark on the first line that has one and wasn't there before, or
-# nothing. By line, so skipping one test while another comes back is seen. A big or binary file comes without its
-# lines, so then both whole versions are read. Fails when they can't be.
+# added_skip <file, as GitHub lists it>: the skip mark on the first line this change adds that has one, or nothing.
+# Any added line counts, also when the same words went away elsewhere: that's a skip moving to another test. A big or
+# binary file comes without its lines, so then both whole versions are compared. Fails when they can't be read.
 added_skip() {
   local path was old="" new
   if jq -e '.patch != null' <<<"$1" >/dev/null; then
-    old="$(jq -r '.patch' <<<"$1" | sed -n 's/^-//p')"; new="$(jq -r '.patch' <<<"$1" | sed -n 's/^+//p')"
+    new="$(jq -r '.patch' <<<"$1" | sed -n 's/^+//p')"
   else
     path="$(jq -r .filename <<<"$1")"; was="$(jq -r '.previous_filename // .filename' <<<"$1")"
     new="$(file_at "$path" "$(pr_field .head.sha)")" || return 1
     if [ "$(jq -r .status <<<"$1")" != added ]; then old="$(file_at "$was" "$(pr_field .base.ref)")" || return 1; fi
+    new="$(diff -a <(printf '%s\n' "$old") <(printf '%s\n' "$new") | sed -n 's/^> //p')" || true
   fi
-  { printf '%s' "$old" | jq -Rs .; printf '%s' "$new" | jq -Rs .; } | jq -rs --argjson marks "$(skip_marks)" '
-    def lines: split("\n") | map(gsub("^\\s+|\\s+$"; ""));
-    def mark: . as $line | first($marks[] | . as $mark
+  printf '%s' "$new" | jq -Rrs --argjson marks "$(skip_marks)" '
+    . as $new | first($marks[] | . as $mark
       | ((if test("^[A-Za-z0-9]") then "(?<![A-Za-z0-9_])" else "" end) + "\\Q" + . + "\\E"
         + (if test("[A-Za-z0-9]$") then "(?![a-z0-9_])" else "" end)) as $find
-      | select($line | test($find)) | $mark) // null;
-    def marked: lines | map({line: ., mark: mark} | select(.mark != null));
-    (.[0] | marked | group_by(.line) | map({key: .[0].line, value: length}) | from_entries) as $old
-    | [.[1] | marked | group_by(.line)[] | select(length > ($old[.[0].line] // 0)) | .[0].mark][0] // ""'
+      | select($new | test($find)) | $mark) // ""'
 }
 
 # allowed_test_changes: the "# Test changes:" lines of the stories this pull request builds, one per line, from main:
@@ -638,8 +638,8 @@ check_tests() {
     what="" mark=""
     if [ "$state" = removed ]; then what="is deleted"
     elif [ -n "$(test_kind "$was")" ] && ! still_runs "$was" "$path"; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run under its new name"
-    elif [ "$state" = renamed ] && [ "$(jq -r '.changes // 1' <<<"$file")" = 0 ]; then mark=""
     elif ! mark="$(added_skip "$file")"; then
+      if [ "$state" = added ]; then exception_notes+=("New test file, too big for the gate to look for skipped tests: \`$shown\`."); continue; fi
       problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate, or merge it yourself.")
       continue
     elif [ -n "$mark" ]; then what="has a test that's skipped now (\`$mark\`)"; fi
