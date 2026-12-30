@@ -14,7 +14,7 @@ You should be on a `release/...` branch. If not, run the `/start-session` steps 
 Look in this repo's `docs/requirements/stories.md` on `main` for a story that matches. A story on `main` whose row doesn't say Backlog is ready (merging it was my approval), unless GitHub shows it's already built or being built: a pull request from `feature/<short-name>` that changes files outside `docs/requirements/` is merged or open, or that branch already has such work. Then it's Done, Review ready or In progress; say so and stop. Old rows that still say In progress, Building, Review ready or Done are Done. Never write a status into the row: GitHub keeps it.
 - **Found:** it's already in `docs/requirements/features/`. Set its first line to `# Status: approved <date it merged into main>`, then skip to step 5. Pushing that to `feature/<short-name>` is what shows it In progress.
 - **Found, but its row says Backlog:** ask me one yes/no question before you build it.
-- **Not found:** carry on from step 1.
+- **Not found:** carry on from step 0c.
 
 ## 0c. Did I hand over a finished plan?
 A written plan (a file, or a long message that says what to build and in what order) skips steps 1 to 4. Okufre's rulebook has the same steps (Agent Hub's `agents/solution-architect.md`, **A finished plan**).
