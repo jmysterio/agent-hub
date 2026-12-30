@@ -74,7 +74,7 @@ result "A hotfix is merged back into the release branch" "$ok"
 
 # A push with the built-in token starts no checks, so a release already marked ready would go unchecked.
 new_case ready one; touch "$CASE/ready"; run; ok=1
-if said 'ci.yml/dispatches -f ref=release/2026-01-02' && said 'security.yml/dispatches -f ref=release/2026-01-02'; then ok=0; fi
+if said 'ci.yml/dispatches -f ref=release/2026-01-02' && said 'security.yml/dispatches -f ref=release/2026-01-02' && said 'qa-check.yml/dispatches -f ref=main -f inputs[pr]=9'; then ok=0; fi
 result "A release that's already marked ready is checked again" "$ok"
 
 new_case conflict other; run; ok=1
