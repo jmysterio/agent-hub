@@ -1,9 +1,9 @@
-# Hyma (QA) result: turns the "Hyma (QA)" check green or red when her report is posted on a pull
-# request into a release branch. qa-status.yml sets it yellow on each new commit; this sets her
+# Hyma (QA) result: turns the "Hyma (QA)" check green or red when her report is posted on a release
+# (or hotfix) pull request into main. qa-status.yml sets it yellow on each new commit; this sets her
 # result on the commit her report names, and on no other. Rules: agents/qa.md, "Her report".
-# Story: docs/requirements/features/hyma-pass-check.feature.
-# After a pass, a second job starts the pull request's own Release gate run again, because a comment
-# doesn't start the gate (docs/requirements/features/justin-to-actions.feature).
+# Stories: docs/requirements/features/hyma-pass-check.feature and hyma-on-release.feature.
+# After Vera's or Marie's report on a feature, a second job starts that pull request's own Release gate
+# run again, because a comment doesn't start the gate (docs/requirements/features/justin-to-actions.feature).
 # GitHub runs comment-triggered workflows only from the default branch's copy, so this works
 # once it's on main.
 # Free: GitHub's built-in token. It never checks out code. Her report's text is read as data only.
@@ -29,8 +29,6 @@ jobs:
     concurrency:
       group: qa-result-${{ github.event.issue.number }}
       cancel-in-progress: false
-    outputs:
-      passed: ${{ steps.report.outputs.passed }} # the commit she passed, if she did
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions:
@@ -38,7 +36,6 @@ jobs:
       pull-requests: read
     steps:
       - name: Turn the check green or red on the commit she checked
-        id: report
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -56,10 +53,12 @@ jobs:
             echo "Line 2 isn't a QA result or line 3 isn't a full commit SHA. Nothing set."; exit 0
           fi
           # A failed GitHub call stops the run red (set -e), so a dropped result is never silent.
-          base=$(gh api "repos/$REPO/pulls/$PR" --jq .base.ref)
-          case "$base" in
-            release/*) ;;
-            *) echo "Not a pull request into a release branch. Nothing set."; exit 0 ;;
+          into=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.base.ref) \(.head.ref)"')
+          back="Back to Jesse (developer)"
+          case "$into" in
+            "main release/"*) back="Fix it in a new feature pull request into this release" ;;
+            "main hotfix/"* | release/*) ;;
+            *) echo "Not a release or hotfix pull request, or one into a release branch. Nothing set."; exit 0 ;;
           esac
           commits=$(gh api --paginate "repos/$REPO/pulls/$PR/commits?per_page=100" --jq '.[].sha')
           if ! grep -qx "$sha" <<<"$commits"; then
@@ -68,23 +67,22 @@ jobs:
           if [ "$result" = pass ]; then
             state=success; text="QA result: pass"
           else
-            state=failure; text="QA result: fail. Back to Jesse (developer)"
+            state=failure; text="QA result: fail. $back"
           fi
           gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context="Hyma (QA)" -f description="$text"
           echo "Hyma (QA) set to $state on $sha."
-          if [ "$result" = pass ]; then echo "passed=$sha" >>"$GITHUB_OUTPUT"; fi
 
-  # The gate may have looked before her report was there. This starts its newest run for that commit
-  # again, so the result lands on the pull request's own check. GitHub won't start a run again while
-  # it's still going, so it waits for it to finish first.
+  # On a feature pull request, the gate may have looked before Vera's or Marie's report was there. This
+  # starts its newest run for that commit again, so the result lands on the pull request's own check.
+  # GitHub won't start a run again while it's still going, so it waits for it to finish first.
   look-again:
-    name: Start the release gate again after her pass
-    needs: result
-    if: needs.result.outputs.passed != ''
-    # A second pass on the same commit takes over from one that's still waiting.
-    concurrency:
-      group: gate-look-again-${{ github.event.issue.number }}-${{ needs.result.outputs.passed }}
-      cancel-in-progress: true
+    name: Start the release gate again after Vera's or Marie's report
+    if: >-
+      github.event.issue.pull_request &&
+      github.event.comment.user.login == github.repository_owner &&
+      (startsWith(github.event.comment.body, '**Vera (Security)**') ||
+      startsWith(github.event.comment.body, '**Marie (Design)**'))
+    # No concurrency group: a late report on an older commit must not cancel one that's still waiting.
     runs-on: ubuntu-latest
     timeout-minutes: 50
     permissions:
@@ -96,8 +94,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.issue.number }}
-          SHA: ${{ needs.result.outputs.passed }}
+          BODY: ${{ github.event.comment.body }}
         run: |
+          # Only a report on the newest commit counts, and the gate only looks at release branches.
+          into=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.head.sha) \(.base.ref)"')
+          read -r SHA base <<<"$into"
+          if [[ "$base" != release/* ]]; then echo "It doesn't go into a release branch. Nothing to do."; exit 0; fi
+          if ! grep -qF "${SHA:0:7}" <<<"$BODY"; then echo "The report isn't about $SHA, the newest commit. Nothing to do."; exit 0; fi
           # The gate takes 40 minutes at most (its own time limit), so 90 looks 30 seconds apart cover it.
           for _ in $(seq 90); do
             now=$(gh api "repos/$REPO/pulls/$PR" --jq '"\(.state) \(.draft) \(.head.sha)"')
@@ -115,8 +118,9 @@ jobs:
               comment=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
                 --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- release-gate -->"))) | .body | @base64' |
                 tail -n 1 | base64 -d)
-              if grep -qF "$SHA" <<<"$comment" && ! grep -q '^- QA:' <<<"$comment"; then
-                echo "The gate already read her pass. Nothing to do."; exit 0
+              if grep -qF "$SHA" <<<"$comment" && ! grep -qE '^- (Security review|Design review):' <<<"$comment" &&
+                ! grep -qiE '^[*]*(security|design) result:.*fail' <<<"$BODY"; then
+                echo "The gate already read that report. Nothing to do."; exit 0
               fi
               gh api -X POST "repos/$REPO/actions/runs/$id/rerun"
               echo "Started release gate run $id again."; exit 0

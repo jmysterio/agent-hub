@@ -23,5 +23,6 @@
   "dispatch_workflows": [],
   "conflict_workflow": "merge-conflict.yml",
   "release_checks": ["ci.yml", "security.yml"],
+  "release_qa_workflow": "qa-check.yml",
   "dry_run": false
 }
