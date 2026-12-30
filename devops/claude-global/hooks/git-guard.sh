@@ -635,6 +635,7 @@ spread() {
   spread_out=()
   for word in "$@"; do
     if [[ "$word" != *"$mark"* ]]; then spread_out+=("$word"); continue; fi
+    if [ "${#word}" -gt 5000 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
     todo=("$word")
     while [ "${#todo[@]}" -gt 0 ]; do
       word="${todo[0]}"; todo=("${todo[@]:1}")
