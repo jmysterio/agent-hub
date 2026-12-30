@@ -882,13 +882,14 @@ after_merge() {
 }
 
 # in_release_notes: a release PR from this release branch already lists this pull request: the open one, or
-# one that's on main (so a late look at an old pull request opens nothing).
+# one that's on main (so a late look at an old pull request opens nothing). A line I wrote by hand counts:
+# a bullet or heading that starts with #7, or has (#7) in it. A #7 mentioned in passing doesn't.
 in_release_notes() {
-  local base query
+  local base query listed="(^|\\n)[ \\t]*([-*]|#+|[0-9]+\\.)[ \\t]+([^\\n]*\\()?\\[?#$PR(?![0-9])"
   base="$(pr_field .base.ref)"
   for query in "state=open&base=main&head=${REPO%%/*}:$base" "state=closed&base=main&head=${REPO%%/*}:$base&per_page=100"; do
     if gh api "repos/$REPO/pulls?$query" 2>/dev/null |
-      jq -e --arg me "([#$PR](" 'any(.[]; (.state != "closed" or .merged_at != null) and (.body // "" | contains($me)))' >/dev/null 2>&1; then return 0; fi
+      jq -e --arg me "$listed" 'any(.[]; (.state != "closed" or .merged_at != null) and (.body // "" | test($me)))' >/dev/null 2>&1; then return 0; fi
   done
   return 1
 }

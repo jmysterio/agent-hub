@@ -1325,6 +1325,15 @@ jq '.merged_by.login = "github-actions[bot]"' "$FIXTURES/repos_me_app_pulls_7.js
 comments_fixture '{"id": 3, "user": {"login": "github-actions[bot]"}, "body": "Release gate: merged with a merge commit.\n\n<!-- release-gate -->"}'
 run_gate
 if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "merged by the gate: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# A line I wrote myself counts, a passing mention or another number doesn't.
+for line in '- #7 Add x' '- Add x (#7)' '- [#7](https://github.com/me/app/pull/7): Add x'; do
+  hand_merge "hand-typed-${#line}" feature/x; echo "[{\"number\": 9, \"body\": \"Notes.\\n$line\"}]" >"$FIXTURES/$release_prs.json"; run_gate
+  if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "$line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+for line in '- Add y, which needs #7 first' '- Add z (#77)'; do
+  hand_merge "hand-mentioned-${#line}" feature/x; before "[{\"number\": 9, \"body\": \"Notes.\\n$line\"}]"; run_gate
+  if [ "$(writes)" != "PATCH repos/me/app/pulls/9 " ]; then ok=0; fail "$t" "$line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
 # That release is on main already: a late look at an old pull request opens no second one.
 hand_merge hand-released feature/x; echo '[]' >"$FIXTURES/$release_prs.json"
 echo "[{\"number\": 9, \"merged_at\": \"2026-01-02T00:00:00Z\", \"body\": \"$listed\"}]" >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01_per_page_100.json"
