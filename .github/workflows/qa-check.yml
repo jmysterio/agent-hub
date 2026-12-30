@@ -116,7 +116,8 @@ jobs:
     needs: [decide, tests]
     # Also when the test run broke, so the last step can say on the pull request that she couldn't finish.
     # Not when a newer commit cancelled the tests: this job would then cancel the newer one's.
-    if: ${{ !cancelled() && needs.tests.result != 'cancelled' && needs.decide.outputs.go == 'true' }}
+    # Nor when a newer start cancelled the first job after it had said go: then no test ran, and the newer one checks it.
+    if: ${{ !cancelled() && needs.decide.result == 'success' && needs.tests.result != 'cancelled' && needs.decide.outputs.go == 'true' }}
     environment: claude # like the first job: its secret works only on main
     runs-on: ubuntu-latest
     timeout-minutes: 40 # a whole release can hold many stories
