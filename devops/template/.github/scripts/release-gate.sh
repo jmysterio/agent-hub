@@ -550,15 +550,25 @@ test_kind() {
   printf '%s\n' "$kind"
 }
 
+# skipped_folder <path>: true when it's in a folder test tools leave out, like ".off", "_old" or "node_modules".
+skipped_folder() {
+  local rest="/${1%/*}/"; [[ "$1" == */* ]] || return 1
+  rest="${rest//\/__tests__\//\/}"; rest="${rest//\/__test__\//\/}"
+  [[ "$rest" =~ /([._][^/]*|testdata|node_modules)/ ]]
+}
+
 # still_runs <old path> <new path>: a moved test keeps what test tools find it by: its folder, its ending (like
-# ".test.ts"), "test" at the start of its name, and no dot or underscore put in front.
+# ".test.ts"), "test" at the start of its name, and no dot or underscore put in front. The tools also skip some folders.
 still_runs() {
   local old="${1##*/}" new="${2##*/}" one now
+  if ! skipped_folder "$1" && skipped_folder "$2"; then return 1; fi
   now="$(test_kind "$2")"
   for one in $(test_kind "$1"); do [[ " $now " == *" $one "* ]] || return 1; done
   [ "${old##*.}" = "${new##*.}" ] || return 1
   if [[ "$old" =~ ([^A-Za-z0-9]?([Tt]ests?|[Ss]pecs?)(\.[^.]+)?)$ && "$new" != *"${BASH_REMATCH[1]}" ]]; then return 1; fi
-  if [[ "$old" =~ ^([Tt]ests?|[Ss]pecs?)[^a-z] && "$new" != "${BASH_REMATCH[0]}"* ]]; then return 1; fi
+  if [[ "$old" =~ ^([Tt]ests?|[Ss]pecs?)([^A-Za-z]|[A-Z]) ]]; then
+    one="${BASH_REMATCH[1]}"; case "${BASH_REMATCH[2]}" in [A-Z]) [[ "$new" =~ ^${one}[A-Z] ]] || return 1 ;; *) [[ "$new" == "${BASH_REMATCH[0]}"* ]] || return 1 ;; esac
+  fi
   [[ "$old" == [._]* || "$new" != [._]* ]]
 }
 
@@ -569,10 +579,13 @@ skip_marks() {
   if [ -f "$CONFIG" ]; then jq -c --argjson d "$list" '.skip_marks // $d' "$CONFIG"; else echo "$list"; fi
 }
 
-# file_at <path> <branch or commit>: a file's text there, which may be empty. Fails when GitHub doesn't give it.
+# file_at <path> <branch or commit>: a file's text there, which may be empty. Fails when GitHub doesn't give it: with 2
+# when it's over the 1 MB GitHub sends, otherwise with 1.
 file_at() {
-  local got
-  got="$(gh api "repos/$REPO/contents/$1?ref=$2" 2>/dev/null)" || return 1
+  local got path
+  path="$(jq -rn --arg path "$1" '$path | split("/") | map(@uri) | join("/")')"
+  got="$(gh api "repos/$REPO/contents/$path?ref=$2" 2>/dev/null)" || return 1
+  if jq -e '(.content // "") == "" and (.size // 0) > 1000000' <<<"$got" >/dev/null 2>&1; then return 2; fi
   jq -e '(.content // "") != "" or .size == 0' <<<"$got" >/dev/null 2>&1 || return 1
   jq -r '.content // ""' <<<"$got" | base64 -d 2>/dev/null | tr -d '\0'
 }
@@ -586,7 +599,7 @@ added_skip() {
     new="$(jq -r '.patch' <<<"$1" | sed -n 's/^+//p')"
   else
     path="$(jq -r .filename <<<"$1")"; was="$(jq -r '.previous_filename // .filename' <<<"$1")"
-    new="$(file_at "$path" "$(pr_field .head.sha)")" || return 1
+    new="$(file_at "$path" "$(pr_field .head.sha)")" || return
     if [ "$(jq -r .status <<<"$1")" != added ]; then old="$(file_at "$was" "$(pr_field .base.ref)")" || return 1; fi
     new="$(diff -a <(printf '%s\n' "$old") <(printf '%s\n' "$new") | sed -n 's/^> //p')" || true
   fi
@@ -624,7 +637,7 @@ line_naming() {
 # existing test is only listed, for Hyma to look at closer (protect-tests.feature). A revert I asked for takes the
 # feature's tests out with it.
 check_tests() {
-  local file path was shown state what mark line lines="" asked=0 n i
+  local file path was shown state what mark line lines="" asked=0 unread n i
   [ "$exception" != revert ] || return 0
   n="$(jq length <<<"${files_json:-[]}")"
   for (( i = 0; i < n; i++ )); do
@@ -635,11 +648,12 @@ check_tests() {
     if (( ! asked )); then lines="$(allowed_test_changes)"; asked=1; fi
     # File names come from the branch: only plain characters go in the comment.
     shown="$(printf '%s' "$path" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')"
-    what="" mark=""
+    what="" mark="" unread=0
+    if [ "$state" != removed ]; then mark="$(added_skip "$file")" || unread=$?; fi
     if [ "$state" = removed ]; then what="is deleted"
     elif [ -n "$(test_kind "$was")" ] && ! still_runs "$was" "$path"; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run under its new name"
-    elif ! mark="$(added_skip "$file")"; then
-      if [ "$state" = added ]; then exception_notes+=("New test file, too big for the gate to look for skipped tests: \`$shown\`."); continue; fi
+    elif [ "$unread" != 0 ]; then
+      if [ "$state" = added ] && [ "$unread" = 2 ]; then exception_notes+=("New test file, too big for the gate to look for skipped tests: \`$shown\`."); continue; fi
       problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate, or merge it yourself.")
       continue
     elif [ -n "$mark" ]; then what="has a test that's skipped now (\`$mark\`)"; fi

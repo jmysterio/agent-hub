@@ -1752,8 +1752,14 @@ src/login.test.ts src/login.test.disabled.ts
 src/login.test.ts src/login_test.ts
 src/test_login.py src/off_test_login.py
 src/login_test.go src/_login_test.go
+pkg/login_test.go pkg/_disabled/login_test.go
+pkg/login_test.go pkg/testdata/login_test.go
+src/login.test.ts src/.disabled/login.test.ts
+src/login.test.ts node_modules/login.test.ts
+tests/test_login.py tests/.off/test_login.py
 NAMES
-for pair in "src/login.test.ts src/a/sign-in.test.ts" "src/test_login.py src/test_sign_in.py" "tests/login.sh tests/a/login.sh"; do
+for pair in "src/login.test.ts src/a/sign-in.test.ts" "src/test_login.py src/test_sign_in.py" "tests/login.sh tests/a/login.sh" \
+  "src/TestLogin.java src/TestSignIn.java" "src/testLogin.js src/testSignIn.js" "a/TestHelpers.swift a/TestSupport.swift" "src/login.test.ts src/__tests__/login.test.ts"; do
   read -r was_at now_at <<<"$pair"; live_case "moved-fine-${now_at//\//-}"; pr_fixture feature/x release/2026-01-01; no_reverts
   test_files "$(jq -nc --arg a "$was_at" --arg b "$now_at" '{filename: $b, previous_filename: $a, status: "renamed", changes: 0}')"
   text_at "$now_at" abc123 'check'; text_at "$was_at" release/2026-01-01 'check'; run_gate; goes
@@ -1795,6 +1801,9 @@ live_case big-fine; pr_fixture feature/x release/2026-01-01; no_reverts; test_fi
 live_case binary; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "${big/9000/0}"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
 live_case binary-renamed; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/b2.test.ts", "previous_filename": "tests/big.test.ts", "status": "renamed", "changes": 0}'
 text_at tests/b2.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/b2.test.ts` has a test'
+tests_case new-unread '{"filename": "tests/e2e.spec.ts", "status": "added", "changes": 0}'; blocks "the gate couldn't read \`tests/e2e.spec.ts\`"
+live_case odd-name; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/a#b?.sh", "status": "added", "changes": 0}'
+text_at 'tests/a%23b%3F.sh' abc123 'it.skip(1)'; run_gate; blocks '`tests/a?b?.sh` has a test'
 tests_case big-unread "$big"; blocks "the gate couldn't read \`tests/big.test.ts\`"
 # Both settings files list the marks, so I can see them.
 for f in "$here/../release-gate.json" "$here/../../../../.github/release-gate.json"; do
@@ -1839,7 +1848,8 @@ ok=1
 tests_case new-only '{"filename": "tests/new.sh", "status": "added", "changes": 3, "patch": "+check"}'; goes
 live_case new-empty; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/__init__.py", "status": "added", "changes": 0}'
 echo '{"content": "", "size": 0}' >"$FIXTURES/repos_me_app_contents_tests___init__.py_ref_abc123.json"; run_gate; goes
-tests_case new-big '{"filename": "tests/shot.png", "status": "added", "changes": 0}'; goes
+live_case new-big; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/shot.png", "status": "added", "changes": 0}'
+echo '{"content": "", "encoding": "none", "size": 2000000}' >"$FIXTURES/repos_me_app_contents_tests_shot.png_ref_abc123.json"; run_gate; goes
 if said 'Test change'; then ok=0; fail "$t" "flagged: $(tr '\n' ' ' <"$GH_LOG")"; fi
 if (( ok )); then pass "$t"; fi
 
