@@ -12,7 +12,7 @@
 #   .github/workflows/version-tag.yml, .github/scripts/next-version-tag.sh
 #                                 copied from Agent Hub's devops/template/ when the repo has none
 # Hold: it stops, changing nothing, until Agent Hub's priorities.md on main has the owner's line
-# "Other repos: ready" (move-older-repos.feature).
+# "Other repositories: READY", or "Other repos: ready" (move-older-repos.feature, priorities-read-right.feature).
 #
 # Usage:
 #   bash move.sh plan  <repo folder> [version]   shows what would change; changes nothing
@@ -57,10 +57,11 @@ hub_priorities() {
 if [ ! -d "$repo" ] || ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   stop "$repo isn't a git repo."
 fi
-# The line must say exactly that, nothing after "ready" but a full stop, and not inside a code block.
-hold_lines="$(awk '/^```/{ fence = !fence; next } !fence' <<<"$(hub_priorities)")"
-if ! grep -Eq '^[[:space:]*_-]*Other repos:[[:space:]*_]*ready[*_]*\.?[*_]*[[:space:]]*$' <<<"$hold_lines"; then
-  stop "Agent Hub isn't released to other repos yet: its priorities.md on main has no \"Other repos: ready\" line, and only the owner adds it."
+# The line must say exactly that, in capitals or not, with nothing after "ready" but a full stop, and not
+# inside a code block.
+hold_lines="$(awk '/^[[:space:]]*(```|~~~)/{ fence = !fence; next } !fence' <<<"$(hub_priorities)")"
+if ! grep -Eiq '^[[:space:]*_-]*Other repo(s|sitories):[[:space:]*_]*ready[*_]*\.?[*_]*[[:space:]]*$' <<<"$hold_lines"; then
+  stop "Agent Hub isn't released to other repos yet: its priorities.md on main has no \"Other repositories: READY\" line, and only the owner adds it."
 fi
 if [ -n "$(git -C "$repo" status --porcelain)" ]; then
   git -C "$repo" status --short >&2

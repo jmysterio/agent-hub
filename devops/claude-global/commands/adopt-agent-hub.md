@@ -13,7 +13,7 @@ An older repo (one set up by `/adopt-devops`, with its own `## Process` section 
 Templates: `devops/shim/` in Agent Hub. Don't change any file before step 4.
 
 ## 1. Look before touching
-- First, the hold: Agent Hub's `priorities.md` on `main` must have an `Other repos: ready` line. It's a line only I add. Without it, say Agent Hub isn't released to other repos yet, change nothing and stop.
+- First, the hold: Agent Hub's `priorities.md` on `main` must have a line that says `Other repositories: READY` (`Other repos: ready` counts too, in capitals or not, with nothing after it). It's a line only I add. Without it, say Agent Hub isn't released to other repos yet, change nothing and stop.
 - `git status`. If there's uncommitted work, stop and ask what to do with it. Never discard it.
 - `git fetch --prune`. Make sure local `main` matches `origin/main`.
 - In Agent Hub: `git fetch --tags`, so you see the newest version.

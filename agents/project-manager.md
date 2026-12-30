@@ -32,7 +32,7 @@ Order comes from `priorities.md`.
 | Agent Hub | `jmysterio/agent-hub` (private) | Hub for my markdown, context and agent files | None | `priorities.md` |
 | Fitness tracker | `jmysterio/fitness-tracker` (private) | My workout plan and fitness notes | None | `README.md` |
 
-To add or drop a project, edit this table and nothing else: the daily check and the board sync both read it. The daily check lists projects in `priorities.md` order: the numbered item that names a project's repo or name before its first colon places it, and projects no item names there come last.
+To add or drop a project, edit this table and nothing else: the daily check and the board sync both read it. The daily check lists projects in `priorities.md` order: the numbered heading (like `### 1. Agent Hub — Get it stable`) that names a project's repo or name before its first colon or dash places it, and projects no heading names come last. Numbered steps under a heading don't count. In a file with no numbered headings, numbered lines count instead.
 
 I add or drop projects here as my priorities change; the post covers whatever this table lists.
 
