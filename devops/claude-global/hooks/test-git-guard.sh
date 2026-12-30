@@ -393,7 +393,19 @@ git -C "$work" config alias.z "!${again}true"
 SECONDS=0
 expect block 'git z; git push origin main' "$work"
 expect block "git push origin {$(seq -s, 20000),main}" "$work"
-[ "$SECONDS" -le 10 ] || { echo "FAIL: $scenario: two long lines took $SECONDS seconds"; fails=$((fails + 1)); }
+# The mark the guard uses itself, in a command. And aliases that hold thousands of commands.
+expect allow 'git log \u0002' "$work"
+expect allow 'git commit -m \"a\u0002b\"' "$work"
+expect block 'git push origin \u0002{main,x}' "$work"
+long=""; for _ in $(seq 3000); do long+="git status;"; done
+git -C "$work" config alias.huge "!$long"
+git -C "$work" config alias.m1 "!${long:0:550}"; git -C "$work" config alias.m2 "!$(printf 'git m1;%.0s' $(seq 50))"
+expect block 'git huge; git push origin main' "$work"
+expect block 'git m2; git push origin main' "$work"
+git -C "$work" config alias.t '!npm test'
+expect allow 'git t' "$work"
+[[ "$out" != *subscript* ]] || { echo "FAIL: $scenario: an alias with no git in it gives an error"; fails=$((fails + 1)); }
+[ "$SECONDS" -le 10 ] || { echo "FAIL: $scenario: the long lines took $SECONDS seconds"; fails=$((fails + 1)); }
 
 scenario="Turning the safety hooks off is stopped"
 for command in 'git -c core.hooksPath=/dev/null push origin feature/x' 'git -c core.hookspath= commit -m x' 'git --config-env=core.hooksPath=NONE commit -m x' \

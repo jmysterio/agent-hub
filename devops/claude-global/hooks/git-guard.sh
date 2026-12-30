@@ -267,7 +267,7 @@ commands() {
     }
     # closes: this double quote has an end.
     function closes(i) { while (i <= N) { c9 = substr(S, i, 1); if (c9 == (PS ? "`" : "\\")) i++; else if (c9 == "\"") return 1; i++ } return 0 }
-    { US = "\037"; S = unjson($0); P = 1; N = length(S); parse(""); shut_to(0); for (i = 1; i <= lines; i++) print out[i] }'
+    { US = "\037"; S = unjson($0); gsub(/\002/, "", S); P = 1; N = length(S); parse(""); shut_to(0); for (i = 1; i <= lines; i++) print out[i] }'
 }
 
 # In PowerShell a \ is just a letter and ` is the escape; in Bash it's the other way round.
@@ -518,7 +518,7 @@ check_commit() {
 }
 
 declare -A aliases=() # git aliases this line makes, with -c or "git config"
-alias_depth=0; alias_count=0
+alias_depth=0; alias_count=0; alias_lines=0
 # note_setting <key=value>: a setting given to one git command, with -c or --config-env.
 note_setting() {
   local key="${1%%=*}" value=""
@@ -583,7 +583,7 @@ check_alias() {
   text="${aliases[$name]:-$(git -C "$at" config --get "alias.$name" 2>/dev/null)}"
   [ -n "$text" ] || return 0
   alias_count=$((alias_count + 1))
-  if [ "$alias_count" -gt 40 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
+  if [ "$alias_count" -gt 40 ] || [ "${#text}" -gt 5000 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
   alias_depth=$((alias_depth + 1)); dir="$at"; in_new_tree="$new"
   if [[ "$text" != '!'* ]]; then
     read -r -d '' -a parts <<<"${text//[\"\'\\]/}"
@@ -594,7 +594,9 @@ check_alias() {
     cmd="${cmd//\\/\\\\}"; cmd="${cmd//$'\n'/\\n}"
     local -a lines=()
     mapfile -t lines < <(commands)
-    [[ "$text" == *"()"* ]] || last="${lines[-1]:-}"
+    if [[ "$text" != *"()"* ]] && [ "${#lines[@]}" -gt 0 ]; then last="${lines[-1]}"; fi
+    alias_lines=$((alias_lines + ${#lines[@]}))
+    if [ "$alias_lines" -gt 200 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
     for line in "${lines[@]}"; do
       [[ "$line" == git$'\037'* ]] || continue
       split_words "$line"
