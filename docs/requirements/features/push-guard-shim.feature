@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-28
 # Epic: Agent Hub in every repo (story 1 of 5)
 # Priority: P1
 # Size: Small

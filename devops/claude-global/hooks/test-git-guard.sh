@@ -322,4 +322,28 @@ expect ask 'gh api -iX PUT repos/me/app/pulls/5/merge' "$plain"
 expect ask 'gh api -iXPUT repos/me/app/pulls/5/merge' "$plain"
 expect ask 'gh api -X PUT repos/me/app/pulls/5/merge/' "$plain"
 
+# --- The push guard knows Agent Hub repos (push-guard-shim.feature)
+hub="$(mktemp -d)/hub"; git init -q -b main "$hub"; touch "$hub/AGENT-HUB.md"
+git -C "$hub" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+scenario="Push to main is blocked in a repo with only AGENT-HUB.md"
+expect block 'git push origin main' "$hub" "$main_only"
+expect block 'git push' "$hub" "$main_only"
+expect block 'cd hub && git push origin HEAD:main' "$(dirname "$hub")" "$main_only"
+expect block 'git -C hub push origin main' "$(dirname "$hub")" "$main_only"
+mkdir -p "$hub/src"; expect block 'git push origin main' "$hub/src" "$main_only"
+expect allow 'git push -u origin feature/x' "$hub"
+scenario="Older repos stay protected"
+[ ! -e "$repo/AGENT-HUB.md" ] || { echo "FAIL: $scenario: the test repo has AGENT-HUB.md too"; fails=$((fails + 1)); }
+expect block 'git push origin main' "$repo" "$main_only"
+scenario="Other folders are left alone"
+expect allow 'git push origin main' "$plain"
+scenario="Start session works in a repo with only AGENT-HUB.md"
+start="$(dirname "$guard")/../commands/start-session.md"
+if [ -f "$start" ]; then # the installed copy of the hook has no commands beside it
+  says() { grep -qF -- "$1" "$start" || { echo "FAIL: $scenario: start-session.md doesn't say: $1"; fails=$((fails + 1)); }; }
+  says 'If the repo has neither `AGENT-HUB.md` nor `DEVOPS.md`, say so, suggest `/adopt-agent-hub`, and stop.'
+  says 'Find release branches, local and remote'
+  if grep -q '/adopt-devops' "$start"; then echo "FAIL: $scenario: start-session.md still suggests /adopt-devops"; fails=$((fails + 1)); fi
+fi
+
 [ "$fails" = 0 ] && echo "All git-guard tests passed." || exit 1

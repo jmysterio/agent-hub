@@ -2,12 +2,12 @@
 description: Start or resume a work session on the release/YYYY-MM-DD branch
 ---
 
-Start a work session in this repo. If the repo has no `DEVOPS.md`, say so, suggest `/adopt-devops`, and stop.
+Start a work session in this repo. If the repo has neither `AGENT-HUB.md` nor `DEVOPS.md`, say so, suggest `/adopt-agent-hub`, and stop.
 
 This command is safe to run twice. Check the real repo state every time. Don't assume.
 
 1. `git status`. If there's uncommitted work, show it and ask what to do. Never discard it.
-2. `git fetch --prune`. If `git config core.hooksPath` isn't `.githooks`, set it.
+2. `git fetch --prune`. If the repo has a `.githooks` folder and `git config core.hooksPath` isn't `.githooks`, set it.
 3. Find release branches, local and remote: `git branch -a --list '*release/*'`. A branch counts as done if it's in `origin/main` (`git branch -a --merged origin/main`) or its PR is merged (`gh pr list --state merged --head <branch>`). Look for open PRs: `gh pr list --state open`. Delete done local branches with `git branch -D` only after confirming the PR is merged.
 4. Pick the session branch:
    - **One unmerged release branch:** resume it, even if its date is old. A session is a body of work, not a calendar day.
