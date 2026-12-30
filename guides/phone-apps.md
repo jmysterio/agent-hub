@@ -2,6 +2,17 @@
 
 Only for apps whose CLAUDE.md says they run on my iPhone.
 
+## What the app's CLAUDE.md says
+
+The `phone-check` skill names no app and no port. It reads these two lines, and asks me when the second is missing:
+
+```
+Runs on my iPhone: yes
+Phone check: `<command>` on port <port>, then open `<address or path>`
+```
+
+Pick a port the live app never uses, so a check can't take it down.
+
 ## Every visual change
 
 1. Right after the change, open it yourself in the Claude browser at iPhone width (393 px), so I don't have to click anything.
