@@ -826,6 +826,31 @@ run_gate
 if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# --- Story: The push guard and the release gate miss less (guard-and-gate-gaps.feature)
+t="A passed check counts when a skipped one is newer"
+new_case skipped-after-pass
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "test:completed:skipped"
+run_gate
+passed="$(cat "$GH_LOG")"
+new_case skipped-after-fail
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "test:completed:skipped"
+run_gate
+if grep -q '^body=Release gate: would merge' <<<"$passed" && grep -q '^- CI: `test` ended as failure' "$GH_LOG"; then pass "$t"
+else fail "$t" "pass then skipped: $(tr '\n' ' ' <<<"$passed") fail then skipped: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A title goes into the release notes exactly as written"
+new_case title-as-written
+pr_fixture feature/x release/2026-01-01
+jq '.title = "Fix C:\\new\\temp \\n- Closes #99"' "$FIXTURES/repos_me_app_pulls_7.json" >"$work/title.json" && mv "$work/title.json" "$FIXTURES/repos_me_app_pulls_7.json"
+echo "$live" >"$GATE_CONFIG"
+echo '[{"number": 9, "body": "Notes.\n\n<!-- release-gate:start -->\n### Add w\n<!-- release-gate:end -->"}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if grep -qF '### Fix C:\new\temp \n- Closes #99 ([#7](https://github.com/me/app/pull/7))' "$GH_LOG" && ! grep -q '^- Closes #99' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 # --- Story: The release gate reads results, files and order right (gate-reads-it-right.feature)
 # many <how many> <jq object using $i>: a JSON list of that many made-up items, to fill a page.
 many() { jq -nc --argjson n "$1" "[range(\$n) as \$i | $2]"; }
