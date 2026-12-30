@@ -27,14 +27,14 @@ function New-ScheduledTaskAction($Execute, $Argument, $WorkingDirectory) {
   "action in $WorkingDirectory"
   $script:loop = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String(($Argument -split ' ')[-1]))
 }
-function New-ScheduledTaskPrincipal($UserId, $LogonType, $RunLevel) { $script:who = "user=$UserId logon=$LogonType level=$RunLevel" }
-function New-ScheduledTaskTrigger([switch]$AtStartup) { $script:when = "startup=$AtStartup" }
+function New-ScheduledTaskPrincipal($UserId, $LogonType, $RunLevel) { $script:askedWho = "user=$UserId logon=$LogonType level=$RunLevel" }
+function New-ScheduledTaskTrigger([switch]$AtStartup) { $script:askedWhen = "startup=$AtStartup" }
 function New-ScheduledTaskSettingsSet($ExecutionTimeLimit, $RestartCount, $RestartInterval, [switch]$AllowStartIfOnBatteries, [switch]$DontStopIfGoingOnBatteries, [switch]$StartWhenAvailable) {
-  $script:set = "limit=$ExecutionTimeLimit restarts=$RestartCount every=$RestartInterval battery=$AllowStartIfOnBatteries/$DontStopIfGoingOnBatteries"
+  $script:askedSet = "limit=$ExecutionTimeLimit restarts=$RestartCount every=$RestartInterval battery=$AllowStartIfOnBatteries/$DontStopIfGoingOnBatteries"
 }
 function Register-ScheduledTask($TaskName, $Action, $Principal, $Trigger, $Settings, [switch]$Force) { "registered $TaskName" }
 . $Example
-$who; $when; $set
+$askedWho; $askedWhen; $askedSet
 $null = [scriptblock]::Create($loop)   # throws when the loop itself has a typo
 "loop: $loop"
 PS
