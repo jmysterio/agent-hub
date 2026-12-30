@@ -122,7 +122,7 @@ A simple score of how much the agents can do without me (my call, 2026-12-17, vo
 - **Which repos:** every repo Agent Hub runs in, each with its own score. That's Agent Hub itself, plus every repo in **Projects tracked** that has `AGENT-HUB.md` on `main` (the shim `/adopt-agent-hub` adds). A repo without it isn't on Agent Hub yet and gets no score. When a repo adopts Agent Hub, Dan starts counting it from the day `AGENT-HUB.md` reached its `main`, with nothing else to change here.
 - **Shipped:** each story whose build reached `main` in the period: every `.feature` file listed in a release pull request into `main` (Justin's notes, `agents/release-manager.md`, job 3) that merged in the period. Each story counts once.
 - **Step-ins:** each time I had to step in because the agents couldn't finish on their own, counted once, in the repo where it happened, with a few words on what it was:
-  - **Retry cap:** a `Retry cap reached` comment from Jesse, or the merge conflict check tagging me after its two tries.
+  - **Retry cap:** a `Retry cap reached` comment from Jesse, or a merge conflict comment tagging me, until I ask Claude to solve it.
   - **Rejected pull request:** an agent's pull request I closed without merging (the same ones Okufre's loop 2 reads).
   - **Revert or rollback:** a revert pull request I asked Justin for, or a rollback pull request into `main` (`agents/release-manager.md`, job 9).
   - **Bug on `main`:** a hotfix pull request into `main`, because a bug got past every check.
