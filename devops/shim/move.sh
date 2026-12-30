@@ -57,19 +57,20 @@ hub_priorities() {
 if [ ! -d "$repo" ] || ! git -C "$repo" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   stop "$repo isn't a git repo."
 fi
-# The line must say exactly that, in capitals or not, with nothing after "ready" but a full stop, and not
-# inside a code block (fenced or indented) or a comment.
+# The line must say exactly that, in capitals or not, with nothing after "ready" but a full stop, starting
+# at the edge of the page (indented is code, or part of something else), and not in a code block or a comment.
 hold_lines="$(awk '
-  !comment && match($0, /^ ? ? ?(```+|~~~+)/) {
+  # Backticks further on in the line make it code in a sentence, not a block.
+  !comment && !/^ ? ? ?```+[^`]+`/ && match($0, /^ ? ? ?(```+|~~~+)/) {
     mark = substr($0, 1, RLENGTH); sub(/^ */, "", mark)
     if (!fence) { fence = mark; next }
     # Only the same mark, at least as long and alone on its line, ends the block.
     if (index(mark, fence) == 1 && substr($0, RLENGTH + 1) ~ /^[[:space:]]*$/) { fence = ""; next }
   }
   fence { next }
-  comment || /<!--/ { comment = ($0 !~ /-->/); next }
-  !/^(    | ? ? ?\t)/' <<<"$(hub_priorities)")"
-if ! grep -Eiq '^[[:space:]*_-]*Other repo(s|sitories):[[:space:]*_]*ready[*_]*\.?[*_]*[[:space:]]*$' <<<"$hold_lines"; then
+  comment || /<!--/ { if (/<!--|-->/) comment = ($0 ~ /<!--([^-]|-[^-]|--[^>])*$/); next }
+  1' <<<"$(hub_priorities)")"
+if ! grep -Eiq '^([*_-][[:space:]*_-]*)?Other repo(s|sitories):[[:space:]*_]*ready[*_]*\.?[*_]*[[:space:]]*$' <<<"$hold_lines"; then
   stop "Agent Hub isn't released to other repos yet: its priorities.md on main has no \"Other repositories: READY\" line, and only the owner adds it."
 fi
 if [ -n "$(git -C "$repo" status --porcelain)" ]; then
