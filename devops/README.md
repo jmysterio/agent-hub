@@ -81,6 +81,21 @@ The release gate (`template/.github/workflows/release-gate.yml`) merges feature 
 2. **Let it open the release PR.** Repo → **Settings** → **Actions** → **General** → **Workflow permissions**: tick **Allow GitHub Actions to create and approve pull requests**. The gate only creates and edits the release PR into `main`. It never approves or merges it.
 3. **Let it read security alerts** (only if the gate says it can't). Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for this repo only, with **Dependabot alerts: Read-only** and nothing else. Save it as the repo secret `RELEASE_GATE_ALERTS_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the gate never merges, because it can't rule out an open alert.
 
+## Hyma's secret (once, in Agent Hub, on GitHub)
+
+`.github/workflows/qa-check.yml` runs Hyma with the secret `CLAUDE_CODE_OAUTH_TOKEN`. Saved as a repo secret, any pushed branch's workflow can ask for it. In an environment named `claude`, only `main` can. The workflow works with either, so do this after the release that adds the environment to it is on `main`:
+
+1. On my PC, run `claude setup-token` and copy the token it prints. (GitHub never shows the old one again.)
+2. Agent Hub → **Settings** → **Environments**. Open `claude`, or choose **New environment** and name it `claude`.
+3. Under **Deployment branches and tags**, choose **Selected branches and tags**, then **Add deployment branch or tag rule**, and type `main`.
+4. Under **Environment secrets**, add `CLAUDE_CODE_OAUTH_TOKEN` with the new token.
+5. **Settings** → **Secrets and variables** → **Actions**: delete the old `CLAUDE_CODE_OAUTH_TOKEN` under **Repository secrets**. Until it's gone, nothing is locked.
+6. On claude.ai, revoke the old token in my account's settings if it's listed there. Deleting a secret on GitHub doesn't switch its token off.
+7. **Settings** → **Branches**: check that `main` still requires a pull request. The lock is only as good as that rule.
+8. Ask Claude to read it back: the environment allows only `main`, and the repo secret is gone. The next release I mark ready shows that Hyma still reports.
+
+What each job in the two workflows may do is listed in `tests/workflow-least-rights.sh`. A new right goes there too, or the test fails.
+
 ## Agent Hub versions
 
 A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request. `/uninstall-agent-hub` takes it back out the same way: a plan I OK, then a pull request in the repo and one in Agent Hub that takes the repo off its lists. Tags and old commits stay.

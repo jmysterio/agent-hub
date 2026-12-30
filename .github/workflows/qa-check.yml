@@ -36,13 +36,15 @@ jobs:
       github.event.comment.user.login == github.repository_owner &&
       (startsWith(github.event.comment.body, '**Vera (Security)**') ||
       startsWith(github.event.comment.body, '**Marie (Design)**')))
+    # Only main can use this environment's secret (devops/README.md, "Hyma's secret").
+    environment: claude
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       checks: read
-      pull-requests: write # the one comment when she can't run
-      statuses: write # green when nothing was built, yellow when the gate started this
+      pull-requests: write # the last step's one comment, when she can't run
+      statuses: write # the last step's color: green when nothing was built, yellow when the gate started this
     # CI and Security finish seconds apart: the later one takes over the wait.
     concurrency:
       group: qa-decide-${{ github.event.workflow_run.head_branch || github.event.issue.number || inputs.pr }}
@@ -54,8 +56,10 @@ jobs:
       base: ${{ steps.decide.outputs.base }}
       fix: ${{ steps.decide.outputs.fix }}
     steps:
+      # Main's copy, also when someone starts this by hand from another branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - name: Ready, checks done, and not checked yet?
@@ -66,6 +70,7 @@ jobs:
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
           PR_NUMBER: ${{ github.event.issue.number || inputs.pr }}
+          # Only whether the secret is there, never the secret.
           SECRET_SET: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
         run: bash .github/scripts/qa-check.sh decide
 
@@ -84,6 +89,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,14 +117,15 @@ jobs:
     # Also when the test run broke, so the last step can say on the pull request that she couldn't finish.
     # Not when a newer commit cancelled the tests: this job would then cancel the newer one's.
     if: ${{ !cancelled() && needs.tests.result != 'cancelled' && needs.decide.outputs.go == 'true' }}
+    environment: claude # like the first job: its secret works only on main
     runs-on: ubuntu-latest
     timeout-minutes: 40 # a whole release can hold many stories
     permissions:
       contents: read
       checks: read
       actions: read # her test run's results
-      pull-requests: write # the comment when no report came back; Hyma posts as the Claude GitHub app
-      id-token: write # lets the Claude action sign in as the Claude GitHub app
+      pull-requests: write # the last step's comment when no report came back; Hyma posts as the Claude GitHub app
+      id-token: write # lets the Claude step sign in as the Claude GitHub app
     # The same group as the test run, so a newer commit's test run already cancels an older check.
     concurrency:
       group: qa-check-${{ needs.decide.outputs.pr }}
@@ -130,6 +137,7 @@ jobs:
       # Main's copy, and only her rulebook and the scripts: the pull request reaches her as text.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
           persist-credentials: false
           sparse-checkout-cone-mode: false
