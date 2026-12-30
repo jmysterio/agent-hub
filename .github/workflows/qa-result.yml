@@ -119,7 +119,7 @@ jobs:
                 --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- release-gate -->"))) | .body | @base64' |
                 tail -n 1 | base64 -d)
               if grep -qF "$SHA" <<<"$comment" && ! grep -qE '^- (Security review|Design review):' <<<"$comment" &&
-                ! grep -qiE '^[*]*security result:.*fail' <<<"$BODY"; then
+                ! grep -qiE '^[*]*(security|design) result:.*fail' <<<"$BODY"; then
                 echo "The gate already read that report. Nothing to do."; exit 0
               fi
               gh api -X POST "repos/$REPO/actions/runs/$id/rerun"

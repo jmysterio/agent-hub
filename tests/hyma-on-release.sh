@@ -173,8 +173,12 @@ check "until she passes it" merged
 feature_case; pull 7 feature/x $rel '.labels = [{name: "visual-change"}]' | put repos/me/app/pulls/7; run_gate
 check "a visual change still waits for Marie" logged '- Design review: no review from Marie names commit'
 check "and isn't merged either" not merged
-add_comment "$(printf '**Marie (Design)**\nThe screens pass. Commit %s' "${sha:0:7}")"; run_gate
-check "until her review is there" merged
+add_comment "$(printf '**Marie (Design)**\nDesign result: fail\nCommit checked: %s\n\nThe button is off the screen.' "$sha")"; run_gate
+check "a review that says fail doesn't let it through" logged "- Design review: Marie's newest review on commit"
+check "still not merged" not merged
+add_comment "$(printf '**Marie (Design)**\nDesign result: pass\nCommit checked: %s' "$sha")"; run_gate
+check "until she passes it" merged
+check "agents/design.md gives her those lines" grep -q '^ *Design result: pass$' agents/design.md
 feature_case "# Labels: needs-approval, visual-change"; run_gate
 check "the story's own visual tag counts, before the label is on" logged '- Design review: no review from Marie names commit'
 check "Vera's or Marie's report from my account starts the gate again" is qa-result.yml \
@@ -236,7 +240,10 @@ check "her check is green" logged 'state=success'
 check "and says why" logged 'description=Nothing was built, so there is nothing to check'
 release_case README.md; built 1 docs/readme - README.md
 check "a release with only docs is the same" decide false "nothing was built"
-release_case agents/qa.md; approved a; built 1 feature/a a agents/qa.md
+release_case README.md docs/requirements/features/c.feature; story c "$sha" "# Status: approved 2026-01-01" "# Branch: feature/c"
+built 4 claude/plan c README.md docs/requirements/features/c.feature
+check "nor is an approved story that a planning pull request edited" decide false "nothing was built"
+release_case agents/qa.md; story a "$sha" "# Status: approved 2026-01-01" "# Branch: feature/a"; built 1 feature/a a agents/qa.md
 check "a story built in a rulebook is checked: the agents run on those" decide true
 release_case README.md app.sh; built 1 docs/readme - README.md app.sh
 check "code with no story still gets her check" decide true

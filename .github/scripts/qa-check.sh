@@ -24,6 +24,7 @@ CONFIG="${GATE_CONFIG:-.github/release-gate.json}"
 OWNER="${REPO%%/*}"
 PR=""
 NOTE_MARKER='<!-- hyma-in-github -->'
+WORDS='^docs/|\.md$' # files that hold only words
 
 out() { printf '%s\n' "$1" >>"${GITHUB_OUTPUT:-/dev/stdout}"; }
 stop() { echo "Hyma doesn't start: $1"; out "go=false"; exit 0; }
@@ -74,12 +75,14 @@ is_release() { [[ "$(pr_field .base.ref)" == main && "$(pr_field .head.ref)" == 
 # load_stories: the stories she checks, into $stories, one path per line. For a hotfix, the ones it
 # links. For a release, the ones built by the pull requests merged into it, minus any taken back out.
 # A story that was only written or planned isn't built: its pull request changes nothing outside
-# docs/requirements/, or the story still says draft and names another branch.
+# docs/requirements/, or the story's "# Branch:" line names another branch and it's still a draft or
+# only words changed.
 # Fails when GitHub won't give a list or a story, so a half-read release never looks small.
 load_stories() {
   local merged pull n head title links other path text files
   # built: a story's path -> the branches that built it. links_of, dropped: what each pull request links or took out.
-  local -A built=() links_of=() dropped=()
+  # code: 1 when one of them changed more than words.
+  local -A built=() links_of=() dropped=() code=()
   stories=""
   if ! is_release; then stories="$(linked_stories)"; return 0; fi
   merged="$(get_all "repos/$REPO/pulls?state=closed&base=$(pr_field .head.ref)&per_page=100" |
@@ -104,13 +107,15 @@ load_stories() {
     files="$(get_all "repos/$REPO/pulls/$n/files?per_page=100" | jq -r '.[].filename')" || return 1
     grep -qv '^docs/requirements/' <<<"$files" || continue
     while IFS= read -r path; do
-      if [ -n "$path" ]; then built[$path]+=" $head "; fi
+      [ -n "$path" ] || continue
+      built[$path]+=" $head "
+      if grep -qvE "$WORDS" <<<"$files"; then code[$path]=1; fi
     done <<<"$links"
   done <<<"$merged"
   for path in "${!built[@]}"; do
     if text="$(gh api "repos/$REPO/contents/$path?ref=$(pr_field .head.sha)" 2>&1)"; then
       text="$(jq -r '.content // ""' <<<"$text" | base64 -d)" || return 1
-      if [[ "$text" == "# Status: draft"* ]] && ! names_a_branch "$text" "${built[$path]}"; then continue; fi
+      if [[ "$text" == "# Status: draft"* || -z "${code[$path]:-}" ]] && ! names_a_branch "$text" "${built[$path]}"; then continue; fi
     elif [[ "$text" != *"HTTP 404"* ]]; then
       return 1
     fi # a file that's gone since stays on the list, so she says so
@@ -137,7 +142,7 @@ nothing_built() {
   files="$(changed_files)"
   [ -n "$files" ] || return 1
   if ! grep -qv '^docs/requirements/' <<<"$files"; then return 0; fi
-  [ -z "$stories" ] && ! grep -qvE '^docs/|\.md$' <<<"$files"
+  [ -z "$stories" ] && ! grep -qvE "$WORDS" <<<"$files"
 }
 
 decide() {
@@ -182,7 +187,8 @@ decide() {
   # she checks). In a release, the gate asked for both on each feature before it merged.
   problems=()
   if ! is_release; then
-    if has_label visual-change && ! marie_reviewed; then stop "Marie hasn't reviewed $sha yet. Her review starts this again."; fi
+    if has_label visual-change &&
+      [ "$(newest_report 'Marie (Design)' 'Design result')" != pass ]; then stop "Marie hasn't passed $sha yet. Her pass starts this again."; fi
     check_security
   fi
   if (( ${#problems[@]} )); then

@@ -261,14 +261,6 @@ newest_report() {
       | last // "none"'
 }
 
-# marie_reviewed: Marie's review, posted from the owner's account, names the PR's latest commit.
-marie_reviewed() {
-  local sha
-  sha="$(pr_field .head.sha)"
-  get_all "repos/$REPO/issues/$PR/comments?per_page=100" | jq -e --arg owner "${REPO%%/*}" --arg sha "${sha:0:7}" \
-    'any(.[]; .user.login == $owner and (.body | startswith("**Marie (Design)**") and contains($sha)))' >/dev/null
-}
-
 # QA: Hyma's report on the PR's latest commit. The newest one decides. In a repo with a
 # release_qa_workflow, she checks the whole release instead (hyma-on-release.feature), so a feature
 # needs no report from her. Marie's review of a visual change, which Hyma used to wait for, is asked for here.
@@ -276,9 +268,13 @@ check_qa() {
   local sha result
   if [ -n "$(setting release_qa_workflow "")" ]; then
     load_story
-    if { has_label visual-change || grep -qx visual-change < <(wanted_labels); } && ! marie_reviewed; then
-      problems+=("Design review: no review from Marie names commit $(pr_field '.head.sha[0:7]'). This is a visual change, so she reviews the latest commit, and her review is posted on the pull request.")
-    fi
+    has_label visual-change || grep -qx visual-change < <(wanted_labels) || return 0
+    sha="$(pr_field .head.sha)"
+    case "$(newest_report 'Marie (Design)' 'Design result')" in
+      pass) ;;
+      none) problems+=("Design review: no review from Marie names commit ${sha:0:7}. This is a visual change, so she reviews the latest commit, and her review (\`Design result: pass\`, then \`Commit checked:\` and the full SHA) is posted on the pull request.") ;;
+      *) problems+=("Design review: Marie's newest review on commit ${sha:0:7} isn't a pass. The work goes back to Jesse.") ;;
+    esac
     return 0
   fi
   sha="$(pr_field .head.sha)"

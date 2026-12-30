@@ -250,7 +250,7 @@ the_gate_looks_again_by_itself_after_hymas_report() {
   scenario_ok=1
   check "Hyma's own report on a release starts no gate" bash -c "! grep -q 'needs: result' '$rw'"
   check "an older commit's report is left alone" with_report "$(vera pass $old)" leaves_it "55 completed success" "$waiting_comment" "isn't about"
-  check "Marie's review counts too" with_report "**Marie (Design)** The screens pass on ${new:0:7}" starts_again "55 completed success" "Release gate: not merged. Checked commit $new.
+  check "Marie's review counts too" with_report "$(printf '**Marie (Design)**\nDesign result: pass\nCommit checked: %s' $new)" starts_again "55 completed success" "Release gate: not merged. Checked commit $new.
 
 - Design review: no review from Marie names commit ${new:0:7}."
   check "a fail after a pass is looked at too" with_report "$(vera fail $new)" starts_again "55 completed success" "Release gate: not merged. Checked commit $new."
@@ -409,7 +409,7 @@ hyma_starts_when_the_pull_request_is_ready_and_its_checks_are_done() {
   check "the workflow passes that on" is "[s['env']['FIX'] for s in jobs['tests']['steps'] if 'FIX' in s.get('env', {})]" "['\${{ needs.decide.outputs.fix }}']"
   new_github; change pr '.labels = [{name: "visual-change"}]'
   check "a visual change waits for Marie" decides false "Marie"
-  comment_by owner "$(printf '**Marie (Design)**\nReviewed %s\n' "$new")"
+  comment_by owner "$(printf '**Marie (Design)**\nDesign result: pass\nCommit checked: %s\n' "$new")"
   : >"$gh_dir/out"
   check "and starts when Marie's review is posted" env_event issue_comment decides true
   check "only Vera's and Marie's comments from the owner's account wake it" is \
