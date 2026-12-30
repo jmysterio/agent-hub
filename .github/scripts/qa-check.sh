@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Hyma's pull request check inside GitHub: everything around the Claude step in
-# .github/workflows/qa-check.yml. Rules: agents/qa.md.
-# Story: docs/requirements/features/hyma-in-github.feature. Tests: test-qa-status.sh.
+# Hyma's check inside GitHub: everything around the Claude step in .github/workflows/qa-check.yml.
+# She checks a whole release once, on its pull request into main, and a hotfix. Rules: agents/qa.md.
+# Stories: docs/requirements/features/hyma-in-github.feature (tests: test-qa-status.sh) and
+# hyma-on-release.feature (tests: tests/hyma-on-release.sh).
 #
 # Usage:
 #   qa-check.sh decide                            is it time to check, and which commit? (go, pr, sha, base, fix)
@@ -31,6 +32,8 @@ stuck() {
   note "Hyma (QA) couldn't start in GitHub on commit $1: $2 Run **Hyma (QA) in GitHub** again from the Actions tab once that's sorted, or a Claude session has to check this pull request (\`agents/qa.md\`). This is not a pass."
   stop "$2"
 }
+# color <pending|success> <text>: her own "Hyma (QA)" check on the newest commit.
+color() { gh api "repos/$REPO/statuses/$(pr_field .head.sha)" -f state="$1" -f context="Hyma (QA)" -f description="$2" >/dev/null; }
 comments() { get_all "repos/$REPO/issues/$PR/comments?per_page=100"; }
 
 # note <text>: the one comment this workflow keeps on a pull request, edited if it's already there.
@@ -66,6 +69,58 @@ unfinished() {
     | unique | .[]'
 }
 
+is_release() { [[ "$(pr_field .base.ref)" == main && "$(pr_field .head.ref)" == release/* ]]; }
+
+# load_stories: the stories she checks, into $stories, one path per line. For a hotfix, the ones it
+# links. For a release, the ones built by the pull requests merged into it, minus any taken back out.
+# A story that was only written or planned isn't built: its pull request changes nothing outside
+# docs/requirements/, or the story still says draft and names another branch.
+# Fails when GitHub won't give a list or a story, so a half-read release never looks small.
+load_stories() {
+  local merged pull n head title links path text files undone
+  local -A links_of=() built=()
+  stories=""
+  if ! is_release; then stories="$(linked_stories)"; return 0; fi
+  merged="$(get_all "repos/$REPO/pulls?state=closed&base=$(pr_field .head.ref)&per_page=100" |
+    jq -c 'map(select(.merged_at != null)) | sort_by(.merged_at) | .[]')" || return 1
+  while IFS= read -r pull; do
+    [ -n "$pull" ] || continue
+    n="$(jq -r .number <<<"$pull")"; head="$(jq -r .head.ref <<<"$pull")"; title="$(jq -r .title <<<"$pull")"
+    links="$(pr_json="$pull" linked_stories)"
+    links_of[$n]="$links"
+    # Taken back out: the stories it links, and those of the pull request GitHub's Revert button names.
+    # (A revert of a revert brings them back, so that one counts as a build.)
+    if [[ "$title" != 'Revert "Revert '* ]] && { [[ "$head" == revert-* ]] || pr_json="$pull" is_revert; }; then
+      undone="$(jq -r '.body // ""' <<<"$pull" | grep -oE 'Reverts [^ ]*#[0-9]+' | grep -oE '[0-9]+$' | head -n 1 || true)"
+      while IFS= read -r path; do
+        if [ -n "$path" ]; then unset "built[$path]"; fi
+      done <<<"$links"$'\n'"${undone:+${links_of[$undone]:-}}"
+      continue
+    fi
+    [ -n "$links" ] || continue
+    files="$(get_all "repos/$REPO/pulls/$n/files?per_page=100" | jq -r '.[].filename')" || return 1
+    grep -qv '^docs/requirements/' <<<"$files" || continue
+    while IFS= read -r path; do
+      text="$(story_at "$path" "$(pr_field .head.sha)")"
+      [ -n "$text" ] || return 1
+      if [[ "$text" == "# Status: draft"* ]] && ! grep -qwF -- "$head" < <(grep -E '^# Branch:' <<<"$text"); then continue; fi
+      built[$path]=1
+    done <<<"$links"
+  done <<<"$merged"
+  stories="$(printf '%s\n' "${!built[@]}" | sort)"
+}
+
+# nothing_built: only stories or docs changed, so there's nothing to check. A file list GitHub
+# wouldn't give in full never counts. Call load_stories first.
+nothing_built() {
+  local files
+  load_changed_files || return 1
+  files="$(changed_files)"
+  [ -n "$files" ] || return 1
+  if ! grep -qv '^docs/requirements/' <<<"$files"; then return 0; fi
+  [ -z "$stories" ] && ! grep -qvE '^docs/|\.md$' <<<"$files"
+}
+
 decide() {
   local sha base head waiting deadline p path fix=false
   if [ "$EVENT" = workflow_run ]; then
@@ -80,11 +135,21 @@ decide() {
   load_pr
   sha="$(pr_field .head.sha)"; base="$(pr_field .base.ref)"; head="$(pr_field .head.ref)"
   [ "$(pr_field .draft)" != true ] || stop "#$PR is a draft."
+  if [[ "$base" == release/* ]]; then
+    stop "#$PR goes into a release branch, so it gets the quick check only. Hyma checks the whole release once, on its pull request into main."
+  fi
   if [ "$(pr_field .state)" != open ] || [ "$(pr_field .head.repo.full_name)" != "$REPO" ] ||
-     ! { [[ "$base" == release/* ]] || [[ "$base" == main && "$head" == hotfix/* ]]; }; then
-    stop "#$PR isn't an open pull request from this repo into a release branch (or a hotfix into main)."
+     [ "$base" != main ] || [[ "$head" != release/* && "$head" != hotfix/* ]]; then
+    stop "#$PR isn't an open release or hotfix pull request from this repo into main."
   fi
   if [ "$EVENT" != workflow_dispatch ] && has_report "$sha"; then stop "she already reported on $sha."; fi
+  load_stories || stuck "$sha" "GitHub wouldn't give the list of what was built, so she couldn't read every story."
+  if nothing_built; then
+    color success "Nothing was built, so there is nothing to check"
+    stop "nothing was built: #$PR only changes stories or docs."
+  fi
+  # A merge the release gate made starts no other workflow, so qa-status.yml never saw this commit.
+  if [ "$EVENT" = workflow_dispatch ]; then color pending "Waiting for Hyma (QA) to check this commit"; fi
 
   deadline=$(( $(date +%s) + ${QA_MAX_WAIT:-900} ))
   while :; do
@@ -94,13 +159,13 @@ decide() {
     sleep "${QA_POLL:-20}"
   done
 
-  # Marie first on a visual change, then Vera on a security story (agents/qa.md, When she checks).
-  if has_label visual-change && ! comments | jq -e --arg owner "$OWNER" --arg sha "${sha:0:7}" \
-    'any(.[]; .user.login == $owner and (.body | startswith("**Marie (Design)**") and contains($sha)))' >/dev/null; then
-    stop "Marie hasn't reviewed $sha yet. Her review starts this again."
-  fi
+  # On a hotfix, Marie first when it's visual, then Vera when it's a security story (agents/qa.md, When
+  # she checks). In a release, the gate asked for both on each feature before it merged.
   problems=()
-  check_security
+  if ! is_release; then
+    if has_label visual-change && ! marie_reviewed; then stop "Marie hasn't reviewed $sha yet. Her review starts this again."; fi
+    check_security
+  fi
   if (( ${#problems[@]} )); then
     for p in "${problems[@]}"; do
       # Anything but Vera's missing or failed report means the gate couldn't read a story.
@@ -115,7 +180,7 @@ decide() {
   fi
   while IFS= read -r path; do
     if [ -n "$path" ] && story_at "$path" "$sha" | grep '^# From issue:' >/dev/null; then fix=true; fi
-  done < <(linked_stories)
+  done <<<"$stories"
   out "pr=$PR"; out "sha=$sha"; out "base=$base"; out "fix=$fix"; out "go=true"
   echo "Hyma checks #$PR at $sha."
 }
@@ -190,11 +255,14 @@ inputs() {
   PR="$1"
   mkdir -p "$dir/stories"
   load_pr
+  load_stories || { echo "GitHub wouldn't give every story."; return 1; }
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     git show "$sha:$path" >"$dir/stories/$(basename "$path")" || echo "$path isn't on $sha." >"$dir/stories/$(basename "$path")"
-  done < <(linked_stories)
-  if [ -z "$(ls "$dir/stories")" ]; then
+  done <<<"$stories"
+  if [ -z "$(ls "$dir/stories")" ] && is_release; then
+    echo "No pull request in this release links a built story, so there are no scenarios. Decide from the whole test suite and the GitHub checks, and say in the report that this code has no story." >"$dir/stories/no-story.txt"
+  elif [ -z "$(ls "$dir/stories")" ]; then
     echo "The pull request links no story file, so there are no scenarios to check. That's a QA result: fail." >"$dir/stories/no-story.txt"
   fi
   git diff "origin/$(pr_field .base.ref)...$sha" >"$dir/diff.patch"

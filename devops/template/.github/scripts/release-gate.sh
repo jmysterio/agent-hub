@@ -261,9 +261,26 @@ newest_report() {
       | last // "none"'
 }
 
-# QA: Hyma's report on the PR's latest commit. The newest one decides.
+# marie_reviewed: Marie's review, posted from the owner's account, names the PR's latest commit.
+marie_reviewed() {
+  local sha
+  sha="$(pr_field .head.sha)"
+  get_all "repos/$REPO/issues/$PR/comments?per_page=100" | jq -e --arg owner "${REPO%%/*}" --arg sha "${sha:0:7}" \
+    'any(.[]; .user.login == $owner and (.body | startswith("**Marie (Design)**") and contains($sha)))' >/dev/null
+}
+
+# QA: Hyma's report on the PR's latest commit. The newest one decides. In a repo with a
+# release_qa_workflow, she checks the whole release instead (hyma-on-release.feature), so a feature
+# needs no report from her. Marie's review of a visual change, which Hyma used to wait for, is asked for here.
 check_qa() {
   local sha result
+  if [ -n "$(setting release_qa_workflow "")" ]; then
+    load_story
+    if { has_label visual-change || grep -qx visual-change < <(wanted_labels); } && ! marie_reviewed; then
+      problems+=("Design review: no review from Marie names commit $(pr_field '.head.sha[0:7]'). This is a visual change, so she reviews the latest commit, and her review is posted on the pull request.")
+    fi
+    return 0
+  fi
   sha="$(pr_field .head.sha)"
   result="$(newest_report 'Hyma (QA)' 'QA result')"
   case "$result" in
@@ -849,15 +866,19 @@ after_merge() {
   # A draft release PR runs its checks when I mark it ready. One that's ready already needs them now.
   if [ -n "$release" ] && [ "$(jq -r .draft <<<"$release")" = false ]; then
     while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.release_checks // [] | .[]' "$CONFIG")
+    # Hyma's check of the whole release, from main's copy. She waits for the checks above.
+    start_workflow "$(setting release_qa_workflow "")" main "$(jq -r .number <<<"$release")"
   fi
   # Another open PR may conflict now.
   start_workflow "$(setting conflict_workflow "")" main
 }
 
-# start_workflow <file name> <branch>: start it by name, and say so in the gate's comment.
+# start_workflow <file name> <branch> [pull request number]: start it by name, and say so in the gate's comment.
 start_workflow() {
+  local -a pr=()
   [ -n "$1" ] || return 0
-  if gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" >/dev/null 2>&1; then
+  if [ -n "${3:-}" ]; then pr=(-f "inputs[pr]=$3"); fi
+  if gh api -X POST "repos/$REPO/actions/workflows/$1/dispatches" -f ref="$2" "${pr[@]}" >/dev/null 2>&1; then
     after_notes+=("Started \`$1\` on \`$2\`.")
   else
     after_notes+=("Couldn't start \`$1\` on \`$2\`. Run it by hand from the Actions tab.")
@@ -920,7 +941,7 @@ post_not_merged() {
   local sha list="" p
   sha="$(pr_field .head.sha)"
   for p in "${problems[@]}"; do list+="- $p"$'\n'; done
-  post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like Hyma's report) doesn't start it, so after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
+  post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like a review or a report) doesn't always start it, so if it stays quiet after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
   log "Not merged: ${#problems[@]} problem(s)."
   if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
 }
