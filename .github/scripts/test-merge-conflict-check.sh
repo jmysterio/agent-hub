@@ -158,6 +158,27 @@ comments_fixture "$(marker 'state=open base=release/2025-12-01')"
 run_check
 if [ "$(comments_posted)" = 1 ]; then pass "$t"; else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
 
+t="A conflict solved while the pull request is a draft is marked solved, and a draft is never tagged"
+new_case draft-solved
+draft='{"number": 7, "draft": true, "head": {"ref": "feature/x", "sha": "a", "repo": {"full_name": "me/app"}}, "base": {"ref": "release/2026-01-01"}}'
+prs_fixture "$draft"
+echo '{"mergeable": true}' >"$FIXTURES/repos_me_app_pulls_7.json"
+comments_fixture "$(marker 'state=open base=release/2026-01-01')"
+run_check
+edited="$(comments_edited)"
+new_case draft-conflict
+prs_fixture "$draft"
+run_check
+if [ "$edited" = 1 ] && [ ! -s "$GH_LOG" ]; then pass "$t"
+else fail "$t" "edited: $edited, then: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Moving to another branch closes the tag for the old one"
+new_case moved
+comments_fixture "$(marker 'state=open base=release/2025-12-01')"
+run_check
+if [ "$(comments_posted)" = 1 ] && [ "$(comments_edited)" = 1 ] && grep -q 'state=solved base=release/2025-12-01' "$GH_LOG"; then pass "$t"
+else fail "$t" "log: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
 t="Comments it can't read, or a tag GitHub refuses, turn the check red instead of passing quietly"
 new_case unreadable
 mv "$FIXTURES/repos_me_app_issues_7_comments_per_page_100.json" "$FIXTURES/moved.json"

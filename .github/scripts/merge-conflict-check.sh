@@ -39,8 +39,24 @@ open_tags() {
     | "\($id)\t\(.base)"'
 }
 
+# solved <number> <open tags> [base to keep]: edits the comments to say their conflict is gone, except
+# the one about the base to keep.
+solved() {
+  local id tagged bad=0
+  while IFS=$'\t' read -r id tagged; do
+    if [ -z "$id" ] || [ "$tagged" = "${3:-}" ]; then continue; fi
+    gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$(printf '%s\n\n%s' \
+      "Solved: this pull request had a merge conflict with \`$tagged\`, and it's gone." \
+      "${MARKER}solved base=$tagged -->")" >/dev/null || {
+      echo "#$1: couldn't mark its conflict as solved." >&2
+      bad=1
+    }
+  done <<<"$2"
+  return "$bad"
+}
+
 main() {
-  local prs number head base draft fork state tags id tagged failed=0
+  local prs number head base draft fork state tags failed=0
   sleep "${FIRST_WAIT_SECONDS:-0}"
 
   prs="$(gh api "repos/$REPO/pulls?state=open&per_page=100" \
@@ -51,10 +67,20 @@ main() {
 
   while IFS=$'\t' read -r number head base draft fork; do
     [ -n "$number" ] || continue
-    # Leave alone: drafts (still being written), pull requests from other people's
-    # copies of the repo, and anything whose branch is main.
-    if [ "$draft" = true ] || [ "$fork" != "$REPO" ] || [ "$head" = main ]; then
-      echo "#$number: skipped (draft, fork or main)."
+    # Leave alone: pull requests from other people's copies of the repo, and anything whose branch is main.
+    if [ "$fork" != "$REPO" ] || [ "$head" = main ]; then
+      echo "#$number: skipped (fork or main)."
+      continue
+    fi
+    tags="$(open_tags "$number")" || {
+      echo "#$number: couldn't read its comments, so nothing was posted." >&2
+      failed=1
+      continue
+    }
+    # A draft is still being written, so it's never tagged. One that was tagged before is still looked
+    # at, or a conflict solved while it's a draft would count as the same one forever.
+    if [ "$draft" = true ] && [ -z "$tags" ]; then
+      echo "#$number: skipped (draft)."
       continue
     fi
 
@@ -63,26 +89,19 @@ main() {
       echo "#$number: GitHub hasn't worked out whether it has a conflict yet. The next run will look again."
       continue
     fi
-    tags="$(open_tags "$number")" || {
-      echo "#$number: couldn't read its comments, so nothing was posted." >&2
-      failed=1
-      continue
-    }
 
     if [ "$state" = true ]; then
-      while IFS=$'\t' read -r id tagged; do
-        [ -n "$id" ] || continue
-        gh api -X PATCH "repos/$REPO/issues/comments/$id" -f body="$(printf '%s\n\n%s' \
-          "Solved: this pull request had a merge conflict with \`$tagged\`, and it's gone." \
-          "${MARKER}solved base=$tagged -->")" >/dev/null || {
-          echo "#$number: couldn't mark its conflict as solved." >&2
-          failed=1
-        }
-      done <<<"$tags"
+      solved "$number" "$tags" || failed=1
       echo "#$number: no conflict."
       continue
     fi
 
+    # It was moved to another branch: the tag about the old one is done with.
+    solved "$number" "$tags" "$base" || failed=1
+    if [ "$draft" = true ]; then
+      echo "#$number: conflict with $base, but it's a draft."
+      continue
+    fi
     # The same conflict is still there: one tag is enough, whatever was pushed since.
     if grep -qxF -- "$base" < <(cut -f2 <<<"$tags"); then
       echo "#$number: conflict with $base, already tagged."
