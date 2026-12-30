@@ -813,25 +813,23 @@ update_lessons_board() {
   after_notes+=("Couldn't update \`docs/lessons-board.md\` on \`$base\`. Run \`python3 scripts/lessons-board.py\` there and commit it.")
 }
 
-# After a merge: refresh the lessons board, add the feature to the release PR into main
-# (opening it if needed), then start any workflow the settings list on the release branch. A merge made with the built-in token doesn't
-# start other workflows by itself, but a workflow_dispatch does.
-after_merge() {
-  local base owner release entry body issue start='<!-- release-gate:start -->' end='<!-- release-gate:end -->' wf
+# update_release_pr: add this pull request to the release PR into main, opening it if needed. Leaves what
+# happened in after_notes, and the release PR it found (none: empty) in $release.
+update_release_pr() {
+  local base owner entry body issue start='<!-- release-gate:start -->' end='<!-- release-gate:end -->'
   base="$(pr_field .base.ref)"
   owner="${REPO%%/*}"
-  update_lessons_board
   entry="$(release_entry)"
   if ! release="$(gh api "repos/$REPO/pulls?state=open&base=main&head=$owner:$base" | jq -c '.[0] // empty')"; then
-    after_notes+=("Couldn't read the release PR into \`main\`, so this feature isn't in its notes. Add it by hand.")
+    after_notes+=("Couldn't read the release PR into \`main\`, so this feature isn't in its notes. Add it by hand.") notes_failed=1
   elif [ -z "$release" ]; then
-    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The gate adds each feature it merges. This PR is always merged by hand."$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+    body="Opened by the release gate when the first feature merged, as a draft: mark it ready when you're done adding to it, which runs its checks once. The gate adds each pull request merged into the release branch, whoever merges it. This PR is always merged by hand."$'\n\n'"## Merged into this release"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
     body="$(with_plain_english "$body")"
     # A draft (draft-release-prs.feature): its checks run once, when I mark it ready, not after every merge.
     if gh api -X POST "repos/$REPO/pulls" -f title="Release $base" -f head="$base" -f base=main -F draft=true -f body="$body" >/dev/null 2>&1; then
       after_notes+=("Opened the release PR into \`main\` as a draft, with this feature in its notes. Mark it ready when you're done adding to it.")
     else
-      after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).")
+      after_notes+=("Couldn't open the release PR into \`main\`. Open it by hand, or let GitHub Actions create pull requests (see \`devops/README.md\` in Agent Hub).") notes_failed=1
     fi
   else
     body="$(jq -r '.body // ""' <<<"$release" | tr -d '\r')"
@@ -847,16 +845,26 @@ after_merge() {
       if grep -qF "$end" <<<"$body"; then
         body="$(awk -v entry="$entry" -v end="$end" '$0 == end { print entry } { print }' <<<"$body")"
       else
-        body+=$'\n\n'"## Features merged by the release gate"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
+        body+=$'\n\n'"## Merged into this release"$'\n'"$start"$'\n'"$entry"$'\n'"$end"
       fi
       body="$(with_plain_english "$body")"
       if gh api -X PATCH "repos/$REPO/pulls/$(jq -r .number <<<"$release")" -f body="$body" >/dev/null 2>&1; then
         after_notes+=("Added this feature to the release PR into \`main\`.")
       else
-        after_notes+=("Couldn't update the release PR's notes. Add this feature by hand.")
+        after_notes+=("Couldn't update the release PR's notes. Add this feature by hand.") notes_failed=1
       fi
     fi
   fi
+}
+
+# After a merge: refresh the lessons board, update the release PR, then start any workflow the settings
+# list on the release branch. A merge made with the built-in token doesn't start other workflows by
+# itself, but a workflow_dispatch does.
+after_merge() {
+  local release="" wf base
+  base="$(pr_field .base.ref)"
+  update_lessons_board
+  update_release_pr
   [ -f "$CONFIG" ] || return 0
   while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.dispatch_workflows // [] | .[]' "$CONFIG")
   # A draft release PR runs its checks when I mark it ready. One that's ready already needs them now.
@@ -867,6 +875,43 @@ after_merge() {
   fi
   # Another open PR may conflict now.
   start_workflow "$(setting conflict_workflow "")" main
+}
+
+# in_release_notes: a release PR from this release branch already lists this pull request: the open one, or
+# one that's on main (so a late look at an old pull request opens nothing).
+in_release_notes() {
+  local base query
+  base="$(pr_field .base.ref)"
+  for query in "state=open&base=main&head=${REPO%%/*}:$base" "state=closed&base=main&head=${REPO%%/*}:$base&per_page=100"; do
+    if gh api "repos/$REPO/pulls?$query" 2>/dev/null |
+      jq -e --arg me "([#$PR](" 'any(.[]; (.state != "closed" or .merged_at != null) and (.body // "" | contains($me)))' >/dev/null 2>&1; then return 0; fi
+  done
+  return 1
+}
+
+# merged_by_hand: a pull request into the release branch that merged without the gate, from any branch of
+# this repo. (One from main only brings the release branch up to date, so it isn't news.)
+merged_by_hand() {
+  [ "$(pr_field '.merged // false')" = true ] || return 1
+  [[ "$(pr_field .base.ref)" == release/* && "$(pr_field .head.ref)" != main ]] || return 1
+  [ "$(pr_field '.head.repo.full_name // ""')" = "$REPO" ]
+}
+
+# after_hand_merge: only the release PR's notes. It starts no checks and comments only when it couldn't.
+# Two merges in a row can overwrite each other's notes, so it looks again, and adds its own again if they're gone.
+after_hand_merge() {
+  local release="" try notes_failed=0
+  after_notes=()
+  load_changed_files || log "Couldn't read every changed file, so the notes may miss an agent's name."
+  for try in 1 2 3; do
+    if in_release_notes; then log "PR $PR is in the release PR's notes."; return 0; fi
+    after_notes=(); notes_failed=0
+    update_release_pr
+    log "Notes, try $try: ${after_notes[*]}"
+    # Couldn't open it: maybe another merge just did. Couldn't read or write it: try again too.
+    sleep "$(setting poll_seconds 30)"
+  done
+  if (( notes_failed )); then post_comment "Release gate: you merged this one. ${after_notes[*]}"; fi
 }
 
 # start_workflow <file name> <branch> [pull request number]: start it by name, and say so in the gate's comment.
@@ -971,7 +1016,9 @@ main() {
   # I merged or closed it myself: its ready-to-merge issue has done its job.
   if [ "$(pr_field .state)" = closed ]; then
     if cut_off_after_merge; then load_changed_files || true; finish_merge; return 0; fi
-    close_ready_alert; log "PR $PR is closed. Nothing else to do."; return 0
+    close_ready_alert
+    if merged_by_hand; then after_hand_merge; return 0; fi
+    log "PR $PR is closed. Nothing else to do."; return 0
   fi
   if ! eligible; then log "PR $PR isn't an open feature PR into a release branch. Nothing to do."; return 0; fi
   if stop_at_draft; then return 0; fi
