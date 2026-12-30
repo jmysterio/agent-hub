@@ -90,7 +90,9 @@ The release gate (`template/.github/workflows/release-gate.yml`) merges feature 
 3. Under **Deployment branches and tags**, choose **Selected branches and tags**, then **Add deployment branch or tag rule**, and type `main`.
 4. Under **Environment secrets**, add `CLAUDE_CODE_OAUTH_TOKEN` with the new token.
 5. **Settings** → **Secrets and variables** → **Actions**: delete the old `CLAUDE_CODE_OAUTH_TOKEN` under **Repository secrets**. Until it's gone, nothing is locked.
-6. Ask Claude to read it back: the environment allows only `main`, and the repo secret is gone. The next release I mark ready shows that Hyma still reports.
+6. On claude.ai, revoke the old token in my account's settings if it's listed there. Deleting a secret on GitHub doesn't switch its token off.
+7. **Settings** → **Branches**: check that `main` still requires a pull request. The lock is only as good as that rule.
+8. Ask Claude to read it back: the environment allows only `main`, and the repo secret is gone. The next release I mark ready shows that Hyma still reports.
 
 What each job in the two workflows may do is listed in `tests/workflow-least-rights.sh`. A new right goes there too, or the test fails.
 

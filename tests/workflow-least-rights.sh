@@ -37,7 +37,7 @@ def strings(node):
         for v in node: yield from strings(v)
     else: yield str(node)
 
-def has_secret(text): return re.search(r"\$\{\{[^}]*\bsecrets\b", text)
+def has_secret(text): return re.search(r"\$\{\{[^}]*\bsecrets\b", text, re.I)
 
 for name, jobs in RIGHTS.items():
     text = open(f"{folder}/{name}").read()
@@ -57,6 +57,7 @@ for name, jobs in RIGHTS.items():
         continue
     seen = set()
     for job, body in flow["jobs"].items():
+        if "secrets" in body: bad.append(f"{name}, job {job}: it passes secrets on")
         for part, value in body.items():
             if part != "steps" and any(has_secret(s) for s in strings(value)): bad.append(f"{name}, job {job}: every step gets a secret, from its {part}")
         for step in body.get("steps", []):
@@ -114,6 +115,8 @@ too_many_rights_fails_a_check() {
   caught secrets qa-check.yml '          FIX: ' $'          X: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n          FIX: ' "job tests" "isn't on the list" || bad=1
   caught secrets qa-check.yml '      SHA: ' $'      X: ${{ secrets[\'CLAUDE_CODE_OAUTH_TOKEN\'] }}\n      SHA: ' "job hyma" "every step gets a secret" || bad=1
   caught secrets merge-conflict.yml '          ref: ${{ github.event.repository.default_branch }}' '          ref: ${{ github.ref }}' "job check" "main's copy" || bad=1
+  caught secrets qa-check.yml $'\n  hyma:\n' $'\n  other:\n    uses: ./.github/workflows/ci.yml\n    secrets: inherit\n  hyma:\n' "job other" "passes secrets on" || bad=1
+  caught secrets qa-check.yml '          FIX: ' $'          X: ${{ SECRETS.CLAUDE_CODE_OAUTH_TOKEN }}\n          FIX: ' "job tests" "isn't on the list" || bad=1
   rm -rf -- "${copy:?}"
   return "$bad"
 }
