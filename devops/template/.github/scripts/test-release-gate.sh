@@ -1275,7 +1275,108 @@ if ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG" || ! grep -q '^body=Release g
 cut_off cut-off-done 'github-actions[bot]' 'Release gate: merged with a merge commit. Every gate check passed on commit abc123.'
 if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "already finished: $(tr '\n' ' ' <"$GH_LOG")"; fi
 cut_off cut-off-mine me 'Release gate: not merged. Checked commit abc123.'
+if grep -q '^body=Release gate: merged' "$GH_LOG"; then ok=0; fail "$t" "merged by me: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# --- Story: The release pull request keeps up when I merge by hand (release-pr-on-hand-merge.feature)
+release_prs="repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01"
+listed='## Merged into this release\n<!-- release-gate:start -->\n### Add w ([#5](https://github.com/me/app/pull/5))\n- Adds w.\n### Add x ([#7](https://github.com/me/app/pull/7))\n- Adds x.\n<!-- release-gate:end -->'
+# hand_merge <case> <branch>: I merged pull request 7. GitHub shows it in the notes once the gate wrote them.
+hand_merge() {
+  live_case "$1"; pr_fixture "$2" release/2026-01-01 closed; no_reverts; ready_issues
+  jq '. + {"conflict_workflow": "merge-conflict.yml", "release_checks": ["ci.yml"], "release_qa_workflow": "qa-check.yml"}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"
+  jq '.merged = true | .merged_at = "2026-01-01T12:00:00Z" | .merged_by = {"login": "me"}' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/m" && mv "$FIXTURES/m" "$FIXTURES/repos_me_app_pulls_7.json"
+  echo "[{\"number\": 9, \"draft\": true, \"body\": \"$listed\"}]" >"$FIXTURES/$release_prs.json"
+}
+# before <JSON> [how many reads, default 2: one looks for it, one writes]: the open release PRs until the gate wrote.
+before() { local i; for (( i = 1; i <= ${2:-2}; i++ )); do echo "$1" >"$FIXTURES/$release_prs.$i.json"; done; }
+writes() { grep -E '^(POST|PUT|PATCH) ' "$GH_LOG" | tr '\n' ' ' || true; }
+
+t="The first merge by hand opens the release pull request"
+ok=1
+for branch in feature/x claude/x; do
+  hand_merge "hand-first-${branch%/*}" "$branch"; before '[]'; run_gate
+  if [ "$(writes)" != "POST repos/me/app/pulls " ] || ! grep -q '^draft=true$' "$GH_LOG" || ! grep -q '^head=release/2026-01-01$' "$GH_LOG" || ! grep -q '^base=main$' "$GH_LOG" ||
+    ! grep -qF '### Add x ([#7](https://github.com/me/app/pull/7))' "$GH_LOG"; then ok=0; fail "$t" "$branch: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+if (( ok )); then pass "$t"; fi
+
+t="A later merge by hand is added to the notes"
+hand_merge hand-later claude/x
+before '[{"number": 9, "draft": true, "body": "My own words.\n\n<!-- release-gate:start -->\n### Add w ([#5](https://github.com/me/app/pull/5))\n- Adds w.\n<!-- release-gate:end -->\n\n## Risks\n- mine too"}]'
+run_gate
+if [ "$(writes)" = "PATCH repos/me/app/pulls/9 " ] && grep -qF 'My own words.' "$GH_LOG" && grep -q '^- mine too$' "$GH_LOG" &&
+  grep -qF '### Add w ([#5]' "$GH_LOG" && [ "$(grep -cF '### Add x ([#7](' "$GH_LOG")" = 1 ]; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Two merges by hand at once are both listed"
+hand_merge hand-race feature/x
+before '[{"number": 9, "draft": true, "body": "Notes."}]' 4 # the other merge's notes landed on top
+run_gate
+if [ "$(writes)" = "PATCH repos/me/app/pulls/9 PATCH repos/me/app/pulls/9 " ]; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="Nothing is listed twice"
+ok=1
+hand_merge hand-twice feature/x; run_gate
 if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "merged by me: $(tr '\n' ' ' <"$GH_LOG")"; fi
+hand_merge hand-twice-gate feature/x
+jq '.merged_by.login = "github-actions[bot]"' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/m" && mv "$FIXTURES/m" "$FIXTURES/repos_me_app_pulls_7.json"
+comments_fixture '{"id": 3, "user": {"login": "github-actions[bot]"}, "body": "Release gate: merged with a merge commit.\n\n<!-- release-gate -->"}'
+run_gate
+if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "merged by the gate: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# A line I wrote myself counts, a passing mention or another number doesn't.
+for line in '- #7 Add x' '- Add x (#7)' '- [#7](https://github.com/me/app/pull/7): Add x'; do
+  hand_merge "hand-typed-${#line}" feature/x; echo "[{\"number\": 9, \"body\": \"Notes.\\n$line\"}]" >"$FIXTURES/$release_prs.json"; run_gate
+  if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "$line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+for line in '- Add y, which needs #7 first' '- Add z (#77)'; do
+  hand_merge "hand-mentioned-${#line}" feature/x; before "[{\"number\": 9, \"body\": \"Notes.\\n$line\"}]"; run_gate
+  if [ "$(writes)" != "PATCH repos/me/app/pulls/9 " ]; then ok=0; fail "$t" "$line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+# That release is on main already: a late look at an old pull request opens no second one.
+hand_merge hand-released feature/x; echo '[]' >"$FIXTURES/$release_prs.json"
+echo "[{\"number\": 9, \"merged_at\": \"2026-01-02T00:00:00Z\", \"body\": \"$listed\"}]" >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01_per_page_100.json"
+run_gate
+if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "already released: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="Closing without merging changes nothing"
+hand_merge hand-closed feature/x; echo '[]' >"$FIXTURES/$release_prs.json"
+jq '.merged = false | .merged_at = null | .merged_by = null' "$FIXTURES/repos_me_app_pulls_7.json" >"$FIXTURES/m" && mv "$FIXTURES/m" "$FIXTURES/repos_me_app_pulls_7.json"
+run_gate
+if [ ! -s "$GH_LOG" ]; then pass "$t"; else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A merge by hand starts no extra checks"
+hand_merge hand-no-checks feature/x
+before '[{"number": 9, "draft": false, "body": "Notes."}]'
+run_gate
+if [ "$(writes)" = "PATCH repos/me/app/pulls/9 " ]; then pass "$t"; else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A story merged by hand doesn't close the issue it came from"
+ok=1
+for files in "docs/requirements/features/x.feature docs/requirements/stories.md" "docs/requirements/features/x.feature src/x.js"; do
+  hand_merge "hand-story-${#files}" feature/x; before '[]'
+  spec_fixture abc123 "# Status: approved 2026-01-01" "# From issue: #12"
+  # shellcheck disable=SC2086
+  files_fixture $files; run_gate
+  closes=0; if grep -q '^- Closes #12$' "$GH_LOG"; then closes=1; fi
+  wanted=0; if [[ "$files" == *src/* ]]; then wanted=1; fi
+  if (( closes != wanted )); then ok=0; fail "$t" "$files: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+if (( ok )); then pass "$t"; fi
+
+t="A merge by hand that can't be listed says so"
+hand_merge hand-down feature/x; rm "$FIXTURES/$release_prs.json"; run_gate
+if [ "$(writes)" = "POST repos/me/app/issues/7/comments " ] && grep -q "Couldn't read the release PR" "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="The gate runs for any branch merged into a release branch, and only a merge"
+ok=1
+for f in "$here"/../workflows/release-gate.yml "$here"/../../../../.github/workflows/release-gate.yml; do
+  [ -f "$f" ] || continue # an app repo has only its own
+  if ! grep -qE '^    types: \[.*closed' "$f" || ! grep -qF "(github.event.pull_request.merged && startsWith(github.base_ref, 'release/'))" "$f"; then ok=0; fail "$t" "$f"; fi
+done
 if (( ok )); then pass "$t"; fi
 
 # The real git and the real lessons-board.py, on a small repo in a folder instead of GitHub.
