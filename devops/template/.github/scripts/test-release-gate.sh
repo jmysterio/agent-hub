@@ -1681,6 +1681,10 @@ live_case wait-ci; pr_fixture feature/x release/2026-01-01; runs_fixture "" "tes
 live_case wait-main; pr_fixture feature/x release/2026-01-01; rm "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"; run_gate; only "pending Waiting for its story to reach main."; waits
 live_case wait-two; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture "$hyma_ok"; run_gate; only "pending Waiting for the code review, your approval."; waits
 live_case wait-refused; pr_fixture feature/x release/2026-01-01; ready_issues; run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"; only "pending Waiting for you to merge it: GitHub wouldn't let the gate."
+# The mark needs a right in both workflows, or GitHub never shows it.
+for flow in "$here/../workflows/release-gate.yml" "$here/../../../../.github/workflows/release-gate.yml"; do
+  if [ -f "$flow" ] && ! grep -q '^ *statuses: write' "$flow"; then ok=0; fail "$t" "$flow can't set the mark: no statuses: write"; fi
+done
 # GitHub says no to the mark (an older workflow without the right): the gate still does its job.
 live_case mark-refused; pr_fixture feature/x release/2026-01-01; no_reverts
 run_gate 'gh() { [[ "$*" != *"/statuses/"* ]] || return 1; command gh "$@"; }'
@@ -1695,6 +1699,8 @@ live_case red-check; pr_fixture feature/x release/2026-01-01; runs_fixture "" "t
 live_case red-vera; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Security: yes"
 comments_fixture "$review_ok" "$hyma_ok" "$(vera_report 3 me 'Security result: fail' abc123)"; run_gate; red "Vera's newest report"
 live_case red-conflict; mergeable=false pr_fixture feature/x release/2026-01-01; run_gate; red "Merge conflict"
+live_case red-refused; pr_fixture feature/x release/2026-01-01; ready_issues; run_gate "$(refuse_merge 'Pull Request is not mergeable')"
+[[ "$(shown)" == "failure GitHub refused the merge: "* ]] || { ok=0; fail "$t" "a refused merge shows [$(shown)], want red"; }
 # Something broken wins over something it waits for, and comes first.
 live_case red-and-waiting; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture; runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"; run_gate; red '`test` ended as failure'
 live_case red-long; pr_body="## Tests that actually ran\\n- none\\n[y](docs/requirements/features/$(printf 'y%.0s' {1..200}).feature)"; pr_fixture feature/x main; echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate

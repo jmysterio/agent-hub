@@ -800,7 +800,9 @@ merge_pr() {
   fi
   if (( ! merged )); then
     post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
-    show pending "Waiting for you to merge it: GitHub wouldn't let the gate."
+    # That one just waits for me. Any other refusal is a real problem.
+    if [[ "$out" == *workflow* ]]; then show pending "Waiting for you to merge it: GitHub wouldn't let the gate."
+    else show failure "GitHub refused the merge: $(tail -1 <<<"$out")"; fi
     log "Merge refused: $out"
     # GitHub's built-in token can't merge a change to a workflow file, for one. So tell me: only I can.
     ready_alert "GitHub wouldn't let the gate merge it, so merge it yourself."
@@ -1160,7 +1162,7 @@ post_not_merged() {
   for p in "${problems[@]}" "${exception_notes[@]}"; do list+="- $p"$'\n'; done
   if [ -z "$broken" ]; then
     show pending "Waiting for $waits."
-    post_comment "Release gate: waiting, nothing is broken. It waits for $waits. Checked commit $sha."$'\n\n'"$list"$'\n'"The gate looks again by itself after a push, after a code review or a report from Vera or Marie, and when \`needs-approval\` comes off. For anything else, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
+    post_comment "Release gate: waiting, nothing is broken. It waits for $waits. Checked commit $sha."$'\n\n'"$list"$'\n'"The gate looks again by itself after a push and when \`needs-approval\` comes off (in Agent Hub, also after a code review or a report from Vera or Marie). For anything else, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
     log "Waiting for $waits."
     if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
     return 0
