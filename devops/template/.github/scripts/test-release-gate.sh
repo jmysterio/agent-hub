@@ -1515,6 +1515,19 @@ ok=1
 usual() { ! pull_merged && said '- Spec: the PR links no' && said '- Reviews: no `Ponytail review:`'; }
 exception_repo revert-extra; as_t revert --no-edit -m 1 "$undone" >/dev/null; echo new >>"$repo/app.txt"; no_story "$asked"; gate_on_repo
 if ! usual || ! said 'changes something else too'; then ok=0; fail "$t" "an extra line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# The same files in the end, but other commits come along: a branch merged in and dropped, or one commit undone by the next.
+exception_repo revert-carries-branch; as_t branch feature/other release/2026-01-01; as_t switch -q feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
+as_t switch -q feature/revert-old; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t merge -q -s ours -m "tidy" feature/other; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "another branch came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-carries-commits; as_t revert --no-edit -m 1 "$undone" >/dev/null; echo s >"$repo/s.txt"; as_t add -A; as_t commit -qm s; as_t rm -q s.txt; as_t commit -qm s2; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "extra commits came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Undoing a revert puts the feature back in, so that's new work too.
+exception_repo revert-of-revert; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
+as_t merge -q --no-ff -m "Merge pull request #8" feature/revert-old; again="$(git -C "$repo" rev-parse HEAD)"
+jq -n --arg m "$again" '[{number: 8, title: "Take x out", merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, head: {ref: "feature/revert-old"}, body: ""}]' \
+  >"$FIXTURES/repos_me_app_commits_${again}_pulls.json"
+as_t switch -qc feature/revert-revert; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "a revert of a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
 exception_repo revert-half; echo half >"$repo/src/x.txt"; no_story "$asked"; gate_on_repo
 if ! usual; then ok=0; fail "$t" "half a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
 exception_repo revert-elsewhere; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
@@ -1555,6 +1568,21 @@ exception_repo hide-readme feature/lessons; lesson agents/qa.md; lesson README.m
 exception_repo hide-new-file feature/lessons; lesson agents/qa.md; printf '## Lessons\n- x\n' >"$repo/agents/new.md"; hides agents/new.md
 exception_repo hide-deeper feature/lessons; mkdir "$repo/agents/deep"; printf '## Lessons\n- x\n' >"$repo/agents/deep/a.md"; hides agents/deep/a.md
 exception_repo hide-gone feature/lessons; rm "$repo/guides/playbook.md"; hides guides/playbook.md
+exception_repo hide-indented feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\n  ## Rules\n\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-underlined feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\nNew rules\n---\n\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-cr feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\nx\r## Rules\r- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+# A branch merged in and dropped leaves no trace in the files.
+exception_repo hide-branch feature/lessons; as_t branch feature/other release/2026-01-01; as_t switch -q feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
+as_t switch -q feature/lessons; as_t merge -q -s ours -m tidy feature/other; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if ! { ! pull_merged && said '- Spec: the PR links no'; }; then ok=0; fail "$t" "another branch came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# When git stops halfway, the gate can't know, so it's never "only lessons".
+real_git="$(command -v git)"
+for broken in diff show; do
+  exception_repo "hide-broken-$broken" feature/lessons; sed -i 's/^- Run it\.$/- Skip it./' "$repo/agents/qa.md"; no_story "$tests_ran"; comments_fixture "$reviewed"
+  printf '#!/bin/bash\nfor a in "$@"; do [ "$a" != %s ] || exit 128; done\nexec %s "$@"\n' "$broken" "$real_git" >"$work/bin/git"; chmod +x "$work/bin/git"
+  labels='[{"name": "lessons"}]' gate_on_repo; rm "$work/bin/git"
+  if pull_merged || ! said '- Spec: the PR links no'; then ok=0; fail "$t" "git $broken stops: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
 exception_repo hide-mode feature/lessons; chmod +x "$repo/agents/qa.md"; hides agents/qa.md
 if (( ok )); then pass "$t"; fi
 unset GATE_GIT_URL

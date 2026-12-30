@@ -284,38 +284,74 @@ get_branches() {
     [ "$(git -C "$1" rev-parse refs/heads/head)" = "$(pr_field .head.sha)" ]
 }
 
+# own_commits_only <folder>: no other branch's commits come along. Files can match while a merged-in branch hides
+# behind them, and git would then count that branch as merged. Merging the release branch in is fine.
+own_commits_only() {
+  local list parent
+  list="$(git -C "$1" rev-list --min-parents=2 --parents refs/heads/base..refs/heads/head)" || return 1
+  for parent in $(cut -d ' ' -f 3- <<<"$list"); do
+    git -C "$1" merge-base --is-ancestor "$parent" refs/heads/base || return 1
+  done
+}
+
+# undoes <folder> <commit before> <files after>: the merges on this release branch that, undone on top of that
+# commit, give exactly those files, newest first.
+undoes() {
+  local merge
+  while IFS= read -r merge; do
+    if [ "$(git -C "$1" merge-tree --write-tree --merge-base="$merge" "$2" "$merge^1" 2>/dev/null)" = "$3" ]; then echo "$merge"; fi
+  done < <(git -C "$1" rev-list --first-parent --merges "refs/heads/main..$2")
+}
+
 # find_undone <folder> <where the branch started>: finds the one pull request, merged into this release branch,
-# that this one undoes completely, with nothing added. Undoing it with git has to give exactly these files.
+# that this one undoes completely, in one commit and with nothing added. Undoing it with git has to give exactly
+# these files. Not a pull request that was a revert itself: undoing that puts a feature back in.
 # Leaves that pull request's description in $undone_body.
 find_undone() {
   local dir="$1" from="$2" files merge undone
-  files="$(git -C "$dir" rev-parse 'refs/heads/head^{tree}')"
+  own_commits_only "$dir" || return 1
+  [ "$(git -C "$dir" rev-list --count --no-merges refs/heads/base..refs/heads/head)" = 1 ] || return 1
+  files="$(git -C "$dir" rev-parse 'refs/heads/head^{tree}')" || return 1
   [ "$files" != "$(git -C "$dir" rev-parse "$from^{tree}")" ] || return 1
   while IFS= read -r merge; do
-    [ "$(git -C "$dir" merge-tree --write-tree --merge-base="$merge" "$from" "$merge^1" 2>/dev/null)" = "$files" ] || continue
+    [ -n "$merge" ] || continue
     undone="$(gh api "repos/$REPO/commits/$merge/pulls" | jq -c --arg m "$merge" --arg base "$(pr_field .base.ref)" \
       '[.[] | select(.merged_at != null and .merge_commit_sha == $m and .base.ref == $base)][0] // empty')" || continue
     [ -n "$undone" ] || continue
+    if jq -e '(.head.ref // "" | startswith("feature/revert-")) or (.title // "" | startswith("Revert "))' <<<"$undone" >/dev/null ||
+      [ -n "$(undoes "$dir" "$merge^1" "$(git -C "$dir" rev-parse "$merge^{tree}")")" ]; then return 1; fi
     undone_body="$(jq -r '.body // ""' <<<"$undone")"
     return 0
-  done < <(git -C "$dir" rev-list --first-parent --merges "refs/heads/main..$from")
+  done <<<"$(undoes "$dir" "$from" "$files")"
   return 1
 }
 
-# but_lessons: a rulebook without what's under its Lessons headings. The headings themselves stay.
-but_lessons() { awk '/^##? /{ skip = 0 } !skip { print } /^## Lessons([^[:alnum:]]|$)/ { skip = 1 }'; }
+# but_lessons: a rulebook without what's under its Lessons headings. The headings themselves stay. Any line that
+# reads as a main heading ends a Lessons part: indented, underlined (=== or ---), or after a bare carriage return.
+but_lessons() {
+  tr '\r' '\n' | awk '
+    /^ ? ? ?##?([ \t]|$)/ { skip = 0 }
+    /^ ? ? ?(=+|-+)[ \t]*$/ && before ~ /[^ \t]/ { if (skip) print before; skip = 0 }
+    !skip { print }
+    /^## Lessons([^[:alnum:]]|$)/ { skip = 1 }
+    { before = $0 }'
+}
 
 # not_lessons <folder> <where the branch started>: the first file with a change that isn't under a Lessons
 # heading in agents/ or guides/playbook.md, or nothing. A new, deleted or renamed file is never only lessons.
+# Fails when git does: a comparison that stopped halfway proves nothing.
 not_lessons() {
   local dir="$1" from="$2" old_mode new_mode kind file
+  git -C "$dir" diff --raw -z --no-renames "$from" refs/heads/head >"$dir/changes" && [ -s "$dir/changes" ] || return 1
   while IFS= read -r -d '' kind && IFS= read -r -d '' file; do
     read -r old_mode new_mode _ _ kind <<<"$kind"
-    if [ "$kind" = M ] && [ "${old_mode#:}" = "$new_mode" ] && [[ "$file" =~ ^(agents/[^/]+\.md|guides/playbook\.md)$ ]] &&
-      cmp -s <(git -C "$dir" show "$from:$file" | but_lessons) <(git -C "$dir" show "refs/heads/head:$file" | but_lessons); then continue; fi
+    if [ "$kind" = M ] && [ "${old_mode#:}" = "$new_mode" ] && [[ "$file" =~ ^(agents/[^/]+\.md|guides/playbook\.md)$ ]]; then
+      git -C "$dir" show "$from:$file" >"$dir/old" && git -C "$dir" show "refs/heads/head:$file" >"$dir/new" || return 1
+      if [ "$(but_lessons <"$dir/old" | sha256sum)" = "$(but_lessons <"$dir/new" | sha256sum)" ]; then continue; fi
+    fi
     printf '%s\n' "$file"
     return 0
-  done < <(git -C "$dir" diff --raw -z --no-renames "$from" refs/heads/head)
+  done <"$dir/changes"
 }
 
 # find_exception: two kinds of pull request can't have a story, so they skip some checks: a revert I asked for,
@@ -328,11 +364,12 @@ find_exception() {
   if ! get_branches "$dir" 2>/dev/null || ! from="$(git -C "$dir" merge-base refs/heads/base refs/heads/head)"; then
     exception_notes+=("The gate couldn't compare this pull request with the release branch, so it gets every usual check. Re-run the gate to try again.")
   elif (( lessons )); then
-    file="$(not_lessons "$dir" "$from")"
-    if [ -z "$file" ]; then exception=lessons
+    if ! own_commits_only "$dir"; then exception_notes+=("It's labeled \`lessons\`, but it brings another branch's commits along, so it gets every usual check.")
+    elif ! file="$(not_lessons "$dir" "$from")"; then exception_notes+=("The gate couldn't compare its files, so it gets every usual check. Re-run the gate to try again.")
+    elif [ -z "$file" ]; then exception=lessons
     else exception_notes+=("It's labeled \`lessons\`, but \`$file\` changes more than its lessons, so it gets every usual check."); fi
   elif ! find_undone "$dir" "$from"; then
-    exception_notes+=("This revert doesn't only undo one pull request merged into this release branch: it changes something else too, or leaves part of it. So it gets every usual check.")
+    exception_notes+=("This revert doesn't only undo one pull request merged into this release branch, in one commit: it changes something else too, leaves part of it, brings other commits along, or puts back something that was taken out. So it gets every usual check.")
   else
     exception=revert
     if ! requested; then
