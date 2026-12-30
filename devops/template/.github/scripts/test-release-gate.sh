@@ -1496,6 +1496,17 @@ if pull_merged || ! said '- Behind the release branch by 2'; then ok=0; fail "$t
 exception_repo revert-security; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
 spec_fixture main "# Status: approved" "# Security: yes"; gate_on_repo
 if pull_merged || ! said '- Security review: no report from Vera' || [ "$(grep -c '^- ' "$GH_LOG")" != 1 ]; then ok=0; fail "$t" "undoing a security story: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-security-own-link; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked\\n[x](docs/requirements/features/x.feature)"
+sed -i 's/"body": "[^"]*"/"body": ""/' "$FIXTURES/repos_me_app_commits_${undone}_pulls.json"; spec_fixture main "# Status: approved" "# Security: yes"; gate_on_repo
+if pull_merged || ! said '- Security review: no report from Vera'; then ok=0; fail "$t" "a security story only this one links: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Up to date after merging the release branch in still counts.
+exception_repo revert-updated; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01; echo z >"$repo/z.txt"; as_t add -A; as_t commit -qm z
+as_t switch -q feature/revert-old; as_t merge -q --no-edit release/2026-01-01; no_story "$asked"; gate_on_repo
+if ! pull_merged; then ok=0; fail "$t" "with the release branch merged in: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Where Hyma checks the release, Marie's review of a visual change isn't Hyma's pass, so it's still asked for.
+exception_repo revert-visual; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+jq '. + {"visual_paths": ["src/*"], "release_qa_workflow": "qa-check.yml"}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"; gate_on_repo
+if pull_merged || ! said '- Design review: no review from Marie'; then ok=0; fail "$t" "a visual revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
 if (( ok )); then pass "$t"; fi
 
 t="A revert nobody asked for waits"
@@ -1521,6 +1532,14 @@ as_t switch -q feature/revert-old; as_t revert --no-edit -m 1 "$undone" >/dev/nu
 if ! usual; then ok=0; fail "$t" "another branch came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
 exception_repo revert-carries-commits; as_t revert --no-edit -m 1 "$undone" >/dev/null; echo s >"$repo/s.txt"; as_t add -A; as_t commit -qm s; as_t rm -q s.txt; as_t commit -qm s2; no_story "$asked"; gate_on_repo
 if ! usual; then ok=0; fail "$t" "extra commits came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# carried <case> <branch>: the branch starts at another branch's commit, and merging the release branch in drops its file.
+carried() {
+  exception_repo "$1" feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
+  as_t switch -q release/2026-01-01; echo z >"$repo/z.txt"; as_t add -A; as_t commit -qm z
+  as_t switch -qc "$2" feature/other; as_t merge -q --no-ff --no-commit release/2026-01-01 >/dev/null 2>&1; as_t rm -qf other.txt
+}
+carried revert-carries-start feature/revert-old; as_t revert -n -m 1 "$undone"; as_t commit -qm "tidy"; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "it starts at another branch's commit: $(tr '\n' ' ' <"$GH_LOG")"; fi
 # Undoing a revert puts the feature back in, so that's new work too.
 exception_repo revert-of-revert; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
 as_t merge -q --no-ff -m "Merge pull request #8" feature/revert-old; again="$(git -C "$repo" rev-parse HEAD)"
@@ -1528,6 +1547,17 @@ jq -n --arg m "$again" '[{number: 8, title: "Take x out", merged_at: "2026-01-01
   >"$FIXTURES/repos_me_app_commits_${again}_pulls.json"
 as_t switch -qc feature/revert-revert; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"; gate_on_repo
 if ! usual; then ok=0; fail "$t" "a revert of a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# The same, for one that isn't named as a revert, also when git stops while looking for that.
+for stop in 99 2; do
+  exception_repo "revert-of-quiet-$stop"; as_t branch -m feature/tidy; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
+  as_t merge -q --no-ff -m "Merge pull request #8" feature/tidy; again="$(git -C "$repo" rev-parse HEAD)"
+  jq -n --arg m "$again" '[{number: 8, title: "Tidy", merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, head: {ref: "feature/tidy"}, body: ""}]' \
+    >"$FIXTURES/repos_me_app_commits_${again}_pulls.json"
+  as_t switch -qc feature/revert-tidy; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"
+  printf '#!/bin/bash\nfor a in "$@"; do if [ "$a" = --first-parent ]; then echo x >>"$FIXTURES/.looks"; [ "$(wc -l <"$FIXTURES/.looks")" -lt %s ] || exit 128; fi; done\nexec %s "$@"\n' "$stop" "$(command -v git)" >"$work/bin/git"; chmod +x "$work/bin/git"
+  gate_on_repo; rm "$work/bin/git"
+  if ! usual; then ok=0; fail "$t" "a quiet revert of a revert, git stops at look $stop: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
 exception_repo revert-half; echo half >"$repo/src/x.txt"; no_story "$asked"; gate_on_repo
 if ! usual; then ok=0; fail "$t" "half a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
 exception_repo revert-elsewhere; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
@@ -1547,6 +1577,8 @@ labels='[{"name": "lessons"}]' gate_on_repo
 if ! pull_merged; then ok=0; fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 exception_repo lessons-unreviewed feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; labels='[{"name": "lessons"}]' gate_on_repo
 if pull_merged || ! said '- Reviews: no `Ponytail review:`' || said '- Spec:'; then ok=0; fail "$t" "no code review: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-no-tests feature/lessons; lesson agents/qa.md; no_story; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if pull_merged || ! said 'section is empty'; then ok=0; fail "$t" "no tests listed: $(tr '\n' ' ' <"$GH_LOG")"; fi
 exception_repo lessons-red feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"
 runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; labels='[{"name": "lessons"}]' gate_on_repo
 if pull_merged || ! said '- CI: `test` ended as failure'; then ok=0; fail "$t" "a red check: $(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -1575,6 +1607,10 @@ exception_repo hide-cr feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\nx\r## R
 exception_repo hide-branch feature/lessons; as_t branch feature/other release/2026-01-01; as_t switch -q feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
 as_t switch -q feature/lessons; as_t merge -q -s ours -m tidy feature/other; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
 if ! { ! pull_merged && said '- Spec: the PR links no'; }; then ok=0; fail "$t" "another branch came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+carried hide-start feature/lessons; as_t commit -qm tidy; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if ! { ! pull_merged && said '- Spec: the PR links no'; }; then ok=0; fail "$t" "it starts at another branch's commit: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo hide-undone feature/lessons; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other; as_t rm -q other.txt; as_t commit -qm drop; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if ! { ! pull_merged && said '- Spec: the PR links no' && said '`other.txt` changes more'; }; then ok=0; fail "$t" "a commit undone by the next: $(tr '\n' ' ' <"$GH_LOG")"; fi
 # When git stops halfway, the gate can't know, so it's never "only lessons".
 real_git="$(command -v git)"
 for broken in diff show; do
@@ -1595,10 +1631,10 @@ else
   ok=1
   for f in agents/release-manager.md AGILE-PROCESS.md; do
     revert="$(grep -F '**A revert I asked for:**' "$hub/$f" || true)"; lessons="$(grep -F '**A lessons-only pull request:**' "$hub/$f" || true)"
-    for want in 'Requested by the owner:' 'only undoes' 'no story, code review or Hyma' 'green checks' 'no conflicts' 'up to date with the release branch' "Vera's pass"; do
+    for want in 'Requested by the owner:' 'only undoes' 'no story, code review or Hyma' 'green checks' 'no conflicts' 'up to date with the release branch' "Vera's pass" "Marie's review" 'from my account' '`feature/revert-'; do
       grep -qF -- "$want" <<<"$revert" || { ok=0; fail "$t" "$f, reverts, doesn't say: $want"; }
     done
-    for want in '`lessons`' 'under Lessons headings' 'no story or Hyma' 'code review' 'green checks'; do
+    for want in '`lessons`' 'under Lessons headings' 'no story or Hyma' 'code review' 'Tests that actually ran' 'green checks'; do
       grep -qF -- "$want" <<<"$lessons" || { ok=0; fail "$t" "$f, lessons, doesn't say: $want"; }
     done
   done

@@ -284,23 +284,30 @@ get_branches() {
     [ "$(git -C "$1" rev-parse refs/heads/head)" = "$(pr_field .head.sha)" ]
 }
 
-# own_commits_only <folder>: no other branch's commits come along. Files can match while a merged-in branch hides
-# behind them, and git would then count that branch as merged. Merging the release branch in is fine.
+# own_commits_only <folder>: no other branch's commits come along. Files can match while another branch hides behind
+# them, and git would then count that branch as merged. Merging the release branch in is fine, when the merge is
+# exactly what git makes of it by itself.
 own_commits_only() {
-  local list parent
+  local list merge one two more
   list="$(git -C "$1" rev-list --min-parents=2 --parents refs/heads/base..refs/heads/head)" || return 1
-  for parent in $(cut -d ' ' -f 3- <<<"$list"); do
-    git -C "$1" merge-base --is-ancestor "$parent" refs/heads/base || return 1
-  done
+  while read -r merge one two more; do
+    [ -n "$merge" ] || continue
+    [ -z "$more" ] && git -C "$1" merge-base --is-ancestor "$two" refs/heads/base || return 1
+    [ "$(git -C "$1" merge-tree --write-tree "$one" "$two" 2>/dev/null)" = "$(git -C "$1" rev-parse "$merge^{tree}")" ] || return 1
+  done <<<"$list"
 }
 
 # undoes <folder> <commit before> <files after>: the merges on this release branch that, undone on top of that
-# commit, give exactly those files, newest first.
+# commit, give exactly those files, newest first. Fails when git does.
 undoes() {
-  local merge
+  local merges merge files code
+  merges="$(git -C "$1" rev-list --first-parent --merges "refs/heads/main..$2")" || return 1
   while IFS= read -r merge; do
-    if [ "$(git -C "$1" merge-tree --write-tree --merge-base="$merge" "$2" "$merge^1" 2>/dev/null)" = "$3" ]; then echo "$merge"; fi
-  done < <(git -C "$1" rev-list --first-parent --merges "refs/heads/main..$2")
+    [ -n "$merge" ] || continue
+    code=0; files="$(git -C "$1" merge-tree --write-tree --merge-base="$merge" "$2" "$merge^1" 2>/dev/null)" || code=$?
+    (( code < 2 )) || return 1 # 1 is only a conflict
+    if [ "$files" = "$3" ]; then echo "$merge"; fi
+  done <<<"$merges"
 }
 
 # find_undone <folder> <where the branch started>: finds the one pull request, merged into this release branch,
@@ -308,21 +315,22 @@ undoes() {
 # these files. Not a pull request that was a revert itself: undoing that puts a feature back in.
 # Leaves that pull request's description in $undone_body.
 find_undone() {
-  local dir="$1" from="$2" files merge undone
+  local dir="$1" from="$2" files merges merge undone earlier
   own_commits_only "$dir" || return 1
   [ "$(git -C "$dir" rev-list --count --no-merges refs/heads/base..refs/heads/head)" = 1 ] || return 1
   files="$(git -C "$dir" rev-parse 'refs/heads/head^{tree}')" || return 1
   [ "$files" != "$(git -C "$dir" rev-parse "$from^{tree}")" ] || return 1
+  merges="$(undoes "$dir" "$from" "$files")" || return 1
   while IFS= read -r merge; do
     [ -n "$merge" ] || continue
     undone="$(gh api "repos/$REPO/commits/$merge/pulls" | jq -c --arg m "$merge" --arg base "$(pr_field .base.ref)" \
       '[.[] | select(.merged_at != null and .merge_commit_sha == $m and .base.ref == $base)][0] // empty')" || continue
     [ -n "$undone" ] || continue
-    if jq -e '(.head.ref // "" | startswith("feature/revert-")) or (.title // "" | startswith("Revert "))' <<<"$undone" >/dev/null ||
-      [ -n "$(undoes "$dir" "$merge^1" "$(git -C "$dir" rev-parse "$merge^{tree}")")" ]; then return 1; fi
+    earlier="$(undoes "$dir" "$merge^1" "$(git -C "$dir" rev-parse "$merge^{tree}")")" || return 1
+    if [ -n "$earlier" ] || jq -e '(.head.ref // "" | startswith("feature/revert-")) or (.title // "" | startswith("Revert "))' <<<"$undone" >/dev/null; then return 1; fi
     undone_body="$(jq -r '.body // ""' <<<"$undone")"
     return 0
-  done <<<"$(undoes "$dir" "$from" "$files")"
+  done <<<"$merges"
   return 1
 }
 
@@ -337,21 +345,32 @@ but_lessons() {
     { before = $0 }'
 }
 
-# not_lessons <folder> <where the branch started>: the first file with a change that isn't under a Lessons
+# not_lessons <folder> <commit> <later commit>: the first file with a change between them that isn't under a Lessons
 # heading in agents/ or guides/playbook.md, or nothing. A new, deleted or renamed file is never only lessons.
 # Fails when git does: a comparison that stopped halfway proves nothing.
 not_lessons() {
-  local dir="$1" from="$2" old_mode new_mode kind file
-  git -C "$dir" diff --raw -z --no-renames "$from" refs/heads/head >"$dir/changes" && [ -s "$dir/changes" ] || return 1
+  local dir="$1" from="$2" to="$3" old_mode new_mode kind file
+  git -C "$dir" diff --raw -z --no-renames "$from" "$to" >"$dir/changes" || return 1
   while IFS= read -r -d '' kind && IFS= read -r -d '' file; do
     read -r old_mode new_mode _ _ kind <<<"$kind"
     if [ "$kind" = M ] && [ "${old_mode#:}" = "$new_mode" ] && [[ "$file" =~ ^(agents/[^/]+\.md|guides/playbook\.md)$ ]]; then
-      git -C "$dir" show "$from:$file" >"$dir/old" && git -C "$dir" show "refs/heads/head:$file" >"$dir/new" || return 1
+      git -C "$dir" show "$from:$file" >"$dir/old" && git -C "$dir" show "$to:$file" >"$dir/new" || return 1
       if [ "$(but_lessons <"$dir/old" | sha256sum)" = "$(but_lessons <"$dir/new" | sha256sum)" ]; then continue; fi
     fi
     printf '%s\n' "$file"
     return 0
   done <"$dir/changes"
+}
+
+# not_lessons_anywhere <folder> <where the branch started>: the same, for the whole branch and then for each of its
+# commits, so a commit undone by the next one doesn't come along unseen.
+not_lessons_anywhere() {
+  local commits commit file
+  commits="$(git -C "$1" rev-list --reverse --no-merges refs/heads/base..refs/heads/head)" || return 1
+  [ -n "$commits" ] || return 1
+  file="$(not_lessons "$1" "$2" refs/heads/head)" || return 1
+  while [ -z "$file" ] && read -r commit; do file="$(not_lessons "$1" "$commit^" "$commit")" || return 1; done <<<"$commits"
+  printf '%s\n' "$file"
 }
 
 # find_exception: two kinds of pull request can't have a story, so they skip some checks: a revert I asked for,
@@ -365,7 +384,7 @@ find_exception() {
     exception_notes+=("The gate couldn't compare this pull request with the release branch, so it gets every usual check. Re-run the gate to try again.")
   elif (( lessons )); then
     if ! own_commits_only "$dir"; then exception_notes+=("It's labeled \`lessons\`, but it brings another branch's commits along, so it gets every usual check.")
-    elif ! file="$(not_lessons "$dir" "$from")"; then exception_notes+=("The gate couldn't compare its files, so it gets every usual check. Re-run the gate to try again.")
+    elif ! file="$(not_lessons_anywhere "$dir" "$from")"; then exception_notes+=("The gate couldn't compare its files, so it gets every usual check. Re-run the gate to try again.")
     elif [ -z "$file" ]; then exception=lessons
     else exception_notes+=("It's labeled \`lessons\`, but \`$file\` changes more than its lessons, so it gets every usual check."); fi
   elif ! find_undone "$dir" "$from"; then
@@ -384,7 +403,6 @@ find_exception() {
 # needs no report from her. Marie's review of a visual change, which Hyma used to wait for, is asked for here.
 check_qa() {
   local sha result
-  [ -z "$exception" ] || return 0
   if [ -n "$(setting release_qa_workflow "")" ]; then
     load_story
     has_label visual-change || grep -qx visual-change < <(wanted_labels) || return 0
@@ -396,6 +414,7 @@ check_qa() {
     esac
     return 0
   fi
+  [ -z "$exception" ] || return 0
   sha="$(pr_field .head.sha)"
   result="$(newest_report 'Hyma (QA)' 'QA result')"
   case "$result" in
@@ -430,7 +449,7 @@ is_security_story() {
 check_security() {
   local sha path ref text result needed=0 unread_main=""
   sha="$(pr_field .head.sha)"
-  # Undoing a security story can open the hole it closed, so a revert goes by the stories it takes out.
+  # Undoing a security story can open the hole it closed, so a revert also goes by the stories it takes out.
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     for ref in main "$sha"; do
@@ -442,7 +461,7 @@ check_security() {
         needed=1
       fi
     done
-  done < <(if [ "$exception" = revert ]; then linked_stories "$undone_body"; else linked_stories; fi)
+  done < <({ linked_stories; if [ "$exception" = revert ]; then linked_stories "$undone_body"; fi; } | sort -u)
   if [ -n "$unread_main" ]; then
     problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
   fi
