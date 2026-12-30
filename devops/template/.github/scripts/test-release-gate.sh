@@ -94,7 +94,7 @@ comments_fixture() {
 # pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped; labels: $labels, a JSON list)
 pr_fixture() {
   cat >"$FIXTURES/repos_me_app_pulls_7.json" <<JSON
-{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true}, "labels": ${labels:-[]},
+{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "user": {"login": "${author:-me}"}, "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true}, "labels": ${labels:-[]},
  "head": {"ref": "$1", "sha": "abc123", "repo": {"full_name": "me/app"}},
  "base": {"ref": "$2"}}
 JSON
@@ -1437,6 +1437,143 @@ else
   run_gate
   if ! grep -q '^body=Release gate: merged' "$GH_LOG" || ! grep -q "^- Couldn't update \`docs/lessons-board.md\`" "$GH_LOG" || ! grep -q '^POST repos/me/app/pulls$' "$GH_LOG"; then ok=0; fail "$t" "a refused push: $(tr '\n' ' ' <"$GH_LOG")"; fi
   unset GATE_GIT_URL
+  if (( ok )); then pass "$t"; fi
+fi
+
+# --- Story: The gate lets requested reverts and lessons-only pull requests through (gate-exceptions.feature)
+# Real git on a small repo in a folder instead of GitHub, and the fake gh for the rest.
+asked='Requested by the owner: 2026-01-02, \"take the x feature back out\"'
+as_t() { git -C "$repo" -c user.name=t -c user.email=t@t "$@"; }
+# exception_repo <case>: a release branch where #5 added src/x.txt and changed app.txt, then #6 added y.txt.
+exception_repo() {
+  live_case "$1"; no_reverts
+  jq '. + {"visual_paths": [], "sensitive_paths": [".github/*"]}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"
+  repo="$work/$1/seed"; export GATE_GIT_URL="file://$repo"
+  mkdir -p "$repo/agents" "$repo/guides" "$repo/src"
+  printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n' >"$repo/app.txt"
+  printf '# QA\nName: Hyma\n\n## Rules\n\n- Run it.\n\n## Lessons (newest first)\n\n### 2026-01-01: Missed one\n\n## Changelog\n\n- made\n' >"$repo/agents/qa.md"
+  cp "$repo/agents/qa.md" "$repo/guides/playbook.md"; cp "$repo/agents/qa.md" "$repo/README.md"
+  git -C "$repo" init -q -b main; as_t add -A; as_t commit -qm seed
+  as_t switch -qc release/2026-01-01
+  as_t switch -qc feature/old; echo x >"$repo/src/x.txt"; sed -i 's/two/TWO/' "$repo/app.txt"; as_t add -A; as_t commit -qm old
+  as_t switch -q release/2026-01-01; as_t merge -q --no-ff -m "Merge pull request #5" feature/old; undone="$(git -C "$repo" rev-parse HEAD)"
+  as_t switch -qc feature/later; echo y >"$repo/y.txt"; sed -i 's/six/SIX/' "$repo/app.txt"; as_t add -A; as_t commit -qm later
+  as_t switch -q release/2026-01-01; as_t merge -q --no-ff -m "Merge pull request #6" feature/later
+  jq -n --arg m "$undone" '[{number: 5, merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, body: "[x](docs/requirements/features/x.feature)"}]' \
+    >"$FIXTURES/repos_me_app_commits_${undone}_pulls.json"
+  as_t switch -qc "${2:-feature/revert-old}"
+}
+# no_story: a pull request with no story, no review and no report from anyone.
+no_story() { pr_body="## What changes for you\\n- Takes x back out.\\n\\n${1:-}"; comments_fixture; }
+# gate_on_repo: commit what's in the folder, then run the gate on that commit.
+gate_on_repo() {
+  local head f to
+  as_t add -A; as_t commit -qm "work" >/dev/null || true
+  head="$(git -C "$repo" rev-parse HEAD)"
+  # shellcheck disable=SC2046 # file names from this test, no spaces
+  files_fixture $(git -C "$repo" diff --name-only release/2026-01-01 HEAD)
+  pr_fixture "$(git -C "$repo" branch --show-current)" release/2026-01-01
+  for f in "$FIXTURES"/*; do
+    sed -i "s/abc123/$head/g" "$f"; to="${f//abc123/$head}"; [ "$f" = "$to" ] || mv "$f" "$to"
+  done
+  run_gate
+}
+said() { grep -qF -- "$1" "$GH_LOG"; }
+
+t="A revert I asked for goes through"
+ok=1
+exception_repo revert-asked; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; gate_on_repo
+if ! pull_merged; then ok=0; fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-red; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; gate_on_repo
+if pull_merged || ! said '- CI: `test` ended as failure'; then ok=0; fail "$t" "a red check got through: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-conflict; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; mergeable=false gate_on_repo
+if pull_merged || ! said '- Merge conflict with'; then ok=0; fail "$t" "a conflict got through: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-behind; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+echo '{"behind_by": 2}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"; gate_on_repo
+if pull_merged || ! said '- Behind the release branch by 2'; then ok=0; fail "$t" "one that's behind got through: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Taking a security story out can open a hole again, so Vera still looks. She's the only one asked for.
+exception_repo revert-security; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+spec_fixture main "# Status: approved" "# Security: yes"; gate_on_repo
+if pull_merged || ! said '- Security review: no report from Vera' || [ "$(grep -c '^- ' "$GH_LOG")" != 1 ]; then ok=0; fail "$t" "undoing a security story: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A revert nobody asked for waits"
+ok=1; n=0
+for line in "" "Requested by the owner:" "Requested by the owner: yes, he said so" "Requested by the owner: 2026-01-02" \
+  "<!-- $asked -->" "Requested by the owner: \\\"take x out\\\"" "Not $asked"; do
+  n=$((n + 1))
+  exception_repo "revert-unasked-$n"; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$line"; gate_on_repo
+  if pull_merged || ! said 'Requested by the owner:'; then ok=0; fail "$t" "[$line]: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+exception_repo revert-other-author; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; author=someone gate_on_repo
+if pull_merged || ! said 'Requested by the owner:'; then ok=0; fail "$t" "opened by someone else: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A revert with extra changes is new work"
+ok=1
+usual() { ! pull_merged && said '- Spec: the PR links no' && said '- Reviews: no `Ponytail review:`'; }
+exception_repo revert-extra; as_t revert --no-edit -m 1 "$undone" >/dev/null; echo new >>"$repo/app.txt"; no_story "$asked"; gate_on_repo
+if ! usual || ! said 'changes something else too'; then ok=0; fail "$t" "an extra line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-half; echo half >"$repo/src/x.txt"; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "half a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-elsewhere; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+sed -i 's#release/2026-01-01#release/2025-12-31#' "$FIXTURES/repos_me_app_commits_${undone}_pulls.json"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "a pull request merged somewhere else: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-no-git; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; GATE_GIT_URL="file://$work/none" gate_on_repo
+if ! usual; then ok=0; fail "$t" "the repo can't be read: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A lessons-only pull request goes through"
+ok=1
+lesson() { sed -i 's/^### 2026-01-01: Missed one$/### 2026-01-02: Another\n\n- **Change:** look twice.\n\n&/' "$repo/$1"; }
+reviewed='{"id": 1, "user": {"login": "me"}, "body": "Code review: found 0. Reviewed abc123."}'
+tests_ran='## Tests that actually ran\n- rulebook check: passed'
+exception_repo lessons-only feature/lessons; lesson agents/qa.md; lesson guides/playbook.md; no_story "$tests_ran"; comments_fixture "$reviewed"
+labels='[{"name": "lessons"}]' gate_on_repo
+if ! pull_merged; then ok=0; fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-unreviewed feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; labels='[{"name": "lessons"}]' gate_on_repo
+if pull_merged || ! said '- Reviews: no `Ponytail review:`' || said '- Spec:'; then ok=0; fail "$t" "no code review: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-red feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; labels='[{"name": "lessons"}]' gate_on_repo
+if pull_merged || ! said '- CI: `test` ended as failure'; then ok=0; fail "$t" "a red check: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-no-label feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; gate_on_repo
+if pull_merged || ! said '- Spec: the PR links no'; then ok=0; fail "$t" "no label: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A lessons label can't hide other changes"
+ok=1
+# hides <case> <file the comment names>: with the label and a review, it still gets every usual check.
+hides() {
+  no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+  if pull_merged || ! said '- Spec: the PR links no' || ! said "\`$1\` changes more than its lessons"; then ok=0; fail "$t" "$case_name: $(tr '\n' ' ' <"$GH_LOG")"; fi
+}
+exception_repo hide-rule feature/lessons; lesson agents/qa.md; sed -i 's/^- Run it\.$/- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-heading feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\n## Rules\n\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-second-lessons feature/lessons; sed -i 's/^- Run it\.$/## Lessons\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-readme feature/lessons; lesson agents/qa.md; lesson README.md; hides README.md
+exception_repo hide-new-file feature/lessons; lesson agents/qa.md; printf '## Lessons\n- x\n' >"$repo/agents/new.md"; hides agents/new.md
+exception_repo hide-deeper feature/lessons; mkdir "$repo/agents/deep"; printf '## Lessons\n- x\n' >"$repo/agents/deep/a.md"; hides agents/deep/a.md
+exception_repo hide-gone feature/lessons; rm "$repo/guides/playbook.md"; hides guides/playbook.md
+exception_repo hide-mode feature/lessons; chmod +x "$repo/agents/qa.md"; hides agents/qa.md
+if (( ok )); then pass "$t"; fi
+unset GATE_GIT_URL
+
+# Only Agent Hub has the rulebooks. They're one long line per rule, so each rule is one line to look in.
+t="The rulebooks say the same"
+hub="$here/../../../.."
+if [ ! -f "$hub/agents/release-manager.md" ] || [ ! -f "$hub/AGILE-PROCESS.md" ]; then echo "skip $t (only Agent Hub has the rulebooks)"
+else
+  ok=1
+  for f in agents/release-manager.md AGILE-PROCESS.md; do
+    revert="$(grep -F '**A revert I asked for:**' "$hub/$f" || true)"; lessons="$(grep -F '**A lessons-only pull request:**' "$hub/$f" || true)"
+    for want in 'Requested by the owner:' 'only undoes' 'no story, code review or Hyma' 'green checks' 'no conflicts' 'up to date with the release branch' "Vera's pass"; do
+      grep -qF -- "$want" <<<"$revert" || { ok=0; fail "$t" "$f, reverts, doesn't say: $want"; }
+    done
+    for want in '`lessons`' 'under Lessons headings' 'no story or Hyma' 'code review' 'green checks'; do
+      grep -qF -- "$want" <<<"$lessons" || { ok=0; fail "$t" "$f, lessons, doesn't say: $want"; }
+    done
+  done
   if (( ok )); then pass "$t"; fi
 fi
 
