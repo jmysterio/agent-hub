@@ -2,8 +2,9 @@
 # (or hotfix) pull request into main. qa-status.yml sets it yellow on each new commit; this sets her
 # result on the commit her report names, and on no other. Rules: agents/qa.md, "Her report".
 # Stories: docs/requirements/features/hyma-pass-check.feature and hyma-on-release.feature.
-# After Vera's or Marie's report on a feature, a second job starts that pull request's own Release gate
-# run again, because a comment doesn't start the gate (docs/requirements/features/justin-to-actions.feature).
+# After Vera's or Marie's report or a code review on a feature, a second job starts that pull request's own Release gate
+# run again, because a comment doesn't start the gate (docs/requirements/features/justin-to-actions.feature
+# and github-auto-merge.feature).
 # GitHub runs comment-triggered workflows only from the default branch's copy, so this works
 # once it's on main.
 # Free: GitHub's built-in token. It never checks out code. Her report's text is read as data only.
@@ -72,16 +73,18 @@ jobs:
           gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context="Hyma (QA)" -f description="$text"
           echo "Hyma (QA) set to $state on $sha."
 
-  # On a feature pull request, the gate may have looked before Vera's or Marie's report was there. This
+  # On a feature pull request, the gate may have looked before the code review or Vera's or Marie's report was there. This
   # starts its newest run for that commit again, so the result lands on the pull request's own check.
   # GitHub won't start a run again while it's still going, so it waits for it to finish first.
   look-again:
-    name: Start the release gate again after Vera's or Marie's report
+    name: Start the release gate again after a code review or a report
     if: >-
       github.event.issue.pull_request &&
       github.event.comment.user.login == github.repository_owner &&
       (startsWith(github.event.comment.body, '**Vera (Security)**') ||
-      startsWith(github.event.comment.body, '**Marie (Design)**'))
+      startsWith(github.event.comment.body, '**Marie (Design)**') ||
+      contains(github.event.comment.body, 'Code review:') ||
+      contains(github.event.comment.body, 'Ponytail review:'))
     # No concurrency group: a late report on an older commit must not cancel one that's still waiting.
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -118,7 +121,7 @@ jobs:
               comment=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
                 --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- release-gate -->"))) | .body | @base64' |
                 tail -n 1 | base64 -d)
-              if grep -qF "$SHA" <<<"$comment" && ! grep -qE '^- (Security review|Design review):' <<<"$comment" &&
+              if grep -qF "$SHA" <<<"$comment" && ! grep -qE '^- (Security review:|Design review:|Reviews: no )' <<<"$comment" &&
                 ! grep -qiE '^[*]*(security|design) result:.*fail' <<<"$BODY"; then
                 echo "The gate already read that report. Nothing to do."; exit 0
               fi

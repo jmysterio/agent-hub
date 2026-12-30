@@ -257,6 +257,14 @@ the_gate_looks_again_by_itself_after_hymas_report() {
 
 - Design review: no review from Marie names commit ${new:0:7}."
   check "a fail after a pass is looked at too" with_report "$(vera fail $new)" starts_again "55 completed success" "Release gate: not merged. Checked commit $new."
+  # A code review too, with or without an agent's name first (github-auto-merge.feature).
+  local no_review="Release gate: waiting, nothing is broken. Checked commit $new.
+
+- Reviews: no \`Ponytail review:\` or \`Code review:\` comment names commit ${new:0:7}."
+  check "a late code review counts too" with_report "$(printf '**Jesse (Developer)**\n\nCode review: found 0. Reviewed %s.' "${new:0:7}")" starts_again "55 completed success" "$no_review"
+  check "a review the gate has already read starts nothing" with_report "Code review: found 0. Reviewed $new." leaves_it "55 completed success" "Release gate: waiting, nothing is broken. Checked commit $new.
+
+- Needs approval: labeled \`needs-approval\`." "already read"
   check "a hotfix has no gate" into_main_too
   check "it starts the pull request's own newest gate run again" starts_again "55 completed success" "$waiting_comment"
   check "also when that run was cancelled before it could comment" starts_again "55 completed cancelled" "Release gate: not merged. Checked commit $old."

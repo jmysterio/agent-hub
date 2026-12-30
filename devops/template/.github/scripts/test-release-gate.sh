@@ -148,7 +148,7 @@ if [ "$(grep -c '^POST repos/me/app/issues/7/comments$' "$GH_LOG")" = 1 ] &&
     '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' 
   : >"$GH_LOG"
   run_gate "$stop"
-  if grep -q '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" && ! grep -q '^POST' "$GH_LOG"; then
+  if grep -q '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" && ! grep -q '^POST repos/me/app/issues' "$GH_LOG"; then
     pass "$t"
   else fail "$t" "second run didn't edit the first comment: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "expected one 'Release gate: not merged' comment: $(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -342,7 +342,7 @@ ok=1
 for line in '# Security: yes' '# Security: Yes (sign-in)' '# Security: launch' '# Security:' '# security: yes'; do
   security_case no-vera "$line" "$line"
   run_gate
-  if ! grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+  if ! grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || ! grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then ok=0; break; fi
 done
 # Each comment that isn't her report on this commit: an older commit, another account, another agent
 # quoting her, and a report on an older commit that only mentions this one.
@@ -366,7 +366,7 @@ for line in 'Security result: fail' 'Security result: pass, with one open risk' 
   vera_comments "$(vera_report 3 me 'Security result: pass' abc123)" "$(vera_report 4 me "$line" abc123)"
   run_gate
   if ! grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass. The work goes back to Jesse." "$GH_LOG" ||
-    ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+    ! grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then ok=0; break; fi
 done
 if (( ok )); then pass "$t"; else fail "$t" "counted as a pass: $line"; fi
 
@@ -378,7 +378,7 @@ for body in 'Security result: fail\nCommit checked: abc123\n\nLast time I wrote:
   security_case vera-quote "# Security: yes" "# Security: yes"
   vera_comments "{\"id\": 3, \"user\": {\"login\": \"me\"}, \"body\": \"**Vera (Security)**\\n${body%|*}\"}"
   run_gate
-  if ! grep -qF "${body#*|}" < <(grep '^- Security review: ' "$GH_LOG") || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+  if ! grep -qF "${body#*|}" < <(grep '^- Security review: ' "$GH_LOG") || ! grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then ok=0; break; fi
 done
 if (( ok )); then pass "$t"; else fail "$t" "let through: $body"; fi
 
@@ -391,7 +391,7 @@ pr_body='- Spec: docs/requirements/features/x.feature and docs/requirements/feat
 pr_fixture feature/x release/2026-01-01
 run_gate
 if [ "$(grep -c '^- Security review: ' "$GH_LOG")" = 1 ] && grep -q 'on `main`.*x.feature.*y.feature' < <(grep '^- Security review: ' "$GH_LOG") &&
-  grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+  grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(grep '^- S' "$GH_LOG" | tr '\n' ' ')"; fi
 
 t="A story that isn't a security story skips Vera"
@@ -599,7 +599,7 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Story: Merge checks before a feature reaches the release branch (merge-checks.feature)
 live_gate='{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)", "Rulebook check"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": [".github/*", "DEVOPS.md"], "dry_run": false}'
-not_merged() { grep -q '^body=Release gate: not merged' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; }
+not_merged() { grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; }
 labels_posted() { grep -A3 '^POST repos/me/app/issues/7/labels$' "$GH_LOG" | grep '^labels\[\]=' | tr '\n' ' '; }
 
 t="All checks green, Justin merges"
@@ -640,14 +640,14 @@ if not_merged && grep -q '^- Needs approval: labeled `needs-approval` and `visua
     files_fixture src/app/page.tsx
     echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "someone-else"}, "created_at": "2026-01-01T11:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
     run_gate
-    if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
+    if grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
       # A commit pushed after I took the label off isn't approved: the gate puts it back and waits.
       new_case approval-then-new-commit
       labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
       files_fixture src/app/page.tsx
       echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}, "created_at": "2026-01-01T09:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
       run_gate
-      if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
+      if grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
       else fail "$t" "my approval of an older commit counted for a newer one: $(tr '\n' ' ' <"$GH_LOG")"; fi
     else fail "$t" "a label taken off by someone else counted as my approval: $(tr '\n' ' ' <"$GH_LOG")"; fi
   else fail "$t" "didn't say would merge after I took the label off: $(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -957,7 +957,7 @@ many 100 '{filename: "docs/\($i).md"}' >"$FIXTURES/$files_page.json"
 many 100 '{filename: "notes/\($i).md"}' >"$FIXTURES/${files_page}_page_2.json"
 echo '[{"filename": "db/migrations/001_add.sql"}]' >"$FIXTURES/${files_page}_page_3.json"
 run_gate
-if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It waits for you.' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then
+if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It waits for you.' "$GH_LOG" && grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then
   ok=1
   for report in '**Hyma (QA)**\nQA result: fail\nCommit checked: abc123|Hyma' '**Vera (Security)**\nSecurity result: fail\nCommit checked: abc123|Vera'; do
     security_case second-page-comment "# Security: yes" "# Security: yes"
@@ -1641,6 +1641,81 @@ else
   done
   if (( ok )); then pass "$t"; fi
 fi
+
+# --- Story: The gate's automatic merge works on real pull requests (github-auto-merge.feature)
+# shown: the gate's own mark on the pull request: "<state> <words>" for each one it set.
+shown() { awk '/^POST repos\/me\/app\/statuses\/abc123$/ { on = 1; state = ""; next } /^(POST|PUT|PATCH) / { on = 0 } on && /^state=/ { state = substr($0, 7) } on && /^description=/ { print state, substr($0, 13) }' "$GH_LOG"; }
+hyma_ok='{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'
+review_ok='{"id": 1, "user": {"login": "me"}, "body": "**Jesse (Developer)**\n\nCode review: found 0. Reviewed abc123."}'
+# only <text>: the mark is this and nothing else.
+only() { [ "$(shown)" = "$1" ] || { ok=0; fail "$t" "$case_name shows [$(shown)], want [$1]"; }; }
+
+t="A report that arrives late doesn't leave it red"
+ok=1
+live_case late-review; pr_fixture feature/x release/2026-01-01; no_reverts; comments_fixture "$hyma_ok"; run_gate
+only "pending Waiting for the code review."
+if pull_merged; then ok=0; fail "$t" "merged without a review"; fi
+comments_fixture "$hyma_ok" "$review_ok"; : >"$GH_LOG"; run_gate
+only "success Merged."
+if ! pull_merged; then ok=0; fail "$t" "the second look didn't merge: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# The comment that starts that second look: only Agent Hub has this workflow. Its steps run in test-qa-status.sh.
+late="$here/../../../../.github/workflows/qa-result.yml"
+if [ -f "$late" ]; then
+  starts="$(awk '/^  look-again:/ { on = 1 } on && /^    if:/ { yes = 1; next } yes && /^    [a-z#]/ { exit } yes' "$late")"
+  for want in "'**Vera (Security)**'" "'**Marie (Design)**'" "'Code review:'" "'Ponytail review:'"; do
+    grep -qF "$want" <<<"$starts" || { ok=0; fail "$t" "a comment with $want doesn't start a second look"; }
+  done
+fi
+if (( ok )); then pass "$t"; fi
+
+t="Waiting isn't shown as failing"
+ok=1
+waits() { if ! grep -q '^body=Release gate: waiting, nothing is broken\.' "$GH_LOG" || grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; fail "$t" "$case_name: the comment doesn't say it's only waiting"; fi; }
+live_case wait-approval; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; run_gate; only "pending Waiting for your approval."; waits
+live_case wait-sensitive; pr_fixture feature/x release/2026-01-01; files_fixture .github/workflows/ci.yml; run_gate; only "pending Waiting for your approval."; waits
+live_case wait-story; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: other-story"
+echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_other-story_per_page_100.json"; run_gate; only "pending Waiting for another story to merge."; waits
+live_case wait-qa; pr_fixture feature/x release/2026-01-01; comments_fixture "$review_ok"; run_gate; only "pending Waiting for Hyma's check."; waits
+live_case wait-vera; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Security: yes"; run_gate; only "pending Waiting for Vera's review."; waits
+live_case wait-ci; pr_fixture feature/x release/2026-01-01; runs_fixture "" "test:in_progress:" "Secret scan (blocking):completed:success"; run_gate; only "pending Waiting for GitHub's checks."; waits
+live_case wait-main; pr_fixture feature/x release/2026-01-01; rm "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"; run_gate; only "pending Waiting for its story to reach main."; waits
+live_case wait-two; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture "$hyma_ok"; run_gate; only "pending Waiting for the code review, your approval."; waits
+live_case wait-refused; pr_fixture feature/x release/2026-01-01; ready_issues; run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"; only "pending Waiting for you to merge it: GitHub wouldn't let the gate."
+# GitHub says no to the mark (an older workflow without the right): the gate still does its job.
+live_case mark-refused; pr_fixture feature/x release/2026-01-01; no_reverts
+run_gate 'gh() { [[ "$*" != *"/statuses/"* ]] || return 1; command gh "$@"; }'
+if ! pull_merged; then ok=0; fail "$t" "no right to set the mark, so it stopped"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A real problem is still red"
+ok=1
+# red <words>: red, the problem named, and the comment says it isn't merged, not that it waits.
+red() { if [[ "$(shown)" != "failure "*"$1"* ]] || [ "$(shown | wc -l)" != 1 ] || ! grep -q '^body=Release gate: not merged\.' "$GH_LOG"; then ok=0; fail "$t" "$case_name shows [$(shown)], want red with $1"; fi; }
+live_case red-check; pr_fixture feature/x release/2026-01-01; runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"; run_gate; red '`test` ended as failure'
+live_case red-vera; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Security: yes"
+comments_fixture "$review_ok" "$hyma_ok" "$(vera_report 3 me 'Security result: fail' abc123)"; run_gate; red "Vera's newest report"
+live_case red-conflict; mergeable=false pr_fixture feature/x release/2026-01-01; run_gate; red "Merge conflict"
+# Something broken wins over something it waits for, and comes first.
+live_case red-and-waiting; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture; runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"; run_gate; red '`test` ended as failure'
+live_case red-long; pr_body="## Tests that actually ran\\n- none\\n[y](docs/requirements/features/$(printf 'y%.0s' {1..200}).feature)"; pr_fixture feature/x main; echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+if [ "$(shown | sed 's/^failure //' | wc -m)" -gt 141 ]; then ok=0; fail "$t" "longer than the 140 characters GitHub takes"; fi
+if (( ok )); then pass "$t"; fi
+
+t="My approval still counts"
+ok=1
+live_case late-but-mine; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture "$hyma_ok"; run_gate
+comments_fixture "$hyma_ok" "$review_ok"; : >"$GH_LOG"; run_gate; only "pending Waiting for your approval."
+if pull_merged; then ok=0; fail "$t" "merged with needs-approval on"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A stranger's comment starts nothing"
+ok=1
+live_case stranger; pr_fixture feature/x release/2026-01-01
+comments_fixture "${review_ok/\"me\"/\"stranger\"}" "${hyma_ok/\"me\"/\"stranger\"}"; run_gate
+only "pending Waiting for the code review, Hyma's check."
+if pull_merged; then ok=0; fail "$t" "a stranger's review counted"; fi
+if [ -f "$late" ] && ! grep -q '^      github.event.comment.user.login == github.repository_owner &&$' <<<"$starts"; then ok=0; fail "$t" "the workflow doesn't ask who wrote the comment"; fi
+if (( ok )); then pass "$t"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."
