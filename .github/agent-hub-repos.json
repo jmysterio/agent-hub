@@ -4,7 +4,8 @@
     "jmysterio/fitness-tracker",
     "jmysterio/agent-hub-dashboard",
     "jmysterio/fieldnotes-ai",
-    "jmysterio/kaizen"
+    "jmysterio/kaizen",
+    "jmysterio/agent-hub-metrics"
   ],
   "joined": {
     "jmysterio/fitness-tracker": {
@@ -22,6 +23,10 @@
     "jmysterio/kaizen": {
       "version": "v2026.12.24",
       "date": "2026-12-24"
+    },
+    "jmysterio/agent-hub-metrics": {
+      "version": "v2026.12.31b",
+      "date": "2026-12-31"
     }
   }
 }

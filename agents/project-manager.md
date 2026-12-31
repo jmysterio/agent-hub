@@ -31,6 +31,7 @@ Order comes from `priorities.md`.
 | Portfolio Producer (resume and portfolio site) | `jmysterio/jmysterio.github.io` (public). On the laptop it is called portfolio producer, and `jmysterio/portfolio-producer` on GitHub opens this same repo. | Portfolio and resume page | None (undecided in `priorities.md`) | `README.md`, open issues |
 | Agent Hub | `jmysterio/agent-hub` (private) | Hub for my markdown, context and agent files | None | `priorities.md` |
 | Fitness tracker | `jmysterio/fitness-tracker` (private) | My workout plan and fitness notes | None | `README.md` |
+| Agent Hub Metrics | `jmysterio/agent-hub-metrics` (private) | Weekly build metrics and lessons from my repos, to judge process changes against a baseline | None | `README.md` |
 
 To add or drop a project, edit this table and nothing else: the daily check and the board sync both read it. The daily check lists projects in `priorities.md` order: the numbered heading (like `### 1. Agent Hub — Get it stable`) that names a project's repo or name before its first colon or dash places it, and projects no heading names come last. Numbered steps under a heading don't count. In a file with no numbered headings, numbered lines count instead.
 
