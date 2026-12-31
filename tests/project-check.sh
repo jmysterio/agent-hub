@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests for the story docs/requirements/features/daily-check-shares-status.feature. One function per scenario.
+# Tests for the story docs/requirements/features/daily-check-shares-status.feature, and scenario 3 of
+# merged-branches-delete.feature. One function per scenario.
 # They run the real daily check (.github/scripts/project-check.sh) and the real board sync
 # (.github/scripts/board-sync.py) on made-up repos: a small web server here plays GitHub, and a
 # stand-in gh asks it too, because real repos change every hour. Nothing reaches GitHub.
@@ -30,7 +31,7 @@ def table(rows):
 
 def pr(n, head, files, base="release/2026-12-24", draft=False, merged=None, state="open"):
     return {"number": n, "title": f"PR {n}", "html_url": f"https://github.com/x/pull/{n}", "node_id": f"PR_{n}", "draft": draft,
-            "state": state, "merged_at": merged, "head": {"ref": head, "sha": f"sha{n}"}, "base": {"ref": base}, "labels": [], "_files": files}
+            "state": state, "merged_at": merged, "updated_at": merged or ago(0), "head": {"ref": head, "sha": f"sha{n}", "repo": {"full_name": "me/agent-hub"}}, "base": {"ref": base}, "labels": [], "_files": files}
 
 hub_rows = [("Draft one", "draft-one", "Ready to build", "2026-12-01"), ("Epic one", "epic-one", "", ""), ("Epic two", "epic-two", "", ""),
             ("Just merged", "just-merged", "", ""), ("Merged long ago", "old-merge", "", ""), ("Parked", "parked", "Backlog", ""),
@@ -66,11 +67,19 @@ def rest(path, q):
     if rest_ == "":
         return {"full_name": m.group(1)}
     if rest_ == "/branches":
-        return [{"name": b} for b in repo["branches"] if not b.startswith("sha")] if page == 1 else []
+        names = [{"name": b, "commit": {"sha": "tip"}, "protected": False} for b in repo["branches"] if not b.startswith("sha")]
+        if m.group(1) == "me/agent-hub":  # a test's extra branches, 100 to a page as GitHub gives them
+            try: names += json.load(open(os.path.join(work, "leftover.json")))
+            except OSError: pass
+        return names[(page - 1) * 100:page * 100]
     if rest_.startswith("/branches/"):
         return {"name": rest_[10:]} if rest_[10:] in repo["branches"] else None
     if rest_ == "/pulls":
-        return [p for p in repo["prs"] if p["state"] == q.get("state", "open")] if page == 1 else []
+        prs = [p for p in repo["prs"] if p["state"] == q.get("state", "open")]
+        if q.get("sort") == "updated" and q.get("per_page") == "100" and m.group(1) == "me/agent-hub":  # 100 old ones were touched today
+            prs = [pr(n, f"feature/old-{n}", [], merged=ago(40), state="closed") | {"updated_at": ago(0)} for n in range(100, 200)] + prs
+            return prs[(page - 1) * 100:page * 100]
+        return prs if page == 1 else []
     if m2 := re.match(r"/pulls/(\d+)/files$", rest_):
         return [{"filename": f, "status": "modified"} for p in repo["prs"] if p["number"] == int(m2.group(1)) for f in p["_files"]] if page == 1 else []
     if rest_.startswith("/contents/"):
@@ -254,7 +263,24 @@ the_brief_says_what_isnt_set_up() {
   grep -qF "UPDATE_TOKEN_SET: \${{ secrets.AGENT_HUB_UPDATE_TOKEN != '' }}" .github/workflows/daily-project-check.yml || no "the workflow doesn't pass it on"
 }
 
-for scenario in a_draft_is_in_progress an_epics_stories_move_together when_github_refuses_a_read_the_brief_says_so one_set_of_rules \
+merged_branches_still_there_are_named() {
+  # PR 12 merged yesterday and PR 13 40 days ago. 100 other branches come first, so it's on the second page. So is PR 12.
+  left() { jq -nc --arg s "$1" --argjson p "$2" '[range(100) | {name: "other-\(.)", commit: {sha: "x"}, protected: false}] + [{name: "feature/just-merged", commit: {sha: $s}, protected: $p}, {name: "feature/old-merge", commit: {sha: "sha13"}, protected: false}]' >"$work/leftover.json"; }
+  part() { sed -n '/^### Merged branches still there/,/^### Done/p' "$work/brief"; }
+  check
+  [ -z "$(part)" ] || no "nothing is left and it says: $(part)"
+  left sha12 false; check
+  part | grep -qF -- '- **agent-hub**: `feature/just-merged` ([#12](https://github.com/x/pull/12)). Tick **Automatically delete head branches** in [its settings](https://github.com/me/agent-hub/settings)' || no "the branch isn't named: $(part)"
+  part | grep -qF 'https://github.com/me/agent-hub/branches' || no "no link to delete it"
+  if part | grep -qE 'old-merge|other-|zebra'; then no "it names one it shouldn't: $(part)"; fi
+  left newer false; check; [ -z "$(part)" ] || no "a branch with a newer commit is named"
+  left sha12 true; check; [ -z "$(part)" ] || no "a protected branch is named"
+  rm "$work/leftover.json"
+  echo '/repos/me/zebra/branches' >"$work/refuse"; check; rm "$work/refuse"
+  part | grep -qF -- "- **zebra**: couldn't read its branches" || no "an unread repo looks clean: $(part)"
+}
+
+for scenario in merged_branches_still_there_are_named a_draft_is_in_progress an_epics_stories_move_together when_github_refuses_a_read_the_brief_says_so one_set_of_rules \
   projects_come_from_dans_table_in_my_order the_brief_says_what_isnt_set_up; do
   if [ -n "${1:-}" ] && [ "$1" != "$scenario" ]; then continue; fi
   bad=0; "$scenario"; result "$scenario"

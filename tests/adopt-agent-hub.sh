@@ -292,6 +292,32 @@ done_means_it_was_read_back() {
   report "Done means it was read back"
 }
 
+# --- Story: Merged branches get deleted, and Justin makes sure of it (docs/requirements/features/merged-branches-delete.feature)
+a_new_repo_gets_the_setting_when_it_joins() {
+  scenario_ok=1
+  local six read_back; six="$(step 6)"
+  check "a direct link and the exact box" says "$six" "https://github.com/<owner>/<repo>/settings\`" "tick **Automatically delete head branches**"
+  check "a branch that stays is protected first" before "protect that branch first" "tick **Automatically delete head branches**"
+  check "the steps go into my list" says "$(step 7)" "Turn on deleting merged branches"
+  read_back="$(sed -n "s/^gh api repos\/<owner>\/<repo> --jq '\(.*delete_branch.*\)'$/\1/p" "$command_file")"
+  check "its own read sees on" same "$(jq -r "$read_back" <<<'{"delete_branch_on_merge": true}')" true
+  check "its own read sees off" same "$(jq -r "$read_back" <<<'{"delete_branch_on_merge": false}')" false
+  check "one GitHub won't show isn't on" same "$(jq -r "$read_back" <<<'{}')" null
+  check "and the command says so" says "$six" 'never "it'"'"'s on"'
+  check "done needs it read back" says "$(step 8)" "\`delete_branch_on_merge\` reads \`true\`"
+  report "A new repo gets the setting when it joins Agent Hub"
+}
+
+justins_rulebook_says_its_his_job() {
+  scenario_ok=1
+  local justin="$root/agents/release-manager.md" job
+  job="$(grep -E '^10\. \*\*' "$justin")"
+  check "a job says who deletes them" says "$job" "Automatically delete head branches" ".github/workflows/release-gate.yml"
+  check "and how he checks" says "$job" ".github/workflows/daily-project-check.yml" "Merged branches still there"
+  check "he still never deletes one that hasn't merged" says "$(grep '^- Never deletes a branch' "$justin")" "that hasn't merged"
+  report "Justin's rulebook says it's his job"
+}
+
 new_repo_adopts_agent_hub
 release_or_hotfix_into_main_gets_a_version_tag
 new_agent_hub_version_opens_update_pull_requests
@@ -301,9 +327,11 @@ one_run_opens_both_pull_requests
 i_protect_main_on_a_public_repo_from_simple_steps
 my_steps_come_once_at_the_end
 done_means_it_was_read_back
+a_new_repo_gets_the_setting_when_it_joins
+justins_rulebook_says_its_his_job
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed scenario(s) failed."
   exit 1
 fi
-echo "All 9 scenarios passed."
+echo "All 11 scenarios passed."

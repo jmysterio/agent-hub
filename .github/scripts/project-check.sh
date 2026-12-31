@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Daily project check: reads the repos below (read-only) and prints a Markdown brief:
-# open pull requests, what was done yesterday, what's planned today, and the stories
+# open pull requests, merged branches nobody deleted, what was done yesterday, what's planned today, and the stories
 # (Review ready, In progress, Ready to build, Planning, a backlog count, and done).
 # Used by .github/workflows/daily-project-check.yml. Needs GH_TOKEN set for the reads.
 # Every call here is a GET. Posting the brief happens in the workflow, not here.
@@ -49,6 +49,44 @@ for entry in "${REPOS[@]}"; do
 done
 if [ "$any_pr" -eq 0 ] && [ "$unread" -eq 0 ]; then echo "No open pull requests."; fi
 echo
+
+# Merged branches that are still there (merged-branches-delete.feature). GitHub or the release gate deletes a
+# branch when it merges, so one that's left means the setting is off, or a deletion failed.
+branches_of() { # branches_of <repo>: one "name<tab>commit<tab>protected" line per branch, every page
+  local page=1 got
+  while :; do
+    got=$(ghq "repos/$1/branches?per_page=100&page=$page" --jq '.[] | [.name, .commit.sha, .protected] | @tsv') || return 1
+    [ -z "$got" ] || printf '%s\n' "$got"
+    [ "$(grep -c . <<<"$got")" -ge 100 ] || return 0
+    page=$((page + 1))
+  done
+}
+merged_since=$(date -d '7 days ago' -u +%Y-%m-%dT%H:%M:%SZ)
+merged_of() { # merged_of <repo>: "name<tab>commit<tab>link" of each branch of its own that merged since then
+  local page=1 got
+  while :; do
+    # Every closed pull request touched since then, newest first, so an older one ends it. A deleted branch touches its old
+    # pull request too, so one page can miss a merge from yesterday.
+    got=$(ghq "repos/$1/pulls?state=closed&sort=updated&direction=desc&per_page=100&page=$page" --jq '.[] | select(.updated_at >= "'"$merged_since"'")
+      | [.head.ref, .head.sha, "[#\(.number)](\(.html_url))", ((.merged_at // "") >= "'"$merged_since"'" and .head.repo.full_name == "'"$1"'")] | @tsv') || return 1
+    awk -F'\t' -v OFS='\t' '$4 == "true" { print $1, $2, $3 }' <<<"$got"
+    [ "$(grep -c . <<<"$got")" -ge 100 ] || return 0
+    page=$((page + 1))
+  done
+}
+leftovers=""
+for entry in "${REPOS[@]}"; do
+  repo=${entry%%$'\t'*}; left=""
+  if ! merged=$(merged_of "$repo") || ! there=$(branches_of "$repo"); then
+    leftovers+="- **${repo#*/}**: couldn't read its branches, so merged ones may still be there."$'\n'; continue
+  fi
+  while IFS=$'\t' read -r head sha link; do
+    # Only if it's still on the commit that merged, and not protected: anything else is kept on purpose.
+    if [ -n "$head" ] && grep -qxF -- "$head"$'\t'"$sha"$'\t'false <<<"$there"; then left+="${left:+, }\`$head\` ($link)"; fi
+  done <<<"$merged"
+  [ -z "$left" ] || leftovers+="- **${repo#*/}**: $left. Tick **Automatically delete head branches** in [its settings](https://github.com/$repo/settings) if it's off, then delete these on [its branches page](https://github.com/$repo/branches)."$'\n'
+done
+if [ -n "$leftovers" ]; then printf '### Merged branches still there\n\n%s\n' "$leftovers"; fi
 
 # 2. Done yesterday: merged pull requests, then commits on the default branch.
 echo "### Done yesterday"
