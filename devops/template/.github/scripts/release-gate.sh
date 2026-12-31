@@ -935,21 +935,25 @@ finish_merge() {
 # built-in token, so the gate deletes the branch it just merged. Only a feature/ branch of this repo, still on
 # the commit that merged, that no other open PR comes from or goes into (GitHub closes a PR whose base goes).
 delete_merged_branch() {
-  local head sha now open
+  local head sha now open path shown
   head="$(pr_field .head.ref)"; sha="$(pr_field .head.sha)"
   [[ "$head" == feature/* && "$(pr_field '.head.repo.full_name // ""')" = "$REPO" ]] || return 0
-  if ! now="$(gh api "repos/$REPO/git/matching-refs/heads/$head" 2>/dev/null |
-    jq -r --arg r "refs/heads/$head" '.[] | select(.ref == $r) | .object.sha')" ||
-    ! open="$(get_all "repos/$REPO/pulls?state=open&per_page=100" 2>/dev/null |
-      jq -r --arg h "$head" --arg me "$PR" '[.[] | select((.number | tostring) != $me and (.head.ref == $h or .base.ref == $h)) | "#\(.number)"] | join(", ")')"; then
-    after_notes+=("Couldn't tell whether \`$head\` is still needed, so it stays. Delete it by hand.")
+  # A raw # would cut the address short, and that's another branch. The comment gets plain characters only.
+  path="$(jq -rn --arg h "$head" '$h | split("/") | map(@uri) | join("/")')"
+  shown="$(LC_ALL=C tr -c 'A-Za-z0-9._/#-' '?' <<<"$head")"; shown="${shown%\?}"
+  # The commit is read last, so a push while the gate looks is seen.
+  if ! open="$(get_all "repos/$REPO/pulls?state=open&per_page=100" 2>/dev/null |
+    jq -r --arg h "$head" --arg me "$PR" '[.[] | select((.number | tostring) != $me and (.head.ref == $h or .base.ref == $h)) | "#\(.number)"] | join(", ")')" ||
+    ! now="$(gh api "repos/$REPO/git/matching-refs/heads/$path" 2>/dev/null |
+      jq -r --arg r "refs/heads/$head" '.[] | select(.ref == $r) | .object.sha')"; then
+    after_notes+=("Couldn't tell whether \`$shown\` is still needed, so it stays. Delete it by hand.")
     return 0
   fi
   if [ -z "$now" ]; then return 0; fi # Gone already.
-  if [ "$now" != "$sha" ]; then after_notes+=("Kept \`$head\`: it has commits that aren't in this merge."); return 0; fi
-  if [ -n "$open" ]; then after_notes+=("Kept \`$head\`: $open still uses it."); return 0; fi
-  gh api -X DELETE "repos/$REPO/git/refs/heads/$head" >/dev/null 2>&1 ||
-    after_notes+=("Couldn't delete \`$head\`. Delete it by hand.")
+  if [ "$now" != "$sha" ]; then after_notes+=("Kept \`$shown\`: it has commits that aren't in this merge."); return 0; fi
+  if [ -n "$open" ]; then after_notes+=("Kept \`$shown\`: $open still uses it."); return 0; fi
+  gh api -X DELETE "repos/$REPO/git/refs/heads/$path" >/dev/null 2>&1 ||
+    after_notes+=("Couldn't delete \`$shown\`. Delete it by hand.")
 }
 
 # what_changed: the bullets under the PR's "What changes for you" heading ("What changed" on older PRs).

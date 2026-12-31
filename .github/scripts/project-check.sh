@@ -82,7 +82,9 @@ for entry in "${REPOS[@]}"; do
   fi
   while IFS=$'\t' read -r head sha link; do
     # Only if it's still on the commit that merged, and not protected: anything else is kept on purpose.
-    if [ -n "$head" ] && grep -qxF -- "$head"$'\t'"$sha"$'\t'false <<<"$there"; then left+="${left:+, }\`$head\` ($link)"; fi
+    if [ -n "$head" ] && [ "$head" != main ] && grep -qxF -- "$head"$'\t'"$sha"$'\t'false <<<"$there"; then
+      left+="${left:+, }\`${head//[^A-Za-z0-9._\/#-]/?}\` ($link)" # plain characters only: the brief is Markdown
+    fi
   done <<<"$merged"
   [ -z "$left" ] || leftovers+="- **${repo#*/}**: $left. Tick **Automatically delete head branches** in [its settings](https://github.com/$repo/settings) if it's off, then delete these on [its branches page](https://github.com/$repo/branches)."$'\n'
 done

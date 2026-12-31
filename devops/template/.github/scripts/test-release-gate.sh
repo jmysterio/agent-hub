@@ -1322,6 +1322,10 @@ branch_case branch-gone; echo '[{"number": 7, "head": {"ref": "feature/x"}, "bas
 if [ "$(after_write 'PUT repos/me/app/pulls/7/merge' | grep '^DELETE ')" != "DELETE repos/me/app/git/refs/heads/feature/x" ] || [ "$(grep -c '^DELETE ' "$GH_LOG")" != 1 ]; then ok=0; fail "$t" "deleted: $(deleted)"; fi
 branch_case branch-already; echo '[{"ref": "refs/heads/feature/x-2", "object": {"sha": "abc123"}}]' >"$FIXTURES/repos_me_app_git_matching-refs_heads_feature_x.json"; run_gate
 if ! pull_merged || [ -n "$(deleted)" ] || grep -qE "^- (Kept|Couldn't)" "$GH_LOG"; then ok=0; fail "$t" "already gone: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# A # in a name would cut the address short, and feature/x would go instead (Vera, 2026-12-31).
+branch_case branch-hash; pr_fixture 'feature/x#y' release/2026-01-01
+echo '[{"ref": "refs/heads/feature/x#y", "object": {"sha": "abc123"}}]' >"$FIXTURES/repos_me_app_git_matching-refs_heads_feature_x%23y.json"; run_gate
+if [ "$(deleted)" != "DELETE repos/me/app/git/refs/heads/feature/x%23y " ]; then ok=0; fail "$t" "a # in the name: $(deleted)"; fi
 # Not merged, or only a report: nothing goes.
 new_case branch-dry; pr_fixture feature/x release/2026-01-01; run_gate
 if [ -n "$(deleted)" ]; then ok=0; fail "$t" "deleted without a merge"; fi

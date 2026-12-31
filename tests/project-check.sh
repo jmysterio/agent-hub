@@ -50,7 +50,8 @@ REPOS = {
                      "prs": [pr(10, "feature/draft-one", code, draft=True), pr(11, "feature/the-epic", code),
                              pr(12, "feature/just-merged", code, merged=ago(1), state="closed"), pr(13, "feature/old-merge", code, merged=ago(40), state="closed"),
                              pr(14, "feature/only-words", [f"{F}only-words.feature"]), pr(15, "feature/closed-build", code, state="closed"),
-                             pr(20, "claude/ideas", [STORIES])]},
+                             pr(20, "claude/ideas", [STORIES]),
+                             pr(21, "main", [], merged=ago(1), state="closed"), pr(22, "feature/a`@you", [], merged=ago(1), state="closed")]},
     "me/zebra": {"branches": {"main": one("Zebra story", "zebra")}, "compare": {}, "prs": []},
     "me/apple": {"branches": {"main": one("Apple story", "apple")}, "compare": {}, "prs": []},
     "me/late": {"branches": {"main": {STORIES: table([(f"Late {n}", f"late-{n}", "", "") for n in range(1, 5)])}}, "compare": {}, "prs": []},
@@ -265,16 +266,19 @@ the_brief_says_what_isnt_set_up() {
 
 merged_branches_still_there_are_named() {
   # PR 12 merged yesterday and PR 13 40 days ago. 100 other branches come first, so it's on the second page. So is PR 12.
-  left() { jq -nc --arg s "$1" --argjson p "$2" '[range(100) | {name: "other-\(.)", commit: {sha: "x"}, protected: false}] + [{name: "feature/just-merged", commit: {sha: $s}, protected: $p}, {name: "feature/old-merge", commit: {sha: "sha13"}, protected: false}]' >"$work/leftover.json"; }
+  left() { jq -nc --arg s "$1" --argjson p "$2" '[range(100) | {name: "other-\(.)", commit: {sha: "x"}, protected: false}] + [{name: "feature/just-merged", commit: {sha: $s}, protected: $p}, {name: "main", commit: {sha: "sha21"}, protected: false}, {name: "feature/old-merge", commit: {sha: "sha13"}, protected: false}]' >"$work/leftover.json"; }
   part() { sed -n '/^### Merged branches still there/,/^### Done/p' "$work/brief"; }
   check
   [ -z "$(part)" ] || no "nothing is left and it says: $(part)"
   left sha12 false; check
   part | grep -qF -- '- **agent-hub**: `feature/just-merged` ([#12](https://github.com/x/pull/12)). Tick **Automatically delete head branches** in [its settings](https://github.com/me/agent-hub/settings)' || no "the branch isn't named: $(part)"
   part | grep -qF 'https://github.com/me/agent-hub/branches' || no "no link to delete it"
-  if part | grep -qE 'old-merge|other-|zebra'; then no "it names one it shouldn't: $(part)"; fi
+  if part | grep -qE 'old-merge|other-|zebra|`main`'; then no "it names one it shouldn't: $(part)"; fi
   left newer false; check; [ -z "$(part)" ] || no "a branch with a newer commit is named"
   left sha12 true; check; [ -z "$(part)" ] || no "a protected branch is named"
+  # A name can't write its own Markdown.
+  echo '[{"name": "feature/a`@you", "commit": {"sha": "sha22"}, "protected": false}]' >"$work/leftover.json"; check
+  part | grep -qF '`feature/a??you` ([#22]' || no "an odd name went in raw: $(part)"
   rm "$work/leftover.json"
   echo '/repos/me/zebra/branches' >"$work/refuse"; check; rm "$work/refuse"
   part | grep -qF -- "- **zebra**: couldn't read its branches" || no "an unread repo looks clean: $(part)"
