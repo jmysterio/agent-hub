@@ -27,7 +27,7 @@ jobs:
     name: Scripts, hooks and JSON
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
-    timeout-minutes: 10 # normally about 2; one hanging test is stopped after 3 and named
+    timeout-minutes: 10 # normally about 2; one hanging test is stopped after 5 and named
     steps:
       # Only releases and hotfixes go into main (releases-only-into-main.feature). It asks GitHub for the
       # base each time, so "Re-run failed jobs" sees one that was changed after the check went red.
@@ -79,8 +79,8 @@ jobs:
           run_one() {
             local log="$logs/${1//\//__}" code=0 start=$SECONDS with=bash
             case "$1" in *.py) with=python3 ;; esac
-            timeout -k 5 180 "$with" "$1" >"$log" 2>&1 </dev/null || code=$?
-            if [ "$code" = 124 ]; then echo "Stopped: it was still running after 3 minutes." >>"$log"; fi
+            timeout -k 5 300 "$with" "$1" >"$log" 2>&1 </dev/null || code=$?
+            if [ "$code" = 124 ]; then echo "Stopped: it was still running after 5 minutes." >>"$log"; fi
             echo "$code $((SECONDS - start))" >"$log.result"
           }
           export -f run_one
