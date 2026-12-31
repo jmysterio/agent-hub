@@ -30,6 +30,7 @@ new_test tests/reads-qa.sh "reads agents/qa.md"
 new_test tests/reads-folder.sh "reads agents/*.md"
 new_test tests/uses-shop.sh "runs scripts/shop.sh"
 new_test tests/other.sh "reads something else"
+echo 'echo "RELATED_TO is ${RELATED_TO-gone}" >"$RAN.env"' >>tests/other.sh
 new_test tests/slow.sh "Slow, runs for: scripts/gate.sh"
 # In two parts, or CI and the picker would take this file for one that reads the slow test's result.
 result="GATE_TESTS""_OUT"
@@ -54,6 +55,8 @@ all="other reads-folder reads-qa reads-slow slow story-a test-pay uses-shop"
 
 a_feature_runs_only_the_tests_its_changes_touch() {
   ran 'HEAD^1' tests/other.sh; wants "other" "a changed test"
+  # A test that runs CI's step on a small repo of its own (tests/every-test-runs.sh) must not get the setting too.
+  [ "$(cat "$RAN.env")" = "RELATED_TO is gone" ] || no "the setting reaches the tests: $(cat "$RAN.env")"
   ran 'HEAD^1' docs/requirements/features/story-a.feature; wants "story-a" "a changed story"
   ran 'HEAD^1' agents/qa.md; wants "reads-folder reads-qa" "a changed rulebook"
   ran 'HEAD^1' scripts/pay.sh; wants "test-pay uses-shop" "a changed script, and one that uses it"

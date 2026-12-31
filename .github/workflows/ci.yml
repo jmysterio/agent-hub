@@ -93,6 +93,7 @@ jobs:
             mv "$logs/related" "$logs/all"
             echo "$(wc -l <"$logs/all") of $total test files read something this changes. The release runs them all."
           fi
+          unset RELATED_TO # a test that runs this step on a small repo of its own must not get it
           xargs -r -d '\n' grep -l GATE_TESTS_OUT <"$logs/all" >"$logs/then" || true
           grep -vxFf "$logs/then" "$logs/all" >"$logs/first" || true
           side_by_side() { xargs -r -d '\n' -P 8 -n 1 bash -c 'run_one "$1"' _ <"$1"; }
