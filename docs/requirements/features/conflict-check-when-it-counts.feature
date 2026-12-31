@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-31
 # Epic: lighter-agent-hub
 # Priority: P1
 # Size: Small
