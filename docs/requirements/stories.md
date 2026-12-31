@@ -4,6 +4,7 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
+| The push guard and the release gate miss less | none | docs/requirements/features/guard-and-gate-gaps.feature | Ready to build | 2026-12-30 |
 | Hyma checks the release once, feature pull requests get a quick check | none | docs/requirements/features/hyma-on-release.feature | Ready to build | 2026-12-28 |
 | Push guard knows Agent Hub repos | Agent Hub in every repo | docs/requirements/features/push-guard-shim.feature | Ready to build | 2026-12-28 |
 | A merge conflict tags me and starts no Claude run | none | docs/requirements/features/remove-conflict-robot.feature | Ready to build | 2026-12-28 |
