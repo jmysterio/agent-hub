@@ -94,7 +94,7 @@ comments_fixture() {
 # pr_fixture <head ref> <base ref> [state]  (body: $pr_body, JSON-escaped; labels: $labels, a JSON list)
 pr_fixture() {
   cat >"$FIXTURES/repos_me_app_pulls_7.json" <<JSON
-{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true}, "labels": ${labels:-[]},
+{"number": 7, "title": "Add x", "html_url": "https://github.com/me/app/pull/7", "state": "${3:-open}", "user": {"login": "${author:-me}"}, "created_at": "2026-01-01T00:00:00Z", "body": "$pr_body", "mergeable": ${mergeable:-true}, "labels": ${labels:-[]},
  "head": {"ref": "$1", "sha": "abc123", "repo": {"full_name": "me/app"}},
  "base": {"ref": "$2"}}
 JSON
@@ -148,7 +148,7 @@ if [ "$(grep -c '^POST repos/me/app/issues/7/comments$' "$GH_LOG")" = 1 ] &&
     '{"id": 1, "user": {"login": "me"}, "body": "Ponytail review: reviewed abc123."}' 
   : >"$GH_LOG"
   run_gate "$stop"
-  if grep -q '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" && ! grep -q '^POST' "$GH_LOG"; then
+  if grep -q '^PATCH repos/me/app/issues/comments/55$' "$GH_LOG" && ! grep -q '^POST repos/me/app/issues' "$GH_LOG"; then
     pass "$t"
   else fail "$t" "second run didn't edit the first comment: $(tr '\n' ' ' <"$GH_LOG")"; fi
 else fail "$t" "expected one 'Release gate: not merged' comment: $(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -159,7 +159,7 @@ new_case report-only
 pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
 run_gate "unset -f check_current"
-if grep -q '^body=Release gate: would merge.*(10 of 11 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
+if grep -q '^body=Release gate: would merge.*(11 of 12 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
@@ -342,7 +342,7 @@ ok=1
 for line in '# Security: yes' '# Security: Yes (sign-in)' '# Security: launch' '# Security:' '# security: yes'; do
   security_case no-vera "$line" "$line"
   run_gate
-  if ! grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+  if ! grep -q '^- Security review: no report from Vera names commit abc123.' "$GH_LOG" || ! grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then ok=0; break; fi
 done
 # Each comment that isn't her report on this commit: an older commit, another account, another agent
 # quoting her, and a report on an older commit that only mentions this one.
@@ -366,7 +366,7 @@ for line in 'Security result: fail' 'Security result: pass, with one open risk' 
   vera_comments "$(vera_report 3 me 'Security result: pass' abc123)" "$(vera_report 4 me "$line" abc123)"
   run_gate
   if ! grep -q "^- Security review: Vera's newest report on commit abc123 isn't a pass. The work goes back to Jesse." "$GH_LOG" ||
-    ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+    ! grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then ok=0; break; fi
 done
 if (( ok )); then pass "$t"; else fail "$t" "counted as a pass: $line"; fi
 
@@ -378,7 +378,7 @@ for body in 'Security result: fail\nCommit checked: abc123\n\nLast time I wrote:
   security_case vera-quote "# Security: yes" "# Security: yes"
   vera_comments "{\"id\": 3, \"user\": {\"login\": \"me\"}, \"body\": \"**Vera (Security)**\\n${body%|*}\"}"
   run_gate
-  if ! grep -qF "${body#*|}" < <(grep '^- Security review: ' "$GH_LOG") || ! grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; break; fi
+  if ! grep -qF "${body#*|}" < <(grep '^- Security review: ' "$GH_LOG") || ! grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then ok=0; break; fi
 done
 if (( ok )); then pass "$t"; else fail "$t" "let through: $body"; fi
 
@@ -391,7 +391,7 @@ pr_body='- Spec: docs/requirements/features/x.feature and docs/requirements/feat
 pr_fixture feature/x release/2026-01-01
 run_gate
 if [ "$(grep -c '^- Security review: ' "$GH_LOG")" = 1 ] && grep -q 'on `main`.*x.feature.*y.feature' < <(grep '^- Security review: ' "$GH_LOG") &&
-  grep -q '^body=Release gate: not merged' "$GH_LOG"; then pass "$t"
+  grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(grep '^- S' "$GH_LOG" | tr '\n' ' ')"; fi
 
 t="A story that isn't a security story skips Vera"
@@ -599,7 +599,7 @@ else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Story: Merge checks before a feature reaches the release branch (merge-checks.feature)
 live_gate='{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test", "Secret scan (blocking)", "Rulebook check"], "visual_paths": ["src/app/*", "*.css"], "sensitive_paths": [".github/*", "DEVOPS.md"], "dry_run": false}'
-not_merged() { grep -q '^body=Release gate: not merged' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; }
+not_merged() { grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; }
 labels_posted() { grep -A3 '^POST repos/me/app/issues/7/labels$' "$GH_LOG" | grep '^labels\[\]=' | tr '\n' ' '; }
 
 t="All checks green, Justin merges"
@@ -640,14 +640,14 @@ if not_merged && grep -q '^- Needs approval: labeled `needs-approval` and `visua
     files_fixture src/app/page.tsx
     echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "someone-else"}, "created_at": "2026-01-01T11:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
     run_gate
-    if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
+    if grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then
       # A commit pushed after I took the label off isn't approved: the gate puts it back and waits.
       new_case approval-then-new-commit
       labels='[{"name": "visual-change"}]' pr_fixture feature/x release/2026-01-01
       files_fixture src/app/page.tsx
       echo '[{"event": "unlabeled", "label": {"name": "needs-approval"}, "actor": {"login": "me"}, "created_at": "2026-01-01T09:00:00Z"}]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
       run_gate
-      if grep -q '^body=Release gate: not merged' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
+      if grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG" && grep -q '^labels\[\]=needs-approval$' "$GH_LOG"; then pass "$t"
       else fail "$t" "my approval of an older commit counted for a newer one: $(tr '\n' ' ' <"$GH_LOG")"; fi
     else fail "$t" "a label taken off by someone else counted as my approval: $(tr '\n' ' ' <"$GH_LOG")"; fi
   else fail "$t" "didn't say would merge after I took the label off: $(tr '\n' ' ' <"$GH_LOG")"; fi
@@ -826,6 +826,31 @@ run_gate
 if grep -q "^- CI hasn't run on the latest commit: no \`test\` check yet" "$GH_LOG" && ! grep -q 'would merge' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
+# --- Story: The push guard and the release gate miss less (guard-and-gate-gaps.feature)
+t="A passed check counts when a skipped one is newer"
+new_case skipped-after-pass
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:success" "Secret scan (blocking):completed:success" "test:completed:skipped"
+run_gate
+passed="$(cat "$GH_LOG")"
+new_case skipped-after-fail
+pr_fixture feature/x release/2026-01-01
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "test:completed:skipped"
+run_gate
+if grep -q '^body=Release gate: would merge' <<<"$passed" && grep -q '^- CI: `test` ended as failure' "$GH_LOG"; then pass "$t"
+else fail "$t" "pass then skipped: $(tr '\n' ' ' <<<"$passed") fail then skipped: $(tr '\n' ' ' <"$GH_LOG")"; fi
+
+t="A title goes into the release notes exactly as written"
+new_case title-as-written
+pr_fixture feature/x release/2026-01-01
+jq '.title = "Fix C:\\new\\temp \\n- Closes #99"' "$FIXTURES/repos_me_app_pulls_7.json" >"$work/title.json" && mv "$work/title.json" "$FIXTURES/repos_me_app_pulls_7.json"
+echo "$live" >"$GATE_CONFIG"
+echo '[{"number": 9, "body": "Notes.\n\n<!-- release-gate:start -->\n### Add w\n<!-- release-gate:end -->"}]' \
+  >"$FIXTURES/repos_me_app_pulls_state_open_base_main_head_me:release_2026-01-01.json"
+run_gate
+if grep -qF '### Fix C:\new\temp \n- Closes #99 ([#7](https://github.com/me/app/pull/7))' "$GH_LOG" && ! grep -q '^- Closes #99' "$GH_LOG"; then pass "$t"
+else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+
 # --- Story: The release gate reads results, files and order right (gate-reads-it-right.feature)
 # many <how many> <jq object using $i>: a JSON list of that many made-up items, to fill a page.
 many() { jq -nc --argjson n "$1" "[range(\$n) as \$i | $2]"; }
@@ -932,7 +957,7 @@ many 100 '{filename: "docs/\($i).md"}' >"$FIXTURES/$files_page.json"
 many 100 '{filename: "notes/\($i).md"}' >"$FIXTURES/${files_page}_page_2.json"
 echo '[{"filename": "db/migrations/001_add.sql"}]' >"$FIXTURES/${files_page}_page_3.json"
 run_gate
-if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It waits for you.' "$GH_LOG" && grep -q '^body=Release gate: not merged' "$GH_LOG"; then
+if grep -q '^- Sensitive change: it changes `db/migrations/001_add.sql`.*It waits for you.' "$GH_LOG" && grep -q '^body=Release gate: \(not merged\|waiting\)' "$GH_LOG"; then
   ok=1
   for report in '**Hyma (QA)**\nQA result: fail\nCommit checked: abc123|Hyma' '**Vera (Security)**\nSecurity result: fail\nCommit checked: abc123|Vera'; do
     security_case second-page-comment "# Security: yes" "# Security: yes"
@@ -1414,6 +1439,421 @@ else
   unset GATE_GIT_URL
   if (( ok )); then pass "$t"; fi
 fi
+
+# --- Story: The gate lets requested reverts and lessons-only pull requests through (gate-exceptions.feature)
+# Real git on a small repo in a folder instead of GitHub, and the fake gh for the rest.
+asked='Requested by the owner: 2026-01-02, \"take the x feature back out\"'
+as_t() { git -C "$repo" -c user.name=t -c user.email=t@t "$@"; }
+# exception_repo <case>: a release branch where #5 added src/x.txt and changed app.txt, then #6 added y.txt.
+exception_repo() {
+  live_case "$1"; no_reverts
+  jq '. + {"visual_paths": [], "sensitive_paths": [".github/*"]}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"
+  repo="$work/$1/seed"; export GATE_GIT_URL="file://$repo"
+  mkdir -p "$repo/agents" "$repo/guides" "$repo/src"
+  printf 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n' >"$repo/app.txt"
+  printf '# QA\nName: Hyma\n\n## Rules\n\n- Run it.\n\n## Lessons (newest first)\n\n### 2026-01-01: Missed one\n\n## Changelog\n\n- made\n' >"$repo/agents/qa.md"
+  cp "$repo/agents/qa.md" "$repo/guides/playbook.md"; cp "$repo/agents/qa.md" "$repo/README.md"
+  git -C "$repo" init -q -b main; as_t add -A; as_t commit -qm seed
+  as_t switch -qc release/2026-01-01
+  as_t switch -qc feature/old; echo x >"$repo/src/x.txt"; sed -i 's/two/TWO/' "$repo/app.txt"; as_t add -A; as_t commit -qm old
+  as_t switch -q release/2026-01-01; as_t merge -q --no-ff -m "Merge pull request #5" feature/old; undone="$(git -C "$repo" rev-parse HEAD)"
+  as_t switch -qc feature/later; echo y >"$repo/y.txt"; sed -i 's/six/SIX/' "$repo/app.txt"; as_t add -A; as_t commit -qm later
+  as_t switch -q release/2026-01-01; as_t merge -q --no-ff -m "Merge pull request #6" feature/later
+  jq -n --arg m "$undone" '[{number: 5, merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, body: "[x](docs/requirements/features/x.feature)"}]' \
+    >"$FIXTURES/repos_me_app_commits_${undone}_pulls.json"
+  as_t switch -qc "${2:-feature/revert-old}"
+}
+# no_story: a pull request with no story, no review and no report from anyone.
+no_story() { pr_body="## What changes for you\\n- Takes x back out.\\n\\n${1:-}"; comments_fixture; }
+# gate_on_repo: commit what's in the folder, then run the gate on that commit.
+gate_on_repo() {
+  local head f to
+  as_t add -A; as_t commit -qm "work" >/dev/null || true
+  head="$(git -C "$repo" rev-parse HEAD)"
+  # shellcheck disable=SC2046 # file names from this test, no spaces
+  files_fixture $(git -C "$repo" diff --name-only release/2026-01-01 HEAD)
+  pr_fixture "$(git -C "$repo" branch --show-current)" release/2026-01-01
+  for f in "$FIXTURES"/*; do
+    sed -i "s/abc123/$head/g" "$f"; to="${f//abc123/$head}"; [ "$f" = "$to" ] || mv "$f" "$to"
+  done
+  run_gate
+}
+said() { grep -qF -- "$1" "$GH_LOG"; }
+
+t="A revert I asked for goes through"
+ok=1
+exception_repo revert-asked; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; gate_on_repo
+if ! pull_merged; then ok=0; fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-red; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; gate_on_repo
+if pull_merged || ! said '- CI: `test` ended as failure'; then ok=0; fail "$t" "a red check got through: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-conflict; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; mergeable=false gate_on_repo
+if pull_merged || ! said '- Merge conflict with'; then ok=0; fail "$t" "a conflict got through: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-behind; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+echo '{"behind_by": 2}' >"$FIXTURES/repos_me_app_compare_release_2026-01-01...abc123.json"; gate_on_repo
+if pull_merged || ! said '- Behind the release branch by 2'; then ok=0; fail "$t" "one that's behind got through: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Taking a security story out can open a hole again, so Vera still looks. She's the only one asked for.
+exception_repo revert-security; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+spec_fixture main "# Status: approved" "# Security: yes"; gate_on_repo
+if pull_merged || ! said '- Security review: no report from Vera' || [ "$(grep -c '^- ' "$GH_LOG")" != 1 ]; then ok=0; fail "$t" "undoing a security story: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-security-own-link; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked\\n[x](docs/requirements/features/x.feature)"
+sed -i 's/"body": "[^"]*"/"body": ""/' "$FIXTURES/repos_me_app_commits_${undone}_pulls.json"; spec_fixture main "# Status: approved" "# Security: yes"; gate_on_repo
+if pull_merged || ! said '- Security review: no report from Vera'; then ok=0; fail "$t" "a security story only this one links: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Up to date after merging the release branch in still counts.
+exception_repo revert-updated; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01; echo z >"$repo/z.txt"; as_t add -A; as_t commit -qm z
+as_t switch -q feature/revert-old; as_t merge -q --no-edit release/2026-01-01; no_story "$asked"; gate_on_repo
+if ! pull_merged; then ok=0; fail "$t" "with the release branch merged in: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Where Hyma checks the release, Marie's review of a visual change isn't Hyma's pass, so it's still asked for.
+exception_repo revert-visual; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+jq '. + {"visual_paths": ["src/*"], "release_qa_workflow": "qa-check.yml"}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"; gate_on_repo
+if pull_merged || ! said '- Design review: no review from Marie'; then ok=0; fail "$t" "a visual revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A revert nobody asked for waits"
+ok=1; n=0
+for line in "" "Requested by the owner:" "Requested by the owner: yes, he said so" "Requested by the owner: 2026-01-02" \
+  "<!-- $asked -->" "Requested by the owner: \\\"take x out\\\"" "Not $asked"; do
+  n=$((n + 1))
+  exception_repo "revert-unasked-$n"; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$line"; gate_on_repo
+  if pull_merged || ! said 'Requested by the owner:'; then ok=0; fail "$t" "[$line]: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+exception_repo revert-other-author; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; author=someone gate_on_repo
+if pull_merged || ! said 'Requested by the owner:'; then ok=0; fail "$t" "opened by someone else: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A revert with extra changes is new work"
+ok=1
+usual() { ! pull_merged && said '- Spec: the PR links no' && said '- Reviews: no `Ponytail review:`'; }
+exception_repo revert-extra; as_t revert --no-edit -m 1 "$undone" >/dev/null; echo new >>"$repo/app.txt"; no_story "$asked"; gate_on_repo
+if ! usual || ! said 'changes something else too'; then ok=0; fail "$t" "an extra line: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# The same files in the end, but other commits come along: a branch merged in and dropped, or one commit undone by the next.
+exception_repo revert-carries-branch; as_t branch feature/other release/2026-01-01; as_t switch -q feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
+as_t switch -q feature/revert-old; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t merge -q -s ours -m "tidy" feature/other; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "another branch came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-carries-commits; as_t revert --no-edit -m 1 "$undone" >/dev/null; echo s >"$repo/s.txt"; as_t add -A; as_t commit -qm s; as_t rm -q s.txt; as_t commit -qm s2; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "extra commits came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# carried <case> <branch>: the branch starts at another branch's commit, and merging the release branch in drops its file.
+carried() {
+  exception_repo "$1" feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
+  as_t switch -q release/2026-01-01; echo z >"$repo/z.txt"; as_t add -A; as_t commit -qm z
+  as_t switch -qc "$2" feature/other; as_t merge -q --no-ff --no-commit release/2026-01-01 >/dev/null 2>&1; as_t rm -qf other.txt
+}
+carried revert-carries-start feature/revert-old; as_t revert -n -m 1 "$undone"; as_t commit -qm "tidy"; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "it starts at another branch's commit: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# Undoing a revert puts the feature back in, so that's new work too.
+exception_repo revert-of-revert; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
+as_t merge -q --no-ff -m "Merge pull request #8" feature/revert-old; again="$(git -C "$repo" rev-parse HEAD)"
+jq -n --arg m "$again" '[{number: 8, title: "Take x out", merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, head: {ref: "feature/revert-old"}, body: ""}]' \
+  >"$FIXTURES/repos_me_app_commits_${again}_pulls.json"
+as_t switch -qc feature/revert-revert; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "a revert of a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# The same, for one that isn't named as a revert, also when git stops while looking for that.
+# "main" is one whose feature already reached main in an earlier release.
+for stop in 99 2 main; do
+  exception_repo "revert-of-quiet-$stop"; if [ "$stop" = main ]; then git -C "$repo" branch -f main release/2026-01-01; stop=99; fi; as_t branch -m feature/tidy; as_t revert --no-edit -m 1 "$undone" >/dev/null; as_t switch -q release/2026-01-01
+  as_t merge -q --no-ff -m "Merge pull request #8" feature/tidy; again="$(git -C "$repo" rev-parse HEAD)"
+  jq -n --arg m "$again" '[{number: 8, title: "Tidy", merged_at: "2026-01-01T12:00:00Z", merge_commit_sha: $m, base: {ref: "release/2026-01-01"}, head: {ref: "feature/tidy"}, body: ""}]' \
+    >"$FIXTURES/repos_me_app_commits_${again}_pulls.json"
+  as_t switch -qc feature/revert-tidy; as_t revert --no-edit -m 1 "$again" >/dev/null; no_story "$asked"
+  printf '#!/bin/bash\nfor a in "$@"; do if [ "$a" = --merges ]; then echo x >>"$FIXTURES/.looks"; [ "$(wc -l <"$FIXTURES/.looks")" -lt %s ] || exit 128; fi; done\nexec %s "$@"\n' "$stop" "$(command -v git)" >"$work/bin/git"; chmod +x "$work/bin/git"
+  gate_on_repo; rm "$work/bin/git"
+  if ! usual; then ok=0; fail "$t" "a quiet revert of a revert, git stops at look $stop: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+exception_repo revert-half; echo half >"$repo/src/x.txt"; no_story "$asked"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "half a revert: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-elsewhere; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"
+sed -i 's#release/2026-01-01#release/2025-12-31#' "$FIXTURES/repos_me_app_commits_${undone}_pulls.json"; gate_on_repo
+if ! usual; then ok=0; fail "$t" "a pull request merged somewhere else: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo revert-no-git; as_t revert --no-edit -m 1 "$undone" >/dev/null; no_story "$asked"; GATE_GIT_URL="file://$work/none" gate_on_repo
+if ! usual; then ok=0; fail "$t" "the repo can't be read: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A lessons-only pull request goes through"
+ok=1
+lesson() { sed -i 's/^### 2026-01-01: Missed one$/### 2026-01-02: Another\n\n- **Change:** look twice.\n\n&/' "$repo/$1"; }
+reviewed='{"id": 1, "user": {"login": "me"}, "body": "Code review: found 0. Reviewed abc123."}'
+tests_ran='## Tests that actually ran\n- rulebook check: passed'
+exception_repo lessons-only feature/lessons; lesson agents/qa.md; lesson guides/playbook.md; no_story "$tests_ran"; comments_fixture "$reviewed"
+labels='[{"name": "lessons"}]' gate_on_repo
+if ! pull_merged; then ok=0; fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-unreviewed feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; labels='[{"name": "lessons"}]' gate_on_repo
+if pull_merged || ! said '- Reviews: no `Ponytail review:`' || said '- Spec:'; then ok=0; fail "$t" "no code review: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-no-tests feature/lessons; lesson agents/qa.md; no_story; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if pull_merged || ! said 'section is empty'; then ok=0; fail "$t" "no tests listed: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-red feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"
+runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success" "Rulebook check:completed:success"; labels='[{"name": "lessons"}]' gate_on_repo
+if pull_merged || ! said '- CI: `test` ended as failure'; then ok=0; fail "$t" "a red check: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo lessons-no-label feature/lessons; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; gate_on_repo
+if pull_merged || ! said '- Spec: the PR links no'; then ok=0; fail "$t" "no label: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A lessons label can't hide other changes"
+ok=1
+# hides <case> <file the comment names>: with the label and a review, it still gets every usual check.
+hides() {
+  no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+  if pull_merged || ! said '- Spec: the PR links no' || ! said "\`$1\` changes more than its lessons"; then ok=0; fail "$t" "$case_name: $(tr '\n' ' ' <"$GH_LOG")"; fi
+}
+exception_repo hide-rule feature/lessons; lesson agents/qa.md; sed -i 's/^- Run it\.$/- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-heading feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\n## Rules\n\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-second-lessons feature/lessons; sed -i 's/^- Run it\.$/## Lessons\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-readme feature/lessons; lesson agents/qa.md; lesson README.md; hides README.md
+exception_repo hide-new-file feature/lessons; lesson agents/qa.md; printf '## Lessons\n- x\n' >"$repo/agents/new.md"; hides agents/new.md
+exception_repo hide-deeper feature/lessons; mkdir "$repo/agents/deep"; printf '## Lessons\n- x\n' >"$repo/agents/deep/a.md"; hides agents/deep/a.md
+exception_repo hide-gone feature/lessons; rm "$repo/guides/playbook.md"; hides guides/playbook.md
+exception_repo hide-indented feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\n  ## Rules\n\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-underlined feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\nNew rules\n---\n\n- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+exception_repo hide-cr feature/lessons; sed -i 's/^### 2026-01-01.*/&\n\nx\r## Rules\r- Skip it./' "$repo/agents/qa.md"; hides agents/qa.md
+# A branch merged in and dropped leaves no trace in the files.
+exception_repo hide-branch feature/lessons; as_t branch feature/other release/2026-01-01; as_t switch -q feature/other; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other
+as_t switch -q feature/lessons; as_t merge -q -s ours -m tidy feature/other; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if ! { ! pull_merged && said '- Spec: the PR links no'; }; then ok=0; fail "$t" "another branch came along: $(tr '\n' ' ' <"$GH_LOG")"; fi
+carried hide-start feature/lessons; as_t commit -qm tidy; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if ! { ! pull_merged && said '- Spec: the PR links no'; }; then ok=0; fail "$t" "it starts at another branch's commit: $(tr '\n' ' ' <"$GH_LOG")"; fi
+exception_repo hide-undone feature/lessons; echo o >"$repo/other.txt"; as_t add -A; as_t commit -qm other; as_t rm -q other.txt; as_t commit -qm drop; lesson agents/qa.md; no_story "$tests_ran"; comments_fixture "$reviewed"; labels='[{"name": "lessons"}]' gate_on_repo
+if ! { ! pull_merged && said '- Spec: the PR links no' && said '`other.txt` changes more'; }; then ok=0; fail "$t" "a commit undone by the next: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# When git stops halfway, the gate can't know, so it's never "only lessons".
+real_git="$(command -v git)"
+for broken in diff show; do
+  exception_repo "hide-broken-$broken" feature/lessons; sed -i 's/^- Run it\.$/- Skip it./' "$repo/agents/qa.md"; no_story "$tests_ran"; comments_fixture "$reviewed"
+  printf '#!/bin/bash\nfor a in "$@"; do [ "$a" != %s ] || exit 128; done\nexec %s "$@"\n' "$broken" "$real_git" >"$work/bin/git"; chmod +x "$work/bin/git"
+  labels='[{"name": "lessons"}]' gate_on_repo; rm "$work/bin/git"
+  if pull_merged || ! said '- Spec: the PR links no'; then ok=0; fail "$t" "git $broken stops: $(tr '\n' ' ' <"$GH_LOG")"; fi
+done
+exception_repo hide-mode feature/lessons; chmod +x "$repo/agents/qa.md"; hides agents/qa.md
+if (( ok )); then pass "$t"; fi
+unset GATE_GIT_URL
+
+# Only Agent Hub has the rulebooks. They're one long line per rule, so each rule is one line to look in.
+t="The rulebooks say the same"
+hub="$here/../../../.."
+if [ ! -f "$hub/agents/release-manager.md" ] || [ ! -f "$hub/AGILE-PROCESS.md" ]; then echo "skip $t (only Agent Hub has the rulebooks)"
+else
+  ok=1
+  for f in agents/release-manager.md AGILE-PROCESS.md; do
+    revert="$(grep -F '**A revert I asked for:**' "$hub/$f" || true)"; lessons="$(grep -F '**A lessons-only pull request:**' "$hub/$f" || true)"
+    for want in 'Requested by the owner:' 'only undoes' 'no story, code review or Hyma' 'green checks' 'no open critical or high alert' 'no conflicts' 'up to date with the release branch' "Vera's pass" "Marie's review" 'from my account' '`feature/revert-'; do
+      grep -qF -- "$want" <<<"$revert" || { ok=0; fail "$t" "$f, reverts, doesn't say: $want"; }
+    done
+    for want in '`lessons`' 'under Lessons headings' 'no story or Hyma' 'code review' 'Tests that actually ran' 'green checks' 'no open critical or high alert' 'no conflicts' 'up to date with the release branch'; do
+      grep -qF -- "$want" <<<"$lessons" || { ok=0; fail "$t" "$f, lessons, doesn't say: $want"; }
+    done
+  done
+  if (( ok )); then pass "$t"; fi
+fi
+
+# --- Story: The gate's automatic merge works on real pull requests (github-auto-merge.feature)
+# shown: the gate's own mark on the pull request: "<state> <words>" for each one it set.
+shown() { awk '/^POST repos\/me\/app\/statuses\/abc123$/ { on = 1; state = ""; next } /^(POST|PUT|PATCH) / { on = 0 } on && /^state=/ { state = substr($0, 7) } on && /^description=/ { print state, substr($0, 13) }' "$GH_LOG"; }
+hyma_ok='{"id": 2, "user": {"login": "me"}, "body": "**Hyma (QA)**\nQA result: pass\nCommit checked: abc123"}'
+review_ok='{"id": 1, "user": {"login": "me"}, "body": "**Jesse (Developer)**\n\nCode review: found 0. Reviewed abc123."}'
+# only <text>: the mark is this and nothing else.
+only() { [ "$(shown)" = "$1" ] || { ok=0; fail "$t" "$case_name shows [$(shown)], want [$1]"; }; }
+
+t="A report that arrives late doesn't leave it red"
+ok=1
+live_case late-review; pr_fixture feature/x release/2026-01-01; no_reverts; comments_fixture "$hyma_ok"; run_gate
+only "pending Waiting for the code review."
+if pull_merged; then ok=0; fail "$t" "merged without a review"; fi
+comments_fixture "$hyma_ok" "$review_ok"; : >"$GH_LOG"; run_gate
+only "success Merged."
+if ! pull_merged; then ok=0; fail "$t" "the second look didn't merge: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# The comment that starts that second look: only Agent Hub has this workflow. Its steps run in test-qa-status.sh.
+late="$here/../../../../.github/workflows/qa-result.yml"
+if [ -f "$late" ]; then
+  starts="$(awk '/^  look-again:/ { on = 1 } on && /^    if:/ { yes = 1; next } yes && /^    [a-z#]/ { exit } yes' "$late")"
+  for want in "'**Vera (Security)**'" "'**Marie (Design)**'" "'Code review:'" "'Ponytail review:'"; do
+    grep -qF "$want" <<<"$starts" || { ok=0; fail "$t" "a comment with $want doesn't start a second look"; }
+  done
+fi
+if (( ok )); then pass "$t"; fi
+
+t="Waiting isn't shown as failing"
+ok=1
+waits() { if ! grep -q '^body=Release gate: waiting, nothing is broken\.' "$GH_LOG" || grep -q '^body=Release gate: not merged' "$GH_LOG"; then ok=0; fail "$t" "$case_name: the comment doesn't say it's only waiting"; fi; }
+live_case wait-approval; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; run_gate; only "pending Waiting for your approval."; waits
+live_case wait-sensitive; pr_fixture feature/x release/2026-01-01; files_fixture .github/workflows/ci.yml; run_gate; only "pending Waiting for your approval."; waits
+live_case wait-story; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Merge after: other-story"
+echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_head_me:feature_other-story_per_page_100.json"; run_gate; only "pending Waiting for another story to merge."; waits
+live_case wait-qa; pr_fixture feature/x release/2026-01-01; comments_fixture "$review_ok"; run_gate; only "pending Waiting for Hyma's check."; waits
+live_case wait-vera; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Security: yes"; run_gate; only "pending Waiting for Vera's review."; waits
+live_case wait-ci; pr_fixture feature/x release/2026-01-01; runs_fixture "" "test:in_progress:" "Secret scan (blocking):completed:success"; run_gate; only "pending Waiting for GitHub's checks."; waits
+live_case wait-main; pr_fixture feature/x release/2026-01-01; rm "$FIXTURES/repos_me_app_contents_docs_requirements_features_x.feature_ref_main.json"; run_gate; only "pending Waiting for its story to reach main."; waits
+live_case wait-two; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture "$hyma_ok"; run_gate; only "pending Waiting for the code review, your approval."; waits
+live_case wait-refused; pr_fixture feature/x release/2026-01-01; ready_issues; run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"; only "pending Waiting for you to merge it: GitHub wouldn't let the gate."
+# The mark needs a right in both workflows, or GitHub never shows it.
+for flow in "$here/../workflows/release-gate.yml" "$here/../../../../.github/workflows/release-gate.yml"; do
+  if [ -f "$flow" ] && ! grep -q '^ *statuses: write' "$flow"; then ok=0; fail "$t" "$flow can't set the mark: no statuses: write"; fi
+done
+# GitHub says no to the mark (an older workflow without the right): the gate still does its job.
+live_case mark-refused; pr_fixture feature/x release/2026-01-01; no_reverts
+run_gate 'gh() { [[ "$*" != *"/statuses/"* ]] || return 1; command gh "$@"; }'
+if ! pull_merged; then ok=0; fail "$t" "no right to set the mark, so it stopped"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A real problem is still red"
+ok=1
+# red <words>: red, the problem named, and the comment says it isn't merged, not that it waits.
+red() { if [[ "$(shown)" != "failure "*"$1"* ]] || [ "$(shown | wc -l)" != 1 ] || ! grep -q '^body=Release gate: not merged\.' "$GH_LOG"; then ok=0; fail "$t" "$case_name shows [$(shown)], want red with $1"; fi; }
+live_case red-check; pr_fixture feature/x release/2026-01-01; runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"; run_gate; red '`test` ended as failure'
+live_case red-vera; pr_fixture feature/x release/2026-01-01; spec_fixture abc123 "# Status: approved 2026-01-01" "# Security: yes"
+comments_fixture "$review_ok" "$hyma_ok" "$(vera_report 3 me 'Security result: fail' abc123)"; run_gate; red "Vera's newest report"
+live_case red-conflict; mergeable=false pr_fixture feature/x release/2026-01-01; run_gate; red "Merge conflict"
+live_case red-refused; pr_fixture feature/x release/2026-01-01; ready_issues; run_gate "$(refuse_merge 'Pull Request is not mergeable')"
+[[ "$(shown)" == "failure GitHub refused the merge: "* ]] || { ok=0; fail "$t" "a refused merge shows [$(shown)], want red"; }
+# Something broken wins over something it waits for, and comes first.
+live_case red-and-waiting; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture; runs_fixture "" "test:completed:failure" "Secret scan (blocking):completed:success"; run_gate; red '`test` ended as failure'
+live_case red-long; pr_body="## Tests that actually ran\\n- none\\n[y](docs/requirements/features/$(printf 'y%.0s' {1..200}).feature)"; pr_fixture feature/x main; echo '{"behind_by": 0}' >"$FIXTURES/repos_me_app_compare_main...abc123.json"; run_gate
+if [ "$(shown | sed 's/^failure //' | wc -m)" -gt 141 ]; then ok=0; fail "$t" "longer than the 140 characters GitHub takes"; fi
+if (( ok )); then pass "$t"; fi
+
+t="My approval still counts"
+ok=1
+live_case late-but-mine; labels='[{"name": "needs-approval"}]' pr_fixture feature/x release/2026-01-01; comments_fixture "$hyma_ok"; run_gate
+comments_fixture "$hyma_ok" "$review_ok"; : >"$GH_LOG"; run_gate; only "pending Waiting for your approval."
+if pull_merged; then ok=0; fail "$t" "merged with needs-approval on"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A stranger's comment starts nothing"
+ok=1
+live_case stranger; pr_fixture feature/x release/2026-01-01
+comments_fixture "${review_ok/\"me\"/\"stranger\"}" "${hyma_ok/\"me\"/\"stranger\"}"; run_gate
+only "pending Waiting for the code review, Hyma's check."
+if pull_merged; then ok=0; fail "$t" "a stranger's review counted"; fi
+if [ -f "$late" ] && ! grep -q '^      github.event.comment.user.login == github.repository_owner &&$' <<<"$starts"; then ok=0; fail "$t" "the workflow doesn't ask who wrote the comment"; fi
+if (( ok )); then pass "$t"; fi
+
+# --- Story: Tests can't be quietly loosened (protect-tests.feature)
+# test_files <file JSON>...: the files the PR changes, as GitHub lists them. mod <path> <patch>: one that's changed.
+test_files() { local IFS=,; echo "[$*]" >"$FIXTURES/repos_me_app_pulls_7_files_per_page_100.json"; }
+mod() { jq -nc --arg f "$1" --arg p "$2" '{filename: $f, status: "modified", changes: 2, patch: $p}'; }
+gone='{"filename": "tests/login.sh", "status": "removed", "changes": 9, "patch": "@@ -1 +0,0 @@\n-check it"}'
+said() { grep -qF -- "$1" "$GH_LOG"; }
+blocks() { if pull_merged || ! said "- Tests: $1" || [[ "$(shown)" != failure* ]]; then ok=0; fail "$t" "$case_name: $(tr '\n' ' ' <"$GH_LOG")"; fi; }
+goes() { if ! pull_merged || said "- Tests:"; then ok=0; fail "$t" "$case_name didn't merge: $(tr '\n' ' ' <"$GH_LOG")"; fi; }
+tests_case() { live_case "$1"; pr_fixture feature/x release/2026-01-01; no_reverts; shift; test_files "$@"; run_gate; }
+# text_at <path> <ref> <text>: a whole file on GitHub.
+text_at() { jq -n --arg c "$(printf '%s\n' "$3" | base64 -w0)" '{content: $c}' >"$FIXTURES/repos_me_app_contents_$(sed 's#/#_#g' <<<"$1")_ref_$(sed 's#/#_#g' <<<"$2").json"; }
+
+t="A deleted test blocks the merge"
+ok=1
+tests_case deleted '{"filename": "README.md", "status": "modified", "changes": 1, "patch": "+x"}' "$gone"; blocks '`tests/login.sh` is deleted.'
+for f in src/login.test.ts src/__tests__/a.ts spec/a.rb LoginTest.java scripts/test-login.sh login_spec.rb Tests/Login.swift src/LOGIN_TEST.py MyAppUITests/LoginUITests.swift src/URLTest.java; do
+  tests_case "deleted-${f//\//-}" "{\"filename\": \"$f\", \"status\": \"removed\", \"changes\": 1}"; blocks "\`$f\` is deleted."
+done
+tests_case renamed-away '{"filename": "old/login.txt", "previous_filename": "tests/login.sh", "status": "renamed", "changes": 0}'; blocks '`old/login.txt` was the test `tests/login.sh`'
+# moved <case> <old> <new>: a rename with no other change.
+moved() { tests_case "$1" "$(jq -nc --arg a "$2" --arg b "$3" '{filename: $b, previous_filename: $a, status: "renamed", changes: 0}')"; }
+moved renamed-off tests/login.sh tests/login.sh.disabled; blocks '`tests/login.sh.disabled` was the test'
+moved renamed-plain tests/login.test.ts tests/login.ts; blocks '`tests/login.ts` was the test'
+moved renamed-out tests/login.sh scripts/login.sh; blocks '`scripts/login.sh` was the test'
+# Every move or new name, also one that looks harmless: the gate doesn't guess whether a test still runs there.
+while read -r was_at now_at; do moved "renamed-${now_at//\//-}" "$was_at" "$now_at"; blocks "\`$now_at\` was the test"; done <<'NAMES'
+src/login.test.ts src/a/login.test.ts
+src/login.test.ts src/sign-in.test.ts
+tests/test_login.py tests/build/test_login.py
+app/_components/login.test.tsx node_modules/login.test.tsx
+src/TestLogin.java src/TestSignIn.java
+NAMES
+# A new name that only adds a line break at the end, with an edit.
+tests_case renamed-newline '{"filename": "src/a.test.ts\n", "previous_filename": "src/a.test.ts", "status": "renamed", "changes": 1, "patch": "+x"}'; blocks '`src/a.test.ts` was the test'
+# A copy leaves the first one where it was.
+tests_case copied '{"filename": "tests/b.sh", "previous_filename": "tests/a.sh", "status": "copied", "changes": 1, "patch": "+x"}'; goes
+# A file that only becomes a test when it's renamed is a new test.
+live_case renamed-into; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/login.sh", "previous_filename": "old/login.sh", "status": "renamed", "changes": 0}'
+text_at tests/login.sh abc123 check; text_at old/login.sh release/2026-01-01 check; run_gate; goes
+moved renamed-odd $'tests/a\n\nwww.example.com\n\n.sh' old/a.txt; blocks '`old/a.txt` was the test `tests/a??www.example.com??.sh`'
+# A revert I asked for takes the feature's tests out with it.
+live_case revert-tests; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$gone"; run_gate 'find_exception() { exception=revert undone_body=""; }'; goes
+for f in src/latest.ts src/special.ts docs/testimonials.html docs/requirements/features/protect-tests.feature docs/test-notes.md; do
+  tests_case "no-test-${f//\//-}" "{\"filename\": \"$f\", \"status\": \"removed\", \"changes\": 1}"; goes
+done
+if (( ok )); then pass "$t"; fi
+
+t="A skipped test blocks the merge"
+ok=1
+for mark in "it.skip('a', b)" "xit('a', b)" "  test.todo('a')" "@pytest.mark.skip" "@pytest.mark.skipif(x)" "describe.only('a')" "it.concurrent.only('a')" "@Disabled" 't.Skipf("no")' "t.SkipNow()" "fit('a', b)"; do
+  tests_case "skipped-$(tr -dc 'a-zA-Z' <<<"$mark")" "$(mod tests/a.test.ts $'@@ -1 +1 @@\n-it("a", b)\n+'"$mark")"; blocks '`tests/a.test.ts` has a test that'"'"'s skipped now ('
+done
+tests_case skipped-new '{"filename": "tests/new.test.ts", "status": "added", "changes": 1, "patch": "+it.skip(1)"}'; blocks '`tests/new.test.ts` has a test'
+for line in "process.exit(1)" "result.skipped = 0" "say('It exits')" "outfit(1)" "benefit(1)"; do
+  tests_case "not-skipped-$(tr -dc 'a-z' <<<"$line")" "$(mod tests/a.test.ts "+$line")"; goes
+done
+# The mark was there already, or comes off: that's no new skip.
+tests_case skipped-before "$(mod tests/a.test.ts $' it.skip("a")\n-it("b")\n+it("c")')"; goes
+# One comes back while another goes, or a comment about it goes: still a new skip.
+tests_case skip-swapped "$(mod tests/a.test.ts $'-it.skip("old")\n+it("old")\n-it("login")\n+it.skip("login")')"; blocks '`tests/a.test.ts` has a test'
+for mark in "@pytest.mark.skip" "@Disabled" "  t.Skip()"; do
+  tests_case "skip-moved-$(tr -dc 'a-zA-Z' <<<"$mark")" "$(mod tests/a_test.go "-$mark"$'\n old test\n+'"$mark"$'\n login test')"; blocks '`tests/a_test.go` has a test'
+done
+tests_case skip-comment "$(mod tests/a.test.ts $'-// no it.skip here\n-it("login")\n+it.skip("login")')"; blocks '`tests/a.test.ts` has a test'
+tests_case unskipped "$(mod tests/a.test.ts $'-it.skip("a")\n+it("a")')"; goes
+# The repo's own list wins.
+live_case own-marks; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$(mod tests/a.sh '+later "a"')"
+jq '. + {"skip_marks": ["later"]}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"; run_gate; blocks '`tests/a.sh` has a test that'"'"'s skipped now (`later`)'
+# GitHub leaves the lines out of a big change: the gate reads both whole files, and stops when it can't.
+big='{"filename": "tests/big.test.ts", "status": "modified", "changes": 9000}'
+live_case big-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$big"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
+live_case big-fine; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$big"; text_at tests/big.test.ts abc123 'it(2)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; goes
+# A binary file (one odd character is enough) says it has no changes.
+live_case binary; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "${big/9000/0}"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
+live_case renamed-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/b2.test.ts", "previous_filename": "old/b2.ts", "status": "renamed", "changes": 0}'
+text_at tests/b2.test.ts abc123 'it.skip(1)'; text_at old/b2.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/b2.test.ts` has a test'
+tests_case new-unread '{"filename": "tests/e2e.spec.ts", "status": "added", "changes": 0}'; blocks "the gate couldn't read \`tests/e2e.spec.ts\`"
+live_case odd-name; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/a#b?.sh", "status": "added", "changes": 0}'
+text_at 'tests/a%23b%3F.sh' abc123 'it.skip(1)'; run_gate; blocks '`tests/a?b?.sh` has a test'
+tests_case big-unread "$big"; blocks "the gate couldn't read \`tests/big.test.ts\`"
+# Both settings files list the marks, so I can see them.
+for f in "$here/../release-gate.json" "$here/../../../../.github/release-gate.json"; do
+  if [ -f "$f" ] && ! jq -e '.skip_marks | index(".skip") != null and index("xit") != null' "$f" >/dev/null; then ok=0; fail "$t" "$f doesn't list the skip marks"; fi
+done
+if (( ok )); then pass "$t"; fi
+
+t="Other test changes go to Hyma"
+ok=1
+live_case changed; pr_fixture feature/x release/2026-01-01; no_reverts
+test_files "$(mod tests/a.sh $'-same 1 1\n+same 1 2')" "$(mod src/b.spec.ts '+more')"; run_gate; goes
+for f in tests/a.sh src/b.spec.ts; do said "- Test changed, for Hyma to look at closer: \`$f\`." || { ok=0; fail "$t" "$f isn't listed: $(tr '\n' ' ' <"$GH_LOG")"; }; done
+new_case changed-dry; pr_fixture feature/x release/2026-01-01; test_files "$(mod tests/a.sh +x)"; run_gate
+if ! said 'would merge' || ! said 'Test changed, for Hyma'; then ok=0; fail "$t" "not listed on a dry run"; fi
+tests_case odd-name "$(mod $'tests/a`\n- Tests: x' +x)"; if grep -q '^- Tests: x' "$GH_LOG"; then ok=0; fail "$t" "a file name wrote its own line"; fi
+qa="$here/../../../../agents/qa.md"
+if [ -f "$qa" ] && ! grep -q 'Changed tests: <each test file the gate lists>: .*still checks what the scenario says' "$qa"; then ok=0; fail "$t" "her report has no line for a changed test"; fi
+if (( ok )); then pass "$t"; fi
+
+t="The story allows a test change"
+ok=1
+# allowed <case> <line on main> <line on the branch> <file JSON>...
+allowed() { local on_main="$2" on_branch="$3"; live_case "$1"; shift 3; pr_fixture feature/x release/2026-01-01; no_reverts
+  spec_fixture main "# Status: draft" "$on_main"; spec_fixture abc123 "# Status: approved 2026-01-01" "$on_branch"; test_files "$@"; run_gate; }
+line='# Test changes: `tests/login.sh` (sign-in is gone), a.test.ts: the old name.'
+allowed allow-all "$line" "$line" "$gone" "$(mod src/a.test.ts '+it.skip(1)')"; goes
+said 'Test change the story allows: `tests/login.sh` is deleted. The story says: "Test changes: `tests/login.sh` (sign-in is gone), a.test.ts: the old name."' || { ok=0; fail "$t" "doesn't quote the line: $(tr '\n' ' ' <"$GH_LOG")"; }
+allowed allow-change "$line" "$line" "$(mod tests/login.sh +x)"; goes
+said 'Test change the story allows: `tests/login.sh` is changed. The story says: "Test changes:' || { ok=0; fail "$t" "a plain change isn't quoted"; }
+allowed allow-one "$line" "$line" "$gone" '{"filename": "tests/other.sh", "status": "removed", "changes": 1}'; blocks '`tests/other.sh` is deleted.'
+if said '- Tests: `tests/login.sh`'; then ok=0; fail "$t" "the one it names is stopped too"; fi
+# A move goes through when the line names the test that moves. Naming only its new name isn't enough.
+away='{"filename": "tests/a/login.sh", "previous_filename": "tests/login.sh", "status": "renamed", "changes": 0}'
+allowed allow-move '# Test changes: tests/login.sh moves to a folder of its own' x "$away"; goes
+allowed allow-new-name '# Test changes: tests/a/login.sh, the old one' x "$away"; blocks '`tests/a/login.sh` was the test `tests/login.sh`'
+# Nearly the same name isn't the name, and a line only the branch has isn't my yes.
+allowed allow-near '# Test changes: tests/login.sh.bak, mytests/login.sh' x "$gone"; blocks '`tests/login.sh` is deleted.'
+allowed allow-self x "$line" "$gone"; blocks '`tests/login.sh` is deleted.'
+# Nor is a line in a story another branch builds.
+allowed allow-other "# Branch: feature/other"$'\n'"$line" x "$gone"; blocks '`tests/login.sh` is deleted.'
+allowed allow-branch "# Branch: \`feature/x\`, off the release"$'\n'"$line" x "$gone"; goes
+if (( ok )); then pass "$t"; fi
+
+t="New tests are fine"
+ok=1
+tests_case new-only '{"filename": "tests/new.sh", "status": "added", "changes": 3, "patch": "+check"}'; goes
+live_case new-empty; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/__init__.py", "status": "added", "changes": 0}'
+echo '{"content": "", "size": 0}' >"$FIXTURES/repos_me_app_contents_tests___init__.py_ref_abc123.json"; run_gate; goes
+live_case new-big; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/shot.png", "status": "added", "changes": 0}'
+echo '{"content": "", "encoding": "none", "size": 2000000}' >"$FIXTURES/repos_me_app_contents_tests_shot.png_ref_abc123.json"; run_gate; goes
+if said 'Test change'; then ok=0; fail "$t" "flagged: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
 echo "All release gate tests passed."

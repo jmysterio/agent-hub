@@ -19,6 +19,7 @@
     "scripts/deploy*",
     "DEVOPS.md"
   ],
+  "skip_marks": [".skip", ".skipif", ".fixme", ".only", "t.Skip", "t.Skipf", "t.SkipNow", "xit", "xtest", "xdescribe", "fit(", "fdescribe", "test.todo", "it.todo", "@pytest.mark.skip", "@pytest.mark.xfail", "@unittest.skip", "@Ignore", "@Disabled"],
   "dispatch_workflows": [],
   "dry_run": true
 }

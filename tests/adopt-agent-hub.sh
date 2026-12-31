@@ -89,7 +89,7 @@ new_repo_adopts_agent_hub() {
   check_not "adopt refuses a bad version" bash "$adopt" "$(new_repo bad-version)" 2026-12-20
   check_not "adopt refuses when Agent Hub has no version tag" env AGENT_HUB_DIR="$(new_repo untagged-hub)" bash "$adopt" "$(new_repo no-tags)"
 
-  echo "    MANUAL: run /adopt-agent-hub on a throwaway repo; its pull request lists only AGENT-HUB.md and CLAUDE.md."
+  echo "    MANUAL: run /adopt-agent-hub on a throwaway repo; its pull request lists only the shim and the two version-tag files."
   report "New repo adopts Agent Hub"
 }
 
@@ -194,13 +194,116 @@ update_pull_request_has_no_conflicts() {
   report "Update pull request has no conflicts"
 }
 
+# --- Story: Set up Agent Hub in one run (docs/requirements/features/adopt-agent-hub-one-run.feature)
+# Claude follows the command file, so these read it for each rule and its order, and run its own commands.
+command_file="$root/devops/claude-global/commands/adopt-agent-hub.md"
+# step <n>: that numbered step of the command. says <text> <what it has to say...>: each one is in there.
+step() { awk -v n="$1" '/^## / { on = ($2 == n ".") } on' "$command_file"; }
+says() { local text="$1" want; shift; for want in "$@"; do grep -qF -- "$want" <<<"$text" || { echo "doesn't say: $want"; return 1; }; done; }
+# code <step> <text in it>: the bash block in that step with that text, without its indent.
+code() { step "$1" | awk -v want="$2" '/^ *```/ { if (on && index(block, want)) { printf "%s", block; exit } on = !on; block = ""; next } on { sub(/^   /, ""); block = block $0 "\n" }'; }
+before() { [ "$(grep -nF -- "$1" "$command_file" | head -1 | cut -d: -f1)" -lt "$(grep -nF -- "$2" "$command_file" | head -1 | cut -d: -f1)" ]; }
+
+clashing_rules_come_up_before_anything_changes() {
+  scenario_ok=1
+  check "step 1 looks for them under any heading" says "$(step 1)" "**Clashing rules.**" "branch, merge or release rules" "under any heading" "the exact words"
+  check "step 2 quotes each one" says "$(step 2)" "quote each one word for word" "next to what Agent Hub says"
+  check "step 2 asks one question" says "$(step 2)" "ask one question for all of them" "Agent Hub's way, or keep the app's way as a written exception?"
+  check "the plan has one question mark in bold" same "$(step 2 | grep -o '?\*\*' | wc -l | tr -d ' ')" 1
+  check "it's found and asked before a file changes" before "Clashing rules" "devops/shim/adopt.sh"
+  check "the OK comes before a file changes" before "Wait for my OK" "devops/shim/adopt.sh"
+  check "the answer goes into the same pull request" says "$(step 4)" "My answer on clashing rules goes in here too" "This repo's exceptions" "what happened to each clashing rule"
+  # An update only brings the new Process section along when nobody edited it, so the exceptions stay out of it.
+  local heading copy="$work/exceptions.md"; heading="$(step 4 | sed -n "s/.*\`\(#* This repo's exceptions\)\` heading.*/\1/p")"
+  { cat "$root/devops/shim/claude-md-process.md"; printf '\n%s\nThese win over Agent Hub here.\n' "$heading"; } >"$copy"
+  check "the exceptions stay out of the Process section" same "$(. "$root/devops/shim/process-section.sh"; process_text "$copy")" "$(. "$root/devops/shim/process-section.sh"; process_text "$root/devops/shim/claude-md-process.md")"
+  report "Clashing rules come up before anything changes"
+}
+
+one_run_opens_both_pull_requests() {
+  scenario_ok=1
+  local home hub repo out list
+  # The command's own lines, on a throwaway repo, with Agent Hub where the laptop has it.
+  home="$work/one-run-home"; hub="$home/Documents/Repositories/agent-hub"; mkdir -p "$hub"
+  cp -R "$root/devops" "$root/agents" "$hub/"; mkdir -p "$hub/.github"; cp "$root/.github/agent-hub-repos.json" "$hub/.github/"
+  git init -q -b main "$hub"; git -C "$hub" add -A; git -C "$hub" commit -q -m hub; git -C "$hub" tag v2026.12.30
+  repo="$(new_repo one-run-app)"
+  code 4 adopt.sh >"$work/shim-lines"
+  check "step 4 gives its lines" test -s "$work/shim-lines"
+  check "they run" bash -c "cd '$repo' && HOME='$home' bash '$work/shim-lines'"
+  out="$(git -C "$repo" status --porcelain -uall | sort | tr '\n' ' ')"
+  check "this repo gets the shim and the version-tag files, nothing else" same "$out" \
+    "?? .github/scripts/next-version-tag.sh ?? .github/workflows/version-tag.yml ?? AGENT-HUB.md ?? CLAUDE.md "
+  check "CLAUDE.md has the Process section" grep -q '^## Process' "$repo/CLAUDE.md"
+
+  code 5 agent-hub-repos.json | sed 's#<owner>/<repo>#jmysterio/new-app#; s#<version>#v2026.12.30#; s#<YYYY-MM-DD>#2026-12-30#' >"$work/list-lines"
+  check "step 5 gives its lines" test -s "$work/list-lines"
+  check "they run" bash -c "cd '$hub' && bash '$work/list-lines'"
+  list="$hub/.github/agent-hub-repos.json"
+  check "the repo is on the update list" jq -e '.repos | index("jmysterio/new-app")' "$list"
+  check "with the version and date it joined" jq -e '.joined["jmysterio/new-app"] == {version: "v2026.12.30", date: "2026-12-30"}' "$list"
+  check "every other repo is still on it, in the same order" same "$(jq -c '.repos[:-1]' "$list")" "$(jq -c .repos "$root/.github/agent-hub-repos.json")"
+  check "nothing else in Agent Hub changed" same "$(git -C "$hub" status --porcelain | tr -d '\n')" " M .github/agent-hub-repos.json"
+
+  check "Agent Hub's pull request adds it to Dan's list too" says "$(step 5)" "Dan's project list" "**Projects tracked**" "agents/project-manager.md"
+  check "it says to merge it second" says "$(step 5)" "**Merge this second, after**"
+  check "it's the same run, with no new question" says "$(step 5)" "In the same run, without asking again"
+  report "One run opens both pull requests"
+}
+
+i_protect_main_on_a_public_repo_from_simple_steps() {
+  scenario_ok=1
+  local six; six="$(step 6)"
+  check "a direct link and the exact boxes" says "$six" "https://github.com/<owner>/<repo>/settings/branch_protection_rules/new" "type \`main\`" \
+    "Tick **Require a pull request before merging**" "Untick **Require approvals**" "Tick **Do not allow bypassing the above settings**" "every other box unticked"
+  check "one line warns about approvals" says "$(grep -F 'Warning, in one line' <<<"$six")" "Require approvals" "locked out"
+  check "it's read back" says "$six" "When I say it's done, read it back" "branches/main/protection" "whether \`main\` is protected"
+  # The command's own read, on GitHub's answer: only a full rule may read as protected.
+  local read_back; read_back="$(sed -n "s/^gh api .*branches\/main\/protection --jq '\(.*\)'$/\1/p" "$command_file")"
+  reads() { jq -c "$read_back" <<<"{\"required_pull_request_reviews\": $1, \"enforce_admins\": {\"enabled\": $2}, \"allow_force_pushes\": {\"enabled\": $3}}"; }
+  check "a full rule reads as protected" same "$(reads '{"required_approving_review_count": 0}' true false)" '{"pull_request":true,"approvals":0,"no_bypassing":true,"force_pushes":false}'
+  check "one my own account can skip doesn't" same "$(reads '{"required_approving_review_count": 0}' false false)" '{"pull_request":true,"approvals":0,"no_bypassing":false,"force_pushes":false}'
+  check "one with no pull request doesn't" same "$(reads null true false)" '{"pull_request":false,"approvals":0,"no_bypassing":true,"force_pushes":false}'
+  check "the command says what counts" says "$six" 'only when the second one says `pull_request: true`, `approvals: 0`, `no_bypassing: true` and `force_pushes: false`' 'never "protected"'
+  check "Claude never changes it" says "$six" "Claude never touches this setting"
+  check "a private repo skips it, in one line" says "$(grep -F -- '- **Private:**' <<<"$six")" "skip it" "in one line"
+  check "a protected one skips it, in one line" says "$(grep -F -- '- **Already protected:**' <<<"$six")" "skip it" "in one line"
+  check_not "nothing in the command writes to GitHub's settings" grep -nE 'gh api.*(-X|--method|-f |-F )' "$command_file"
+  report "I protect main on a public repo from simple steps"
+}
+
+my_steps_come_once_at_the_end() {
+  scenario_ok=1
+  local seven n; seven="$(step 7)"
+  check "one list, after everything Claude can do" says "$seven" "Do everything you can yourself first" "one numbered list" "nothing for me to do outside it"
+  check "each step has a link, the values and how to tell" says "$seven" "Each step has a link, the exact values and how to tell it worked"
+  check "it comes after both pull requests" before "## 5. Agent Hub's pull request" "## 7. Hand off"
+  check "the protection steps go into it" says "$(step 6)" "these steps go into my list in step 7"
+  n="$(grep -c 'ask me two' "$command_file")"
+  check "the old questions at the end are gone" same "$n" 0
+  report "My steps come once, at the end"
+}
+
+done_means_it_was_read_back() {
+  scenario_ok=1
+  local eight; eight="$(step 8)"
+  check "done needs both read back from GitHub" says "$eight" "Call it done only when you've read all of this back from GitHub" "on the update list on Agent Hub's \`main\`" ".github/agent-hub-repos.json?ref=main" "\`main\` is protected, read back"
+  check "until then it names what's missing" says "$eight" "Until then, say it isn't finished and name what's missing"
+  report "Done means it was read back"
+}
+
 new_repo_adopts_agent_hub
 release_or_hotfix_into_main_gets_a_version_tag
 new_agent_hub_version_opens_update_pull_requests
 update_pull_request_has_no_conflicts
+clashing_rules_come_up_before_anything_changes
+one_run_opens_both_pull_requests
+i_protect_main_on_a_public_repo_from_simple_steps
+my_steps_come_once_at_the_end
+done_means_it_was_read_back
 
 if [ "$failed" -gt 0 ]; then
   echo "$failed scenario(s) failed."
   exit 1
 fi
-echo "All 4 scenarios passed."
+echo "All 9 scenarios passed."

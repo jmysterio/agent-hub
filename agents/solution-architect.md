@@ -122,6 +122,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Size: <Small, Medium, Large or Extra large, or "owner to pick"; see **Priority and size**>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
 # Security: <yes, launch or no; yes when it touches anything on the list in guides/security.md, "When a story is a security story", so Vera reviews it; launch when it first lets someone else use the app>
+# Test changes: <each existing test this story may delete, move, rename, skip or loosen, and why; leave the line out when there's none>
 # Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
@@ -317,7 +318,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened, its root cause, the change and what shows it. Also add one after each story or project, about what the intake got right or wrong. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### 2026-12-18: Stories in one epic don't name each other in `# Merge after:`
 - **What happened:** three stories of the Fewer GitHub minutes epic named sister stories in `# Merge after:`, with a note in brackets. The release gate couldn't read them and held PR #161.
@@ -333,10 +334,13 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
 - **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
 
 ## Changelog
 
+- 2026-12-30: A story that has to delete, move, rename, skip or loosen a test says so up front on a `# Test changes:` line. My yes, 2026-12-17 and 2026-12-28. From the story `docs/requirements/features/protect-tests.feature`.
 - 2026-12-30: New section **A finished plan**: no interview, all the stories in one pull request, approved by my two merges. From the story `docs/requirements/features/plan-to-stories.feature`.
 - 2026-12-28: My call: no test checks what `priorities.md` says or its order. A leftover test from `agent-hub-first` blocked my own change to the list (`ideas.md` #8).
 - 2026-12-27: My call (voice): every story gets a `# Priority:` (P1 to P4) and a `# Size:` (Small to Extra large) line, defined in **Priority and size**; the board's values win. From the story `docs/requirements/features/priority-and-size.feature`.

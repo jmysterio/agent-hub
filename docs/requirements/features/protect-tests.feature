@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-28
 # Epic: none
 # Priority: P2
 # Size: Medium
@@ -13,6 +13,8 @@
 # Why: when a check keeps failing, the lazy fix is to loosen the test until it passes; this stops that.
 # Owner's call, 2026-12-28: "yes to all your 5 questions." It moves from the backlog to ready.
 # With hyma-on-release built, Hyma no longer runs on a feature pull request. She reads the gate's list of changed tests in her local check of the story and in her check of the release.
+# Jesse's calls: a revert you asked for (gate-exceptions.feature) may take the feature's tests out with it. A test marked "only" counts as a skip: it skips all the others.
+# Owner's call, 2026-12-31, after Vera failed the build four times: "Block every moved or renamed test". A moved or renamed test counts as deleted, so it waits for its "# Test changes:" line. The gate doesn't guess whether a test still runs in its new place.
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Okufre's calls (guesses, not the owner's): a test is a file under tests/ or a file whose name has "test" or "spec" in it. A skip is a skip mark the project's test tools use, like ".skip", "xit", "test.todo" or "@pytest.mark.skip"; Jesse lists the marks he looks for in the gate's settings so you can see them. A story allows test changes on a new header line, "# Test changes:", naming each test and why.
 
@@ -26,6 +28,7 @@ Feature: Tests can't be quietly loosened
     When the release gate checks it
     Then the gate fails
     And its comment names the deleted test
+    And a moved or renamed test blocks the merge the same way
     And Justin doesn't merge it
 
   Scenario: A skipped test blocks the merge

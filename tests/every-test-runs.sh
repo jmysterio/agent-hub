@@ -75,6 +75,23 @@ a_test_that_cant_run_there_says_so() {
   says '^2 passed, 0 failed, 1 not verified'
 }
 
+a_test_that_hangs_is_stopped_and_named() {
+  # The real limit is 5 minutes (300 seconds). Here it's 2 seconds, so this doesn't take 5 minutes.
+  grep -q 'timeout -k 5 300 ' "$work/step.sh" || { no "the limit for one test isn't 5 minutes"; return; }
+  cp "$work/step.sh" "$work/step.whole"
+  sed -i 's/timeout -k 5 300 /timeout -k 5 2 /' "$work/step.sh"
+  new_repo hanging
+  echo 'echo "PASS: one part"; sleep 60' >"$repo/tests/hangs.sh"
+  local start=$SECONDS
+  if ci; then no "CI is green with a test that hangs"; fi
+  (( SECONDS - start < 30 )) || no "it wasn't stopped"
+  says '^FAILED: tests/hangs\.sh'
+  says '^Stopped: it was still running after 5 minutes\.'
+  says '^::error::.*tests/hangs\.sh'
+  says '^::group::passed: tests/old\.sh'
+  mv "$work/step.whole" "$work/step.sh"
+}
+
 tests_of_a_script_run_the_script() {
   local copy="$work/copy"
   mkdir "$copy"
@@ -111,6 +128,7 @@ the_gates_long_tests_run_once() {
 }
 
 for scenario in a_new_test_is_picked_up_by_itself one_failing_test_turns_ci_red a_test_that_cant_run_there_says_so \
+  a_test_that_hangs_is_stopped_and_named \
   tests_of_a_script_run_the_script the_gates_long_tests_run_once; do
   bad=0; "$scenario"
   if [ "$bad" = 0 ]; then echo "PASS: $scenario"; else echo "FAIL: $scenario"; failed=1; fi

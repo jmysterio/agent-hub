@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-28
 # Epic: Agent Hub in every repo (story 2 of 5)
 # Priority: P2
 # Size: Medium
@@ -15,7 +15,7 @@
 # Why: Kaizen's install left two sets of branch rules in one file, stopped short of the update list, and handed me a GitHub form that failed on the first try.
 # Dropped from the older version of this story, because it's already built or no longer true: "An already set up repo is left alone", "Agent Hub has no version yet" and the hold on other repos.
 # Owner's call, 2026-12-28: "If you give me the simple steps I can turn on the main branch protection." So the command gives the steps and the owner does the clicks. Claude never changes the setting, only reads it back.
-# The steps: a rule for main, pull request required, approvals unticked (GitHub won't let the owner approve their own), nothing else ticked. That's what Agent Hub's own main has (read 2026-12-28). First used on the dashboard repo.
+# The steps: a rule for main, pull request required, approvals unticked (GitHub won't let the owner approve their own), "Do not allow bypassing the above settings" ticked, nothing else. Added after Vera's review; it waits for the owner's yes on this pull request. First used on the dashboard repo.
 # Okufre's call (a guess): private repos skip that step. GitHub charges for it there, and a repo that goes from public to private on the free plan loses it. The push guard covers those.
 
 Feature: Set up Agent Hub in one run

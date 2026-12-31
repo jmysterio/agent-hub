@@ -136,6 +136,8 @@ Named looks, so I can point at a style instead of hunting for the words. Marie (
 
 Must-follow on every screen, unless the project's `DESIGN.md` or I say otherwise. Marie checks every design and review against them.
 
+**A repo's own design file wins over these rules.** They never change that file. Where the two clash, Marie names both and asks me which one that repo keeps (`agents/design.md`, **When a repo has its own design rules**).
+
 ### 60-30-10 color rule
 - **Don't:** spread many colors evenly, so nothing stands out.
 - **Do:** use 60% main color, 30% second color, 10% accent for the key action.

@@ -250,6 +250,45 @@ uncommitted_work_in_the_repo() {
   report "Uncommitted work in the repo"
 }
 
+# Scenario: Uninstall still knows its own text (docs/requirements/features/updates-carry-more.feature)
+uninstall_still_knows_its_own_text() {
+  scenario_ok=1
+  local hub repo how
+  # An Agent Hub whose Process section changed after v2026.12.17.
+  hub="$(new_repo changed-hub)"
+  mkdir -p "$hub/devops"; cp -R "$root/devops/shim" "$root/devops/template" "$hub/devops/"
+  printf '## Process\nThe old text.\nIts second line.\n' >"$hub/devops/shim/claude-md-process.md"
+  git -C "$hub" add -A && git -C "$hub" commit -q -m old && git -C "$hub" tag v2026.12.17
+  printf '## Process\nThe new text.\n' >"$hub/devops/shim/claude-md-process.md"
+  git -C "$hub" commit -q -am new && git -C "$hub" tag v2026.12.30
+  for how in plain moved windows edited; do
+    repo="$(new_repo "old-text-$how")"
+    { printf '# My app\n\nMine.\n\n'; git -C "$hub" show v2026.12.17:devops/shim/claude-md-process.md; } >"$repo/CLAUDE.md"
+    sed 's/{{VERSION}}/v2026.12.17/g' "$hub/devops/shim/AGENT-HUB.md" >"$repo/AGENT-HUB.md"
+    case "$how" in
+      moved) sed -n "s/^This repo's own rules, .*/&/p" "$root/devops/shim/move.sh" | head -n 1 | sed 's/\\//g; s/"$//; s/\.$/./' >>"$repo/CLAUDE.md" ;;
+      windows) sed -i 's/$/\r/' "$repo/CLAUDE.md" ;;
+      edited) sed -i 's/^Its second line\./My second line./' "$repo/CLAUDE.md" ;;
+    esac
+    git -C "$repo" add -A && git -C "$repo" commit -q -m "follow v2026.12.17"
+    AGENT_HUB_DIR="$hub" bash "$hub/devops/shim/uninstall.sh" plan "$repo" >"$work/plan" 2>&1
+    if [ "$how" = edited ]; then
+      check "a real edit is still asked about" grep -q 'ASK: the "## Process" section' "$work/plan"
+      check "and only that edit is shown" same "$(grep -cE '^ {4}[-+]' "$work/plan")" 2
+    else
+      check "$how: the plan removes the section" grep -q '^- Remove the "## Process" section from CLAUDE.md. Its other sections stay.' "$work/plan"
+      check_not "$how: and asks about nothing" grep -q ASK "$work/plan"
+    fi
+  done
+  # A version line that isn't a version is never handed to git.
+  sed -i "s#v2026.12.17#--output=$work/made#g" "$repo/AGENT-HUB.md"; mkdir -p "$work/made:devops/shim"
+  git -C "$repo" commit -q -am "odd version"
+  AGENT_HUB_DIR="$hub" bash "$hub/devops/shim/uninstall.sh" plan "$repo" >"$work/plan" 2>&1
+  check "an odd version line is not used" grep -q 'version not found' "$work/plan"
+  check_not "and git wrote nothing for it" test -e "$work/made:devops/shim/claude-md-process.md"
+  report "Uninstall still knows its own text"
+}
+
 run() {
   if [ -z "${only:-}" ] || [ "$only" = "$1" ]; then "$2"; fi
 }
@@ -259,6 +298,7 @@ run "The repo's own work stays" the_repos_own_work_stays
 run "A file I changed by hand" a_file_i_changed_by_hand
 run "A repo without Agent Hub" a_repo_without_agent_hub
 run "Uncommitted work in the repo" uncommitted_work_in_the_repo
+run "Uninstall still knows its own text" uninstall_still_knows_its_own_text
 
 if [ "$ran" = 0 ]; then
   echo "No scenario named \"$only\"."
