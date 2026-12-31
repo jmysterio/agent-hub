@@ -366,6 +366,121 @@ summary_per_repo() {
   report "The run summary names the branch for each repo"
 }
 
+# --- Story: Update pull requests carry what changed (docs/requirements/features/updates-carry-more.feature)
+# These need an Agent Hub whose text and gate changed between two versions, so they make one.
+new_hub() {
+  hub="$work/hub"; local shim="$hub/devops/shim" gate="$hub/devops/template/.github"
+  mkdir -p "$hub/.github/scripts" "$hub/devops/template"
+  git init -q -b main "$hub"
+  cp "$root/.github/scripts/agent-hub-update.sh" "$hub/.github/scripts/"
+  cp -R "$root/devops/shim" "$hub/devops/"; cp -R "$root/devops/template/.github" "$hub/devops/template/"
+  printf '## Process\nFollow Agent Hub, the old way.\n\n```\n# not a heading\n```\nThe last old line.\n' >"$shim/claude-md-process.md"
+  echo '# the old gate' >"$gate/scripts/release-gate.sh"
+  git -C "$hub" add -A; git -C "$hub" commit -q -m old; git -C "$hub" tag v2026.12.24; git -C "$hub" tag v2026.12.26
+  printf '## Process\nFollow Agent Hub, the new way.\n\n```\n# still not a heading\n```\n' >"$shim/claude-md-process.md"
+  echo '# the new gate' >"$gate/scripts/release-gate.sh"
+  git -C "$hub" commit -q -am new; git -C "$hub" tag v2026.12.30; git -C "$hub" tag v2026.12.31
+  # Not sent yet: main has moved on since the version being sent.
+  printf '## Process\nNot in any version yet.\n' >"$shim/claude-md-process.md"
+  git -C "$hub" commit -q -am later
+  update="$hub/.github/scripts/agent-hub-update.sh"
+}
+process_at() { git -C "$hub" show "$1:devops/shim/claude-md-process.md"; }
+changed_on() { git -C "$hosts/me/app.git" diff --name-only "$rel" "$1" | tr '\n' ' '; }
+new=agent-hub/v2026.12.30
+pointer="This repo's own rules, on top of Agent Hub's: the **What's different here** section of this repo's \`DEVOPS.md\`."
+# with_claude <case> <printf text after the section>: a repo on the old version, with that CLAUDE.md, on main and its release branch.
+with_claude() {
+  new_case "$1"; add_repo me/app v2026.12.24
+  { printf '# My app\n\nTop.\n\n'; process_at v2026.12.24; printf '%b' "$2"; } >"$w/CLAUDE.md"
+  save "adopt"; on "$rel" main; git -C "$w" push -q origin "$rel"
+}
+
+process_section_comes_along() {
+  local after
+  for after in '\n## Commands\n\n\n- npm test  \nno newline at the end' '' "$pointer\n\n## Commands\n- npm test\n"; do
+    with_claude "along-${#after}" "$after"; send v2026.12.30
+    check "it runs" same "$status" 0
+    check "the version line and that file change" same "$(changed_on "$new")" "AGENT-HUB.md CLAUDE.md "
+    check "the section is the new version's, and the rest is the same to the letter" cmp <(at me/app "$new" CLAUDE.md) \
+      <(printf '# My app\n\nTop.\n\n'; process_at v2026.12.30; printf '%b' "$after")
+    check "in one commit" same "$(git -C "$hosts/me/app.git" rev-list --count "$rel..$new")" 1
+    check "the description says so" grep -q 'Process section' <(pr me/app .body)
+    check_not "and asks for no look at it" grep -q 'edited by hand' <(pr me/app .body)
+  done
+  # Windows line endings stay Windows line endings.
+  with_claude windows '\n## Commands\n- npm test\n'; sed -i 's/$/\r/' "$w/CLAUDE.md"; save "windows"
+  send v2026.12.30
+  check "Windows line endings are no hand edit, and stay" cmp <(at me/app "$new" CLAUDE.md) \
+    <({ printf '# My app\n\nTop.\n\n'; process_at v2026.12.30; printf '\n## Commands\n- npm test\n'; } | sed 's/$/\r/')
+  # An open pull request from before gets it too, and a later version that changes nothing in it says what the pull request holds.
+  with_claude open-one ''; send v2026.12.26; send v2026.12.30
+  check "an open pull request ends with the new section" cmp <(at me/app agent-hub/v2026.12.26 CLAUDE.md) <(printf '# My app\n\nTop.\n\n'; process_at v2026.12.30)
+  send v2026.12.31
+  check "a later version still says the section changes" grep -q 'Process section' <(pr me/app .body)
+  report "The Process section comes along"
+}
+
+own_edits_left_alone() {
+  local how before
+  for how in line double gone link; do
+    with_claude "edited-$how" '\n## Mine\nmine\n'
+    case "$how" in
+      line) sed -i 's/^The last old line\.$/My own line./' "$w/CLAUDE.md" ;;
+      double) printf '\n## Process\nA second one.\n' >>"$w/CLAUDE.md" ;;
+      gone) printf '# My app\n' >"$w/CLAUDE.md" ;;
+      link) mv "$w/CLAUDE.md" "$w/OTHER.md"; ln -s OTHER.md "$w/CLAUDE.md" ;;
+    esac
+    save "my edit"; before="$(git -C "$w" rev-parse HEAD:CLAUDE.md)"; send v2026.12.30
+    check "$how: it runs" same "$status" 0
+    check "$how: only the version line changes" same "$(changed_on "$new") $(git -C "$hosts/me/app.git" rev-parse "$new:CLAUDE.md")" "AGENT-HUB.md  $before"
+    check "$how: the description asks for a look" grep -q '^- .*Process section in CLAUDE.md was edited by hand.*look' <(pr me/app .body)
+    check "$how: so does the summary" says "Process section"
+  done
+  # Edited on the release branch while an update was open: the edit wins.
+  with_claude edited-later ''; send v2026.12.26
+  on "$rel"; sed -i 's/^The last old line\.$/My own line./' "$w/CLAUDE.md"; save "my edit"
+  send v2026.12.30
+  check "an edit made meanwhile is kept" same "$(git -C "$hosts/me/app.git" diff --name-only "$rel...agent-hub/v2026.12.26")" AGENT-HUB.md
+  check "and flagged" grep -q 'edited by hand' <(pr me/app .body)
+  # Changed by hand to the newest text already: nothing to do and nothing to say.
+  with_claude already ''; { printf '# My app\n\n'; process_at v2026.12.30; } >"$w/CLAUDE.md"; save "by hand"; send v2026.12.30
+  check "the new text put in by hand is left, with no flag" same "$(changed_on "$new")$(pr me/app .body | grep -c 'edited by hand')" "AGENT-HUB.md 0"
+  report "My own edits are left alone"
+}
+
+# add_checks: the repo gets Agent Hub's gate and CI files, as they were at the old version.
+add_checks() {
+  git -C "$hub" archive v2026.12.24 devops/template/.github | tar -x -C "$w" --strip-components=2
+  save "the checks"
+}
+old_checks_named() {
+  with_claude checks ''; add_checks; echo '# my steps' >>"$w/.github/workflows/ci.yml"; echo mine >"$w/.github/workflows/own.yml"; save "my own steps"
+  send v2026.12.30
+  check "it names the old gate" grep -q '^ *- `.github/scripts/release-gate.sh`$' <(pr me/app .body)
+  check "it names ci.yml, which may differ on purpose" grep -q '^ *- `.github/workflows/ci.yml`.*on purpose' <(pr me/app .body)
+  check_not "it doesn't name the ones that are the same, or the repo's own" grep -qE 'security\.yml|version-tag\.yml|own\.yml|release-gate\.json' <(pr me/app .body)
+  check "it changes none of them" same "$(changed_on "$new")" "AGENT-HUB.md CLAUDE.md "
+  # A build brings the new gate over on the pull request itself: it's not old any more.
+  with_claude brought-over ''; add_checks; send v2026.12.26
+  on agent-hub/v2026.12.26; echo '# the new gate' >"$w/.github/scripts/release-gate.sh"; save "bring the gate over"; send v2026.12.30
+  check_not "a file brought over on the pull request isn't named" grep -q 'release-gate.sh' <(pr me/app .body)
+  with_claude no-checks ''; send v2026.12.30
+  check_not "a repo without them gets no list" grep -q '`.github/' <(pr me/app .body)
+  report "Old checks are named"
+}
+
+gates_settings_named() {
+  local link="https://github.com/jmysterio/agent-hub/blob/v2026.12.30/devops/README.md#release-gate-settings-once-per-repo-on-github"
+  with_claude settings ''; add_checks; send v2026.12.30
+  check "it links to the gate's settings" grep -qF "$link" <(pr me/app .body)
+  check "and names the token" grep -q RELEASE_GATE_ALERTS_TOKEN <(pr me/app .body)
+  check "the link goes to a heading that's there" grep -qx '## Release gate settings (once per repo, on GitHub)' "$root/devops/README.md"
+  with_claude only-ci ''; add_checks; echo '# the new gate' >"$w/.github/scripts/release-gate.sh"; echo '# mine' >>"$w/.github/workflows/ci.yml"; save "newer gate"; send v2026.12.30
+  check_not "no old gate file, no settings" grep -q RELEASE_GATE_ALERTS_TOKEN <(pr me/app .body)
+  report "The gate's settings are named"
+}
+
 goes_out_by_itself
 goes_into_the_release_branch
 own_commit_on_the_open_pr
@@ -375,5 +490,10 @@ conflict_settled_by_script
 hand_edit_flagged
 release_branch_made
 summary_per_repo
+new_hub
+process_section_comes_along
+own_edits_left_alone
+old_checks_named
+gates_settings_named
 if [ "$failed" -gt 0 ]; then echo "$failed scenario(s) failed."; exit 1; fi
 echo "All scenarios passed."
