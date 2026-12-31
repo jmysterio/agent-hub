@@ -1747,23 +1747,19 @@ moved() { tests_case "$1" "$(jq -nc --arg a "$2" --arg b "$3" '{filename: $b, pr
 moved renamed-off tests/login.sh tests/login.sh.disabled; blocks '`tests/login.sh.disabled` was the test'
 moved renamed-plain tests/login.test.ts tests/login.ts; blocks '`tests/login.ts` was the test'
 moved renamed-out tests/login.sh scripts/login.sh; blocks '`scripts/login.sh` was the test'
+# Every move or new name, also one that looks harmless: the gate doesn't guess whether a test still runs there.
 while read -r was_at now_at; do moved "renamed-${now_at//\//-}" "$was_at" "$now_at"; blocks "\`$now_at\` was the test"; done <<'NAMES'
-src/login.test.ts src/login.test.disabled.ts
-src/login.test.ts src/login_test.ts
-src/test_login.py src/off_test_login.py
-src/login_test.go src/_login_test.go
-pkg/login_test.go pkg/_disabled/login_test.go
-pkg/login_test.go pkg/testdata/login_test.go
-src/login.test.ts src/.disabled/login.test.ts
-src/login.test.ts node_modules/login.test.ts
-tests/test_login.py tests/.off/test_login.py
+src/login.test.ts src/a/login.test.ts
+src/login.test.ts src/sign-in.test.ts
+tests/test_login.py tests/build/test_login.py
+app/_components/login.test.tsx node_modules/login.test.tsx
+src/TestLogin.java src/TestSignIn.java
 NAMES
-for pair in "src/login.test.ts src/a/sign-in.test.ts" "src/test_login.py src/test_sign_in.py" "tests/login.sh tests/a/login.sh" \
-  "src/TestLogin.java src/TestSignIn.java" "src/testLogin.js src/testSignIn.js" "a/TestHelpers.swift a/TestSupport.swift" "src/login.test.ts src/__tests__/login.test.ts"; do
-  read -r was_at now_at <<<"$pair"; live_case "moved-fine-${now_at//\//-}"; pr_fixture feature/x release/2026-01-01; no_reverts
-  test_files "$(jq -nc --arg a "$was_at" --arg b "$now_at" '{filename: $b, previous_filename: $a, status: "renamed", changes: 0}')"
-  text_at "$now_at" abc123 'check'; text_at "$was_at" release/2026-01-01 'check'; run_gate; goes
-done
+# A copy leaves the first one where it was.
+tests_case copied '{"filename": "tests/b.sh", "previous_filename": "tests/a.sh", "status": "copied", "changes": 1, "patch": "+x"}'; goes
+# A file that only becomes a test when it's renamed is a new test.
+live_case renamed-into; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/login.sh", "previous_filename": "old/login.sh", "status": "renamed", "changes": 0}'
+text_at tests/login.sh abc123 check; text_at old/login.sh release/2026-01-01 check; run_gate; goes
 moved renamed-odd $'tests/a\n\nwww.example.com\n\n.sh' old/a.txt; blocks '`old/a.txt` was the test `tests/a??www.example.com??.sh`'
 # A revert I asked for takes the feature's tests out with it.
 live_case revert-tests; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$gone"; run_gate 'find_exception() { exception=revert undone_body=""; }'; goes
@@ -1799,8 +1795,8 @@ live_case big-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_fi
 live_case big-fine; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$big"; text_at tests/big.test.ts abc123 'it(2)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; goes
 # A binary file (one odd character is enough) says it has no changes.
 live_case binary; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "${big/9000/0}"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
-live_case binary-renamed; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/b2.test.ts", "previous_filename": "tests/big.test.ts", "status": "renamed", "changes": 0}'
-text_at tests/b2.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/b2.test.ts` has a test'
+live_case renamed-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/b2.test.ts", "previous_filename": "old/b2.ts", "status": "renamed", "changes": 0}'
+text_at tests/b2.test.ts abc123 'it.skip(1)'; text_at old/b2.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/b2.test.ts` has a test'
 tests_case new-unread '{"filename": "tests/e2e.spec.ts", "status": "added", "changes": 0}'; blocks "the gate couldn't read \`tests/e2e.spec.ts\`"
 live_case odd-name; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/a#b?.sh", "status": "added", "changes": 0}'
 text_at 'tests/a%23b%3F.sh' abc123 'it.skip(1)'; run_gate; blocks '`tests/a?b?.sh` has a test'
@@ -1813,9 +1809,9 @@ if (( ok )); then pass "$t"; fi
 
 t="Other test changes go to Hyma"
 ok=1
-live_case changed; pr_fixture feature/x release/2026-01-01; no_reverts; text_at tests/new/c.sh abc123 same; text_at tests/c.sh release/2026-01-01 same
-test_files "$(mod tests/a.sh $'-same 1 1\n+same 1 2')" "$(mod src/b.spec.ts '+more')" '{"filename": "tests/new/c.sh", "previous_filename": "tests/c.sh", "status": "renamed", "changes": 0}'; run_gate; goes
-for f in tests/a.sh src/b.spec.ts tests/new/c.sh; do said "- Test changed, for Hyma to look at closer: \`$f\`." || { ok=0; fail "$t" "$f isn't listed: $(tr '\n' ' ' <"$GH_LOG")"; }; done
+live_case changed; pr_fixture feature/x release/2026-01-01; no_reverts
+test_files "$(mod tests/a.sh $'-same 1 1\n+same 1 2')" "$(mod src/b.spec.ts '+more')"; run_gate; goes
+for f in tests/a.sh src/b.spec.ts; do said "- Test changed, for Hyma to look at closer: \`$f\`." || { ok=0; fail "$t" "$f isn't listed: $(tr '\n' ' ' <"$GH_LOG")"; }; done
 new_case changed-dry; pr_fixture feature/x release/2026-01-01; test_files "$(mod tests/a.sh +x)"; run_gate
 if ! said 'would merge' || ! said 'Test changed, for Hyma'; then ok=0; fail "$t" "not listed on a dry run"; fi
 tests_case odd-name "$(mod $'tests/a`\n- Tests: x' +x)"; if grep -q '^- Tests: x' "$GH_LOG"; then ok=0; fail "$t" "a file name wrote its own line"; fi
@@ -1835,6 +1831,10 @@ allowed allow-change "$line" "$line" "$(mod tests/login.sh +x)"; goes
 said 'Test change the story allows: `tests/login.sh` is changed. The story says: "Test changes:' || { ok=0; fail "$t" "a plain change isn't quoted"; }
 allowed allow-one "$line" "$line" "$gone" '{"filename": "tests/other.sh", "status": "removed", "changes": 1}'; blocks '`tests/other.sh` is deleted.'
 if said '- Tests: `tests/login.sh`'; then ok=0; fail "$t" "the one it names is stopped too"; fi
+# A move goes through when the line names the test that moves. Naming only its new name isn't enough.
+away='{"filename": "tests/a/login.sh", "previous_filename": "tests/login.sh", "status": "renamed", "changes": 0}'
+allowed allow-move '# Test changes: tests/login.sh moves to a folder of its own' x "$away"; goes
+allowed allow-new-name '# Test changes: tests/a/login.sh, the old one' x "$away"; blocks '`tests/a/login.sh` was the test `tests/login.sh`'
 # Nearly the same name isn't the name, and a line only the branch has isn't my yes.
 allowed allow-near '# Test changes: tests/login.sh.bak, mytests/login.sh' x "$gone"; blocks '`tests/login.sh` is deleted.'
 allowed allow-self x "$line" "$gone"; blocks '`tests/login.sh` is deleted.'

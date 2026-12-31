@@ -122,7 +122,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Size: <Small, Medium, Large or Extra large, or "owner to pick"; see **Priority and size**>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
 # Security: <yes, launch or no; yes when it touches anything on the list in guides/security.md, "When a story is a security story", so Vera reviews it; launch when it first lets someone else use the app>
-# Test changes: <each existing test this story may delete, skip or loosen, and why; leave the line out when there's none>
+# Test changes: <each existing test this story may delete, move, rename, skip or loosen, and why; leave the line out when there's none>
 # Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>

@@ -540,36 +540,13 @@ owner_approved() {
   [ "$approved_cache" = yes ]
 }
 
-# test_kind <path>: how it's known to be a test: "folder" (in a tests folder), "name" (the word test or spec in its
-# name, not "latest" or "special"), both, or nothing. Stories and docs aren't tests.
-test_kind() {
-  local name="${1##*/}" kind=""
-  [[ "$name" != *.feature && "$name" != *.md ]] || return 0
-  if [[ "/${1,,}" =~ /(tests?|specs?|__tests__)/ ]]; then kind="folder"; fi
-  if [[ "${name,,}" =~ (^|[^a-z])(tests?|specs?)([^a-z]|$) || "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [A-Za-z0-9](Tests?|Specs?)([^a-z]|$) ]]; then kind+=" name"; fi
-  printf '%s\n' "$kind"
-}
-
-# skipped_folder <path>: true when it's in a folder test tools leave out, like ".off", "_old" or "node_modules".
-skipped_folder() {
-  local rest="/${1%/*}/"; [[ "$1" == */* ]] || return 1
-  rest="${rest//\/__tests__\//\/}"; rest="${rest//\/__test__\//\/}"
-  [[ "$rest" =~ /([._][^/]*|testdata|node_modules)/ ]]
-}
-
-# still_runs <old path> <new path>: a moved test keeps what test tools find it by: its folder, its ending (like
-# ".test.ts"), "test" at the start of its name, and no dot or underscore put in front. The tools also skip some folders.
-still_runs() {
-  local old="${1##*/}" new="${2##*/}" one now
-  if ! skipped_folder "$1" && skipped_folder "$2"; then return 1; fi
-  now="$(test_kind "$2")"
-  for one in $(test_kind "$1"); do [[ " $now " == *" $one "* ]] || return 1; done
-  [ "${old##*.}" = "${new##*.}" ] || return 1
-  if [[ "$old" =~ ([^A-Za-z0-9]?([Tt]ests?|[Ss]pecs?)(\.[^.]+)?)$ && "$new" != *"${BASH_REMATCH[1]}" ]]; then return 1; fi
-  if [[ "$old" =~ ^([Tt]ests?|[Ss]pecs?)([^A-Za-z]|[A-Z]) ]]; then
-    one="${BASH_REMATCH[1]}"; case "${BASH_REMATCH[2]}" in [A-Z]) [[ "$new" =~ ^${one}[A-Z] ]] || return 1 ;; *) [[ "$new" == "${BASH_REMATCH[0]}"* ]] || return 1 ;; esac
-  fi
-  [[ "$old" == [._]* || "$new" != [._]* ]]
+# is_test <path>: it's in a tests folder, or has the word test or spec in its name (not "latest" or "special").
+# Stories and docs aren't tests.
+is_test() {
+  local name="${1##*/}"
+  [[ "$name" != *.feature && "$name" != *.md ]] || return 1
+  [[ "/${1,,}" =~ /(tests?|specs?|__tests__)/ || "${name,,}" =~ (^|[^a-z])(tests?|specs?)([^a-z]|$) ||
+    "$name" =~ (^|[^A-Za-z])([Tt]ests?|[Ss]pecs?)([^a-z]|$) || "$name" =~ [A-Za-z0-9](Tests?|Specs?)([^a-z]|$) ]]
 }
 
 # skip_marks: what a skipped test looks like (and one marked "only", which skips all the others), as a JSON list:
@@ -642,8 +619,9 @@ check_tests() {
   n="$(jq length <<<"${files_json:-[]}")"
   for (( i = 0; i < n; i++ )); do
     file="$(jq -c ".[$i]" <<<"$files_json")"
-    path="$(jq -r .filename <<<"$file")"; was="$(jq -r '.previous_filename // .filename' <<<"$file")"
-    [ -n "$(test_kind "$path")$(test_kind "$was")" ] || continue
+    path="$(jq -r .filename <<<"$file")"; was="$(jq -r 'if .status == "renamed" then .previous_filename else .filename end' <<<"$file")"
+    is_test "$was" || was="$path" # one that only becomes a test now is a new test
+    is_test "$was" || continue
     state="$(jq -r '.status // "modified"' <<<"$file")"
     if (( ! asked )); then lines="$(allowed_test_changes)"; asked=1; fi
     # File names come from the branch: only plain characters go in the comment.
@@ -651,17 +629,17 @@ check_tests() {
     what="" mark="" unread=0
     if [ "$state" != removed ]; then mark="$(added_skip "$file")" || unread=$?; fi
     if [ "$state" = removed ]; then what="is deleted"
-    elif [ -n "$(test_kind "$was")" ] && ! still_runs "$was" "$path"; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run under its new name"
+    elif [ "$was" != "$path" ]; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run where it is now"
     elif [ "$unread" != 0 ]; then
       if [ "$state" = added ] && [ "$unread" = 2 ]; then exception_notes+=("New test file, too big for the gate to look for skipped tests: \`$shown\`."); continue; fi
       problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate, or merge it yourself.")
       continue
     elif [ -n "$mark" ]; then what="has a test that's skipped now (\`$mark\`)"; fi
     if [ -z "$what" ] && [ "$state" = added ]; then continue; fi
-    if line="$(line_naming "$was" "$lines")" || line="$(line_naming "$path" "$lines")"; then
+    if line="$(line_naming "$was" "$lines")"; then
       exception_notes+=("Test change the story allows: \`$shown\` ${what:-is changed}. The story says: \"${line#\# }\"")
     elif [ -n "$what" ]; then
-      problems+=("Tests: \`$shown\` $what. A test that caught a problem stays. Put it back and fix the code. If the test really has to go, the story needs a \`# Test changes:\` line on \`main\` that names it and says why.")
+      problems+=("Tests: \`$shown\` $what. A test that caught a problem stays. Put it back and fix the code. If the test really has to go or move, the story needs a \`# Test changes:\` line on \`main\` that names it and says why.")
     else
       exception_notes+=("Test changed, for Hyma to look at closer: \`$shown\`.")
     fi

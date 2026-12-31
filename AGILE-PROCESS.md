@@ -68,7 +68,7 @@ These six are the only statuses. There is no "In review".
    - `# Visual: yes/no`: yes when building it changes a file on the repo's visual list (the same list the release gate uses).
    - `# Priority: P1-P4` and `# Size: Small, Medium, Large or Extra large`: how much I care and how much building it takes, kept separate; what each means is in `agents/solution-architect.md`, **Priority and size**. `owner to pick` when Okufre can't tell; the board's values win.
    - `# Security: yes/no`: yes when it touches anything on the list in `guides/security.md`, **When a story is a security story**, so Vera reviews it (section 5, item 4). `launch` on the story that first lets anyone but me use an app.
-   - `# Test changes:` names each existing test the story may delete, skip or loosen, and why. The release gate reads it on `main`, so it's there before the build. Without it, a deleted or skipped test stops the merge.
+   - `# Test changes:` names each existing test the story may delete, move, rename, skip or loosen, and why. The release gate reads it on `main`, so it's there before the build. Without it, a deleted, moved, renamed or skipped test stops the merge.
    - `# Labels: needs-approval, visual-change`: on any visual story; `sensitive-change` instead (or as well) when it names something on the sensitive list.
    - `# Design first: yes` _(planned)_: the story needs a new look (a new screen, layout or colors), so Marie goes first (section 5, item 2).
    - `# Hard: yes`: lets Jesse use Opus.
