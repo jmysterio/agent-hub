@@ -255,6 +255,7 @@ hook_checked_at_the_end() {
   home="$(new_home)"
   HOOK_TEST=yes run_update "$home" 'y\n'
   check "prints the git-guard test result" out_has "$home" "All git-guard tests passed." || bad=1
+  cp "$home.out" "$work/guard-test.out"
   tail_lines="$(grep -v '^[[:space:]]*$' "$home.out" | tail -2)"
   check "ends with the restart reminder, after the test" \
     grep -qF "Restart Claude Code" <<< "$tail_lines" || bad=1
@@ -264,6 +265,24 @@ hook_checked_at_the_end() {
   check "says bash wasn't found" out_has "$nobash" "Git Bash not found" || bad=1
   check "says how to run the test by hand" \
     out_has "$nobash" "bash devops/claude-global/hooks/test-git-guard.sh ~/.claude/hooks/git-guard.sh" || bad=1
+  return "$bad"
+}
+
+# The last run above went through the push guard's whole test, so this reads what it printed.
+the_guards_test_names_every_rule() {
+  local bad=0 test="$kit/hooks/test-git-guard.sh" rule count=0 broken="$work/lets-everything-through.sh"
+  while IFS= read -r rule; do
+    count=$((count + 1))
+    check "the guard's test says it checked: $rule" grep -qF -- "PASS: $rule" "$work/guard-test.out" || bad=1
+  done < <(sed -n 's/^begin "\(.*\)"$/\1/p' "$test")
+  check "the rules are found in the test (found $count)" test "$count" -ge 20 || bad=1
+  # A guard that blocks nothing: the rules it breaks are named as failed, never as passed.
+  printf '#!/usr/bin/env bash\ncat >/dev/null\n' > "$broken"
+  if bash "$test" "$broken" > "$work/guard-broken.out" 2>&1; then echo "    missing: the test fails on a broken guard"; bad=1; fi
+  for rule in "Less usual ways to push to main are blocked" "Turning the safety hooks off is stopped"; do
+    check "a broken guard fails: $rule" grep -qF -- "FAIL: $rule" "$work/guard-broken.out" || bad=1
+    if grep -qF -- "PASS: $rule" "$work/guard-broken.out"; then echo "    missing: a broken guard doesn't pass: $rule"; bad=1; fi
+  done
   return "$bad"
 }
 
@@ -288,6 +307,7 @@ global_claude_md_sections_stay_in_step
 hook_settings_merged_not_overwritten
 guard_blocks_when_it_crashes
 hook_checked_at_the_end
+the_guards_test_names_every_rule
 only_touches_the_claude_folder_and_never_deletes"
 
 if [ -z "$pwsh" ] || [ ! -x "$pwsh" ]; then
