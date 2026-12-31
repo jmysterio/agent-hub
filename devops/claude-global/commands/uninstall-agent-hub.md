@@ -11,7 +11,7 @@ This removes only what the Agent Hub setup added, and nothing else:
 
 A file I changed by hand is listed, not removed, and I decide. Version tags and old commits stay: this is a new commit that removes files, not a rewrite of history, so Agent Hub can always go back in with `/adopt-agent-hub`. The script is `devops/shim/uninstall.sh` in Agent Hub. Don't change any file before step 4.
 
-The hold on other repos ("Other repos: ready" in Agent Hub's `priorities.md`) doesn't stop this command, because it only takes Agent Hub out.
+The hold on other repos ("Other repositories: READY" in Agent Hub's `priorities.md`) doesn't stop this command, because it only takes Agent Hub out.
 
 ## 1. Look before touching
 - `git status`. If there's uncommitted work, stop and ask me what to do with it. Never discard it, stash it or commit it for me.

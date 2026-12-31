@@ -28,6 +28,17 @@ If there's no such task, the app was started in a window and went down with it. 
 | CI failed on main | Main is broken | `/hotfix`, don't deploy |
 | Live folder has local changes | Someone edited the live copy by hand | Look at `git -C <live folder> status`, save anything needed, then `git -C <live folder> checkout -- .` (ask first) |
 
+## Changed a setting
+Only you open a `.env`. Claude never opens one, and never needs the value.
+1. Open VS Code, then **File > New Window**, so the file isn't open next to Claude.
+2. **File > Open File**, and paste the path:
+   - the dev copy: `<your repo folder>\.env`
+   - the live app: `<live folder>\.env` (the live folder is `$LiveDir` in `scripts/deploy.config.ps1`)
+3. Add or change the line, `NAME=your value`. **Save** with Ctrl+S and close the file.
+4. Restart the app, because an app reads its settings only when it starts. Dev: stop it and start it again. Live, from the repo folder:
+   `powershell -ExecutionPolicy Bypass -Command '. .\scripts\deploy.config.ps1; cd $LiveDir; & $Stop; & $Start'`
+5. If a setting is missing, the app says so itself, by name.
+
 ## Database
 - Before a schema change, take a backup (set `$PreDeploy` in `scripts/deploy.config.ps1` to do it on every deploy).
 - Restore: stop the app, restore the latest backup from `Documents\Input Data`, start the app, run the health check. App-specific steps: TODO in `ARCHITECTURE.md`.

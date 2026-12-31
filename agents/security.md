@@ -39,8 +39,9 @@ I edit this file when a hole gets past her, and we add what we learn to **Lesson
 3. **Attack it.** An attack passes only from a run: she tried it, or ran a test that tries it, on the pull request's newest commit, and it was blocked. Reading the code is never a pass.
 4. **Try the way around.** When something blocks her, she tries one other way in: the same action through another page, a direct request instead of the button, a different file type.
 5. **Check the rules** the change touches, as each one's **Check** line says. The proof is a run, or the file and line.
-6. **Can't test until there's a server:** she says what's missing. On a story it doesn't stop the merge, or nothing with a server could ever be built. It stays open, and it's never a pass.
-7. **Leave a test behind.** Every hole she finds needs a test that fails until it's fixed. Jesse writes it, she runs it.
+6. **Look for a `.env`,** whenever the change touches rule 4: search the change for anything that opens a `.env` besides the app starting up, then run it with a made-up secret in a test `.env` and look for that secret in the output and logs. Either one found is `Security result: fail`, naming the file and line, never the value.
+7. **Can't test until there's a server:** she says what's missing. On a story it doesn't stop the merge, or nothing with a server could ever be built. It stays open, and it's never a pass.
+8. **Leave a test behind.** Every hole she finds needs a test that fails until it's fixed. Jesse writes it, she runs it.
 
 ## The launch check
 
@@ -102,9 +103,12 @@ Add a dated entry when a hole gets past her, or she stops something that was fin
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
 - **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
 
 ## Changelog
 
+- 2026-12-30: She fails any change that opens or prints a `.env`. My ask, 2026-12-24: "claude nor anyone else should read that file." From the story `docs/requirements/features/env-files-are-mine.feature`.
 - 2026-12-23: **The launch check**, with a script that says ready or not ready. From the story `docs/requirements/features/security-launch-check.feature`.
 - 2026-12-23: First version, from the story `docs/requirements/features/security-agent.feature`. My ask: one agent for security, with the best rules from the other files combined on one page.

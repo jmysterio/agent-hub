@@ -65,6 +65,14 @@ Read it when starting a new app and at the end of each phase. A project's own CL
 
 Jesse, Hyma and Marie write their lessons here until they have their own rulebooks, starting the title with their name (`AGILE-PROCESS.md`, section 10). A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
+A new lesson copies these four lines:
+
+### YYYY-MM-DD: Name: short title (project)
+- **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
+- **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
+
 ### 2026-12-24: Dan: his rulebook got so big that every job read far more than it needed (Agent Hub)
 - **What happened:** Dan's rulebook had grown to about 12,300 tokens. A fifth of it was changelog, and the noon check read all of it to do one small job. An old rule hid in there too: it still said two retries after the cap became three.
 - **Root cause:** every change added words to one file, and nothing said when to stop or where history goes.
@@ -85,5 +93,5 @@ Jesse, Hyma and Marie write their lessons here until they have their own ruleboo
 ### 2026-12-12: The phone kept reloading during a check (XR Fieldbook)
 - **What happened:** during the owner's iPhone check, the login page reloaded halfway through typing the password, and the Next.js "N" badge kept blinking "Compiling" and "1 issue". The dev server printed "Compiled in 1ms" after every page load and reloaded every open page about 4 times a second.
 - **Root cause:** not found for certain. The log file, the branch's code and a build-then-dev sequence were each tested and ruled out. The likely cause is a bad state in the dev server's on-disk cache, which cleared when a branch switch changed the source files. The "1 issue" was a separate, harmless warning about Chrome's autofill attributes.
-- **Fix:** the owner's phone checks now run on the production build (`npm run build`, then `next start`), and the phone-check skill does this for Fieldbook.
+- **Fix:** the owner's phone checks now run on the production build (`npm run build`, then `next start`), and each app's `CLAUDE.md` names the command the phone-check skill runs.
 - **Takeaway:** the owner reviews the production build, never a dev server, because dev tooling can break the page in ways the real app never will.

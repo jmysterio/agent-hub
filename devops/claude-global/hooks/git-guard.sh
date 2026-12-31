@@ -51,7 +51,7 @@ commands() {
       return out s
     }
     # base: a command word without its folder or .exe: "C:\Program Files\Git\cmd\git.exe" is git.
-    function base(w) { gsub(/.*[\/\\]/, "", w); sub(/^[{(]+/, "", w); sub(/\.[eE][xX][eE]$/, "", w); return tolower(w) }
+    function base(w) { gsub(/.*[\/\\]/, "", w); sub(/^[\002{(]+/, "", w); sub(/\.[eE][xX][eE]$/, "", w); return tolower(w) }
     # open, shut: a ( ), $( ), if, loop, case or { } starts and ends. What the shell keeps of the folder:
     #   "=" all of it. ")" nothing. "}" all of it, if the group ran: && says so. "]" all of it, but it may not have run.
     #   "piped" is a block a pipe feeds: nothing either.
@@ -136,6 +136,7 @@ commands() {
     function run_text(t, k,   s0, p0, n0, l0, i0, e0, a0, g0) {
       s0 = S; p0 = P; n0 = N; l0 = last; i0 = piped; e0 = sep; a0 = and_then; g0 = groups
       if (k == "eval") k = (sep == "|" || sep == "&" || piped != "") ? ")" : or_else ? "]" : and_then ? "}" : "="
+      gsub(/\002/, "", t)
       open(k, or_else); S = t; P = 1; N = length(t); last = "("; piped = ""; parse(""); shut_to(g0)
       S = s0; P = p0; N = n0; last = l0; piped = i0; sep = e0; and_then = a0
     }
@@ -170,7 +171,9 @@ commands() {
           if (has && (c == "<" || c == ">") && word ~ /^[0-9]+$/) { word = ""; has = 0 } # the 2 in 2>
           if (has) {
             if (skip == 2) docs = docs US heredash word
-            else if (!skip) { seg = seg US word; if (PS && !quoted && word ~ /[{]$/) { flush(seg); seg = ""; open("]", 0, loop_next) } }
+            else if (!skip) {
+              if (word ~ /^\002[{][gG][iI][tT],[^{}]*[}]$/) { word = substr(word, 3, length(word) - 3); gsub(/,/, US, word) } # {git,push,origin,main}
+              seg = seg US word; if (PS && !quoted && word ~ /[{]$/) { flush(seg); seg = ""; open("]", 0, loop_next) } }
             else if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")")
             word = ""; has = 0; skip = 0; quoted = 0
           }
@@ -244,9 +247,12 @@ commands() {
           P++; continue
         }
         if ((c == "$" && c2 == "(") || c == "`") { word = word inner(c); continue }
+        # \002 marks the { of a list like {main,x}: the shell writes that out, but not in quotes, and ${ is a variable.
+        if (c == "{" && !PS && word !~ /[$]$/ && c2 !~ /^[ \t\n;|&()]?$/) word = word "\002"
         word = word c; P++; quoted = 0
       }
-      if (has) { if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")"); else if (!skip) seg = seg US word }
+      if (has) { if (skip == 3 && seg ~ (US "([^" US "]*/)?(ba|z|da)?sh")) run_text(word, ")")
+        else if (!skip) { if (word ~ /^\002[{][gG][iI][tT],[^{}]*[}]$/) { word = substr(word, 3, length(word) - 3); gsub(/,/, US, word) }; seg = seg US word } }
       flush(seg); shell_here = saved
     }
     function close_paren(   n) { for (n = groups; n > 0 && kind[n] != ")"; n--); if (n > 0) shut_to(n - 1) }
@@ -261,7 +267,7 @@ commands() {
     }
     # closes: this double quote has an end.
     function closes(i) { while (i <= N) { c9 = substr(S, i, 1); if (c9 == (PS ? "`" : "\\")) i++; else if (c9 == "\"") return 1; i++ } return 0 }
-    { US = "\037"; S = unjson($0); P = 1; N = length(S); parse(""); shut_to(0); for (i = 1; i <= lines; i++) print out[i] }'
+    { US = "\037"; S = unjson($0); gsub(/\002/, "", S); P = 1; N = length(S); parse(""); shut_to(0); for (i = 1; i <= lines; i++) print out[i] }'
 }
 
 # In PowerShell a \ is just a letter and ` is the escape; in Bash it's the other way round.
@@ -362,9 +368,9 @@ check_push() {
       *) if [ "$remote" = 0 ]; then remote=1; else refs+=("$word"); fi ;;
     esac
   done
-  # The main-branch rules only apply in repos that adopted the baseline (DEVOPS.md at the root).
+  # The main-branch rules only apply in repos that adopted the baseline (DEVOPS.md at the root) or follow Agent Hub (AGENT-HUB.md).
   top="$(top_of "$at")"
-  [ -n "$top" ] && [ -f "$top/DEVOPS.md" ] || return 0
+  [ -n "$top" ] && { [ -f "$top/DEVOPS.md" ] || [ -f "$top/AGENT-HUB.md" ]; } || return 0
   local why="pushing to main. Main only changes through an approved pull request on GitHub."
   [ "$all" = 0 ] || block "$why"
   if [ "$new" = 1 ]; then now="$new_trees"; else now="$(branches "$top")"; fi
@@ -511,6 +517,153 @@ check_commit() {
   done
 }
 
+declare -A aliases=() # git aliases this line makes, with -c or "git config"
+alias_depth=0; alias_count=0; alias_lines=0
+# note_setting <key=value>: a setting given to one git command, with -c or --config-env.
+note_setting() {
+  local key="${1%%=*}" value=""
+  [[ "$1" != *=* ]] || value="${1#*=}"
+  case "${key,,}" in
+    core.hookspath) own_hooks "$value" || block "pointing git at another hooks folder skips the safety hooks." ;;
+    alias.*) new_alias "${key#*.}" "$value" ;;
+  esac
+}
+own_hooks() { local to="${1//\\//}"; to="${to%/}"; [ "${to##*/}" = .githooks ]; } # the folder every repo here uses
+new_alias() { local name="${1,,}"; if [[ "$name" =~ ^[a-z0-9-]+$ ]]; then aliases[$name]="$2"; fi; } # git takes no other names
+
+# check_config <words after "config">: a new alias, or a change of the hooks folder.
+check_config() {
+  local word reads=0 removes=0 skip=0
+  local -a names=()
+  for word in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$word" in
+      --get* | --list | -l) reads=1 ;;
+      --unset* | --remove-section | --rename-section) removes=1 ;;
+      -f | --file | --blob | --type | --default | --comment) skip=1 ;;
+      -*) ;;
+      *) names+=("$word") ;;
+    esac
+  done
+  case "${names[0]:-}" in
+    get | list) reads=1 ;;
+    set) names=("${names[@]:1}") ;;
+    unset | remove-section | rename-section) removes=1; names=("${names[@]:1}") ;;
+  esac
+  word="${names[0]:-}"; word="${word,,}"
+  if [ "$reads" = 1 ]; then return 0; fi
+  case "$word" in
+    core.hookspath | core)
+      if [ "$removes" = 1 ] || { [ "${#names[@]}" -gt 1 ] && ! own_hooks "${names[1]}"; }; then ask="this turns off the safety hooks, or points git at other ones."; fi ;;
+    alias.*) if [ "$removes" = 0 ] && [ "${#names[@]}" -gt 1 ]; then new_alias "${word#alias.}" "${names[1]}"; fi ;;
+  esac
+}
+
+# plain_words <word...>: the ones that aren't options or an option's value, in $plain_words.
+plain_words() {
+  local word skip=0
+  plain_words=()
+  for word in "$@"; do
+    if [ "$skip" = 1 ]; then skip=0; continue; fi
+    case "$word" in
+      --receive-pack | --exec | -P | --prefix | -m | --message | -b | --branch | --onto | --annotate) skip=1 ;;
+      -*) ;;
+      *) plain_words+=("$word") ;;
+    esac
+  done
+}
+
+# check_alias <folder> <1 in a worktree this line adds> <git command> <its words>: when that command is an alias,
+# check what it stands for.
+check_alias() {
+  local at="$1" new="$2" name="${3,,}" text line last="" was="$dir" was_new="$in_new_tree"
+  local -a parts=()
+  shift 3
+  [[ "$name" =~ ^[a-z0-9-]+$ ]] && [ "$alias_depth" -lt 5 ] || return 0
+  text="${aliases[$name]:-$(git -C "$at" config --get "alias.$name" 2>/dev/null)}"
+  [ -n "$text" ] || return 0
+  alias_count=$((alias_count + 1))
+  if [ "$alias_count" -gt 40 ] || [ "${#text}" -gt 5000 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
+  alias_depth=$((alias_depth + 1)); dir="$at"; in_new_tree="$new"
+  if [[ "$text" != '!'* ]]; then
+    read -r -d '' -a parts <<<"${text//[\"\'\\]/}"
+    check_git "${parts[@]}" "$@"
+  else
+    # A shell command, always read as Bash. Git puts what the alias was given after it; a function in it uses $1 or $@.
+    local powershell=0 cmd="${text#!}"
+    cmd="${cmd//\\/\\\\}"; cmd="${cmd//$'\n'/\\n}"
+    local -a lines=()
+    mapfile -t lines < <(commands)
+    if [[ "$text" != *"()"* ]] && [ "${#lines[@]}" -gt 0 ]; then last="${lines[-1]}"; fi
+    alias_lines=$((alias_lines + ${#lines[@]}))
+    if [ "$alias_lines" -gt 200 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
+    for line in "${lines[@]}"; do
+      [[ "$line" == git$'\037'* ]] || continue
+      split_words "$line"
+      given_words "$((${#words[@]} - 1))" "${words[@]:1}" "$@"
+      if [ "$line" = "$last" ]; then given+=("$@"); fi
+      check_git "${given[@]}"
+    done
+  fi
+  dir="$was"; in_new_tree="$was_new"
+  alias_depth=$((alias_depth - 1))
+}
+
+# given_words <how many words> <the words> <what the alias was given>: the words with $1, ${1:-x}, $@ and $* filled in, in $given.
+given_words() {
+  local word n rest value
+  local -a raw=("${@:2:$1}") args=("${@:$(($1 + 2))}")
+  given=()
+  for word in "${raw[@]}"; do
+    case "$word" in '$@' | '$*' | '${@}' | '${*}') given+=("${args[@]}"); continue ;; esac
+    if [[ "$word" =~ ^(.*)\$([1-9])(.*)$ ]]; then
+      n="${BASH_REMATCH[2]}"; word="${BASH_REMATCH[1]}${args[n - 1]:-}${BASH_REMATCH[3]}"
+    elif [[ "$word" =~ ^(.*)\$\{([1-9])(:?-([^}]*))?(.*)\}(.*)$ ]]; then
+      n="${BASH_REMATCH[2]}"; value="${args[n - 1]:-${BASH_REMATCH[4]}}"; rest="${BASH_REMATCH[6]}"
+      word="${BASH_REMATCH[1]}$value$rest"
+    fi
+    if [ -n "$word" ]; then given+=("$word"); fi
+  done
+}
+
+# spread <word...>: the words after the shell has written out a list like {main,x}, in $spread_out.
+# \002 stands before the { of each one. A range like {a..c} becomes *, which check_push reads as "any of these".
+spread() {
+  local word before after list commas
+  local limit=$(($# + 500)) mark=$'\002'
+  local -a todo=() each=()
+  spread_out=()
+  for word in "$@"; do
+    if [[ "$word" != *"$mark"* ]]; then spread_out+=("$word"); continue; fi
+    if [ "${#word}" -gt 5000 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
+    todo=("$word")
+    while [ "${#todo[@]}" -gt 0 ]; do
+      word="${todo[0]}"; todo=("${todo[@]:1}")
+      if [[ "$word" != *"$mark"* ]]; then if [ -n "$word" ]; then spread_out+=("$word"); fi; continue; fi
+      before="${word%"$mark"*}"; after="${word##*"$mark{"}" # the last one has no other inside it
+      list="${after%%\}*}"
+      if [[ "$after" != *\}* ]] || [[ "$list" != *,* && "$list" != *..* ]]; then todo=("$before{$after" "${todo[@]}"); continue; fi # no list after all
+      after="${after#*\}}"
+      if [[ "$list" != *,* ]]; then todo=("$before*$after" "${todo[@]}"); continue; fi
+      commas="${list//[^,]/}"
+      if [ "$((${#commas} + ${#todo[@]} + ${#spread_out[@]}))" -gt "$limit" ]; then block "this line takes too long to check. Split it into shorter ones."; fi
+      each=(); list+=","
+      while [ -n "$list" ]; do each+=("$before${list%%,*}$after"); list="${list#*,}"; done
+      todo=("${each[@]}" "${todo[@]}")
+    done
+  done
+}
+# split_words <line from commands>: its words, in $words. By hand: read would drop empty ones.
+split_words() {
+  local line="$1"
+  words=()
+  while [[ "$line" == *$'\037'* ]]; do words+=("${line%%$'\037'*}"); line="${line#*$'\037'}"; done
+  words+=("$line")
+  if [[ "$1" == *$'\002'* ]]; then
+    if [ "${words[0]}" = git ]; then spread "${words[@]}"; words=("${spread_out[@]}"); else words=("${words[@]//$'\002'/}"); fi
+  fi
+}
+
 check_git() {
   local at="$dir" from="$dir" new="$in_new_tree" sub word flags=" " plain=" "
   # Options that come before the git command, like -C <folder> and -c <key=value>.
@@ -521,7 +674,9 @@ check_git() {
         word="${1#--git-dir}"; word="${word#=}"; if [ -z "$word" ]; then word="${2:-.}"; shift; fi
         word="${word//\\//}"; word="${word%/}"; if [ "${word##*/}" = .git ]; then word="$word/.."; fi
         dir="$at"; go_to "$word"; dir="$from"; at="$there"; new="$there_new" ;;
-      -c | --work-tree | --namespace | --config-env) shift ;;
+      -c | --config-env) note_setting "${2:-}"; shift ;;
+      --config-env=*) note_setting "${1#--config-env=}" ;;
+      --work-tree | --namespace) shift ;;
       -*) ;;
       *) break ;;
     esac
@@ -539,6 +694,18 @@ check_git() {
   if [ "$new" = 0 ]; then check_other "$at" "$sub" "$@"; fi
   case "$sub" in
     push) check_push "$at" "$new" "$@" ;;
+    # What "git push" runs underneath. With no branch named it sends every one both sides have.
+    send-pack | http-push)
+      plain_words "$@"
+      if [ "${#plain_words[@]}" -gt 1 ]; then check_push "$at" "$new" "$@"; else check_push "$at" "$new" "$@" origin :; fi ;;
+    subtree) plain_words "$@" # options can stand anywhere
+      if [ "${plain_words[0]:-}" = push ]; then check_push "$at" "$new" origin "${plain_words[-1]}"; fi ;;
+    clone)
+      while [ $# -gt 0 ]; do
+        case "$1" in -c | --config) note_setting "${2:-}" ;; --config=*) note_setting "${1#--config=}" ;; esac
+        shift
+      done ;;
+    config) check_config "$@" ;;
     checkout | switch)
       if [[ "$plain" == *" . "* ]]; then ask="this can throw away uncommitted work or a branch."; fi
       if [ "$new" = 0 ]; then check_checkout "$at" "$@"; fi ;;
@@ -554,6 +721,10 @@ check_git() {
         ask="this can throw away uncommitted work or a branch."; fi ;;
     worktree) if [ "${1:-}" = add ]; then check_worktree "${@:2}"; fi ;;
     stash) if [[ "$plain" == " drop "* || "$plain" == " clear "* ]]; then ask="this can throw away uncommitted work or a branch."; fi ;;
+    # Common commands, which git never takes for an alias. Anything else may be one.
+    "" | status | log | diff | show | add | fetch | pull | merge | rebase | remote | tag | rev-parse | rev-list | merge-base | ls-files | ls-remote | ls-tree | mv | rm | \
+      init | cherry-pick | revert | grep | blame | show-ref | for-each-ref | symbolic-ref | cat-file | describe | reflog | apply | am | submodule | bisect | gc) ;;
+    *) check_alias "$at" "$new" "$sub" "$@" ;;
   esac
 }
 
@@ -680,10 +851,7 @@ if ! found="$(commands)"; then ask="it couldn't read this command, so check it y
 maybe=0; or=0; rounds=0; one_round=()
 while IFS= read -r line; do
   if [ "$SECONDS" -gt 20 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
-  # Split on \037 by hand: read would drop empty words.
-  words=()
-  while [[ "$line" == *$'\037'* ]]; do words+=("${line%%$'\037'*}"); line="${line#*$'\037'}"; done
-  words+=("$line")
+  split_words "$line"
   case "${words[0]}" in
     git) run_git "${words[@]:1}" ;;
     gh) check_gh "${words[@]:1}" ;;

@@ -69,11 +69,31 @@ def parse_projects(text):
     return out
 
 
+def priority_items(priorities):
+    """What each priority is about, in order. The priorities are the numbered headings, like
+    "### 1. Agent Hub \u2014 Get it stable": the biggest size that has numbers, so numbered steps under one,
+    as a list or as smaller headings, aren't priorities. A file with no numbered headings has them as
+    numbered lines, like "1. Agent Hub: get it stable". What comes after the first colon, or after a
+    spaced dash in a heading, is a remark. Code blocks don't count."""
+    lines, fenced = [], False
+    for ln in priorities.splitlines():
+        if re.match(r"\s*(```|~~~)", ln):
+            fenced = not fenced
+        elif not fenced:
+            lines.append(ln)
+    headings = [m for m in (re.match(r"(#{1,6})\s+\d+\.\s+(.*)", ln) for ln in lines) if m]
+    if headings:
+        top = min(len(m.group(1)) for m in headings)
+        return [re.split(r":|\s[\u2014\u2013-]\s", m.group(2), maxsplit=1)[0]
+                for m in headings if len(m.group(1)) == top]
+    return [ln.split(":", 1)[0] for ln in lines if re.match(r"\d+\. ", ln)]
+
+
 def in_my_order(projects, priorities):
-    """The projects in priorities.md order. An item is about what it names before its first colon:
-    a project mentioned further on, or in a line under the item, isn't placed there. Then its place
-    in that part. Projects no item is about come last, in table order."""
-    lines = [ln.split(":", 1)[0] for ln in priorities.splitlines() if re.match(r"\d+\. ", ln)]
+    """The projects in priorities.md order. An item is about what it names (priority_items): a project
+    mentioned further on, or in a line under the item, isn't placed there. Then its place in that
+    part. Projects no item is about come last, in table order."""
+    lines = priority_items(priorities)
 
     def place(project):
         name, repo = project[:2]
