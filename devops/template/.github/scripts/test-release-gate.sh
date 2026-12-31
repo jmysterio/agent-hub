@@ -57,6 +57,8 @@ new_case() {
   spec_fixture abc123 "# Status: approved 2026-01-01"
   # The open release branch, nothing merged into main yet, no label history, no other open PRs, no open bug issues.
   refs_fixture release/2026-01-01
+  branch_fixture abc123
+  echo '[]' >"$FIXTURES/repos_me_app_pulls_state_open_per_page_100.json"
   echo '[]' >"$FIXTURES/repos_me_app_pulls_state_closed_base_main_head_me:release_2026-01-01_per_page_100.json"
   echo '[]' >"$FIXTURES/repos_me_app_issues_7_events_per_page_100.json"
   echo '{"check_suites": [{"created_at": "2026-01-01T10:00:00Z"}, {"created_at": "2026-01-01T10:00:05Z"}]}' >"$FIXTURES/repos_me_app_commits_abc123_check-suites_per_page_100.json"
@@ -69,6 +71,12 @@ refs_fixture() {
   local b list=""
   for b in "$@"; do list+="${list:+,}{\"ref\": \"refs/heads/$b\"}"; done
   echo "[$list]" >"$FIXTURES/repos_me_app_git_matching-refs_heads_release_.json"
+}
+
+# branch_fixture <commit>: feature/x is on that commit, next to a branch whose name only starts the same.
+branch_fixture() {
+  echo "[{\"ref\": \"refs/heads/feature/x\", \"object\": {\"sha\": \"$1\"}}, {\"ref\": \"refs/heads/feature/x-2\", \"object\": {\"sha\": \"abc123\"}}]" \
+    >"$FIXTURES/repos_me_app_git_matching-refs_heads_feature_x.json"
 }
 
 # spec_fixture <ref> <first line> [more header lines]: docs/requirements/features/x.feature at that ref.
@@ -1301,6 +1309,38 @@ cut_off cut-off-done 'github-actions[bot]' 'Release gate: merged with a merge co
 if [ -s "$GH_LOG" ]; then ok=0; fail "$t" "already finished: $(tr '\n' ' ' <"$GH_LOG")"; fi
 cut_off cut-off-mine me 'Release gate: not merged. Checked commit abc123.'
 if grep -q '^body=Release gate: merged' "$GH_LOG"; then ok=0; fail "$t" "merged by me: $(tr '\n' ' ' <"$GH_LOG")"; fi
+if (( ok )); then pass "$t"; fi
+
+# --- Story: Merged branches get deleted, and Justin makes sure of it (merged-branches-delete.feature)
+deleted() { grep '^DELETE ' "$GH_LOG" | tr '\n' ' ' || true; }
+branch_case() { live_case "$1"; pr_fixture feature/x release/2026-01-01; no_reverts; }
+open_prs="repos_me_app_pulls_state_open_per_page_100.json"
+
+t="The gate deletes the branch it merged"
+ok=1
+branch_case branch-gone; echo '[{"number": 7, "head": {"ref": "feature/x"}, "base": {"ref": "release/2026-01-01"}}]' >"$FIXTURES/$open_prs"; run_gate
+if [ "$(after_write 'PUT repos/me/app/pulls/7/merge' | grep '^DELETE ')" != "DELETE repos/me/app/git/refs/heads/feature/x" ] || [ "$(grep -c '^DELETE ' "$GH_LOG")" != 1 ]; then ok=0; fail "$t" "deleted: $(deleted)"; fi
+branch_case branch-already; echo '[{"ref": "refs/heads/feature/x-2", "object": {"sha": "abc123"}}]' >"$FIXTURES/repos_me_app_git_matching-refs_heads_feature_x.json"; run_gate
+if ! pull_merged || [ -n "$(deleted)" ] || grep -qE "^- (Kept|Couldn't)" "$GH_LOG"; then ok=0; fail "$t" "already gone: $(tr '\n' ' ' <"$GH_LOG")"; fi
+# A # in a name would cut the address short, and feature/x would go instead (Vera, 2026-12-31).
+branch_case branch-hash; pr_fixture 'feature/x#y' release/2026-01-01
+echo '[{"ref": "refs/heads/feature/x#y", "object": {"sha": "abc123"}}]' >"$FIXTURES/repos_me_app_git_matching-refs_heads_feature_x%23y.json"; run_gate
+if [ "$(deleted)" != "DELETE repos/me/app/git/refs/heads/feature/x%23y " ]; then ok=0; fail "$t" "a # in the name: $(deleted)"; fi
+# Not merged, or only a report: nothing goes.
+new_case branch-dry; pr_fixture feature/x release/2026-01-01; run_gate
+if [ -n "$(deleted)" ]; then ok=0; fail "$t" "deleted without a merge"; fi
+branch_case branch-refused; ready_issues; run_gate "$(refuse_merge 'refusing to allow a GitHub App to update workflow')"
+if [ -n "$(deleted)" ]; then ok=0; fail "$t" "deleted after a refused merge"; fi
+if (( ok )); then pass "$t"; fi
+
+t="A branch that's still needed stays"
+ok=1
+stays() { if ! pull_merged || [ -n "$(deleted)" ] || ! grep -qF -- "$1" "$GH_LOG" || ! grep -q '^body=Release gate: merged' "$GH_LOG"; then ok=0; fail "$t" "$case_name: $(tr '\n' ' ' <"$GH_LOG")"; fi; }
+branch_case branch-newer; branch_fixture def456; run_gate; stays '- Kept `feature/x`: it has commits'
+branch_case branch-base; echo '[{"number": 8, "head": {"ref": "feature/y"}, "base": {"ref": "feature/x"}}]' >"$FIXTURES/$open_prs"; run_gate; stays '- Kept `feature/x`: #8 still uses it.'
+branch_case branch-head; echo '[{"number": 8, "head": {"ref": "feature/x"}, "base": {"ref": "main"}}]' >"$FIXTURES/$open_prs"; run_gate; stays '- Kept `feature/x`: #8 still uses it.'
+branch_case branch-unread; rm "$FIXTURES/repos_me_app_git_matching-refs_heads_feature_x.json"; run_gate; stays "- Couldn't tell whether \`feature/x\` is still needed"
+branch_case branch-prs-unread; rm "$FIXTURES/$open_prs"; run_gate; stays "- Couldn't tell whether \`feature/x\` is still needed"
 if (( ok )); then pass "$t"; fi
 
 # --- Story: The release pull request keeps up when I merge by hand (release-pr-on-hand-merge.feature)
