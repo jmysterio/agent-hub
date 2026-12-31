@@ -283,6 +283,12 @@ the_guards_test_names_every_rule() {
     check "a broken guard fails: $rule" grep -qF -- "FAIL: $rule" "$work/guard-broken.out" || bad=1
     if grep -qF -- "PASS: $rule" "$work/guard-broken.out"; then echo "    missing: a broken guard doesn't pass: $rule"; bad=1; fi
   done
+  # A guard that only crashes where it should let a command through: that's a fail too, not a yes.
+  printf '#!/usr/bin/env bash\nout="$(bash "%s")"; code=$?\nif [ "$code" = 0 ] && [ -z "$out" ]; then exit 1; fi\nprintf "%%s" "$out"; exit "$code"\n' "$PWD/$kit/hooks/git-guard.sh" > "$broken"
+  if bash "$test" "$broken" > "$work/guard-crash.out" 2>&1; then echo "    missing: the test fails on a guard that crashes"; bad=1; fi
+  rule="Harmless commands go through"
+  check "a crashing guard fails: $rule" grep -qF -- "FAIL: $rule: expected allow, got crash" "$work/guard-crash.out" || bad=1
+  if grep -qF -- "PASS: $rule" "$work/guard-crash.out"; then echo "    missing: a crashing guard doesn't pass: $rule"; bad=1; fi
   return "$bad"
 }
 

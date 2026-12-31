@@ -35,6 +35,7 @@ expect() {
   out="$(printf '{"cwd":"%s","tool_name":"%s","tool_input":{"command":"%s"}}' "${3:-}" "${tool:-Bash}" "$2" | bash "$guard" 2>&1)"
   code=$?; checked=$((checked + 1))
   if [ "$code" = 2 ]; then got=block
+  elif [ "$code" != 0 ]; then got="crash (exit $code)" # Claude Code stops the command, or lets it through on an older setup
   elif printf '%s' "$out" | grep -q '"permissionDecision":"ask"'; then got=ask
   else got=allow; fi
   if [ "$got" != "$1" ]; then echo "FAIL: $scenario: expected $1, got $got: $2"; fails=$((fails + 1))

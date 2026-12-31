@@ -66,6 +66,7 @@ Feature: Update my PC from Agent Hub
     When it finishes
     Then it has printed one line for each rule, saying if it passed or failed
     And a rule that failed is never named as passed
+    And a guard that crashes counts as failed, not as letting the command through
 
 # Test script
 # 1. On a test Windows user account with an empty ~/.claude, run the script -> expect every command and the hook copied, and a list of what was copied.
