@@ -65,6 +65,8 @@ the_example_runs_with_no_window() {
   says "signed in or not" || bad=1
   # The step right above the lines that need it.
   says 'Step 1.*administrator window' || bad=1
+  # Signed out, Tailscale drops the phone unless it runs unattended.
+  says 'tailscale set --unattended=true' || bad=1
   asked 'user=PC\me logon=S4U' || bad=1
   asked 'registered your-app' || bad=1
   return "$bad"

@@ -18,6 +18,8 @@ For an app that runs as a scheduled task (the example in `scripts/deploy.config.
 3. **Read the log** if the page still won't load. The app's last lines say why it stopped:
    `Get-Content '<live folder>.log' -Tail 50`
 4. If the page loads on the laptop (the health address in `scripts/deploy.config.ps1`) but not on the phone, the app is fine: check Tailscale on both.
+   If it fails only while you're signed out of Windows, turn on Tailscale's unattended mode, in an administrator window:
+   `tailscale set --unattended=true`
 
 If there's no such task, the app was started in a window and went down with it. Set up the task from the example.
 

@@ -38,6 +38,9 @@ $Start = $null
 #
 # # Step 1, once per laptop, in an administrator window (right-click PowerShell > Run as administrator).
 # # First set $LiveDir to the same path as above.
+# # Reached over Tailscale? In the same window, run this once too. Without it Tailscale disconnects
+# # when you sign out of Windows, and your phone loses the app:
+# #   tailscale set --unattended=true
 # $loop = "while (`$true) { cmd /c 'npm run start >> `"$LiveDir.log`" 2>&1'; Start-Sleep 10 }"
 # $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($loop))
 # $action = New-ScheduledTaskAction -Execute 'powershell.exe' -WorkingDirectory $LiveDir -Argument "-NoProfile -EncodedCommand $code"
