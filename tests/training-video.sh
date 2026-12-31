@@ -2,7 +2,7 @@
 # Runs the training video skill's tests (training/tests/) in a throwaway Python environment.
 # A test that needs a tool this computer lacks is listed as NOT VERIFIED, and the script exits 3.
 # In Hyma's run on GitHub it first fetches FFmpeg and the slide tools, so the real renders are tested there too.
-# CI stops a script after 3 minutes, so there it runs only the tests that need neither.
+# CI stops a script after 5 minutes, so there it runs only the tests that need neither.
 # Usage, from the repo root: bash tests/training-video.sh
 set -u
 root="$(pwd)"

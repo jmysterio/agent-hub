@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-28
 # Epic: none
 # Priority: P3
 # Size: Small
@@ -7,7 +7,7 @@
 # Sensitive (DEVOPS.md list): none (docs and one shell test only)
 # Branch: feature/marie-design-rule-clashes off the open release branch (DEVOPS.md)
 # Files: agents/design.md, guides/style-library.md, tests/design-rule-clashes.sh
-# Merge after: marie-style-library (this story changes the style library that story adds)
+# Merge after: marie-style-library
 # From: my voice call, 2026-12-17 ("Let's make that a backlog story"), after I asked whether Marie's design rules should beat a repo's own design rules when Agent Hub goes into a new repo
 # Why: A repo with its own look (like Kaizen's) shouldn't get steamrolled by Marie's defaults, and nothing should get overwritten without me knowing.
 # Owner's call, 2026-12-28: "yes to all your 5 questions." It moves from the backlog to ready.
