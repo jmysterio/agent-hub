@@ -75,11 +75,12 @@ Then restart Claude Code and ask it which skills it has. Kaizen keeps its own pi
 
 ## Release gate settings (once per repo, on GitHub)
 
-The release gate (`template/.github/workflows/release-gate.yml`) merges feature PRs into the release branch with a merge commit. Three settings help it, and only you can change them:
+The release gate (`template/.github/workflows/release-gate.yml`) merges feature PRs into the release branch with a merge commit. Four settings help it, and only you can change them:
 
 1. **Merge commits only.** Repo → **Settings** → **General** → **Pull Requests**: keep **Allow merge commits** ticked, and untick **Allow squash merging** and **Allow rebase merging**. Then nobody, Claude or you, can squash by mistake.
 2. **Let it open the release PR.** Repo → **Settings** → **Actions** → **General** → **Workflow permissions**: tick **Allow GitHub Actions to create and approve pull requests**. The gate only creates and edits the release PR into `main`. It never approves or merges it.
 3. **Let it read security alerts** (only if the gate says it can't). Make a fine-grained token at GitHub → **Settings** → **Developer settings** → **Fine-grained tokens**, for this repo only, with **Dependabot alerts: Read-only** and nothing else. Save it as the repo secret `RELEASE_GATE_ALERTS_TOKEN` (repo → **Settings** → **Secrets and variables** → **Actions**). Without it, the gate never merges, because it can't rule out an open alert.
+4. **Delete merged branches.** Repo → **Settings** → **General** → **Pull Requests**: tick **Automatically delete head branches**. It covers the pull requests you merge; the gate deletes the branch after its own merges. First protect any branch that stays open for good (in Agent Hub, `priorities`), or GitHub deletes it at its next merge.
 
 ## Hyma's secret (once, in Agent Hub, on GitHub)
 
