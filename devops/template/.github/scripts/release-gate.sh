@@ -400,7 +400,7 @@ find_exception() {
 }
 
 # QA: Hyma's report on the PR's latest commit. The newest one decides. In a repo with a
-# release_qa_workflow, she checks the whole release instead (hyma-on-release.feature), so a feature
+# release_qa_workflow, she checks merged stories instead (hyma-on-release and lean-checks.feature), so a feature
 # needs no report from her. Marie's review of a visual change, which Hyma used to wait for, is asked for here.
 check_qa() {
   local sha result
@@ -1153,8 +1153,9 @@ after_merge() {
   # A draft release PR runs its checks when I mark it ready. One that's ready already needs them now.
   if [ -n "$release" ] && [ "$(jq -r .draft <<<"$release")" = false ]; then
     while IFS= read -r wf; do start_workflow "$wf" "$base"; done < <(jq -r '.release_checks // [] | .[]' "$CONFIG")
-    # Hyma's check of the whole release, from main's copy. She waits for the checks above.
-    start_workflow "$(setting release_qa_workflow "")" main "$(jq -r .number <<<"$release")"
+    # Hyma's check of the whole release, from main's copy, when it's switched on (lean-checks.feature).
+    # She waits for the checks above.
+    [ "${HYMA_ON_RELEASES:-}" != true ] || start_workflow "$(setting release_qa_workflow "")" main "$(jq -r .number <<<"$release")"
   fi
   # Another open PR may conflict now.
   start_workflow "$(setting conflict_workflow "")" main

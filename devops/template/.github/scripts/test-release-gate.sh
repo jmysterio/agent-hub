@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Tests for release-gate.sh. Runs with a fake gh that answers from fixture files
 # and logs every write, so nothing reaches GitHub. Usage: bash test-release-gate.sh
+# It takes minutes, so Agent Hub's CI runs it on every release, and on a feature only when one of these changes:
+# Slow, runs for: devops/template/.github/scripts/release-gate.sh devops/template/.github/workflows/release-gate.yml .github/workflows/release-gate.yml .github/workflows/qa-result.yml .github/release-gate.json devops/template/.github/release-gate.json scripts/lessons-board.py
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
