@@ -6,7 +6,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"$HOME/.claude/hooks/git-guard.sh\""
+            "command": "bash \"$HOME/.claude/hooks/git-guard.sh\"",
+            "onFailure": "block"
           }
         ]
       }

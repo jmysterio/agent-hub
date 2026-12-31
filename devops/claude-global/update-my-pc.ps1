@@ -6,7 +6,8 @@
 # What it does, in order:
 #   1. Copies every command in devops\claude-global\commands into ~\.claude\commands.
 #   2. Copies the git-guard hook into ~\.claude\hooks.
-#   3. Adds the git-guard hook to ~\.claude\settings.json if it isn't there yet.
+#   3. Adds the git-guard hook to ~\.claude\settings.json if it isn't there yet, and sets it to
+#      block the command if the guard itself crashes.
 #   4. Brings the "DevOps baseline" and "Tools" sections of ~\.claude\CLAUDE.md in step.
 #   5. Runs the git-guard test and reminds you to restart Claude Code.
 #
@@ -123,7 +124,18 @@ Write-Host "Skills aren't copied: devops/README.md step 7 links them into ~/.cla
 
 # --- 3: the hook in settings.json -----------------------------------------------------------
 
+# Write settings.json, keeping a copy of the old one.
+function Save-Settings([string]$path, $settings, [bool]$exists) {
+  # Windows PowerShell 5.1 can write a list as {"value": [...], "Count": n}. This turns that quirk
+  # off for this run only (it changes nothing on disk).
+  if ($PSVersionTable.PSVersion.Major -lt 6) { Remove-TypeData System.Array -ErrorAction SilentlyContinue }
+  if ($exists) { Save-Backup $path }
+  Save-Text $path (($settings | ConvertTo-Json -Depth 100) + "`n")
+}
+
 # Adds the git-guard entry from settings-snippet.json only if no hook already runs git-guard.sh.
+# If one does, it only gets "onFailure": without it, Claude Code runs the command when the guard
+# crashes. A value the owner set is left alone ("continue" turns the blocking off).
 # Every other setting is read in and written back as it was.
 function Update-Settings {
   $settingsPath = Join-Path $ClaudeHome 'settings.json'
@@ -150,10 +162,26 @@ function Update-Settings {
   if ($settings.PSObject.Properties['hooks'] -and $settings.hooks.PSObject.Properties['PreToolUse']) {
     $preToolUse = @($settings.hooks.PreToolUse | Where-Object { $null -ne $_ })
   }
+  $found = $false
+  $added = $false
   foreach ($entry in $preToolUse) {
     foreach ($hook in @($entry.hooks)) {
-      if ($hook.command -like '*git-guard.sh*') { return }
+      if ($hook.command -like '*git-guard.sh*') {
+        $found = $true
+        if (-not $hook.PSObject.Properties['onFailure']) {
+          $hook | Add-Member -NotePropertyName 'onFailure' -NotePropertyValue $guardEntry.hooks[0].onFailure
+          $added = $true
+        }
+      }
     }
+  }
+  if ($found) {
+    if ($added) {
+      Save-Settings $settingsPath $settings $exists
+      Write-Host "The git-guard hook in settings.json now blocks if it crashes (your other settings are kept)."
+      [void]$changed.Add('set the hook to block if it crashes, in settings.json')
+    }
+    return
   }
 
   # Not there: add it, keeping everything else.
@@ -167,11 +195,7 @@ function Update-Settings {
     $settings.hooks | Add-Member -NotePropertyName 'PreToolUse' -NotePropertyValue $newList
   }
 
-  # Windows PowerShell 5.1 can write a list as {"value": [...], "Count": n}. This turns that quirk
-  # off for this run only (it changes nothing on disk).
-  if ($PSVersionTable.PSVersion.Major -lt 6) { Remove-TypeData System.Array -ErrorAction SilentlyContinue }
-  if ($exists) { Save-Backup $settingsPath }
-  Save-Text $settingsPath (($settings | ConvertTo-Json -Depth 100) + "`n")
+  Save-Settings $settingsPath $settings $exists
   Write-Host "Added the git-guard hook to settings.json (your other settings are kept)."
   [void]$changed.Add('added the hook to settings.json')
 }
