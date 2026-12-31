@@ -151,7 +151,6 @@ chmod +x "$work/bin/gh"
 hub="$work/hub"
 mkdir -p "$hub/.github" "$hub/agents"
 cp -R "$root/.github/scripts" "$hub/.github/scripts"
-cp "$root/.github/usage-alerts.json" "$hub/.github/"
 echo '{"owner": "me", "board_number": 1}' >"$hub/.github/project-board.json"
 cat >"$hub/agents/project-manager.md" <<'MD'
 ## Projects tracked
@@ -284,8 +283,29 @@ merged_branches_still_there_are_named() {
   part | grep -qF -- "- **zebra**: couldn't read its branches" || no "an unread repo looks clean: $(part)"
 }
 
+# retire-usage-alerts.feature
+no_usage_alert_runs_start() {
+  local f
+  for f in .github/workflows/usage-alerts.yml .github/scripts/usage-check.sh .github/usage-alerts.json; do
+    [ ! -e "$root/$f" ] || no "$f is still there"
+  done
+  if grep -rlE 'usage-check|usage-alerts' "$root/.github"; then no "something in .github still names them (above)"; fi
+}
+
+the_daily_project_check_still_passes() {
+  check
+  if grep -qiE 'GitHub minutes|usage check' "$work/brief"; then no "the report still has a minutes line: $(grep -iE 'minutes|usage' "$work/brief" | head -3)"; fi
+  grep -qF 'GH_TOKEN: ${{ secrets.PROJECT_CHECK_TOKEN || github.token }}' "$root/.github/workflows/daily-project-check.yml" || no "the daily check doesn't read with the Project Check token any more"
+}
+
+the_morning_brief_stops_asking_for_minutes() {
+  if sed '/^## Changelog/,$d' "$root/agents/project-manager.md" | grep -niE 'GitHub minutes|usage-alert|usage-check|usage check'; then
+    no "Dan's rulebook still asks for them (above)"
+  fi
+}
+
 for scenario in merged_branches_still_there_are_named a_draft_is_in_progress an_epics_stories_move_together when_github_refuses_a_read_the_brief_says_so one_set_of_rules \
-  projects_come_from_dans_table_in_my_order the_brief_says_what_isnt_set_up; do
+  projects_come_from_dans_table_in_my_order the_brief_says_what_isnt_set_up no_usage_alert_runs_start the_daily_project_check_still_passes the_morning_brief_stops_asking_for_minutes; do
   if [ -n "${1:-}" ] && [ "$1" != "$scenario" ]; then continue; fi
   bad=0; "$scenario"; result "$scenario"
 done
