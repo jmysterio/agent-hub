@@ -620,16 +620,16 @@ check_tests() {
   for (( i = 0; i < n; i++ )); do
     file="$(jq -c ".[$i]" <<<"$files_json")"
     path="$(jq -r .filename <<<"$file")"; was="$(jq -r 'if .status == "renamed" then .previous_filename else .filename end' <<<"$file")"
-    is_test "$was" || was="$path" # one that only becomes a test now is a new test
-    is_test "$was" || continue
     state="$(jq -r '.status // "modified"' <<<"$file")"
+    is_test "$was" || { was="$path" state="${state/renamed/new name}"; } # it only becomes a test now
+    is_test "$was" || continue
     if (( ! asked )); then lines="$(allowed_test_changes)"; asked=1; fi
     # File names come from the branch: only plain characters go in the comment.
     shown="$(printf '%s' "$path" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')"
     what="" mark="" unread=0
     if [ "$state" != removed ]; then mark="$(added_skip "$file")" || unread=$?; fi
     if [ "$state" = removed ]; then what="is deleted"
-    elif [ "$was" != "$path" ]; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run where it is now"
+    elif [ "$state" = renamed ]; then what="was the test \`$(printf '%s' "$was" | LC_ALL=C tr -c 'A-Za-z0-9._/@+-' '?')\`, and may not run where it is now"
     elif [ "$unread" != 0 ]; then
       if [ "$state" = added ] && [ "$unread" = 2 ]; then exception_notes+=("New test file, too big for the gate to look for skipped tests: \`$shown\`."); continue; fi
       problems+=("Tests: the gate couldn't read \`$shown\` to see if a test in it is skipped now. Re-run the gate, or merge it yourself.")

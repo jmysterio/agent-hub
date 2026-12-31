@@ -1755,6 +1755,8 @@ tests/test_login.py tests/build/test_login.py
 app/_components/login.test.tsx node_modules/login.test.tsx
 src/TestLogin.java src/TestSignIn.java
 NAMES
+# A new name that only adds a line break at the end, with an edit.
+tests_case renamed-newline '{"filename": "src/a.test.ts\n", "previous_filename": "src/a.test.ts", "status": "renamed", "changes": 1, "patch": "+x"}'; blocks '`src/a.test.ts` was the test'
 # A copy leaves the first one where it was.
 tests_case copied '{"filename": "tests/b.sh", "previous_filename": "tests/a.sh", "status": "copied", "changes": 1, "patch": "+x"}'; goes
 # A file that only becomes a test when it's renamed is a new test.

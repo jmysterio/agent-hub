@@ -340,7 +340,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
-- 2026-12-30: A story that has to delete, skip or loosen a test says so up front on a `# Test changes:` line. My yes, 2026-12-17 and 2026-12-28. From the story `docs/requirements/features/protect-tests.feature`.
+- 2026-12-30: A story that has to delete, move, rename, skip or loosen a test says so up front on a `# Test changes:` line. My yes, 2026-12-17 and 2026-12-28. From the story `docs/requirements/features/protect-tests.feature`.
 - 2026-12-30: New section **A finished plan**: no interview, all the stories in one pull request, approved by my two merges. From the story `docs/requirements/features/plan-to-stories.feature`.
 - 2026-12-28: My call: no test checks what `priorities.md` says or its order. A leftover test from `agent-hub-first` blocked my own change to the list (`ideas.md` #8).
 - 2026-12-27: My call (voice): every story gets a `# Priority:` (P1 to P4) and a `# Size:` (Small to Extra large) line, defined in **Priority and size**; the board's values win. From the story `docs/requirements/features/priority-and-size.feature`.
