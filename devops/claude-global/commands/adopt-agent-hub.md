@@ -45,9 +45,9 @@ Wait for my OK. My answer to the question counts as the OK when I give both at o
    A move: `bash ~/Documents/Repositories/agent-hub/devops/shim/move.sh apply .`, which adds the version-tag files itself. Either script refuses if step 1 should have stopped you, or if Agent Hub has no version tag yet. Then tell me and stop.
 2. My answer on clashing rules goes in here too:
    - **Agent Hub's way:** take those rules out of the file they're in, and nothing else around them.
-   - **Keep the app's way:** move them under a `### This repo's exceptions` heading right after the Process section's text, starting with "These win over Agent Hub here (my call, <date>):". Take them out of where they were, so there's one set of rules.
+   - **Keep the app's way:** move them under a `## This repo's exceptions` heading right after the Process section, starting with "These win over Agent Hub here (my call, <date>):". Take them out of where they were, so there's one set of rules.
 3. `git status` must show only `AGENT-HUB.md`, `CLAUDE.md`, `.github/workflows/version-tag.yml` and `.github/scripts/next-version-tag.sh` and any other file a clashing rule came out of (a move: only the files the plan named, at most those plus `DEVOPS.md` and `docs/requirements/stories.md`). If anything else changed, stop and tell me.
-4. Commit as `chore: follow Agent Hub <version>` (a move: `chore: move onto Agent Hub <version>`), push with `-u`, and open the pull request (step 3 says where). Plain-English bullets first: what the files do, that a new Agent Hub version will open a one-line update pull request here, and what happened to each clashing rule. Say **merge this one first**.
+4. Commit as `chore: follow Agent Hub <version>` (a move: `chore: move onto Agent Hub <version>`), push with `-u`, and open the pull request (step 3 says where). Plain-English bullets first: what the files do, that a new Agent Hub version will open an update pull request here, and what happened to each clashing rule. Say **merge this one first**.
 5. Don't merge it. I review and merge it.
 
 ## 5. Agent Hub's pull request

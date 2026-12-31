@@ -213,6 +213,10 @@ clashing_rules_come_up_before_anything_changes() {
   check "it's found and asked before a file changes" before "Clashing rules" "devops/shim/adopt.sh"
   check "the OK comes before a file changes" before "Wait for my OK" "devops/shim/adopt.sh"
   check "the answer goes into the same pull request" says "$(step 4)" "My answer on clashing rules goes in here too" "This repo's exceptions" "what happened to each clashing rule"
+  # An update only brings the new Process section along when nobody edited it, so the exceptions stay out of it.
+  local heading copy="$work/exceptions.md"; heading="$(step 4 | sed -n "s/.*\`\(#* This repo's exceptions\)\` heading.*/\1/p")"
+  { cat "$root/devops/shim/claude-md-process.md"; printf '\n%s\nThese win over Agent Hub here.\n' "$heading"; } >"$copy"
+  check "the exceptions stay out of the Process section" same "$(. "$root/devops/shim/process-section.sh"; process_text "$copy")" "$(. "$root/devops/shim/process-section.sh"; process_text "$root/devops/shim/claude-md-process.md")"
   report "Clashing rules come up before anything changes"
 }
 
