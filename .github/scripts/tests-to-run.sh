@@ -8,6 +8,7 @@
 # Prints every test when CI or this script changes, or when a changed script has no test that reads it.
 # A slow test names the only files it's worth running for on a "# Slow, runs for:" line. When it isn't picked, the
 # tests that read its result (they name GATE_TESTS_OUT) wait for the release too, or each would run it again.
+# Change one of those tests, and both run.
 set -euo pipefail
 before="$1" after="$2" all="$3"
 everything() { echo "Every test runs: $1" >&2; cat "$all"; exit 0; }
@@ -41,12 +42,11 @@ while IFS= read -r file; do
   cat "$found" >>"$work/run"
 done <"$work/touched"
 
+tr '\n' '\0' <"$all" | xargs -0 -r grep -l GATE_TESTS_OUT >"$work/readers" || true
 while IFS= read -r slow; do
-  sed -n 's/^# Slow, runs for: //p' "$slow" | tr ' ' '\n' | grep . >"$work/for" || true
-  echo "$slow" >>"$work/for"
-  if ! grep -qxFf "$work/for" "$work/changed"; then
-    { echo "$slow"; tr '\n' '\0' <"$all" | xargs -0 -r grep -l GATE_TESTS_OUT || true; } >>"$work/wait"
-  fi
+  { sed -n 's/^# Slow, runs for: //p' "$slow" | tr ' ' '\n'; echo "$slow"; cat "$work/readers"; } | grep . >"$work/for"
+  if grep -qxFf "$work/for" "$work/changed"; then echo "$slow" >>"$work/run"
+  else { echo "$slow"; cat "$work/readers"; } >>"$work/wait"; fi
 done < <(tr '\n' '\0' <"$all" | xargs -0 -r grep -l '^# Slow, runs for: ' || true)
 touch "$work/wait"
 sort -u "$work/run" | grep -vxFf "$work/wait" || true

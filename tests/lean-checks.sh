@@ -31,7 +31,9 @@ new_test tests/reads-folder.sh "reads agents/*.md"
 new_test tests/uses-shop.sh "runs scripts/shop.sh"
 new_test tests/other.sh "reads something else"
 new_test tests/slow.sh "Slow, runs for: scripts/gate.sh"
-new_test tests/reads-slow.sh "reads GATE_TESTS_OUT and agents/qa.md"
+# In two parts, or CI and the picker would take this file for one that reads the slow test's result.
+result="GATE_TESTS""_OUT"
+new_test tests/reads-slow.sh "reads $result and agents/qa.md"
 echo x >scripts/pay.sh; echo "bash scripts/pay.sh" >scripts/shop.sh; echo x >scripts/gate.sh; echo x >scripts/nobody.py
 echo x >agents/qa.md; echo x >docs/requirements/features/story-a.feature; echo x >.github/workflows/ci.yml
 git add -A; git commit -qm base; base="$(git rev-parse HEAD)"
@@ -44,7 +46,7 @@ ran() {
   for f in "$@"; do echo "# changed" >>"$f"; done
   git commit -qam change
   export RAN="$work/ran"; : >"$RAN"
-  out="$(env -u GATE_TESTS_OUT RELATED_TO="$to" bash -e "$work/step.sh" 2>&1)" || no "CI is red: $out"
+  out="$(env -u "$result" RELATED_TO="$to" bash -e "$work/step.sh" 2>&1)" || no "CI is red: $out"
   got="$(sed 's/.*\///; s/\.sh$//' "$RAN" | sort | paste -sd ' ')"
 }
 wants() { [ "$got" = "$1" ] || no "$2: it ran \"$got\", not \"$1\""; }
@@ -70,6 +72,7 @@ the_slowest_test_waits_for_the_release() {
   ran 'HEAD^1' scripts/gate.sh; wants "slow" "a file it's worth running for"
   ran 'HEAD^1' scripts/gate.sh agents/qa.md; wants "reads-folder reads-qa reads-slow slow" "with the test that reads its result"
   ran 'HEAD^1' agents/qa.md; if [[ " $got " == *slow* ]]; then no "it ran for a rulebook: $got"; fi
+  ran 'HEAD^1' tests/reads-slow.sh; wants "reads-slow slow" "a changed test that reads its result"
   # Agent Hub's real slow test names files that exist, the gate's script first.
   local f files; files="$(sed -n 's/^# Slow, runs for: //p' "$root/devops/template/.github/scripts/test-release-gate.sh")"
   [[ "$files" == devops/template/.github/scripts/release-gate.sh* ]] || no "the gate's long test doesn't name the gate's script"
@@ -108,7 +111,7 @@ hymas_own_test_run_doesnt_repeat_the_slowest_test() {
   mkdir -p "$d/tests" "$d/${gate%/*}"
   printf 'echo ran >>"%s/runs"\necho "ok   the gate"\n' "$d" >"$d/$gate"
   # shellcheck disable=SC2016 # the made-up tests expand it
-  for t in one two; do printf '%s\n' 'if [ -s "${GATE_TESTS_OUT:-}" ]; then grep "ok   the gate" "$GATE_TESTS_OUT"; else bash '"$gate"'; fi' >"$d/tests/$t.sh"; done
+  for t in one two; do printf '%s\n' 'if [ -s "${'"$result"':-}" ]; then grep "ok   the gate" "$'"$result"'"; else bash '"$gate"'; fi' >"$d/tests/$t.sh"; done
   { sed -n '/^run_tests() {/,/^}/p' "$root/.github/scripts/qa-check.sh"; echo "cd '$d'; printf '%s\n' tests/one.sh tests/two.sh $gate | run_tests '$d/results'"; } >"$d/go.sh"
   bash "$d/go.sh" >/dev/null || no "her run broke"
   [ "$(wc -l <"$d/runs")" = 1 ] || no "it ran $(wc -l <"$d/runs") times"

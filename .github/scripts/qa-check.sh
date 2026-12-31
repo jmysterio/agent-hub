@@ -220,7 +220,8 @@ test_files() {
 }
 
 # run_tests <list of files on stdin, results file>: eight at a time, in the current folder. The tests that read
-# what the release gate's long tests printed go last, so those run once, as in CI. The file starts with the counts and every failure, then holds each script's whole output.
+# what the release gate's long tests printed go last, so those run once, as in CI. The file
+# starts with the counts and every failure, then holds each script's whole output.
 run_tests() {
   local logs f code gate_tests ran=0 failed=0 unsure=0 summary=""
   logs="$(mktemp -d)"
