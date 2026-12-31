@@ -122,6 +122,7 @@ One `.feature` file per story, in the DevOps spec format, named `<short-name>.fe
 # Size: <Small, Medium, Large or Extra large, or "owner to pick"; see **Priority and size**>
 # Visual: <yes or no; yes when building it changes a file on the repo's visual list (visual_paths in .github/release-gate.json)>
 # Security: <yes, launch or no; yes when it touches anything on the list in guides/security.md, "When a story is a security story", so Vera reviews it; launch when it first lets someone else use the app>
+# Test changes: <each existing test this story may delete, move, rename, skip or loosen, and why; leave the line out when there's none>
 # Labels: needs-approval, visual-change and/or sensitive-change   (a visual or sensitive story only, as AGILE-PROCESS.md section 3 says; leave the line out otherwise)
 # Out of scope: <what this story does not do>
 # Sensitive (DEVOPS.md list): <none, or what and why>
@@ -339,6 +340,7 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ## Changelog
 
+- 2026-12-30: A story that has to delete, move, rename, skip or loosen a test says so up front on a `# Test changes:` line. My yes, 2026-12-17 and 2026-12-28. From the story `docs/requirements/features/protect-tests.feature`.
 - 2026-12-30: New section **A finished plan**: no interview, all the stories in one pull request, approved by my two merges. From the story `docs/requirements/features/plan-to-stories.feature`.
 - 2026-12-28: My call: no test checks what `priorities.md` says or its order. A leftover test from `agent-hub-first` blocked my own change to the list (`ideas.md` #8).
 - 2026-12-27: My call (voice): every story gets a `# Priority:` (P1 to P4) and a `# Size:` (Small to Extra large) line, defined in **Priority and size**; the board's values win. From the story `docs/requirements/features/priority-and-size.feature`.

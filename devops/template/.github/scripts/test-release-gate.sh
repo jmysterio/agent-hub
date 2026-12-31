@@ -159,7 +159,7 @@ new_case report-only
 pr_fixture feature/x release/2026-01-01
 echo '{"first_look_minutes": 5, "max_wait_minutes": 0, "poll_seconds": 0, "required_checks": ["test"], "dry_run": false}' >"$GATE_CONFIG"
 run_gate "unset -f check_current"
-if grep -q '^body=Release gate: would merge.*(10 of 11 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
+if grep -q '^body=Release gate: would merge.*(11 of 12 so far)' "$GH_LOG" && ! grep -q '/merge$' "$GH_LOG"; then pass "$t"
 else fail "$t" "$(tr '\n' ' ' <"$GH_LOG")"; fi
 
 # --- Scenario: Gate looks once, 5 minutes after a feature PR opens (the timing part)
@@ -1721,6 +1721,138 @@ comments_fixture "${review_ok/\"me\"/\"stranger\"}" "${hyma_ok/\"me\"/\"stranger
 only "pending Waiting for the code review, Hyma's check."
 if pull_merged; then ok=0; fail "$t" "a stranger's review counted"; fi
 if [ -f "$late" ] && ! grep -q '^      github.event.comment.user.login == github.repository_owner &&$' <<<"$starts"; then ok=0; fail "$t" "the workflow doesn't ask who wrote the comment"; fi
+if (( ok )); then pass "$t"; fi
+
+# --- Story: Tests can't be quietly loosened (protect-tests.feature)
+# test_files <file JSON>...: the files the PR changes, as GitHub lists them. mod <path> <patch>: one that's changed.
+test_files() { local IFS=,; echo "[$*]" >"$FIXTURES/repos_me_app_pulls_7_files_per_page_100.json"; }
+mod() { jq -nc --arg f "$1" --arg p "$2" '{filename: $f, status: "modified", changes: 2, patch: $p}'; }
+gone='{"filename": "tests/login.sh", "status": "removed", "changes": 9, "patch": "@@ -1 +0,0 @@\n-check it"}'
+said() { grep -qF -- "$1" "$GH_LOG"; }
+blocks() { if pull_merged || ! said "- Tests: $1" || [[ "$(shown)" != failure* ]]; then ok=0; fail "$t" "$case_name: $(tr '\n' ' ' <"$GH_LOG")"; fi; }
+goes() { if ! pull_merged || said "- Tests:"; then ok=0; fail "$t" "$case_name didn't merge: $(tr '\n' ' ' <"$GH_LOG")"; fi; }
+tests_case() { live_case "$1"; pr_fixture feature/x release/2026-01-01; no_reverts; shift; test_files "$@"; run_gate; }
+# text_at <path> <ref> <text>: a whole file on GitHub.
+text_at() { jq -n --arg c "$(printf '%s\n' "$3" | base64 -w0)" '{content: $c}' >"$FIXTURES/repos_me_app_contents_$(sed 's#/#_#g' <<<"$1")_ref_$(sed 's#/#_#g' <<<"$2").json"; }
+
+t="A deleted test blocks the merge"
+ok=1
+tests_case deleted '{"filename": "README.md", "status": "modified", "changes": 1, "patch": "+x"}' "$gone"; blocks '`tests/login.sh` is deleted.'
+for f in src/login.test.ts src/__tests__/a.ts spec/a.rb LoginTest.java scripts/test-login.sh login_spec.rb Tests/Login.swift src/LOGIN_TEST.py MyAppUITests/LoginUITests.swift src/URLTest.java; do
+  tests_case "deleted-${f//\//-}" "{\"filename\": \"$f\", \"status\": \"removed\", \"changes\": 1}"; blocks "\`$f\` is deleted."
+done
+tests_case renamed-away '{"filename": "old/login.txt", "previous_filename": "tests/login.sh", "status": "renamed", "changes": 0}'; blocks '`old/login.txt` was the test `tests/login.sh`'
+# moved <case> <old> <new>: a rename with no other change.
+moved() { tests_case "$1" "$(jq -nc --arg a "$2" --arg b "$3" '{filename: $b, previous_filename: $a, status: "renamed", changes: 0}')"; }
+moved renamed-off tests/login.sh tests/login.sh.disabled; blocks '`tests/login.sh.disabled` was the test'
+moved renamed-plain tests/login.test.ts tests/login.ts; blocks '`tests/login.ts` was the test'
+moved renamed-out tests/login.sh scripts/login.sh; blocks '`scripts/login.sh` was the test'
+# Every move or new name, also one that looks harmless: the gate doesn't guess whether a test still runs there.
+while read -r was_at now_at; do moved "renamed-${now_at//\//-}" "$was_at" "$now_at"; blocks "\`$now_at\` was the test"; done <<'NAMES'
+src/login.test.ts src/a/login.test.ts
+src/login.test.ts src/sign-in.test.ts
+tests/test_login.py tests/build/test_login.py
+app/_components/login.test.tsx node_modules/login.test.tsx
+src/TestLogin.java src/TestSignIn.java
+NAMES
+# A new name that only adds a line break at the end, with an edit.
+tests_case renamed-newline '{"filename": "src/a.test.ts\n", "previous_filename": "src/a.test.ts", "status": "renamed", "changes": 1, "patch": "+x"}'; blocks '`src/a.test.ts` was the test'
+# A copy leaves the first one where it was.
+tests_case copied '{"filename": "tests/b.sh", "previous_filename": "tests/a.sh", "status": "copied", "changes": 1, "patch": "+x"}'; goes
+# A file that only becomes a test when it's renamed is a new test.
+live_case renamed-into; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/login.sh", "previous_filename": "old/login.sh", "status": "renamed", "changes": 0}'
+text_at tests/login.sh abc123 check; text_at old/login.sh release/2026-01-01 check; run_gate; goes
+moved renamed-odd $'tests/a\n\nwww.example.com\n\n.sh' old/a.txt; blocks '`old/a.txt` was the test `tests/a??www.example.com??.sh`'
+# A revert I asked for takes the feature's tests out with it.
+live_case revert-tests; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$gone"; run_gate 'find_exception() { exception=revert undone_body=""; }'; goes
+for f in src/latest.ts src/special.ts docs/testimonials.html docs/requirements/features/protect-tests.feature docs/test-notes.md; do
+  tests_case "no-test-${f//\//-}" "{\"filename\": \"$f\", \"status\": \"removed\", \"changes\": 1}"; goes
+done
+if (( ok )); then pass "$t"; fi
+
+t="A skipped test blocks the merge"
+ok=1
+for mark in "it.skip('a', b)" "xit('a', b)" "  test.todo('a')" "@pytest.mark.skip" "@pytest.mark.skipif(x)" "describe.only('a')" "it.concurrent.only('a')" "@Disabled" 't.Skipf("no")' "t.SkipNow()" "fit('a', b)"; do
+  tests_case "skipped-$(tr -dc 'a-zA-Z' <<<"$mark")" "$(mod tests/a.test.ts $'@@ -1 +1 @@\n-it("a", b)\n+'"$mark")"; blocks '`tests/a.test.ts` has a test that'"'"'s skipped now ('
+done
+tests_case skipped-new '{"filename": "tests/new.test.ts", "status": "added", "changes": 1, "patch": "+it.skip(1)"}'; blocks '`tests/new.test.ts` has a test'
+for line in "process.exit(1)" "result.skipped = 0" "say('It exits')" "outfit(1)" "benefit(1)"; do
+  tests_case "not-skipped-$(tr -dc 'a-z' <<<"$line")" "$(mod tests/a.test.ts "+$line")"; goes
+done
+# The mark was there already, or comes off: that's no new skip.
+tests_case skipped-before "$(mod tests/a.test.ts $' it.skip("a")\n-it("b")\n+it("c")')"; goes
+# One comes back while another goes, or a comment about it goes: still a new skip.
+tests_case skip-swapped "$(mod tests/a.test.ts $'-it.skip("old")\n+it("old")\n-it("login")\n+it.skip("login")')"; blocks '`tests/a.test.ts` has a test'
+for mark in "@pytest.mark.skip" "@Disabled" "  t.Skip()"; do
+  tests_case "skip-moved-$(tr -dc 'a-zA-Z' <<<"$mark")" "$(mod tests/a_test.go "-$mark"$'\n old test\n+'"$mark"$'\n login test')"; blocks '`tests/a_test.go` has a test'
+done
+tests_case skip-comment "$(mod tests/a.test.ts $'-// no it.skip here\n-it("login")\n+it.skip("login")')"; blocks '`tests/a.test.ts` has a test'
+tests_case unskipped "$(mod tests/a.test.ts $'-it.skip("a")\n+it("a")')"; goes
+# The repo's own list wins.
+live_case own-marks; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$(mod tests/a.sh '+later "a"')"
+jq '. + {"skip_marks": ["later"]}' "$GATE_CONFIG" >"$FIXTURES/c" && mv "$FIXTURES/c" "$GATE_CONFIG"; run_gate; blocks '`tests/a.sh` has a test that'"'"'s skipped now (`later`)'
+# GitHub leaves the lines out of a big change: the gate reads both whole files, and stops when it can't.
+big='{"filename": "tests/big.test.ts", "status": "modified", "changes": 9000}'
+live_case big-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$big"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
+live_case big-fine; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "$big"; text_at tests/big.test.ts abc123 'it(2)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; goes
+# A binary file (one odd character is enough) says it has no changes.
+live_case binary; pr_fixture feature/x release/2026-01-01; no_reverts; test_files "${big/9000/0}"; text_at tests/big.test.ts abc123 'it.skip(1)'; text_at tests/big.test.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/big.test.ts` has a test'
+live_case renamed-skip; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/b2.test.ts", "previous_filename": "old/b2.ts", "status": "renamed", "changes": 0}'
+text_at tests/b2.test.ts abc123 'it.skip(1)'; text_at old/b2.ts release/2026-01-01 'it(1)'; run_gate; blocks '`tests/b2.test.ts` has a test'
+tests_case new-unread '{"filename": "tests/e2e.spec.ts", "status": "added", "changes": 0}'; blocks "the gate couldn't read \`tests/e2e.spec.ts\`"
+live_case odd-name; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/a#b?.sh", "status": "added", "changes": 0}'
+text_at 'tests/a%23b%3F.sh' abc123 'it.skip(1)'; run_gate; blocks '`tests/a?b?.sh` has a test'
+tests_case big-unread "$big"; blocks "the gate couldn't read \`tests/big.test.ts\`"
+# Both settings files list the marks, so I can see them.
+for f in "$here/../release-gate.json" "$here/../../../../.github/release-gate.json"; do
+  if [ -f "$f" ] && ! jq -e '.skip_marks | index(".skip") != null and index("xit") != null' "$f" >/dev/null; then ok=0; fail "$t" "$f doesn't list the skip marks"; fi
+done
+if (( ok )); then pass "$t"; fi
+
+t="Other test changes go to Hyma"
+ok=1
+live_case changed; pr_fixture feature/x release/2026-01-01; no_reverts
+test_files "$(mod tests/a.sh $'-same 1 1\n+same 1 2')" "$(mod src/b.spec.ts '+more')"; run_gate; goes
+for f in tests/a.sh src/b.spec.ts; do said "- Test changed, for Hyma to look at closer: \`$f\`." || { ok=0; fail "$t" "$f isn't listed: $(tr '\n' ' ' <"$GH_LOG")"; }; done
+new_case changed-dry; pr_fixture feature/x release/2026-01-01; test_files "$(mod tests/a.sh +x)"; run_gate
+if ! said 'would merge' || ! said 'Test changed, for Hyma'; then ok=0; fail "$t" "not listed on a dry run"; fi
+tests_case odd-name "$(mod $'tests/a`\n- Tests: x' +x)"; if grep -q '^- Tests: x' "$GH_LOG"; then ok=0; fail "$t" "a file name wrote its own line"; fi
+qa="$here/../../../../agents/qa.md"
+if [ -f "$qa" ] && ! grep -q 'Changed tests: <each test file the gate lists>: .*still checks what the scenario says' "$qa"; then ok=0; fail "$t" "her report has no line for a changed test"; fi
+if (( ok )); then pass "$t"; fi
+
+t="The story allows a test change"
+ok=1
+# allowed <case> <line on main> <line on the branch> <file JSON>...
+allowed() { local on_main="$2" on_branch="$3"; live_case "$1"; shift 3; pr_fixture feature/x release/2026-01-01; no_reverts
+  spec_fixture main "# Status: draft" "$on_main"; spec_fixture abc123 "# Status: approved 2026-01-01" "$on_branch"; test_files "$@"; run_gate; }
+line='# Test changes: `tests/login.sh` (sign-in is gone), a.test.ts: the old name.'
+allowed allow-all "$line" "$line" "$gone" "$(mod src/a.test.ts '+it.skip(1)')"; goes
+said 'Test change the story allows: `tests/login.sh` is deleted. The story says: "Test changes: `tests/login.sh` (sign-in is gone), a.test.ts: the old name."' || { ok=0; fail "$t" "doesn't quote the line: $(tr '\n' ' ' <"$GH_LOG")"; }
+allowed allow-change "$line" "$line" "$(mod tests/login.sh +x)"; goes
+said 'Test change the story allows: `tests/login.sh` is changed. The story says: "Test changes:' || { ok=0; fail "$t" "a plain change isn't quoted"; }
+allowed allow-one "$line" "$line" "$gone" '{"filename": "tests/other.sh", "status": "removed", "changes": 1}'; blocks '`tests/other.sh` is deleted.'
+if said '- Tests: `tests/login.sh`'; then ok=0; fail "$t" "the one it names is stopped too"; fi
+# A move goes through when the line names the test that moves. Naming only its new name isn't enough.
+away='{"filename": "tests/a/login.sh", "previous_filename": "tests/login.sh", "status": "renamed", "changes": 0}'
+allowed allow-move '# Test changes: tests/login.sh moves to a folder of its own' x "$away"; goes
+allowed allow-new-name '# Test changes: tests/a/login.sh, the old one' x "$away"; blocks '`tests/a/login.sh` was the test `tests/login.sh`'
+# Nearly the same name isn't the name, and a line only the branch has isn't my yes.
+allowed allow-near '# Test changes: tests/login.sh.bak, mytests/login.sh' x "$gone"; blocks '`tests/login.sh` is deleted.'
+allowed allow-self x "$line" "$gone"; blocks '`tests/login.sh` is deleted.'
+# Nor is a line in a story another branch builds.
+allowed allow-other "# Branch: feature/other"$'\n'"$line" x "$gone"; blocks '`tests/login.sh` is deleted.'
+allowed allow-branch "# Branch: \`feature/x\`, off the release"$'\n'"$line" x "$gone"; goes
+if (( ok )); then pass "$t"; fi
+
+t="New tests are fine"
+ok=1
+tests_case new-only '{"filename": "tests/new.sh", "status": "added", "changes": 3, "patch": "+check"}'; goes
+live_case new-empty; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/__init__.py", "status": "added", "changes": 0}'
+echo '{"content": "", "size": 0}' >"$FIXTURES/repos_me_app_contents_tests___init__.py_ref_abc123.json"; run_gate; goes
+live_case new-big; pr_fixture feature/x release/2026-01-01; no_reverts; test_files '{"filename": "tests/shot.png", "status": "added", "changes": 0}'
+echo '{"content": "", "encoding": "none", "size": 2000000}' >"$FIXTURES/repos_me_app_contents_tests_shot.png_ref_abc123.json"; run_gate; goes
+if said 'Test change'; then ok=0; fail "$t" "flagged: $(tr '\n' ' ' <"$GH_LOG")"; fi
 if (( ok )); then pass "$t"; fi
 
 if (( failures )); then echo "$failures release gate test(s) failed."; exit 1; fi
