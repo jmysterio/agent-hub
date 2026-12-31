@@ -103,7 +103,9 @@ Add a dated entry when a hole gets past her, or she stops something that was fin
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
 - **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
 
 ## Changelog
 

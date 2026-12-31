@@ -264,6 +264,8 @@ check "after the release's own checks" says_order 'workflows/ci\.yml.*workflows/
 release_case app.sh; approved a; built 1 feature/a a app.sh
 check "she takes that start" by_hand decide true
 check "her check is yellow meanwhile, since that merge starts nothing else" logged 'state=pending'
+check "a start that a newer one cancelled halfway doesn't start her, or she'd say she couldn't finish" is qa-check.yml \
+  "\"needs.decide.result == 'success'\" in jobs['hyma']['if']" True
 check "a start by GitHub's own bot isn't turned away" is qa-check.yml "[s['with']['allowed_bots'] for s in jobs['hyma']['steps'] if 'allowed_bots' in s.get('with', {})][0].split(',')[-1]" "github-actions[bot]"
 check "the job that sets that color is allowed to" is qa-check.yml "jobs['decide']['permissions'].get('statuses')" write
 done_scenario

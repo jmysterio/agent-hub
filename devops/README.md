@@ -98,7 +98,7 @@ What each job in the two workflows may do is listed in `tests/workflow-least-rig
 
 ## Agent Hub versions
 
-A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it, as a pull request. `/uninstall-agent-hub` takes it back out the same way: a plan I OK, then a pull request in the repo and one in Agent Hub that takes the repo off its lists. Tags and old commits stay.
+A repo follows Agent Hub through a two-file shim: `AGENT-HUB.md`, which names the Agent Hub version it uses, and a Process section in its `CLAUDE.md`. `/adopt-agent-hub` adds it in one run: a pull request in the repo, a second one here that puts it on the lists, and one list of steps for you at the end. `/uninstall-agent-hub` takes it back out the same way: a plan I OK, then a pull request in the repo and one in Agent Hub that takes the repo off its lists. Tags and old commits stay.
 
 - **Version tags.** When a release or hotfix merges into `main`, `.github/workflows/version-tag.yml` tags it: `v2026.12.15`, then `v2026.12.15b` for a second one that day. Project repos can have the same workflow (`template/.github/workflows/version-tag.yml`).
 - **Update pull requests.** When Agent Hub gets a new tag, `.github/workflows/agent-hub-update.yml` sends it to each repo listed in `.github/agent-hub-repos.json`, by itself: one pull request that changes the version line in its `AGENT-HUB.md`, and the Process section in its `CLAUDE.md` when that changed. Review and merge each one.
