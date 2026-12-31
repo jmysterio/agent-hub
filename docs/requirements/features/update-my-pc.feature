@@ -6,7 +6,7 @@
 # Out of scope: per-repo adoption (that is adopt-agent-hub.feature); Mac or Linux; running it on a schedule
 # Sensitive (DEVOPS.md list): no for this story file. The script itself copies devops/claude-global/hooks/git-guard.sh to the PC but doesn't change it. If building it needs a change under devops/claude-global/hooks/, that change is sensitive and waits for me.
 # Branch: feature/update-my-pc off the open release branch (DEVOPS.md); "The guard blocks when it crashes": feature/guard-crash-blocks
-# Added 2026-12-31, "The guard blocks when it crashes": I chose it. Without it, Claude Code runs the command anyway when the guard crashes. The catch: a broken guard stops every Bash and PowerShell command until I fix it or set "onFailure" to "continue". Needs Claude Code 2.1.295 or later. This part is sensitive (a file under devops/claude-global/hooks/).
+# Added 2026-12-31, "The guard blocks when it crashes": I chose it. Without it, Claude Code runs the command anyway when the guard crashes. The catch: a broken guard stops every Bash and PowerShell command until I fix it or take the hook out of settings.json (devops/README.md says how). Needs Claude Code 2.1.295 or later. This part is sensitive (a file under devops/claude-global/hooks/).
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Assumptions: one PowerShell script in Agent Hub (for example devops/claude-global/update-my-pc.ps1) that I run on my Windows PC after an Agent Hub release.
 #   It's a script, not a slash command, because a command can't install itself. It replaces steps 2 to 4 of "Install (one time)" in devops/README.md.
