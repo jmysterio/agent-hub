@@ -1,5 +1,5 @@
 # Status: approved 2026-12-31
-# Epic: Fewer GitHub minutes
+# Epic: none
 # Priority: P1
 # Size: Medium
 # Visual: no (Agent Hub has no screens)

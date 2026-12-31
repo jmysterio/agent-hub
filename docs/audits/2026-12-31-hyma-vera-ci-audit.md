@@ -135,6 +135,8 @@ Public repos and self-hosted runners remain free of Actions charges. Past the al
 
 **Switching to private on the Free plan would break Hyma.** Her Claude secret lives in a protected environment. GitHub ignores those in private repos on Free, so she could not run. `main` would lose its protection too. That is the real reason to buy Pro, more than the extra $6 of compute.
 
+**The slowest test may not finish on a private machine.** On December 31 it was cut off at its 5-minute limit on a 2-processor machine that ran the whole suite. Alone it took about 3.5 minutes. Split it or speed it up before going private.
+
 **Private also means a slower machine.** The same runner has [4 processors in a public repo and 2 in a private one](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Fix the slow tests before switching.
 
 **Private is not a time machine.** Anything already copied while the repo was public stays copied.
