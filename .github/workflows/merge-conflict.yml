@@ -22,7 +22,7 @@ jobs:
   check:
     name: Find conflicts
     # Skip a branch being deleted (nothing to check out) and Dependabot's pushes
-    # (its runs can't comment; the next push anywhere checks its pull requests too).
+    # (its runs can't comment; the next push to a release branch or main checks its pull requests too).
     if: github.event.deleted != true && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
