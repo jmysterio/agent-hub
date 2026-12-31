@@ -318,7 +318,7 @@ The loop is in `AGILE-PROCESS.md`, section 6; this is Okufre's side of it.
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one after each story or project, about what the intake got right or wrong. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened, its root cause, the change and what shows it. Also add one after each story or project, about what the intake got right or wrong. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### 2026-12-18: Stories in one epic don't name each other in `# Merge after:`
 - **What happened:** three stories of the Fewer GitHub minutes epic named sister stories in `# Merge after:`, with a note in brackets. The release gate couldn't read them and held PR #161.
@@ -334,7 +334,9 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
 - **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
 
 ## Changelog
 

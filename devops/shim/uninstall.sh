@@ -17,7 +17,8 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 hub="${AGENT_HUB_DIR:-$here/../..}"
-process_template="$here/claude-md-process.md"
+# shellcheck source=process-section.sh
+source "$here/process-section.sh"
 tag_files=(".github/workflows/version-tag.yml" ".github/scripts/next-version-tag.sh")
 
 usage() {
@@ -41,6 +42,23 @@ without_process() {
   rest="$(awk '/^```/{ fence = !fence } !fence && /^##? /{ inside = ($0 ~ /^## Process[[:space:]]*$/) } !inside' "$1")"
   # When the section was the last one, the blank line before it goes too.
   printf '%s\n' "$rest" | strip_trailing_blanks
+}
+
+# known_section <text>: it's Agent Hub's own text, now or in any older version, so nobody edited it by hand.
+known_section() {
+  local known text ok=1
+  known="$(mktemp -d)"
+  known_process "$hub" "$known"
+  process_text "$here/claude-md-process.md" >"$known/here"
+  text="$(printf '%s\n' "$1" | tr -d '\r')"
+  if is_agent_hubs "$text" "$known"; then ok=0; fi
+  rm -rf -- "$known"
+  return "$ok"
+}
+
+# their_version <version>: Agent Hub's text for the section at that version, or its newest when that's not known.
+their_version() {
+  { [ -n "$1" ] && git -C "$hub" show "$1:devops/shim/claude-md-process.md" 2>/dev/null; } || cat "$here/claude-md-process.md"
 }
 
 # only_heading_left <text>: true when nothing but a "# CLAUDE.md" heading (or nothing) is left.
@@ -85,13 +103,15 @@ look() {
   section_edited=0
   if [ -f "$repo/CLAUDE.md" ] && grep -q '^## Process[[:space:]]*$' "$repo/CLAUDE.md"; then
     section="$(process_section "$repo/CLAUDE.md")"
-    if [ "$section" != "$(strip_trailing_blanks <"$process_template")" ]; then
+    if ! known_section "$section"; then
       section_edited=1
       ask+=("CLAUDE.md")
     fi
     if only_heading_left "$(without_process "$repo/CLAUDE.md")"; then claude_action="file"; else claude_action="section"; fi
   fi
   version="$(sed -n 's/^Agent Hub version: \[\([^]]*\)\].*/\1/p' "$repo/AGENT-HUB.md" | head -n 1)"
+  # It goes into git commands, so only a real version will do.
+  if ! [[ "$version" =~ ^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}[b-z]?$ ]]; then version=""; fi
   for f in "${tag_files[@]}"; do
     [ -f "$repo/$f" ] || continue
     if [ -e "$repo/DEVOPS.md" ]; then
@@ -133,7 +153,7 @@ plan() {
   for f in "${ask[@]}"; do
     if [ "$f" = "CLAUDE.md" ]; then
       echo "- ASK: the \"## Process\" section in CLAUDE.md was changed by hand. It stays unless you say to remove it (--also CLAUDE.md). Your edits (- Agent Hub's text, + yours):"
-      diff <(strip_trailing_blanks <"$process_template") <(process_section "$repo/CLAUDE.md") | sed -n 's/^< /    -/p; s/^> /    +/p' || true
+      diff <(their_version "$version" | strip_trailing_blanks) <(process_section "$repo/CLAUDE.md") | sed -n 's/^< /    -/p; s/^> /    +/p' || true
     else
       echo "- ASK: $f stays: ${why[$f]}. Say if you want it removed (--also $f)."
     fi

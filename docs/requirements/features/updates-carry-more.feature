@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-28
 # Epic: none
 # Priority: P2
 # Size: Medium
@@ -50,6 +50,6 @@ Feature: Update pull requests carry what changed
     Then its plan removes the section without asking me about edits I didn't make
 
 # Test script
-# 1-4. Automated tests of those names in tests/adopt-agent-hub.sh, with its stand-in gh.
+# 1-4. Automated tests of those names in tests/agent-hub-update.sh, where the update script's stand-in gh is now.
 # 5. Uninstall still knows its own text: automated in tests/uninstall-agent-hub.sh.
 # After main (a look for the owner): the next version's pull request in Field Notes -> expect it to name release-gate.sh.

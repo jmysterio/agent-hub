@@ -244,7 +244,7 @@ Changes to this file and the rest of Agent Hub follow `DEVOPS.md` at the repo ro
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when the post gets something wrong or I change how I want it. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened, its root cause, the change and what shows it. Also add one when the post gets something wrong or I change how I want it. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### 2026-12-17: GitHub's timer never started the board sync
 - **What happened:** the Board sync workflow reached `main` on 2026-12-16 with a 5:15 AM schedule, but GitHub never started it, and the 6:05 AM daily project check workflow didn't start either. A run started by hand that morning finished, but changed nothing: the board was still missing its Status columns and the Flags field.
@@ -252,7 +252,9 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
 - **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
 
 ### 2026-12-17: Built stories read as Ready to build
 - **What happened:** 11 built stories reached `main` with rows still saying `Review ready`, because Done depended on someone writing it on the release branch, so the status rule read them as Ready to build and could hand them to Jesse again.
