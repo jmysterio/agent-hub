@@ -14,6 +14,9 @@ ALL_CHECKS=(no_ci base ci reviews security qa screenshots current sensitive appr
 
 problems=()
 after_notes=()
+# What find_exception found out: "revert", "lessons" or nothing, and what the comment says about it.
+exception=""
+exception_notes=()
 pr_json=""
 no_ci=0
 
@@ -209,6 +212,7 @@ tests_section() {
 # Agents post from the owner's account, so this is proof a review ran, not of who ran it.
 check_reviews() {
   local sha owner found
+  [ "$exception" != revert ] || return 0
   sha="$(pr_field .head.sha)"
   owner="${REPO%%/*}"
   found="$(get_all "repos/$REPO/issues/$PR/comments?per_page=100" |
@@ -262,6 +266,139 @@ newest_report() {
       | last // "none"'
 }
 
+# requested: the description says I asked for this revert, with the date and a link or my words, on a
+# "Requested by the owner:" line. Only on a pull request from my account: that's where the agents work too.
+requested() {
+  local line
+  [ "$(pr_field '.user.login // ""')" = "${REPO%%/*}" ] || return 1
+  line="$(pr_field '.body // ""' | tr -d '\r' | perl -0pe 's/<!--.*?(-->|\z)//gs' |
+    grep -E '^[[:space:]>*-]*Requested by the owner:.*20[0-9]{2}-[0-9]{2}-[0-9]{2}')" || return 1
+  grep -qE 'https?://[^[:space:]]+|["“][^"“”]{3,}["”]' <<<"$line"
+}
+
+# get_branches <folder>: the release branch, main and this pull request's commit, in a new repo there.
+get_branches() {
+  git init -q --bare "$1" &&
+    git -C "$1" -c credential.helper= -c "credential.helper=!gh auth git-credential" fetch -q "${GATE_GIT_URL:-https://github.com/$REPO.git}" \
+      "+refs/heads/$(pr_field .base.ref):refs/heads/base" "+refs/heads/main:refs/heads/main" "+refs/heads/$(pr_field .head.ref):refs/heads/head" &&
+    [ "$(git -C "$1" rev-parse refs/heads/head)" = "$(pr_field .head.sha)" ]
+}
+
+# own_commits_only <folder>: no other branch's commits come along. Files can match while another branch hides behind
+# them, and git would then count that branch as merged. Merging the release branch in is fine, when the merge is
+# exactly what git makes of it by itself.
+own_commits_only() {
+  local list merge one two more
+  list="$(git -C "$1" rev-list --min-parents=2 --parents refs/heads/base..refs/heads/head)" || return 1
+  while read -r merge one two more; do
+    [ -n "$merge" ] || continue
+    [ -z "$more" ] && git -C "$1" merge-base --is-ancestor "$two" refs/heads/base || return 1
+    [ "$(git -C "$1" merge-tree --write-tree "$one" "$two" 2>/dev/null)" = "$(git -C "$1" rev-parse "$merge^{tree}")" ] || return 1
+  done <<<"$list"
+}
+
+# undoes <folder> <commit before> <files after> <which merges, for git rev-list>: the merges that, undone on top
+# of that commit, give exactly those files, newest first. Fails when git does.
+undoes() {
+  local merges merge files code
+  merges="$(git -C "$1" rev-list --merges "${@:4}")" || return 1
+  while IFS= read -r merge; do
+    [ -n "$merge" ] || continue
+    code=0; files="$(git -C "$1" merge-tree --write-tree --merge-base="$merge" "$2" "$merge^1" 2>/dev/null)" || code=$?
+    (( code < 2 )) || return 1 # 1 is only a conflict
+    if [ "$files" = "$3" ]; then echo "$merge"; fi
+  done <<<"$merges"
+}
+
+# find_undone <folder> <where the branch started>: finds the one pull request, merged into this release branch,
+# that this one undoes completely, in one commit and with nothing added. Undoing it with git has to give exactly
+# these files. Not a pull request that was a revert itself: undoing that puts a feature back in.
+# Leaves that pull request's description in $undone_body.
+find_undone() {
+  local dir="$1" from="$2" files merges merge undone earlier
+  own_commits_only "$dir" || return 1
+  [ "$(git -C "$dir" rev-list --count --no-merges refs/heads/base..refs/heads/head)" = 1 ] || return 1
+  files="$(git -C "$dir" rev-parse 'refs/heads/head^{tree}')" || return 1
+  [ "$files" != "$(git -C "$dir" rev-parse "$from^{tree}")" ] || return 1
+  merges="$(undoes "$dir" "$from" "$files" --first-parent "refs/heads/main..$from")" || return 1
+  while IFS= read -r merge; do
+    [ -n "$merge" ] || continue
+    undone="$(gh api "repos/$REPO/commits/$merge/pulls" | jq -c --arg m "$merge" --arg base "$(pr_field .base.ref)" \
+      '[.[] | select(.merged_at != null and .merge_commit_sha == $m and .base.ref == $base)][0] // empty')" || continue
+    [ -n "$undone" ] || continue
+    # Was that one a revert, by what it did? It could undo something from any release, so look at every merge.
+    earlier="$(undoes "$dir" "$merge^1" "$(git -C "$dir" rev-parse "$merge^{tree}")" "$merge^1")" || return 1
+    if [ -n "$earlier" ] || jq -e '(.head.ref // "" | startswith("feature/revert-")) or (.title // "" | startswith("Revert "))' <<<"$undone" >/dev/null; then return 1; fi
+    undone_body="$(jq -r '.body // ""' <<<"$undone")"
+    return 0
+  done <<<"$merges"
+  return 1
+}
+
+# but_lessons: a rulebook without what's under its Lessons headings. The headings themselves stay. Any line that
+# reads as a main heading ends a Lessons part: indented, underlined (=== or ---), or after a bare carriage return.
+but_lessons() {
+  tr '\r' '\n' | awk '
+    /^ ? ? ?##?([ \t]|$)/ { skip = 0 }
+    /^ ? ? ?(=+|-+)[ \t]*$/ && before ~ /[^ \t]/ { if (skip) print before; skip = 0 }
+    !skip { print }
+    /^## Lessons([^[:alnum:]]|$)/ { skip = 1 }
+    { before = $0 }'
+}
+
+# not_lessons <folder> <commit> <later commit>: the first file with a change between them that isn't under a Lessons
+# heading in agents/ or guides/playbook.md, or nothing. A new, deleted or renamed file is never only lessons.
+# Fails when git does: a comparison that stopped halfway proves nothing.
+not_lessons() {
+  local dir="$1" from="$2" to="$3" old_mode new_mode kind file
+  git -C "$dir" diff --raw -z --no-renames "$from" "$to" >"$dir/changes" || return 1
+  while IFS= read -r -d '' kind && IFS= read -r -d '' file; do
+    read -r old_mode new_mode _ _ kind <<<"$kind"
+    if [ "$kind" = M ] && [ "${old_mode#:}" = "$new_mode" ] && [[ "$file" =~ ^(agents/[^/]+\.md|guides/playbook\.md)$ ]]; then
+      git -C "$dir" show "$from:$file" >"$dir/old" && git -C "$dir" show "$to:$file" >"$dir/new" || return 1
+      if [ "$(but_lessons <"$dir/old" | sha256sum)" = "$(but_lessons <"$dir/new" | sha256sum)" ]; then continue; fi
+    fi
+    printf '%s\n' "$file"
+    return 0
+  done <"$dir/changes"
+}
+
+# not_lessons_anywhere <folder> <where the branch started>: the same, for the whole branch and then for each of its
+# commits, so a commit undone by the next one doesn't come along unseen.
+not_lessons_anywhere() {
+  local commits commit file
+  commits="$(git -C "$1" rev-list --reverse --no-merges refs/heads/base..refs/heads/head)" || return 1
+  [ -n "$commits" ] || return 1
+  file="$(not_lessons "$1" "$2" refs/heads/head)" || return 1
+  while [ -z "$file" ] && read -r commit; do file="$(not_lessons "$1" "$commit^" "$commit")" || return 1; done <<<"$commits"
+  printf '%s\n' "$file"
+}
+
+# find_exception: two kinds of pull request can't have a story, so they skip some checks: a revert I asked for,
+# and one that only adds lessons. The gate knows them by what they change, not by their name or label
+# (gate-exceptions.feature). Anything it can't tell gets every usual check.
+find_exception() {
+  local dir from file lessons=0
+  if has_label lessons; then lessons=1; elif ! is_revert; then return 0; fi
+  dir="$(mktemp -d)"
+  if ! get_branches "$dir" 2>/dev/null || ! from="$(git -C "$dir" merge-base refs/heads/base refs/heads/head)"; then
+    exception_notes+=("The gate couldn't compare this pull request with the release branch, so it gets every usual check. Re-run the gate to try again.")
+  elif (( lessons )); then
+    if ! own_commits_only "$dir"; then exception_notes+=("It's labeled \`lessons\`, but it brings another branch's commits along, so it gets every usual check.")
+    elif ! file="$(not_lessons_anywhere "$dir" "$from")"; then exception_notes+=("The gate couldn't compare its files, so it gets every usual check. Re-run the gate to try again.")
+    elif [ -z "$file" ]; then exception=lessons
+    else exception_notes+=("It's labeled \`lessons\`, but \`$file\` changes more than its lessons, so it gets every usual check."); fi
+  elif ! find_undone "$dir" "$from"; then
+    exception_notes+=("This revert doesn't only undo one pull request merged into this release branch, in one commit: it changes something else too, leaves part of it, brings other commits along, or puts back something that was taken out. So it gets every usual check.")
+  else
+    exception=revert
+    if ! requested; then
+      problems+=("Revert: nothing says you asked for it. Its description needs a line \`Requested by the owner:\` with the date and a link to your request, or your words in quotes, on a pull request from your account.")
+    fi
+  fi
+  rm -rf -- "$dir"
+}
+
 # QA: Hyma's report on the PR's latest commit. The newest one decides. In a repo with a
 # release_qa_workflow, she checks the whole release instead (hyma-on-release.feature), so a feature
 # needs no report from her. Marie's review of a visual change, which Hyma used to wait for, is asked for here.
@@ -278,6 +415,7 @@ check_qa() {
     esac
     return 0
   fi
+  [ -z "$exception" ] || return 0
   sha="$(pr_field .head.sha)"
   result="$(newest_report 'Hyma (QA)' 'QA result')"
   case "$result" in
@@ -287,9 +425,9 @@ check_qa() {
   esac
 }
 
-# linked_stories: the .feature files the PR's description links, one per line.
+# linked_stories [description]: the .feature files the PR's description (or that one) links, one per line.
 linked_stories() {
-  pr_field '.body // ""' | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true
+  printf '%s\n' "${1-$(pr_field '.body // ""')}" | grep -oE 'docs/requirements/features/[A-Za-z0-9._/-]+\.feature' | sort -u || true
 }
 
 # story_at <path> <branch or commit>: that story's text there, or nothing if it can't be read.
@@ -312,6 +450,7 @@ is_security_story() {
 check_security() {
   local sha path ref text result needed=0 unread_main=""
   sha="$(pr_field .head.sha)"
+  # Undoing a security story can open the hole it closed, so a revert also goes by the stories it takes out.
   while IFS= read -r path; do
     [ -n "$path" ] || continue
     for ref in main "$sha"; do
@@ -323,7 +462,7 @@ check_security() {
         needed=1
       fi
     done
-  done < <(linked_stories)
+  done < <({ linked_stories; if [ "$exception" = revert ]; then linked_stories "$undone_body"; fi; } | sort -u)
   if [ -n "$unread_main" ]; then
     problems+=("Security review: the gate can't tell yet whether these are security stories, because it couldn't read them on \`main\`: $unread_main. A story merges there first.")
   fi
@@ -486,7 +625,7 @@ check_sensitive() {
   if [ -n "$first" ] && ! owner_approved; then
     problems+=("Sensitive change: it changes \`$first\`, which is on the stop-and-ask list in \`DEVOPS.md\`. It waits for you.")
   fi
-  spec_problems
+  if [ -z "$exception" ]; then spec_problems; fi
   alert_problems
 }
 
@@ -569,6 +708,7 @@ check_approval() {
 check_merge_order() {
   local item name branch merged base n file count list open
   local -a after files
+  [ -z "$exception" ] || return 0
   load_story
   mapfile -t after < <(story_items 'Merge after')
   if grep -q '^# Merge after:' <<<"$story_text"; then
@@ -660,11 +800,15 @@ merge_pr() {
   fi
   if (( ! merged )); then
     post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
+    # That one just waits for me. Any other refusal is a real problem.
+    if [[ "$out" == *workflow* ]]; then show pending "Waiting for you to merge it: GitHub wouldn't let the gate."
+    else show failure "GitHub refused the merge: $(tail -1 <<<"$out")"; fi
     log "Merge refused: $out"
     # GitHub's built-in token can't merge a change to a workflow file, for one. So tell me: only I can.
     ready_alert "GitHub wouldn't let the gate merge it, so merge it yourself."
     return 0
   fi
+  show success "Merged."
   finish_merge
 }
 
@@ -673,7 +817,7 @@ finish_merge() {
   local notes="" n
   after_notes=()
   if declare -F after_merge >/dev/null; then after_merge; fi
-  for n in "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
+  for n in "${exception_notes[@]}" "${after_notes[@]}"; do notes+=$'\n'"- $n"; done
   close_ready_alert
   post_comment "Release gate: merged with a merge commit. Every gate check passed on commit $(pr_field .head.sha).${notes:+$'\n'$notes}"
   log "Merged."
@@ -976,6 +1120,29 @@ only_waits_on_me() {
   done
 }
 
+# waits_for <problem>: what it waits for, in a few words, when nothing is broken. Fails for a real problem.
+waits_for() {
+  case "$1" in
+    "Needs approval:"* | "Sensitive change:"* | "Visual PR:"*) echo "your approval" ;;
+    "Merge order: the story says it merges after"*) echo "another story to merge" ;;
+    "Reviews: no "*) echo "the code review" ;;
+    "Design review: no review"*) echo "Marie's review" ;;
+    "Security review: no report"*) echo "Vera's review" ;;
+    "QA: no report"*) echo "Hyma's check" ;;
+    "CI: stopped waiting"* | "CI hasn't run"*) echo "GitHub's checks" ;;
+    "Spec: "*"isn't on \`main\` yet"* | "Security review: the gate can't tell yet"*) echo "its story to reach main" ;;
+    "Revert: nothing says you asked"*) echo "the line that says you asked for it" ;;
+    *) return 1 ;;
+  esac
+}
+
+# show <pending|success|failure> <words>: the gate's mark in the pull request's list of checks: yellow while it
+# only waits, green, or red when something is broken. The gate's own run is always green, so that one says nothing.
+show() {
+  gh api -X POST "repos/$REPO/statuses/$checked_sha" -f state="$1" -f context="Release gate result" -f description="${2:0:140}" >/dev/null ||
+    log "Couldn't set the gate's mark on the pull request. Its workflow needs \`statuses: write\`."
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do
@@ -986,12 +1153,23 @@ count_built() {
 
 # post_not_merged: the comment that lists every problem.
 post_not_merged() {
-  local sha list="" p
+  local sha list="" broken="" waits="" what p
   sha="$(pr_field .head.sha)"
-  for p in "${problems[@]}"; do list+="- $p"$'\n'; done
+  for p in "${problems[@]}"; do
+    if ! what="$(waits_for "$p")"; then broken="${broken:-$p}"
+    elif [[ ", $waits, " != *", $what, "* ]]; then waits+="${waits:+, }$what"; fi
+  done
+  for p in "${problems[@]}" "${exception_notes[@]}"; do list+="- $p"$'\n'; done
+  if [ -z "$broken" ]; then
+    show pending "Waiting for $waits."
+    post_comment "Release gate: waiting, nothing is broken. It waits for $waits. Checked commit $sha."$'\n\n'"$list"$'\n'"The gate looks again by itself after a push and when \`needs-approval\` comes off (in Agent Hub, also after a code review or a report from Vera or Marie). For anything else, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
+    log "Waiting for $waits."
+    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
+    return 0
+  fi
+  show failure "$broken"
   post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like a review or a report) doesn't always start it, so if it stays quiet after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
   log "Not merged: ${#problems[@]} problem(s)."
-  if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
 }
 
 report() {
@@ -1005,6 +1183,7 @@ report() {
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
     post_comment "Release gate: would merge. Checked commit $sha. The gate only reports until every gate check is built ($built of $total so far) and \`dry_run\` is off in \`.github/release-gate.json\`."
+    show success "Every gate check passed. Ready to merge."
     log "Would merge (report only)."
     ready_alert "Justin can merge it now."
     return 0
@@ -1046,6 +1225,7 @@ main() {
   if ! load_changed_files; then
     problems+=("Changed files: the gate couldn't read every file this pull request changes, so it can't tell whether one is visual or sensitive. Re-run the gate, or merge it yourself.")
   fi
+  find_exception
   for c in "${ALL_CHECKS[@]}"; do
     if declare -F "check_$c" >/dev/null; then "check_$c"; fi
   done

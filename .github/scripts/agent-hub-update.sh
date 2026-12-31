@@ -4,7 +4,9 @@
 # - An update pull request that's still open gets the new version as one more commit. No second one opens.
 # - A conflict in AGENT-HUB.md is settled here, with Agent Hub's newest copy. No Claude run.
 # - What someone changed in AGENT-HUB.md by hand is kept, and flagged for the owner.
-# It changes only the version line in AGENT-HUB.md (devops/shim/set-version.sh) and never merges a
+# - The Process section in the repo's CLAUDE.md becomes the new version's, unless someone edited it by hand.
+# - Release gate and CI files that differ from Agent Hub's are named in the pull request, never changed.
+# It changes only the version line in AGENT-HUB.md (devops/shim/set-version.sh) and that section, and never merges a
 # pull request. It never checks out or runs anything from those repos.
 # Run by .github/workflows/agent-hub-update.yml. Tests: tests/agent-hub-update.sh.
 # Env:
@@ -21,6 +23,8 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 set_version="$root/devops/shim/set-version.sh"
+# shellcheck source=../../devops/shim/process-section.sh
+source "$root/devops/shim/process-section.sh"
 repos_file="${REPOS_FILE:-$root/.github/agent-hub-repos.json}"
 hub="${AGENT_HUB:-${GITHUB_REPOSITORY:-jmysterio/agent-hub}}"
 version_pattern='^v[0-9]{4}\.[0-9]{2}\.[0-9]{2}[b-z]?$'
@@ -56,6 +60,7 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 problems=0
 file=AGENT-HUB.md
+claude=CLAUDE.md
 shim="devops/shim/$file"
 git_server="${GIT_SERVER:-${GITHUB_SERVER_URL:-https://github.com}}"
 retry="${RETRY_SECONDS:-10}"
@@ -79,9 +84,10 @@ version_in() {
 # at_least <version> <version>: the first is the same or newer.
 at_least() { [ "$(printf '%s\n' "$1" "$2" | LC_ALL=C sort | tail -n 1)" = "$1" ]; }
 
-# read_copy <branch or commit> <to>: that repo's AGENT-HUB.md there. Only a plain file counts.
+# read_copy <branch or commit> <to> [path]: that repo's AGENT-HUB.md there, or that file. Only a plain file counts.
 read_copy() {
-  [[ "$(in_clone ls-tree "$1" -- "$file")" == 100* ]] && in_clone cat-file blob "$1:$file" >"$2"
+  local path="${3:-$file}"
+  [[ "$(in_clone ls-tree "$1" -- "$path")" == 100* ]] && in_clone cat-file blob "$1:$path" >"$2"
 }
 
 # plain <file>: the file with the version taken out, to compare two copies on everything else.
@@ -104,16 +110,66 @@ edited_by_hand() {
   return 0
 }
 
+# Agent Hub's Process section and its release gate and CI files, as they are in the version being sent.
+sent="$(git -C "$root" rev-parse -q --verify "refs/tags/$tag^{commit}" || git -C "$root" rev-parse -q --verify HEAD || true)"
+mkdir "$work/known"
+known_process "$root" "$work/known"
+git -C "$root" show "$sent:devops/shim/claude-md-process.md" >"$work/process.md" 2>/dev/null \
+  || cp "$root/devops/shim/claude-md-process.md" "$work/process.md"
+# checks: lines of "<git's hash of the file> <path in the repo>".
+checks="$(git -C "$root" ls-tree -r "$sent" -- devops/template/.github/scripts devops/template/.github/workflows 2>/dev/null \
+  | awk '{ sub(/^devops\/template\//, "", $4); print $3, $4 }')" || checks=""
+
+# hands_off <commit>: the Process section there isn't Agent Hub's own text (any version's), so it's left alone.
+hands_off() {
+  [ -n "$(in_clone ls-tree "$1" -- "$claude")" ] || return 1
+  # A link or a folder by that name isn't Agent Hub's either.
+  read_copy "$1" "$work/claude.md" "$claude" || return 0
+  ! is_agent_hubs "$(process_text "$work/claude.md")" "$work/known"
+}
+# new_process <commit> <to>: its CLAUDE.md with the new version's Process section, every other byte the same.
+# It fails when there's nothing to change.
+new_process() {
+  local first last end="" own=""
+  read_copy "$1" "$work/claude.md" "$claude" || return 1
+  read -r first last < <(process_span "$work/claude.md") || return 1
+  if [[ "$(sed -n "${first}p" "$work/claude.md")" == *$'\r' ]]; then end=$'\r'; fi
+  # shellcheck disable=SC2154 # own_rules_line comes from process-section.sh
+  if [ "$(sed -n "${last}p" "$work/claude.md" | tr -d '\r')" = "$own_rules_line" ]; then own="$own_rules_line"; fi
+  {
+    head -n "$((first - 1))" "$work/claude.md"
+    { process_text "$work/process.md"; if [ -n "$own" ]; then printf '%s\n' "$own"; fi; } | sed "s/\$/$end/"
+    tail -n "+$((last + 1))" "$work/claude.md"
+  } >"$2"
+  ! cmp -s "$work/claude.md" "$2"
+}
+# old_checks <tree>: the release gate and CI files that repo has that aren't the same as Agent Hub's, one per line.
+old_checks() {
+  local hash path there
+  while read -r hash path; do
+    [ -n "$path" ] || continue
+    there="$(in_clone ls-tree "$1" -- "$path" | awk '{ print $3 }')"
+    if [ -n "$there" ] && [ "$there" != "$hash" ]; then echo "$path"; fi
+  done <<<"$checks"
+}
+
+# with_file <tree> <path> <file>: that tree with that file in it, still runnable if it was.
+with_file() {
+  local blob mode
+  mode="$(in_clone ls-tree "$1" -- "$2" | cut -c1-6)" && blob="$(in_clone hash-object -w -- "$3")" || return 1
+  rm -f -- "$work/index"
+  GIT_INDEX_FILE="$work/index" in_clone read-tree "$1" &&
+    GIT_INDEX_FILE="$work/index" in_clone update-index --add --cacheinfo "${mode:-100644},$blob,$2" &&
+    GIT_INDEX_FILE="$work/index" in_clone write-tree
+}
+
 # commit_copy <tree> <file> <message> <parent...>: a new commit holding that tree with that AGENT-HUB.md.
 commit_copy() {
-  local tree="$1" blob parents=() p; blob="$(in_clone hash-object -w -- "$2")" || return 1
-  local message="$3"; shift 3
+  local tree message="$3" parents=() p
+  tree="$(with_file "$1" "$file" "$2")" || return 1
+  shift 3
   for p in "$@"; do parents+=(-p "$p"); done
-  rm -f -- "$work/index"
-  GIT_INDEX_FILE="$work/index" in_clone read-tree "$tree" &&
-    GIT_INDEX_FILE="$work/index" in_clone update-index --add --cacheinfo "100644,$blob,$file" &&
-    tree="$(GIT_INDEX_FILE="$work/index" in_clone write-tree)" &&
-    in_clone commit-tree "$tree" "${parents[@]}" -m "$message"
+  in_clone commit-tree "$tree" "${parents[@]}" -m "$message"
 }
 
 # shipped <repo> <main> <branch>: did that release already merge into main? Prints yes or no.
@@ -155,9 +211,9 @@ settle() {
   git merge-file -p "$work/ours" "$work/before" "$work/theirs" >"$4" 2>/dev/null
 }
 
-# describe <old version> <flags>: the pull request's text. Uses $tag.
+# describe <old version> <flags> <also changed>: the pull request's text. Uses $tag.
 describe() {
-  printf '%s\n' "Moves this repo from Agent Hub $1 to $tag. It changes only the version line in $file, with one commit for each version sent here." "" \
+  printf '%s\n' "Moves this repo from Agent Hub $1 to $tag. It changes only the version line in $file$3, with one commit for each version sent here." "" \
     "What's in it: https://github.com/$hub/tree/$tag" ""
   if [ -n "$2" ]; then printf '**For you to look at:**\n%s\n\n' "$2"; fi
   printf '%s\n' "Review it and merge it with a merge commit. A newer Agent Hub version is added here while this is open."
@@ -174,7 +230,7 @@ plain_names() {
 # so every call checks its own result.
 update_repo() {
   local repo="$1" main rows number head base url version best="" best_version="" others="" from flags="" notes="" cut="" left="" is tries
-  local start head_sha base_sha before tree conflicts names new message settled=yes
+  local start head_sha base_sha before tree="" conflicts names new message settled=yes also="" old path
   fail() { say "- $repo: **$1** Stopped there for this repo."; return 1; }
   clone="$work/clone-${repo//\//_}.git"
 
@@ -260,8 +316,16 @@ update_repo() {
     notes+=" $file was edited by hand there; the edit is left as it is, for you to decide."
   fi
 
+  tree="$(in_clone rev-parse "$head_sha^{tree}")" || { fail "couldn't read its files."; return 1; }
+  if hands_off "$base_sha" || hands_off "$head_sha"; then
+    flags+="${flags:+$'\n'}- The Process section in $claude was edited by hand, so it's left as it is and needs a look: compare it with [Agent Hub's text](https://github.com/$hub/blob/$tag/devops/shim/claude-md-process.md)."
+    notes+=" The Process section in its $claude was edited by hand; it's left as it is, for you to look at."
+  elif new_process "$head_sha" "$work/new-claude.md"; then
+    tree="$(with_file "$tree" "$claude" "$work/new-claude.md")" || { fail "couldn't put the new Process section in."; return 1; }
+  fi
+
   message="chore: follow Agent Hub $tag (was ${best_version:-$from})"
-  new="$(commit_copy "$head_sha^{tree}" "$work/new.md" "$message" "$head_sha")" || { fail "couldn't make the commit."; return 1; }
+  new="$(commit_copy "$tree" "$work/new.md" "$message" "$head_sha")" || { fail "couldn't make the commit."; return 1; }
   if [ -n "$number" ]; then
     # Would that conflict? merge-tree says so without touching any branch: the merged tree, then the files.
     if in_clone merge-tree --write-tree -z --name-only --no-messages "$new" "$base_sha" >"$work/merge" 2>"$work/err"; then
@@ -292,6 +356,26 @@ update_repo() {
     fi
   fi
 
+  # What the repo has once this is merged, against Agent Hub's copies and against what it has now.
+  tree="$(in_clone rev-parse "$new^{tree}")" || { fail "couldn't read its files."; return 1; }
+  if [ -n "$number" ]; then
+    tree="$(in_clone merge-tree --write-tree --name-only --no-messages "$new" "$base_sha" 2>/dev/null | head -n 1 || true)"
+  fi
+  if [ "$(in_clone ls-tree "$tree" -- "$claude")" != "$(in_clone ls-tree "$base_sha" -- "$claude")" ]; then
+    also=" and the Process section in $claude"
+  fi
+  old="$(old_checks "$tree")"
+  if [ -n "$old" ]; then
+    flags+="${flags:+$'\n'}- These files differ from Agent Hub's copies at $tag. None is changed here. Ask Claude to compare them and bring over what's missing:"
+    while read -r path; do
+      flags+=$'\n'"  - \`$path\`"
+      if [[ "$path" == */ci.yml ]]; then flags+=" (may differ on purpose: each app adds its own steps)"; fi
+    done <<<"$old"
+    if grep -q 'release-gate' <<<"$old"; then
+      flags+=$'\n'"- The release gate needs a few GitHub settings, once per repo, \`RELEASE_GATE_ALERTS_TOKEN\` included: [the gate's settings](https://github.com/$hub/blob/$tag/devops/README.md#release-gate-settings-once-per-repo-on-github)."
+    fi
+  fi
+
   # Never forced: if someone pushed in the meantime, GitHub refuses it and nothing is lost.
   set -- "$new:refs/heads/$head"
   if [ -n "$cut" ]; then set -- "$base_sha:refs/heads/$cut" "$@"; fi
@@ -302,7 +386,7 @@ update_repo() {
   if [ -n "$left" ]; then notes=" It wasn't in an open release, so this run moved it there from $left.$notes"; fi
 
   local title="Agent Hub $tag (from ${from:-an unknown version})" body
-  body="$(describe "${from:-an unknown version}" "$flags")"
+  body="$(describe "${from:-an unknown version}" "$flags" "$also")"
   if [ -n "$number" ]; then
     set -- -f title="$title" -f body="$body"
     if [ -n "$left" ]; then set -- "$@" -f base="$base"; fi
