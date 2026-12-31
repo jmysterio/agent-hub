@@ -21,7 +21,9 @@ PY
 
 no_checks_on_a_plain_push() {
   local bad=0 f
-  for f in "${CHECKED[@]}"; do
+  # Agent Hub's own CI has no push at all: the pull request into main ran every test (lean-checks.feature).
+  [ "$(wf .github/workflows/ci.yml "'push' in on")" = False ] || { echo "    .github/workflows/ci.yml runs on a push"; bad=1; }
+  for f in "${CHECKED[@]:1}"; do
     [ "$(wf "$f" "on.get('push', {}).get('branches')")" = "['main']" ] || { echo "    $f runs on pushes to more than main"; bad=1; }
   done
   return "$bad"

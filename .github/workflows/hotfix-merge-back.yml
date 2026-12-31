@@ -39,5 +39,6 @@ jobs:
       - name: Merge main into the open release branch
         env:
           GH_TOKEN: ${{ github.token }}
+          HYMA_ON_RELEASES: ${{ vars.HYMA_ON_RELEASES }} # off unless true (qa-check.yml)
           HOTFIX_PR: ${{ github.event.pull_request.number }}
         run: bash .github/scripts/hotfix-merge-back.sh

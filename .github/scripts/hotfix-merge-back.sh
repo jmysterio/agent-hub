@@ -54,9 +54,10 @@ for try in 1 2 3; do
     tell "The hotfix #$HOTFIX_PR is in: \`main\` was merged into \`$branch\` with a merge commit."
     echo "Merged main into $branch."
     # A draft release runs its checks when it's marked ready. One that's ready already needs them now.
-    # Hyma's check of the release (qa-check.yml, main's copy) waits for the other two.
+    # Hyma's check of the release (qa-check.yml, main's copy), when it's switched on, waits for the other two.
     if [ "$(jq -r .draft <<<"$release")" = false ]; then
-      start ci.yml "$branch"; start security.yml "$branch"; start qa-check.yml main "$release_pr"
+      start ci.yml "$branch"; start security.yml "$branch"
+      if [ "${HYMA_ON_RELEASES:-}" = true ]; then start qa-check.yml main "$release_pr"; fi
     fi
     start merge-conflict.yml main # another open pull request may conflict now
     exit 0

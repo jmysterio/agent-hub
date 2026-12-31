@@ -1,5 +1,8 @@
-# Hyma (QA) checks each release here once, on Sonnet, with a fresh start each time: its pull request into
-# main, and a hotfix's. A feature pull request gets only the quick checks (hyma-on-release.feature).
+# Off unless I start it by hand (my call, 2026-12-31, lean-checks.feature): Hyma checks the week's stories in a
+# Claude session instead (agents/qa.md, "The weekly check"). To have her check every release here again, set the
+# repo variable HYMA_ON_RELEASES to true (Settings, Secrets and variables, Actions, Variables).
+# Hyma (QA) checks a release here, on Sonnet, with a fresh start each time: its pull request into
+# main, or a hotfix's. A feature pull request gets only the quick checks (hyma-on-release.feature).
 # Once that pull request is ready and its other checks have finished, this runs every test, hands Hyma her four
 # things (agents/qa.md, "What she's given") and she posts one report. qa-result.yml turns it into
 # the green or red "Hyma (QA)" check. Story: docs/requirements/features/hyma-in-github.feature.
@@ -28,14 +31,14 @@ jobs:
     # Only this repo's own release and hotfix pull requests, and only Vera's and Marie's reports from the owner's account.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+      (vars.HYMA_ON_RELEASES == 'true' && ((github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       (startsWith(github.event.workflow_run.head_branch, 'release/') ||
       startsWith(github.event.workflow_run.head_branch, 'hotfix/'))) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
       github.event.comment.user.login == github.repository_owner &&
       (startsWith(github.event.comment.body, '**Vera (Security)**') ||
-      startsWith(github.event.comment.body, '**Marie (Design)**')))
+      startsWith(github.event.comment.body, '**Marie (Design)**')))))
     # Only main can use this environment's secret (devops/README.md, "Hyma's secret").
     environment: claude
     runs-on: ubuntu-latest

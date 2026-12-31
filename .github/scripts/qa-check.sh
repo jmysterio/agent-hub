@@ -219,16 +219,25 @@ test_files() {
   done
 }
 
-# run_tests <list of files on stdin, results file>: four at a time, in the current folder. The file
+# run_tests <list of files on stdin, results file>: eight at a time, in the current folder. The tests that read
+# what the release gate's long tests printed go last, so those run once, as in CI. The file
 # starts with the counts and every failure, then holds each script's whole output.
 run_tests() {
-  local logs f code ran=0 failed=0 unsure=0 summary=""
+  local logs f code gate_tests ran=0 failed=0 unsure=0 summary=""
   logs="$(mktemp -d)"
-  # shellcheck disable=SC2016 # expanded by the inner bash
-  xargs -r -P 4 -I{} bash -c '
+  cat >"$logs/list"
+  gate_tests="$logs/log-devops_template_.github_scripts_test-release-gate.sh"
+  run_these() { # run_these <file listing them>
+    # shellcheck disable=SC2016 # expanded by the inner bash
+    xargs -r -P 8 -I{} bash -c '
     log="$1/log-$(tr / _ <<<"$2")"
     case "$2" in *.py) run=python3 ;; *) run=bash ;; esac
-    timeout 600 "$run" "$2" >"$log" 2>&1 </dev/null; echo "$? $2" >"$log.code"' _ "$logs" {}
+    timeout 600 "$run" "$2" >"$log" 2>&1 </dev/null; echo "$? $2" >"$log.code"' _ "$logs" {} <"$1"
+  }
+  xargs -r grep -l GATE_TESTS_OUT <"$logs/list" >"$logs/then" || true
+  grep -vxFf "$logs/then" "$logs/list" >"$logs/first" || true
+  run_these "$logs/first"
+  GATE_TESTS_OUT="$gate_tests" run_these "$logs/then"
   for f in "$logs"/*.code; do
     [ -f "$f" ] || continue
     read -r code name <"$f"
