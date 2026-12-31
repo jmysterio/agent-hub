@@ -83,6 +83,16 @@ gh api repos/<owner>/<repo>/branches/main/protection --jq '{pull_request: (.requ
 
 When I say it's done, read it back with the same command and say in plain words whether `main` is protected. If it isn't, say which box to change.
 
+**Merged branches.** They should delete themselves (Justin's job 10 in `agents/release-manager.md`). Read it, don't change it:
+```bash
+gh api repos/<owner>/<repo> --jq '.delete_branch_on_merge'
+```
+- **`true`:** skip it, and say in one line that it's on.
+- **`false`:** these steps go into my list in step 7:
+  1. Only if the repo has a branch besides `main` that stays open for good (its `DEVOPS.md` or `CLAUDE.md` says so): protect that branch first, at the same link as `main`, with its own name as the pattern and **Allow deletions** unticked. GitHub deletes it at its next merge otherwise. A private repo on the free plan can't protect it, so leave the setting off there and say so.
+  2. Open `https://github.com/<owner>/<repo>/settings`, scroll to **Pull Requests**, and tick **Automatically delete head branches**. It saves by itself.
+- **Anything else:** you couldn't read it. Say that, never "it's on".
+
 ## 7. Hand off: my steps, once
 Do everything you can yourself first. Then give me one numbered list, and nothing for me to do outside it. Each step has a link, the exact values and how to tell it worked:
 1. Merge this repo's pull request. It worked when it says **Merged**.
@@ -90,12 +100,14 @@ Do everything you can yourself first. Then give me one numbered list, and nothin
 3. Merge the release pull request in each repo whose change went into a release branch (this repo's, then Agent Hub's), when you're ready to release. New versions reach this repo once both are on `main`.
 4. Give the update token access to this repo: <https://github.com/settings/personal-access-tokens> → the token saved as `AGENT_HUB_UPDATE_TOKEN` → **Edit** → **Repository access** → add the repo → **Update**. It worked when the repo is on the token's list. Claude can't read this one back, so it goes by my word.
 5. Protect `main`: the steps from step 6, only when they apply.
+6. Turn on deleting merged branches: the steps from step 6, only when they apply.
 
 ## 8. Is it finished?
 Call it done only when you've read all of this back from GitHub just now, not from memory:
 - This repo's `main` has `AGENT-HUB.md`: `gh api "repos/<owner>/<repo>/contents/AGENT-HUB.md?ref=main" --jq .name`
 - The repo is on the update list on Agent Hub's `main`: `gh api "repos/jmysterio/agent-hub/contents/.github/agent-hub-repos.json?ref=main" --jq '.content | @base64d | fromjson | .repos[]'`
 - `main` is protected, read back as in step 6, or the repo is private.
+- Merged branches delete themselves: `delete_branch_on_merge` reads `true`, or it's off on purpose for a branch that can't be protected.
 - I said the token has access.
 
 Until then, say it isn't finished and name what's missing. An open pull request isn't done, and neither is one merged only into a release branch.
