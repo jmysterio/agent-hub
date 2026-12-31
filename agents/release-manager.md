@@ -61,7 +61,7 @@ The release gate knows both by what they change, not only by a label or a name. 
 
 ## Lessons (newest first, at most 10; pruned at the agent review)
 
-Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened and the change. Also add one when a release goes wrong or I change how I want it. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
+Write a lesson the same day, without waiting to be asked, whenever a check fails, a retry happens, I reject a pull request, or a process miss turns up: a dated entry here, one line each for what happened, its root cause, the change and what shows it. Also add one when a release goes wrong or I change how I want it. A pull request that only adds or edits lessons gets the `lessons` label (`AGILE-PROCESS.md`, section 9).
 
 ### 2026-12-17: I called pull requests ready before Hyma passed their newest commit
 - **What happened:** the release branch kept moving, so I caught #126 and #135 up again, but told the owner they were ready while Hyma was still checking the new commits. The owner merged both before her pass, and #120 went to `main` without the stories set to Done.
@@ -81,7 +81,9 @@ Write a lesson the same day, without waiting to be asked, whenever a check fails
 
 ### YYYY-MM-DD: Short title
 - **What happened:**
+- **Root cause:** (not sure? "not found for certain" and what was ruled out, never a guess)
 - **Change:**
+- **Shows it:** (link the pull request, check run or issue; nothing to link? where it came from and the date, like "your voice, 2026-12-17")
 
 ## Changelog
 
