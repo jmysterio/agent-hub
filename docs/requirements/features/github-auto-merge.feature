@@ -1,4 +1,4 @@
-# Status: draft
+# Status: approved 2026-12-28
 # Epic: Release gate
 # Priority: P2
 # Size: Medium

@@ -800,11 +800,15 @@ merge_pr() {
   fi
   if (( ! merged )); then
     post_comment "Release gate: not merged. Every gate check passed on commit $sha, but GitHub refused the merge (\`$(tail -1 <<<"$out")\`). Re-run the gate, or merge it yourself."
+    # That one just waits for me. Any other refusal is a real problem.
+    if [[ "$out" == *workflow* ]]; then show pending "Waiting for you to merge it: GitHub wouldn't let the gate."
+    else show failure "GitHub refused the merge: $(tail -1 <<<"$out")"; fi
     log "Merge refused: $out"
     # GitHub's built-in token can't merge a change to a workflow file, for one. So tell me: only I can.
     ready_alert "GitHub wouldn't let the gate merge it, so merge it yourself."
     return 0
   fi
+  show success "Merged."
   finish_merge
 }
 
@@ -1116,6 +1120,29 @@ only_waits_on_me() {
   done
 }
 
+# waits_for <problem>: what it waits for, in a few words, when nothing is broken. Fails for a real problem.
+waits_for() {
+  case "$1" in
+    "Needs approval:"* | "Sensitive change:"* | "Visual PR:"*) echo "your approval" ;;
+    "Merge order: the story says it merges after"*) echo "another story to merge" ;;
+    "Reviews: no "*) echo "the code review" ;;
+    "Design review: no review"*) echo "Marie's review" ;;
+    "Security review: no report"*) echo "Vera's review" ;;
+    "QA: no report"*) echo "Hyma's check" ;;
+    "CI: stopped waiting"* | "CI hasn't run"*) echo "GitHub's checks" ;;
+    "Spec: "*"isn't on \`main\` yet"* | "Security review: the gate can't tell yet"*) echo "its story to reach main" ;;
+    "Revert: nothing says you asked"*) echo "the line that says you asked for it" ;;
+    *) return 1 ;;
+  esac
+}
+
+# show <pending|success|failure> <words>: the gate's mark in the pull request's list of checks: yellow while it
+# only waits, green, or red when something is broken. The gate's own run is always green, so that one says nothing.
+show() {
+  gh api -X POST "repos/$REPO/statuses/$checked_sha" -f state="$1" -f context="Release gate result" -f description="${2:0:140}" >/dev/null ||
+    log "Couldn't set the gate's mark on the pull request. Its workflow needs \`statuses: write\`."
+}
+
 count_built() {
   local c n=0
   for c in "${ALL_CHECKS[@]}"; do
@@ -1126,12 +1153,23 @@ count_built() {
 
 # post_not_merged: the comment that lists every problem.
 post_not_merged() {
-  local sha list="" p
+  local sha list="" broken="" waits="" what p
   sha="$(pr_field .head.sha)"
+  for p in "${problems[@]}"; do
+    if ! what="$(waits_for "$p")"; then broken="${broken:-$p}"
+    elif [[ ", $waits, " != *", $what, "* ]]; then waits+="${waits:+, }$what"; fi
+  done
   for p in "${problems[@]}" "${exception_notes[@]}"; do list+="- $p"$'\n'; done
+  if [ -z "$broken" ]; then
+    show pending "Waiting for $waits."
+    post_comment "Release gate: waiting, nothing is broken. It waits for $waits. Checked commit $sha."$'\n\n'"$list"$'\n'"The gate looks again by itself after a push and when \`needs-approval\` comes off (in Agent Hub, also after a code review or a report from Vera or Marie). For anything else, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
+    log "Waiting for $waits."
+    if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
+    return 0
+  fi
+  show failure "$broken"
   post_comment "Release gate: not merged. Checked commit $sha."$'\n\n'"$list"$'\n'"Fix these and push: the gate looks again after every push. A new comment (like a review or a report) doesn't always start it, so if it stays quiet after one, re-run this PR's own **Release gate** check with **Re-run all jobs** (Checks tab), or merge it yourself."
   log "Not merged: ${#problems[@]} problem(s)."
-  if only_waits_on_me; then ready_alert "It waits only for your approval: take \`needs-approval\` off (or tell Claude to), or merge it yourself."; fi
 }
 
 report() {
@@ -1145,6 +1183,7 @@ report() {
   fi
   if (( built < total )) || [ "$(setting dry_run true)" = true ] || ! declare -F merge_pr >/dev/null; then
     post_comment "Release gate: would merge. Checked commit $sha. The gate only reports until every gate check is built ($built of $total so far) and \`dry_run\` is off in \`.github/release-gate.json\`."
+    show success "Every gate check passed. Ready to merge."
     log "Would merge (report only)."
     ready_alert "Justin can merge it now."
     return 0
