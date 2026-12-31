@@ -36,7 +36,9 @@ How the process works: `template/DEVOPS.md`.
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\devops\claude-global\update-my-pc.ps1
 ```
-It copies the commands and the git-guard hook into `~/.claude`, adds the hook to `~/.claude/settings.json` if it's missing, and brings the DevOps baseline and Tools sections of your global CLAUDE.md in step. It asks (y/n) before it replaces anything of yours and keeps the old file as `<name>.bak-<date>`. It never deletes a file, and leaves a file that's already the same alone. Then it runs the git-guard test (it should print `All git-guard tests passed.`) and reminds you to restart Claude Code. Skills aren't copied: step 7 links them.
+It copies the commands and the git-guard hook into `~/.claude`, adds the hook to `~/.claude/settings.json` if it's missing, sets it to block the command if the guard itself crashes (see below), and brings the DevOps baseline and Tools sections of your global CLAUDE.md in step. It asks (y/n) before it replaces anything of yours and keeps the old file as `<name>.bak-<date>`. It never deletes a file, and leaves a file that's already the same alone. Then it runs the git-guard test (it should print `All git-guard tests passed.`) and reminds you to restart Claude Code. Skills aren't copied: step 7 links them.
+
+**If the guard itself breaks,** it stops every Bash and PowerShell command Claude runs. That's on purpose, and needs Claude Code 2.1.295 or later (`claude --version`). To work until it's fixed, open `~/.claude/settings.json` yourself, take out the git-guard hook (the whole `Bash|PowerShell` entry that runs `git-guard.sh`), and restart Claude Code. Nothing guards your pushes on the laptop until you run the update script again, which puts the hook back.
 
 **3. By hand, only if the script can't run.** Copy the global files (PowerShell). Check for name clashes first:
 ```powershell

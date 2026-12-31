@@ -1,9 +1,12 @@
 # Status: approved 2026-12-15
 # Epic: Agile build process
 # Visual: no (Agent Hub has no screens)
+# Security: yes (since "The guard blocks when it crashes": it decides what happens when the push guard fails)
+# Labels: needs-approval, sensitive-change
 # Out of scope: per-repo adoption (that is adopt-agent-hub.feature); Mac or Linux; running it on a schedule
 # Sensitive (DEVOPS.md list): no for this story file. The script itself copies devops/claude-global/hooks/git-guard.sh to the PC but doesn't change it. If building it needs a change under devops/claude-global/hooks/, that change is sensitive and waits for me.
-# Branch: feature/update-my-pc off the open release branch (DEVOPS.md)
+# Branch: feature/update-my-pc off the open release branch (DEVOPS.md); "The guard blocks when it crashes": feature/guard-crash-blocks
+# Added 2026-12-31, "The guard blocks when it crashes": I chose it. Without it, Claude Code runs the command anyway when the guard crashes. The catch: a broken guard stops every Bash and PowerShell command until I fix it or take the hook out of settings.json (devops/README.md says how). Needs Claude Code 2.1.295 or later. This part is sensitive (a file under devops/claude-global/hooks/).
 # Definition of done: see "Definition of done" in agents/solution-architect.md
 # Assumptions: one PowerShell script in Agent Hub (for example devops/claude-global/update-my-pc.ps1) that I run on my Windows PC after an Agent Hub release.
 #   It's a script, not a slash command, because a command can't install itself. It replaces steps 2 to 4 of "Install (one time)" in devops/README.md.
@@ -45,6 +48,13 @@ Feature: Update my PC from Agent Hub
     Then it adds the git-guard hook from devops/claude-global/hooks/settings-snippet.json only if it's missing
     And every setting I already had is still there
 
+  Scenario: The guard blocks when it crashes
+    Given my ~/.claude/settings.json has no git-guard hook, or has one from before this setting existed
+    When I run the update script
+    Then the hook is set to stop the command if the guard itself crashes or can't start
+    And it keeps the old settings.json, changes nothing else in it, and says what it did
+    But if I chose a value for that setting myself, it's left alone
+
   Scenario: Hook checked at the end
     Given the update script copied the hook
     When it finishes
@@ -57,4 +67,5 @@ Feature: Update my PC from Agent Hub
 # 3. Run it again straight away -> expect "everything is up to date" and no file times changed.
 # 4. Edit one line of the Tools section in the global CLAUDE.md, run it -> expect a before/after of that section only, a question, and no duplicate section.
 # 5. Add a made-up setting to settings.json, run it -> expect the setting kept and the hook present once.
-# 6. Expect the script to end with "All git-guard tests passed." and the restart reminder.
+# 6. Run it on a settings.json that already has the git-guard hook -> expect "onFailure": "block" added to that hook, and nothing else changed.
+# 7. Expect the script to end with "All git-guard tests passed." and the restart reminder.

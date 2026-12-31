@@ -209,6 +209,47 @@ JSON
   return "$bad"
 }
 
+guard_blocks_when_it_crashes() {
+  local bad=0 home s own guard='.hooks.PreToolUse[].hooks[] | select(.command | contains("git-guard.sh"))'
+  # A new install gets the setting.
+  home="$(new_home)"
+  run_update "$home" 'y\n'
+  check "a new install blocks when the guard crashes" \
+    test "$(jq -r "$guard | .onFailure" "$home/settings.json")" = block || bad=1
+  # A PC that already has the guard, without the setting, gets just that setting.
+  home="$(new_home)"
+  s="$home/settings.json"
+  cat > "$s" <<'JSON'
+{
+  "model": "opus",
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "Write", "hooks": [ { "type": "command", "command": "echo mine" } ] },
+      { "matcher": "Bash|PowerShell", "hooks": [
+        { "type": "command", "command": "bash \"$HOME/.claude/hooks/git-guard.sh\"", "timeout": 90 },
+        { "type": "command", "command": "echo also mine" } ] }
+    ]
+  }
+}
+JSON
+  cp "$s" "$work/settings-no-crash-rule"
+  run_update "$home" 'y\n'
+  check "an old install gets the setting on the guard, and nothing else changes" \
+    test "$(jq -cS . "$s")" = "$(jq -cS '.hooks.PreToolUse[1].hooks[0].onFailure = "block"' "$work/settings-no-crash-rule")" || bad=1
+  check "says what it changed" out_has "$home" "now blocks if it crashes" || bad=1
+  check "old settings.json kept as settings.json.bak-$today" same_file "$work/settings-no-crash-rule" "$s.bak-$today" || bad=1
+  cp "$s" "$work/settings-crash-rule"
+  run_update "$home" ''
+  check "second run leaves settings.json as it is" same_file "$work/settings-crash-rule" "$s" || bad=1
+  # My own choice for the setting stays.
+  own="$(new_home)"
+  jq '.hooks.PreToolUse[1].hooks[0].onFailure = "continue"' "$work/settings-no-crash-rule" > "$own/settings.json"
+  cp "$own/settings.json" "$work/settings-own-choice"
+  run_update "$own" 'y\n'
+  check "a value I set myself is left alone" same_file "$work/settings-own-choice" "$own/settings.json" || bad=1
+  return "$bad"
+}
+
 hook_checked_at_the_end() {
   local bad=0 home nobash tail_lines
   home="$(new_home)"
@@ -245,6 +286,7 @@ name_clash_with_a_command_i_made_myself
 nothing_changed_since_the_last_run
 global_claude_md_sections_stay_in_step
 hook_settings_merged_not_overwritten
+guard_blocks_when_it_crashes
 hook_checked_at_the_end
 only_touches_the_claude_folder_and_never_deletes"
 
