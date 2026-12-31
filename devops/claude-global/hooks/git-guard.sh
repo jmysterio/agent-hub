@@ -306,12 +306,21 @@ go_to() {
   fi
 }
 
-top_of() { git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
+# ask_git <folder> <git command...>: what git says, in $answer. Each question is asked once: nothing changes
+# while the guard reads a line, and starting programs is slow on Windows. Never call it in $(...), or it forgets.
+declare -A answers=()
+ask_git() {
+  local IFS=$'\037' key; key="$*"
+  if [ -z "${answers[$key]+x}" ]; then answer="$(git -C "$1" "${@:2}" 2>/dev/null)"; answers[$key]="$?:$answer"; fi
+  answer="${answers[$key]#*:}"
+  return "${answers[$key]%%:*}"
+}
+top_of() { ask_git "$1" rev-parse --show-toplevel; } # the repo's top folder, in $answer
 
-# branches <repo top>: every branch it may be on, with spaces around each.
+# branches <repo top>: every branch it may be on, with spaces around each, in $on.
 branches() {
-  if [ -n "${may_be[$1]:-}" ]; then printf '%s' "${may_be[$1]}"
-  else printf ' %s ' "$(git -C "$1" rev-parse --abbrev-ref HEAD 2>/dev/null)"; fi
+  if [ -n "${may_be[$1]:-}" ]; then on="${may_be[$1]}"
+  else ask_git "$1" rev-parse --abbrev-ref HEAD; on=" $answer "; fi
 }
 may_be_main() { [[ "$1" == *" main "* || "$1" == *" master "* ]]; }
 
@@ -323,7 +332,7 @@ merge() {
 }
 # switched <repo top> <branch>: a checkout. Until a ; or a new line comes, && says that it worked.
 switched() {
-  local was; was="$(branches "$1")"
+  local was; branches "$1"; was="$on"
   merge "${if_failed[$1]:-}$was"; if_failed[$1]="$merged"; previous[$1]="$was"; may_be[$1]=" $2 "
   if [ "$or" = 1 ]; then merge "${may_be[$1]}${if_worked[$1]:-$was}"; may_be[$1]="$merged"; fi # "a || b": b doesn't run when a worked
 }
@@ -335,8 +344,8 @@ add_if_no_cd() { local e; for e in "$@"; do join "" "${if_no_cd[@]}" ""; if [ -n
 
 # may_be_on_main <folder>: something in the line may have left this repo on main.
 may_be_on_main() {
-  local top; top="$(top_of "$1")"
-  if [ -n "$top" ]; then merge "$(branches "$top") main "; may_be[$top]="$merged"; fi
+  local top; top_of "$1"; top="$answer"
+  if [ -n "$top" ]; then branches "$top"; merge "$on main "; may_be[$top]="$merged"; fi
 }
 # A ; or a new line: whatever was checked out before it may have failed, and a cd may not have run.
 unsure() {
@@ -369,11 +378,11 @@ check_push() {
     esac
   done
   # The main-branch rules only apply in repos that adopted the baseline (DEVOPS.md at the root) or follow Agent Hub (AGENT-HUB.md).
-  top="$(top_of "$at")"
+  top_of "$at"; top="$answer"
   [ -n "$top" ] && { [ -f "$top/DEVOPS.md" ] || [ -f "$top/AGENT-HUB.md" ]; } || return 0
   local why="pushing to main. Main only changes through an approved pull request on GitHub."
   [ "$all" = 0 ] || block "$why"
-  if [ "$new" = 1 ]; then now="$new_trees"; else now="$(branches "$top")"; fi
+  if [ "$new" = 1 ]; then now="$new_trees"; else branches "$top"; now="$on"; fi
   if [ "${#refs[@]}" = 0 ]; then refs=(HEAD); fi
   for ref in "${refs[@]}"; do
     [ "$ref" != : ] || block "$why" # every branch both sides have
@@ -401,7 +410,7 @@ holds_main() { local var; for var in "${main_vars[@]}"; do if [[ "$1" =~ \$\{?"$
 check_checkout() {
   local at="$1" top word next="" made="" track=0 files=0 old skip=0
   local -a names=()
-  top="$(top_of "$1")"; shift
+  top_of "$1"; top="$answer"; shift
   [ -n "$top" ] || return 0
   while [ $# -gt 0 ]; do
     word="$1"; shift
@@ -426,13 +435,13 @@ check_checkout() {
   if [ "$files" = 1 ] || [ "${#names[@]}" != 1 ]; then return 0; fi
   word="${names[0]}"
   if [ "$word" = "@{-1}" ]; then
-    old="${previous[$top]:-$(git -C "$top" rev-parse --abbrev-ref "@{-1}" 2>/dev/null)}"
+    old="${previous[$top]:-}"; if [ -z "$old" ]; then ask_git "$top" rev-parse --abbrev-ref "@{-1}"; old="$answer"; fi
     if [ -n "${old// /}" ]; then switched "$top" "$old"; fi
   elif [ "$track" = 1 ]; then switched "$top" "${word#*/}"
   elif holds_main "$word"; then switched "$top" main
-  elif is_main "$word" || [[ "$made_here" == *" $word "* ]] || git -C "$top" show-ref --verify --quiet "refs/heads/$word"; then switched "$top" "$word"
-  elif ! git -C "$at" rev-parse --verify --quiet "$word" >/dev/null 2>&1 && ! git -C "$at" ls-files --error-unmatch -- "$word" >/dev/null 2>&1; then
-    unknown[$top]=" $word "; if [ "$or" = 1 ]; then unknown[$top]+="${if_worked[$top]:-$(branches "$top")}"; fi # only on GitHub, or nowhere: if the checkout works, it's on that branch
+  elif is_main "$word" || [[ "$made_here" == *" $word "* ]] || ask_git "$top" show-ref --verify --quiet "refs/heads/$word"; then switched "$top" "$word"
+  elif ! ask_git "$at" rev-parse --verify --quiet "$word" && ! ask_git "$at" ls-files --error-unmatch -- "$word"; then
+    unknown[$top]=" $word "; if [ "$or" = 1 ]; then branches "$top"; unknown[$top]+="${if_worked[$top]:-$on}"; fi # only on GitHub, or nowhere: if the checkout works, it's on that branch
   fi
 }
 
@@ -453,7 +462,7 @@ check_other() {
     esac
   done
   local n="${#names[@]}" top
-  top="$(top_of "$at")"
+  top_of "$at"; top="$answer"
   if [ "$n" = 0 ] || [ -z "$top" ]; then return 0; fi
   word="${names[-1]}"
   case "$sub" in
@@ -580,7 +589,7 @@ check_alias() {
   local -a parts=()
   shift 3
   [[ "$name" =~ ^[a-z0-9-]+$ ]] && [ "$alias_depth" -lt 5 ] || return 0
-  text="${aliases[$name]:-$(git -C "$at" config --get "alias.$name" 2>/dev/null)}"
+  text="${aliases[$name]:-}"; if [ -z "$text" ]; then ask_git "$at" config --get "alias.$name"; text="$answer"; fi
   [ -n "$text" ] || return 0
   alias_count=$((alias_count + 1))
   if [ "$alias_count" -gt 40 ] || [ "${#text}" -gt 5000 ]; then block "this line takes too long to check. Split it into shorter ones."; fi
@@ -768,12 +777,13 @@ check_gh() {
 run_git() {
   local place was="$dir" was_new="$in_new_tree" done_in
   check_git "$@"
-  done_in=" $(top_of "$dir")$in_new_tree "
+  top_of "$dir"; done_in=" $answer$in_new_tree "
   for place in "${also[@]}"; do
     dir="${place:1}"; in_new_tree="${place:0:1}"
     # The same repo gives the same answer, unless -C starts from the folder.
-    if [ "${1:-}" != -C ] && [[ "$done_in" == *" $(top_of "$dir")$in_new_tree "* ]]; then continue; fi
-    done_in+=" $(top_of "$dir")$in_new_tree "
+    top_of "$dir"
+    if [ "${1:-}" != -C ] && [[ "$done_in" == *" $answer$in_new_tree "* ]]; then continue; fi
+    done_in+=" $answer$in_new_tree "
     check_git "$@"
   done
   dir="$was"; in_new_tree="$was_new"

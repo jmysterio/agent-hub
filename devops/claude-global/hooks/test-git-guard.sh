@@ -398,7 +398,8 @@ expect allow 'git log \u0002' "$work"
 expect allow 'git commit -m \"a\u0002b\"' "$work"
 expect block 'git push origin \u0002{main,x}' "$work"
 long=""; for _ in $(seq 3000); do long+="git status;"; done
-git -C "$work" config alias.huge "!$long"
+printf '[alias]\n\thuge = "!%s"\n' "$long" >>"$work/.git/config" # too long for a Windows command line
+[ "$(git -C "$work" config --get alias.huge | wc -c)" -gt 30000 ] || { echo "FAIL: $scenario: the huge alias wasn't saved"; fails=$((fails + 1)); }
 git -C "$work" config alias.m1 "!${long:0:550}"; git -C "$work" config alias.m2 "!$(printf 'git m1;%.0s' $(seq 50))"
 expect block 'git huge; git push origin main' "$work"
 expect block 'git m2; git push origin main' "$work"
@@ -406,6 +407,19 @@ git -C "$work" config alias.t '!npm test'
 expect allow 'git t' "$work"
 [[ "$out" != *subscript* ]] || { echo "FAIL: $scenario: an alias with no git in it gives an error"; fails=$((fails + 1)); }
 [ "$SECONDS" -le 10 ] || { echo "FAIL: $scenario: the long lines took $SECONDS seconds"; fails=$((fails + 1)); }
+
+scenario="A long line asks git each thing once"
+# Starting a program is slow on Windows, so this counts them. A stand-in git notes each call, then runs the real one.
+real_git="$(command -v git)"; counting="$(mktemp -d)"
+printf '#!/usr/bin/env bash\necho x >>"%s/calls"\nexec "%s" "$@"\n' "$counting" "$real_git" >"$counting/git"; chmod +x "$counting/git"
+git -C "$repo" branch feature/x 2>/dev/null
+again=""; for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do again+="true || git checkout feature/x; "; done
+for command in "${again}git push origin main" 'git z; git push origin main' 'git m2; git push origin main'; do
+  : >"$counting/calls"; at="$work"; [[ "$command" != *checkout* ]] || at="$repo"
+  PATH="$counting:$PATH" expect block "$command" "$at"
+  calls="$(wc -l <"$counting/calls")"
+  [ "$calls" -gt 0 ] && [ "$calls" -le 15 ] || { echo "FAIL: $scenario: it started git $calls times: ${command:0:40}"; fails=$((fails + 1)); }
+done
 
 scenario="Turning the safety hooks off is stopped"
 for command in 'git -c core.hooksPath=/dev/null push origin feature/x' 'git -c core.hookspath= commit -m x' 'git --config-env=core.hooksPath=NONE commit -m x' \
