@@ -255,7 +255,7 @@ check "a hotfix that only changes a story is the same" by_hand decide false "not
 done_scenario
 
 scenario "A fix the gate merges is checked too"
-feature_case; the_release_is; run_gate
+feature_case; the_release_is; HYMA_ON_RELEASES=true run_gate # her check in GitHub, switched on (lean-checks.feature)
 check "the gate merges it" merged
 order="$(tr -d '\n' <"$gh/log")"
 says_order() { grep -qE "$1" <<<"$order" || { echo "$order"; return 1; }; }

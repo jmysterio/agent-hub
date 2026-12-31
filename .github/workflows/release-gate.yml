@@ -54,6 +54,7 @@ jobs:
       - name: Check the PR
         env:
           GH_TOKEN: ${{ github.token }}
+          HYMA_ON_RELEASES: ${{ vars.HYMA_ON_RELEASES }} # off unless true (qa-check.yml)
           # Optional: a read-only token for Dependabot alerts, which the built-in token can't read.
           GATE_ALERTS_TOKEN: ${{ secrets.RELEASE_GATE_ALERTS_TOKEN }}
           GATE_EVENT: ${{ github.event_name }}

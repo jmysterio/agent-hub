@@ -73,8 +73,11 @@ if [ "$status" = 0 ] && [ "$(git -C "$CASE/origin.git" show release/2026-01-02:a
 result "A hotfix is merged back into the release branch" "$ok"
 
 # A push with the built-in token starts no checks, so a release already marked ready would go unchecked.
-new_case ready one; touch "$CASE/ready"; run; ok=1
+# Hyma's check starts too when it's switched on, and only then (lean-checks.feature).
+new_case ready one; touch "$CASE/ready"; HYMA_ON_RELEASES=true run; ok=1
 if said 'ci.yml/dispatches -f ref=release/2026-01-02' && said 'security.yml/dispatches -f ref=release/2026-01-02' && said 'qa-check.yml/dispatches -f ref=main -f inputs[pr]=9'; then ok=0; fi
+new_case ready-lean one; touch "$CASE/ready"; run
+if ! said 'ci.yml/dispatches -f ref=release/2026-01-02' || said 'qa-check.yml/dispatches'; then ok=1; fi
 result "A release that's already marked ready is checked again" "$ok"
 
 new_case conflict other; run; ok=1

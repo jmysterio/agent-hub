@@ -25,7 +25,7 @@ flowchart LR
   J --> PR["Jesse opens a pull request<br/>into the release branch"]
   PR --> M["Marie · designer reviews<br/>(visual only)"]
   M --> V["Vera · security attacks a test copy<br/>(security stories only)"]
-  V --> H["Hyma · QA checks<br/>(fresh session, real test runs;<br/>in Agent Hub: the whole release, once)"]
+  V --> H["Hyma · QA checks<br/>(fresh session, real test runs;<br/>in Agent Hub: once a week, after the merge)"]
   PR -. "not visual" .-> V
   M -. "not security" .-> H
   PR -. "neither" .-> H
@@ -97,7 +97,7 @@ flowchart TD
   V -- "yes" --> M["Marie · designer reviews with Impeccable<br/>and owns the saved screenshots"]
   V -- "no" --> S{"Security story?"}
   M --> S
-  S -- "no" --> H["Hyma · QA checks every scenario from real test runs,<br/>in a fresh session, plus the GitHub checks<br/>(in Agent Hub: the whole release, once)"]
+  S -- "no" --> H["Hyma · QA checks every scenario from real test runs,<br/>in a fresh session, plus the GitHub checks<br/>(in Agent Hub: once a week, after the merge)"]
   S -- "yes" --> VE["Vera · security attacks a test copy:<br/>what applies of the 8 rules and 14 attacks"]
   S -- "launch: first person<br/>but me gets in" --> LC["Vera's launch check on the whole app:<br/>all 8 rules, all 14 attacks, on Opus"]
   VE -- "pass" --> H
@@ -209,7 +209,7 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 | `agents/developer.md` | Jesse. Builds one approved story at a time on its own feature branch, following `/start-feature`'s build steps, and opens its pull request into the release branch. |
 | `agents/release-manager.md` | Justin. Cuts release branches to order, checks pull requests into them, merges checked feature pull requests, tags me on merge conflicts, opens the release pull request with its notes, flags what's ready for `main`. A story is Done when its build pull request merges; nobody marks it. |
 | `agents/security.md` | Vera. Attacks every security story on a test copy before QA, runs the launch check before anyone but me uses an app, and sends every hole back to Jesse. |
-| `agents/qa.md` | Hyma. Checks what Jesse builds against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. In Agent Hub she checks each release once, not each pull request. |
+| `agents/qa.md` | Hyma. Checks what Jesse builds against its story, from real test runs in a fresh session, plus its GitHub checks, and sends failures back to Jesse. In Agent Hub she checks merged stories once a week, not each pull request. |
 | `guides/` | How I build any app: `build-standards.md`, `design-taste.md`, `phone-apps.md`, `ai-features.md`, `learning.md`, and `playbook.md` (lessons from past builds). |
 | `guides/agent-files.md` | How an agent's files are laid out, and what to do when they get too big. Read it before adding an agent. |
 | `guides/project-manager/` | Dan's changelog, kept out of his rulebook so his daily checks don't read it. |
@@ -222,6 +222,7 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 | `devops/shim/` | The Agent Hub shim. `adopt.sh` adds it to a repo (`/adopt-agent-hub`); `uninstall.sh` takes it back out (`/uninstall-agent-hub`), as pull requests I merge. |
 | `training/` | The training video tools: settings, checks, and one folder per video with its script and evidence. The skill that uses them is `devops/claude-global/skills/training-video/SKILL.md`. |
 | `.github/` | The daily project check: a workflow and its script. |
+| `docs/audits/` | Audits kept with their numbers, so a later one can be compared: what the checks cost and how long they took, 2026-12-31. |
 | `docs/requirements/` | Agent Hub's own user stories and their list. Every other project keeps its stories in the same folder in its own repo. |
 
 ## How the agents connect
@@ -242,4 +243,4 @@ See [the lessons board](docs/lessons-board.md) for each agent's lessons and repe
 - Each agent file ends with **Lessons** (newest first, at most 10, pruned at the every-other-Saturday agent review) and a **Changelog** (Dan's is in `guides/project-manager/changelog.md`).
 - A new agent, or a rulebook that has grown too big, follows `guides/agent-files.md`.
 - Story status has one home: the "Agent Hub stories" GitHub board, once it and the board sync exist. Until then it's each repo's `docs/requirements/stories.md`.
-- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass (in Agent Hub she passes the whole release instead, before I merge it), Vera's on a security story, every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.
+- Changes reach `main` only through a release pull request I merge. Claude never pushes to `main`. Justin (release manager) merges a feature pull request into the release branch once Hyma's pass (not in Agent Hub, where she checks merged stories once a week), Vera's on a security story, every required check and the release gate all name its newest commit. GitHub's auto-merge stays off. Visual and sensitive changes still wait for my approval.
