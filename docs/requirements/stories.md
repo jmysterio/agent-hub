@@ -6,9 +6,9 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 |---|---|---|---|---|
 | Check for merge conflicts only when it matters | lighter-agent-hub | docs/requirements/features/conflict-check-when-it-counts.feature | Ready to build | 2026-12-31 |
 | Retire the usage alerts | lighter-agent-hub | docs/requirements/features/retire-usage-alerts.feature | Ready to build | 2026-12-31 |
-| Send Agent Hub updates to other repos once a week | lighter-agent-hub | docs/requirements/features/weekly-hub-updates.feature | Ready to build | 2026-12-31 |
-| Split the slowest test | lighter-agent-hub | docs/requirements/features/split-gate-tests.feature | Ready to build | 2026-12-31 |
-| Cut what Claude has to read and repeat | lighter-agent-hub | docs/requirements/features/lighter-reading.feature | Ready to build | 2026-12-31 |
+| Send Agent Hub updates to other repos once a week | lighter-agent-hub | docs/requirements/features/weekly-hub-updates.feature | Backlog | 2027-01-01 |
+| Split the slowest test | lighter-agent-hub | docs/requirements/features/split-gate-tests.feature | Backlog | 2027-01-01 |
+| Cut what Claude has to read and repeat | lighter-agent-hub | docs/requirements/features/lighter-reading.feature | Backlog | 2027-01-01 |
 | Each test runs once, where it counts | none | docs/requirements/features/lean-checks.feature | Ready to build | 2026-12-31 |
 | Merged branches get deleted, and Justin makes sure of it | none | docs/requirements/features/merged-branches-delete.feature | Ready to build | 2026-12-31 |
 | The push guard and the release gate miss less | none | docs/requirements/features/guard-and-gate-gaps.feature | Ready to build | 2026-12-30 |

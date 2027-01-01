@@ -168,10 +168,4 @@ else
   echo
 fi
 
-# 5. GitHub minutes (usage-alerts.feature): this month's minutes, and Agent Hub's own minutes log.
-echo "### GitHub minutes"
-echo
-BILLING_TOKEN="${GH_TOKEN:-}" bash .github/scripts/usage-check.sh report
-echo
-
 echo "_Read-only check from GitHub. Work not pushed from the laptop, and plans made only in chat, don't show here._"

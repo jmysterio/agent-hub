@@ -1,4 +1,5 @@
 # Status: approved 2026-12-18 (the owner's voice yes: "Let's just mark them as approved so that Jesse builds them today.")
+# Retired 2026-12-31 by retire-usage-alerts.feature: the alerts could never fire. This file is history.
 # Epic: Fewer GitHub minutes
 # Visual: no (visual_paths in .github/release-gate.json is empty)
 # Labels: needs-approval, sensitive-change

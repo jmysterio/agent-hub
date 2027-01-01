@@ -208,7 +208,7 @@ So a later count compares like with like:
 1. List every Actions run for the days you want: `repos/jmysterio/agent-hub/actions/runs?created=<day>`.
 2. For each run, list its jobs with `filter=all`, so re-runs count too.
 3. A job's time is `completed_at` minus `started_at`, rounded up to a whole minute. Leave out skipped jobs. That's how GitHub bills a private repo.
-4. Add them up by workflow, by job and by branch type. `.github/scripts/usage-check.sh` counts a day's total the same way.
+4. Add them up by workflow, by job and by branch type. `.github/scripts/usage-check.sh` counted a day's total the same way; it was removed on 2026-12-31 (`retire-usage-alerts.feature`), and git history keeps it.
 
 **The numbers to beat**
 

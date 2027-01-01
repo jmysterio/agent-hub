@@ -105,6 +105,25 @@ if ! grep -niE 'claude|anthropic|secrets\.|id-token|contents: *write|write-all' 
   ! grep -niE 'FIXER_READY|MAX_TRIES|after.fix' "$check"; then pass "$t"
 else fail "$t" "the workflow or its script still has a part of the robot (above)"; fi
 
+# --- conflict-check-when-it-counts.feature: which pushes start the check.
+triggers="$(sed -n '/^on:/,/^permissions:/p' "$workflow" | grep -v '^ *#')"
+
+t="A push to a feature branch starts no conflict check"
+if [ "$(grep -c 'branches' <<<"$triggers")" = 1 ] && grep -qE '^    branches: \[main, "release/\*\*"\]' <<<"$triggers" &&
+  ! grep -qE 'pull_request|schedule' <<<"$triggers"; then pass "$t"
+else fail "$t" "$triggers"; fi
+
+t="A push to a release branch or main still checks"
+if grep -qE '^    branches: .*main.*"release/\*\*"' <<<"$triggers" && grep -q '^  workflow_dispatch:' <<<"$triggers" &&
+  grep -q '"conflict_workflow": "merge-conflict.yml"' "$here/../release-gate.json"; then pass "$t"
+else fail "$t" "$triggers"; fi
+
+t="A conflict is caught before the pull request is marked ready"
+step="$here/../../devops/claude-global/commands/start-feature.md"
+if grep -qF 'Before you mark it ready, and after every push to a ready pull request, make sure it has no merge conflict' "$step" &&
+  grep -qF 'Solve it first, or tell me.' "$step"; then pass "$t"
+else fail "$t" "start-feature.md doesn't say to check for a conflict, and to solve it or tell me"; fi
+
 # --- Scenario: A solved conflict that comes back tags me again
 t="A solved conflict that comes back tags me again"
 new_case solved

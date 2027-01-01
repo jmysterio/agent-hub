@@ -4,6 +4,7 @@ What changed in Dan's rulebook (`agents/project-manager.md`) and why. History on
 
 ## Changelog
 
+- 2026-12-31: The usage alerts are retired, and with them item 8c (GitHub minutes) in the morning post. From the story `docs/requirements/features/retire-usage-alerts.feature`.
 - 2026-12-30: A merge conflict comment counts as a step-in from the first one: the robot that tried twice first is gone. From the story `docs/requirements/features/remove-conflict-robot.feature`.
 - 2026-12-24: My ask: this changelog moved here from `agents/project-manager.md`, so Dan's daily checks stop reading it. The **Noon story check** now says the three-fix retry cap, like every other file (it still said two). The **Agent review** also looks at the size of each agent's files (`guides/agent-files.md`).
 - 2026-12-24: The daily check asks the board sync's script for every story's status, so the two always agree, and it reads its projects from **Projects tracked**, in `priorities.md` order. A repo it can't read says so and lists no stories. From `docs/requirements/features/daily-check-shares-status.feature`.

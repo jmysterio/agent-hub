@@ -5,13 +5,12 @@
 name: Merge conflict check
 
 on:
-  # Any push can bring a conflict: a merge into a release branch or main can leave other
-  # open pull requests in conflict, and a push to a pull request's own branch can too.
-  # This used "pull_request_target" for pull request pushes until GitHub started blocking
-  # that trigger by default in public repos (every such run failed at startup from
-  # 2026-12-17). A push to any branch covers the same cases, so no setting needs changing.
+  # A merge into a release branch or main can leave other open pull requests in conflict
+  # (conflict-check-when-it-counts.feature). A push to a pull request's own branch doesn't start
+  # this: whoever marks one ready, or pushes to a ready one, checks it for a conflict first
+  # (devops/claude-global/commands/start-feature.md, step 6).
   push:
-    branches: ["**"] # branches only, not tags
+    branches: [main, "release/**"] # branches only, not tags
   # "Run workflow" on the Actions tab checks every open pull request now. The release gate and the
   # hotfix merge-back also start it by name after they merge, because a push made with GitHub's
   # built-in token doesn't start it (justin-to-actions.feature).
@@ -23,7 +22,7 @@ jobs:
   check:
     name: Find conflicts
     # Skip a branch being deleted (nothing to check out) and Dependabot's pushes
-    # (its runs can't comment; the next push anywhere checks its pull requests too).
+    # (its runs can't comment; the next push to a release branch or main checks its pull requests too).
     if: github.event.deleted != true && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 10
