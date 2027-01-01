@@ -1,4 +1,4 @@
-# Status: draft
+# Status: backlog
 # Epic: lighter-agent-hub
 # Priority: P1
 # Size: Small
