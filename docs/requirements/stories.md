@@ -4,6 +4,9 @@ The solution architect (`agents/solution-architect.md`) adds a row for each stor
 
 | Story | Epic | File | Status | Updated |
 |---|---|---|---|---|
+| Vera lists every attack up front | none | docs/requirements/features/vera-lists-attacks-first.feature | Backlog | 2027-01-02 |
+| A check that never ran says "didn't start" | none | docs/requirements/features/empty-checks-didnt-start.feature | Backlog | 2027-01-02 |
+| Trim the lessons every run reads | none | docs/requirements/features/trim-lessons.feature | Backlog | 2027-01-02 |
 | Check for merge conflicts only when it matters | lighter-agent-hub | docs/requirements/features/conflict-check-when-it-counts.feature | Ready to build | 2026-12-31 |
 | Retire the usage alerts | lighter-agent-hub | docs/requirements/features/retire-usage-alerts.feature | Ready to build | 2026-12-31 |
 | Send Agent Hub updates to other repos once a week | lighter-agent-hub | docs/requirements/features/weekly-hub-updates.feature | Ready to build | 2026-12-31 |
